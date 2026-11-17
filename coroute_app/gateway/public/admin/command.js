@@ -185,6 +185,7 @@
       ['Access mode', 'Paid, free for everyone, or free up to limits for hosting group rides.', '#/plans', 'plans', 'access'],
       ['Phone sign-in', 'How long riders stay signed in on the app. Changes never sign anyone out.', '#/phonesignin', 'phonesignin', 'session'],
       ['Feature switches', 'Turn app features on or off for everyone. Safety stays on.', '#/features', 'features', 'features'],
+      ['App update', 'Ask riders to update the app, or make them update (never during a ride).', '#/appupdate', 'phonesignin', 'appupdate'],
     ]],
     ['Plans and money', [
       ['Pricing model', 'Group plans (host buys) or Rider Pass (every rider, all features, monthly).', '#/pricingmodel', 'plans', 'pricingmodel'],
@@ -216,6 +217,7 @@
     features: function () { return api('GET', '/admin/features').then(function (v) { var off = v.features.filter(function (f) { return !f.enabled; }).length; return off ? [off + ' off', 'warn'] : ['All on', 'ok']; }); },
     planfeatures: function () { return api('GET', '/admin/plan-features').then(function (v) { var free = v.plans && v.plans.community ? Object.keys(v.plans.community.features).filter(function (k) { return v.plans.community.features[k]; }).length : 0; return [free + ' on for free', 'info']; }); },
     push: function () { return api('GET', '/admin/push/config').then(function (v) { return v.enabled ? ['Ready', 'ok'] : ['Not configured', 'bad']; }); },
+    appupdate: function () { return api('GET', '/admin/app-update').then(function (v) { return ['Min ' + v.minBuild + ', latest ' + v.latestBuild, 'info']; }); },
     pricingmodel: function () { return api('GET', '/admin/pricing-model').then(function (v) { return [v.model === 'rider_pass' ? 'Rider Pass' : 'Group plans', 'info']; }); },
     inteldb: function () { return api('GET', '/admin/intel/insights').then(function (v) { var d = v.database || {}; if (!d.separate) return ['DB 1 only', 'info']; if (d.intelDb !== 'UP') return ['DB 2 down', 'bad']; return d.mode === 'intel' ? ['DB 2 in use', 'ok'] : d.mode === 'dual' ? ['Copying to DB 2', 'warn'] : ['DB 2 ready', 'info']; }); },
     servers: function () { return api('GET', '/admin/business/servers').then(function (v) { return [v.status === 'ok' ? 'Healthy' : v.status === 'warn' ? 'Check' : 'Problem', v.status === 'ok' ? 'ok' : v.status === 'warn' ? 'warn' : 'bad']; }); },

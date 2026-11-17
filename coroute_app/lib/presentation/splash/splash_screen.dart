@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import '../../data/services/session_guard.dart';
 import 'package:provider/provider.dart';
 import '../../core/constants/app_constants.dart';
 import '../../core/theme/app_theme.dart';
@@ -51,7 +52,9 @@ class _SplashScreenState extends State<SplashScreen> {
 
   bool _checkMandatoryUpdate() {
     final versionService = context.read<AppVersionService?>();
-    if (versionService != null && versionService.isMandatoryUpdateRequired) {
+    // v3.63: never in front of a ride, an SOS or a crash alarm that is being restored (main.dart _UpdateGate shows it
+    // when the ride is over).
+    if (versionService != null && versionService.isMandatoryUpdateRequired && !SessionGuard.instance.busy) {
       _navigated = true;
       Navigator.pushReplacement(context, appFadeRoute((_) => const ForceUpdateScreen()));
       return true;

@@ -118,12 +118,15 @@ function buildRouter({ auth, convoys, repo, soda, hub, startedAt, tracks, timeli
   }));
 
   // App metadata: version gate + links. Public, cacheable.
-  r.get('/meta', (req, res) => {
+  r.get('/meta', wrap(async (req, res) => {
     const origin = require('./domains').requestOrigin(config, req);
     const pkgVersion = require('../package.json').version;
+    // v3.63: the admin's update rule (web admin > App update), never below MIN_APP_BUILD from the VM.
+    const upd = await require('./app_update').forRepo(repo).get().catch(() => ({ minBuild: config.minAppBuild, latestBuild: config.latestAppBuild, message: '' }));
     res.set('Cache-Control', 'no-cache').json({
-      minBuild: config.minAppBuild,
-      latestBuild: config.latestAppBuild,
+      minBuild: upd.minBuild,
+      latestBuild: upd.latestBuild,
+      updateMessage: upd.message || '',
       version: pkgVersion,
       downloadUrl: `${origin}/download`,
       privacyUrl: `${origin}/privacy`,
@@ -133,7 +136,7 @@ function buildRouter({ auth, convoys, repo, soda, hub, startedAt, tracks, timeli
       guardianPersonal: process.env.GUARDIAN_ENABLED === 'true',
       paymentsEnabled: config.paymentsEnabled,
     });
-  });
+  }));
 
   // 3.57: sign-ins create a server session (src/sessions.js); website kinds get their refresh token as an httpOnly cookie.
   // Round 4: e-mail verification first (no enumeration): the same generic 202 for a new and a registered address.
@@ -293,6 +296,8 @@ function buildRouter({ auth, convoys, repo, soda, hub, startedAt, tracks, timeli
   require('./plans').registerPlanRoutes({ r, repo, wrap, requireAdmin });
   // v3.63 pricing model: group plans (today) or Rider Pass for every rider (web admin > Configuration > Pricing model).
   require('./pricing_model').registerPricingModelRoutes({ r, repo, wrap, requireAdmin });
+  // v3.63 in-app update control (force / recommended) from the web admin.
+  require('./app_update').registerAppUpdateRoutes({ r, repo, auth, wrap, requireAdmin });
   // v3.62 phone sign-in rule (web admin Security > Phone sign-in): applies to new phone sign-ins only.
   if (auth.sessions && auth.sessions.settings) {
     require('./session_settings').registerSessionSettingsRoutes({ r, settings: auth.sessions.settings, repo, wrap, requireAdmin, sessions: auth.sessions });
@@ -919,7 +924,8 @@ function buildRouter({ auth, convoys, repo, soda, hub, startedAt, tracks, timeli
   }));
   r.get('/admin/app-builds', requireAdmin, wrap(async (req, res) => {
     const days = Math.min(Math.max(parseInt(req.query.days, 10) || 30, 1), 365);
-    res.json(await auth.appBuilds({ days, minBuild: config.minAppBuild, latestBuild: config.latestAppBuild }));
+    const upd = await require('./app_update').forRepo(repo).get().catch(() => ({ minBuild: config.minAppBuild, latestBuild: config.latestAppBuild }));
+    res.json(await auth.appBuilds({ days, minBuild: upd.minBuild, latestBuild: upd.latestBuild }));
   }));
   // Finished rides across all riders, with each report's headline numbers and retention status.
   const staffIdsOfRepo = () => (typeof repo.staffUserIds === 'function' ? repo.staffUserIds().catch(() => new Set()) : Promise.resolve(new Set()));

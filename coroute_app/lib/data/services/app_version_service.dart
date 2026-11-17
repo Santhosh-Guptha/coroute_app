@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../core/constants/app_constants.dart';
+import '../../domain/update/update_policy.dart';
 import 'meta_service.dart';
 
 /// Service managing app version checks, release metadata, and mandatory update enforcement.
@@ -48,10 +49,8 @@ class AppVersionService extends ChangeNotifier {
     return defaultStoreUrl;
   }
 
-  String get releaseNotes =>
-      'Critical Convoy Protocol & Emergency Telemetry Safety Update. '
-      'Update is mandatory to maintain real-time convoy audio synchronization, '
-      'crash detection telemetry, and emergency outbox escalation.';
+  /// v3.63: the admin's message (web admin > App update) or a plain default.
+  String get releaseNotes => UpdatePolicy.message(_metaService.meta?.updateMessage ?? '', forced: true);
 
   /// Refreshes app metadata from the server.
   Future<void> checkForUpdates() async {

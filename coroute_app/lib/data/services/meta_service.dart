@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import '../../domain/update/update_policy.dart';
 import 'api_client.dart';
 
 /// Server-provided app metadata: minimum supported build, links and support contact.
@@ -12,6 +13,9 @@ class AppMeta {
   final String supportEmail;
   final bool googleSignIn;
   final bool guardianPersonal;
+
+  /// v3.63: the admin's note for the update screen / banner ('' = the plain default text).
+  final String updateMessage;
   const AppMeta({
     required this.minBuild,
     required this.latestBuild,
@@ -21,6 +25,7 @@ class AppMeta {
     required this.supportEmail,
     required this.googleSignIn,
     this.guardianPersonal = false,
+    this.updateMessage = '',
   });
 
   factory AppMeta.fromJson(Map<String, dynamic> j) => AppMeta(
@@ -32,6 +37,7 @@ class AppMeta {
         supportEmail: j['supportEmail']?.toString() ?? '',
         googleSignIn: j['googleSignIn'] == true,
         guardianPersonal: j['guardianPersonal'] == true,
+        updateMessage: j['updateMessage']?.toString() ?? '',
       );
 }
 
@@ -64,13 +70,28 @@ class MetaService extends ChangeNotifier {
   bool get updateRequired => currentBuild > 0 && _meta != null && _meta!.minBuild > currentBuild;
   bool get updateAvailable => currentBuild > 0 && _meta != null && _meta!.latestBuild > currentBuild;
 
+  int _lastLoadMs = 0;
+  int get lastLoadMs => _lastLoadMs;
+  bool _loading = false;
+
+  /// v3.63: asks the server again when due (on return to the app after 10 min, otherwise every 6 h), so an update
+  /// rule the admin sets reaches phones that stay open for days. Never throws, never blocks.
+  Future<void> refreshIfDue({bool resumed = false}) async {
+    if (_loading) return;
+    if (!UpdatePolicy.shouldRecheck(lastCheckMs: _lastLoadMs, nowMs: DateTime.now().millisecondsSinceEpoch, resumed: resumed)) return;
+    await load();
+  }
+
   Future<void> load() async {
+    _loading = true;
+    _lastLoadMs = DateTime.now().millisecondsSinceEpoch;
     try {
       final res = await _api.get('/meta', timeout: const Duration(seconds: 6));
       if (res is Map) _meta = AppMeta.fromJson(Map<String, dynamic>.from(res));
     } catch (e) {
       debugPrint('meta note: $e'); // offline: never block the app on this
     } finally {
+      _loading = false;
       _loaded = true;
       notifyListeners();
     }
