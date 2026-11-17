@@ -121,7 +121,7 @@ class SosAlertList extends StatelessWidget {
           label: name.isEmpty ? 'Emergency contact' : '$name (emergency contact)',
           how: 'SMS + call',
         ),
-      const SosAlertRow(icon: Icons.warning_amber_rounded, label: 'Highway helpline 1073', how: 'Call'),
+      const SosAlertRow(icon: Icons.warning_amber_rounded, label: 'Highway helpline 1033', how: 'Call'),
     ];
   }
 

@@ -862,7 +862,11 @@ class SoundAwarenessEngine {
       final topCv = cvOf(tops), bottomCv = cvOf(bottoms);
       // (above ~5 cycles/s a half cycle is only a few 20 ms frames: its length is not measurable)
       final halfLimit = rate > 5 ? double.infinity : 0.35;
-      if (halfCv > halfLimit || topCv > 0.1 || bottomCv > 0.12) {
+      // v3.64: in strong wind (highway speed) the LOW end of a yelp sits in the wind noise, so its bottom turning
+      // points wander while the top stays exact (measured: top 0.00-0.01, bottom 0.22 at 0.12 wind: alert 7 s late).
+      // A very steady top lets the bottom be looser; singing and music never have a top this steady at yelp rates.
+      final bottomLimit = topCv <= 0.03 && tops.length >= 6 ? 0.30 : 0.12;
+      if (halfCv > halfLimit || topCv > 0.1 || bottomCv > bottomLimit) {
         if (debug) debugClass = '$debugClass irregular yelp half=${halfCv.toStringAsFixed(2)} top=${topCv.toStringAsFixed(2)} bot=${bottomCv.toStringAsFixed(2)}';
         return null;
       }

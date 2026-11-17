@@ -490,24 +490,21 @@ class EmergencySosSheet extends StatelessWidget {
               onPressed: () => _makeCall(context, SafetyConstants.emergencyNumber),
             ),
             const SizedBox(height: 10),
-            Row(
+            // v3.63: side by side only when both labels fit; stacked with big text or on narrow phones (FitRow).
+            FitRow(
+              gap: 10,
               children: [
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: () => _makeCall(context, SafetyConstants.ambulanceNumber),
-                    icon: const Icon(Icons.local_hospital_outlined, size: 18),
-                    label: const Text('Dial 108 (Ambulance)', maxLines: 2, textAlign: TextAlign.center),
-                    style: dial(color: AppTheme.sos, height: 52, fontSize: 12),
-                  ),
+                OutlinedButton.icon(
+                  onPressed: () => _makeCall(context, SafetyConstants.ambulanceNumber),
+                  icon: const Icon(Icons.local_hospital_outlined, size: 18),
+                  label: const Text('Dial 108 (Ambulance)', maxLines: 2, textAlign: TextAlign.center),
+                  style: dial(color: AppTheme.sos, height: 52, fontSize: 14).copyWith(minimumSize: const WidgetStatePropertyAll(Size(0, 52))),
                 ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: () => _makeCall(context, SafetyConstants.policeNumber),
-                    icon: const Icon(Icons.local_police_outlined, size: 18),
-                    label: const Text('Dial 100 (Police)', maxLines: 2, textAlign: TextAlign.center),
-                    style: dial(color: AppTheme.sos, height: 52, fontSize: 12),
-                  ),
+                OutlinedButton.icon(
+                  onPressed: () => _makeCall(context, SafetyConstants.policeNumber),
+                  icon: const Icon(Icons.local_police_outlined, size: 18),
+                  label: const Text('Dial 100 (Police)', maxLines: 2, textAlign: TextAlign.center),
+                  style: dial(color: AppTheme.sos, height: 52, fontSize: 14).copyWith(minimumSize: const WidgetStatePropertyAll(Size(0, 52))),
                 ),
               ],
             ),
@@ -515,8 +512,8 @@ class EmergencySosSheet extends StatelessWidget {
             OutlinedButton.icon(
               onPressed: () => _makeCall(context, SafetyConstants.highwayHelpline),
               icon: const Icon(Icons.emergency_outlined, size: 18),
-              label: const Text('Dial 1073 (NHAI Highway Helpline)', maxLines: 1, overflow: TextOverflow.ellipsis),
-              style: dial(color: AppTheme.warnText, height: 48, fontSize: 12),
+              label: const Text('Dial 1033 (NHAI Highway Helpline)', maxLines: 2, textAlign: TextAlign.center),
+              style: dial(color: AppTheme.warnText, height: 48, fontSize: 14),
             ),
             const SizedBox(height: 18),
 

@@ -139,8 +139,9 @@ test('telemetry cannot rename, re-id or re-attach a rider; junk numbers are coer
   assert.equal(m.rider.name, 'Qa Tele Pack');
   assert.equal(m.rider.ridingWithUserId, '');
   assert.equal(m.rider.isCoRiding, false);
-  assert.equal(m.rider.lat, 0);
-  assert.equal(m.rider.lng, 180);
+  // v3.64: a junk position is dropped (it used to be clamped to 0 / 180: a pin in the ocean on every map and SOS).
+  assert.notEqual(m.rider.lng, 180);
+  assert.ok(!m.rider.lat || Math.abs(m.rider.lat) <= 90);
   assert.equal(m.rider.heading, 270);
   assert.equal(m.rider.speedKmh, 0);
   assert.ok(m.rider.batteryLevel >= 0 && m.rider.batteryLevel <= 100);

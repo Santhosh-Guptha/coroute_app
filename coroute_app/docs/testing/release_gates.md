@@ -128,7 +128,7 @@ Before any build artifact is tagged for production deployment, every item on thi
 - [ ] Emergency SOS dispatch verified via WebSocket with unique client-side UUIDv4 (`clientId`).
 - [ ] Emergency deduplication verified: simultaneous transmissions produce exactly one canonical incident.
 - [ ] 3.57: automatic emergency SMS after SOS and after the crash countdown with the screen locked (sent + delivered status), airplane-mode retry, dual SIM, and with `SEND_SMS` denied the prefilled composer fallback, on Android 12 through 16.
-- [ ] Direct dialler integration verified for Indian emergency services: 112, 108, 100, and 1073.
+- [ ] Direct dialler integration verified for Indian emergency services: 112, 108, 100, and 1033.
 - [ ] 30-second pre-alert grace countdown allows cancellation with zero network side-effects.
 - [ ] Sweeper distress reverse-escalation alerts Lead within 90 seconds of unexpected Sweeper stop.
 - [ ] Convoy sub-cluster split recognition differentiates between toll gate congestion and true lost riders.

@@ -9,6 +9,8 @@ DART="${DART:-dart}"
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 cp "$ROOT/tool/pure_dart_test/shim.dart" "$WORK/shim.dart"
+# Test helpers under test/support/ (relative imports) are copied next to the test.
+[ -d "$ROOT/test/support" ] && cp -r "$ROOT/test/support" "$WORK/support"
 rc=0
 for f in "$@"; do
   b="$(basename "$f" .dart)"

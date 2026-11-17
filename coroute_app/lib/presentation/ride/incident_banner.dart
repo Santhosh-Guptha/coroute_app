@@ -195,26 +195,21 @@ class IncidentBanner extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: Space.s8),
-                Row(
+                FitRow(
+                  gap: Space.s8,
                   children: [
-                    if (nav != null) ...[
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          onPressed: nav,
-                          style: _onRedOutlined(),
-                          icon: const Icon(Icons.navigation_outlined),
-                          label: Text(L10n.t('incident.navigate'), maxLines: 1, overflow: TextOverflow.ellipsis),
-                        ),
+                    if (nav != null)
+                      OutlinedButton.icon(
+                        onPressed: nav,
+                        style: _onRedOutlined().copyWith(minimumSize: const WidgetStatePropertyAll(Size(0, 48))),
+                        icon: const Icon(Icons.navigation_outlined),
+                        label: Text(L10n.t('incident.navigate'), maxLines: 2, textAlign: TextAlign.center),
                       ),
-                      const SizedBox(width: Space.s8),
-                    ],
-                    Expanded(
-                      child: FilledButton.icon(
-                        onPressed: onOpen,
-                        style: _onRedFilled(height: 48),
-                        icon: const Icon(Icons.open_in_full_rounded),
-                        label: Text(L10n.t('incident.open'), maxLines: 1, overflow: TextOverflow.ellipsis),
-                      ),
+                    FilledButton.icon(
+                      onPressed: onOpen,
+                      style: _onRedFilled(height: 48).copyWith(minimumSize: const WidgetStatePropertyAll(Size(0, 48))),
+                      icon: const Icon(Icons.open_in_full_rounded),
+                      label: Text(L10n.t('incident.open'), maxLines: 2, textAlign: TextAlign.center),
                     ),
                   ],
                 ),
@@ -313,26 +308,21 @@ class IncidentBanner extends StatelessWidget {
                     label: Text(L10n.t('incident.navigateTo', {'name': i.firstName}), maxLines: 1, overflow: TextOverflow.ellipsis),
                   ),
                 const SizedBox(height: Space.s8),
-                Row(
+                FitRow(
+                  gap: Space.s8,
                   children: [
-                    if (call != null) ...[
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          onPressed: call,
-                          style: outlined(),
-                          icon: const Icon(Icons.call_outlined),
-                          label: Text(L10n.t('incident.call', {'name': i.firstName}), maxLines: 1, overflow: TextOverflow.ellipsis),
-                        ),
+                    if (call != null)
+                      OutlinedButton.icon(
+                        onPressed: call,
+                        style: outlined().copyWith(minimumSize: const WidgetStatePropertyAll(Size(0, 48))),
+                        icon: const Icon(Icons.call_outlined),
+                        label: Text(L10n.t('incident.call', {'name': i.firstName}), maxLines: 2, textAlign: TextAlign.center),
                       ),
-                      const SizedBox(width: Space.s8),
-                    ],
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        onPressed: onOpen,
-                        style: outlined(),
-                        icon: const Icon(Icons.open_in_full_rounded),
-                        label: Text(L10n.t('incident.view'), maxLines: 1, overflow: TextOverflow.ellipsis),
-                      ),
+                    OutlinedButton.icon(
+                      onPressed: onOpen,
+                      style: outlined().copyWith(minimumSize: const WidgetStatePropertyAll(Size(0, 48))),
+                      icon: const Icon(Icons.open_in_full_rounded),
+                      label: Text(L10n.t('incident.view'), maxLines: 2, textAlign: TextAlign.center),
                     ),
                   ],
                 ),

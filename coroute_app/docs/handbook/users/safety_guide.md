@@ -15,7 +15,7 @@ Every feature in this guide is free and on for every rider. None of them has an 
 
 **If you are hurt or in danger**
 
-1. **Call 112** (national emergency). 108 is the ambulance and 100 the police. The SOS screen also offers the highway helpline **1073**.
+1. **Call 112** (national emergency). 108 is the ambulance and 100 the police. The SOS screen also offers the highway helpline **1033**.
 2. **Hold SOS for 3 seconds** so your group and emergency contact know where you are.
 3. If you can, **Share live link** from the SOS screen with family: it shows your first name and position for 30 minutes.
 4. Stay where you are if it is safe. Keep the phone on you: your location updates every 10 seconds.

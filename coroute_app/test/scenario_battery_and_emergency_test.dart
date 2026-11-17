@@ -84,7 +84,7 @@ void main() {
     });
 
     test('Validates Indian emergency numbers and offline tel: dialing URIs', () {
-      expect(EmergencySosSheet.indianEmergencyNumbers, containsAll(<String>['112', '108', '100', '1073']));
+      expect(EmergencySosSheet.indianEmergencyNumbers, containsAll(<String>['112', '108', '100', '1033']));
 
       // 112 National Emergency Services
       final uri112 = EmergencySosSheet.buildEmergencyCallUri('112');
@@ -101,10 +101,10 @@ void main() {
       expect(uri100.scheme, 'tel');
       expect(uri100.path, '100');
 
-      // 1073 NHAI Highway Helpline
-      final uri1073 = EmergencySosSheet.buildEmergencyCallUri('1073');
-      expect(uri1073.scheme, 'tel');
-      expect(uri1073.path, '1073');
+      // 1033 NHAI Highway Helpline
+      final uri1033 = EmergencySosSheet.buildEmergencyCallUri('1033');
+      expect(uri1033.scheme, 'tel');
+      expect(uri1033.path, '1033');
 
       // ICE Contact with symbols stripped cleanly
       final uriIce = EmergencySosSheet.buildEmergencyCallUri('+91 (99887) 76655');
@@ -150,7 +150,7 @@ void main() {
       expect(find.textContaining('Dial 112 (emergency services)'), findsOneWidget);
       expect(find.textContaining('Dial 108 (Ambulance)'), findsOneWidget);
       expect(find.textContaining('Dial 100 (Police)'), findsOneWidget);
-      expect(find.textContaining('Dial 1073 (NHAI Highway Helpline)'), findsOneWidget);
+      expect(find.textContaining('Dial 1033 (NHAI Highway Helpline)'), findsOneWidget);
 
       // Verify ICE Contact and SMS intent buttons
       expect(find.textContaining('Call Priya Sharma'), findsOneWidget);
