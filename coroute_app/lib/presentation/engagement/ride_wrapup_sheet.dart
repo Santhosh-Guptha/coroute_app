@@ -280,25 +280,17 @@ class _RideWrapUpSheetState extends State<RideWrapUpSheet> {
             padding: const EdgeInsets.only(bottom: Space.s8),
             child: Text(_error!, style: AppText.label.copyWith(color: AppTheme.danger)),
           ),
-        Row(children: [
-          Expanded(
-            child: DsButton(
+        FitRow(gap: Space.s12, children: [DsButton(
               key: const ValueKey('wrapup_skip'),
               label: RideWrapUpSheet.skipLabel,
               tone: DsButtonTone.outline,
               onPressed: _sending ? null : _next,
-            ),
-          ),
-          const SizedBox(width: Space.s12),
-          Expanded(
-            child: DsButton(
+            ), DsButton(
               key: const ValueKey('wrapup_save'),
               label: _sending ? 'Saving…' : RideWrapUpSheet.saveLabel,
               icon: Icons.check_rounded,
               onPressed: _sending || _cards[_index].rating < 1 || _cards[_index].saved ? null : _save,
-            ),
-          ),
-        ]),
+            )]),
       ],
     );
   }

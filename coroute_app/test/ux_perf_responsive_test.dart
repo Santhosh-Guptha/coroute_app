@@ -161,7 +161,7 @@ void main() {
             body: const SizedBox.expand(),
             bottomNavigationBar: BottomActionBar(children: [
               AsyncButton(key: const Key('a'), label: 'Decline', outlined: true, onPressed: () async {}),
-              AsyncButton(key: const Key('b'), label: 'Join the ride', onPressed: () async {}),
+              AsyncButton(key: const Key('b'), label: 'Join', onPressed: () async {}),
             ]),
           );
       await pumpAt(tester, bar(), const Size(412, 915));

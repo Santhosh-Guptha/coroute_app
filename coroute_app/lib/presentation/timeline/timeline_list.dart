@@ -165,10 +165,7 @@ class _TimelineListState extends State<TimelineList> {
                 ],
               ),
               const SizedBox(height: Space.s16),
-              Row(
-                children: [
-                  Expanded(
-                    child: DsButton(
+              FitRow(gap: Space.s12, children: [DsButton(
                       label: 'Everyone',
                       tone: DsButtonTone.outline,
                       onPressed: _members.isEmpty
@@ -177,14 +174,7 @@ class _TimelineListState extends State<TimelineList> {
                               if (mounted) setState(_members.clear);
                               setSheet(() {});
                             },
-                    ),
-                  ),
-                  const SizedBox(width: Space.s12),
-                  Expanded(
-                    child: DsButton(label: 'Done', onPressed: () => Navigator.of(ctx).pop()),
-                  ),
-                ],
-              ),
+                    ), DsButton(label: 'Done', onPressed: () => Navigator.of(ctx).pop())]),
             ],
           ),
         ),

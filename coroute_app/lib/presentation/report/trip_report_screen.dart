@@ -680,27 +680,17 @@ class _TripReportScreenState extends State<TripReportScreen> with SingleTickerPr
               _reviewCard(),
             ],
             const SizedBox(height: 20),
-            Row(
-              children: [
-                Expanded(
-                  child: DsButton(
+            FitRow(gap: 10, children: [DsButton(
                     label: 'Share',
                     icon: Icons.ios_share_rounded,
                     tone: DsButtonTone.outline,
                     fontSize: 15,
                     onPressed: widget.adminView ? _shareSummary : (_preparingCard ? null : _openShareCard),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: DsButton(
+                  ), DsButton(
                     label: 'Done',
                     fontSize: 15,
                     onPressed: () => Navigator.of(context).maybePop(),
-                  ),
-                ),
-              ],
-            ),
+                  )]),
           ],
         ),
       ),
@@ -761,11 +751,7 @@ class _TripReportScreenState extends State<TripReportScreen> with SingleTickerPr
           const SizedBox(height: Space.s4),
           Text(cfg.text('tripSubtitle', lang), style: AppText.caption),
           const SizedBox(height: Space.s12),
-          Row(children: [
-            Expanded(child: DsButton(label: 'Not now', tone: DsButtonTone.outline, onPressed: _dismissQuick)),
-            const SizedBox(width: Space.s12),
-            Expanded(child: DsButton(key: const ValueKey('report_quick_review_rate'), label: 'Rate', icon: Icons.star_rounded, onPressed: _openQuickReview)),
-          ]),
+          FitRow(gap: Space.s12, children: [DsButton(label: 'Not now', tone: DsButtonTone.outline, onPressed: _dismissQuick), DsButton(key: const ValueKey('report_quick_review_rate'), label: 'Rate', icon: Icons.star_rounded, onPressed: _openQuickReview)]),
         ],
       ),
     );

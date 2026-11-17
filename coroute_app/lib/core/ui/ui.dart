@@ -13,6 +13,7 @@ export 'app_motion.dart';
 export 'async_view.dart';
 export 'confirm.dart';
 export 'design_kit.dart';
+export 'fit_row.dart';
 export 'empty_state.dart';
 export 'loading_state.dart';
 export 'map_control.dart';

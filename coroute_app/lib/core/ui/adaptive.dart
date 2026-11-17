@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'fit_row.dart';
 
 import '../theme/app_theme.dart';
 import 'adaptive_spec.dart';
@@ -86,19 +87,11 @@ class ContentWidth extends StatelessWidget {
   final Widget child;
   final double maxWidth;
   final AlignmentGeometry alignment;
-  final double? heightFactor;
-  const ContentWidth({
-    super.key,
-    required this.child,
-    this.maxWidth = AdaptiveSpec.maxContentWidth,
-    this.alignment = Alignment.topCenter,
-    this.heightFactor,
-  });
+  const ContentWidth({super.key, required this.child, this.maxWidth = AdaptiveSpec.maxContentWidth, this.alignment = Alignment.topCenter});
 
   @override
   Widget build(BuildContext context) => Align(
         alignment: alignment,
-        heightFactor: heightFactor,
         child: ConstrainedBox(constraints: BoxConstraints(maxWidth: maxWidth), child: child),
       );
 }
@@ -182,17 +175,21 @@ class AdaptiveRow extends StatelessWidget {
 }
 
 /// Primary actions at the bottom edge, inside the safe area and above the
-/// keyboard: within thumb reach on tall phones. Side by side when there is
-/// room, stacked on narrow windows or with big text.
+/// keyboard: within thumb reach on tall phones. Side by side only when every
+/// label fits on one line in its share (measured with the phone's real text
+/// size and display size: [FitRow]); otherwise stacked full width.
+/// [footer] (a text link such as "Navigate in your maps app") always sits on its own line below.
 class BottomActionBar extends StatelessWidget {
   final List<Widget> children;
   final bool elevated;
-  const BottomActionBar({super.key, required this.children, this.elevated = true});
+  final Widget? footer;
+  const BottomActionBar({super.key, required this.children, this.elevated = true, this.footer});
 
   @override
   Widget build(BuildContext context) {
     final a = Adaptive.of(context);
-    final stack = a.isCompact || a.bigText || children.length == 1;
+    // Very big text on a narrow phone: the bar must never eat the screen; it scrolls inside a capped height.
+    final maxBar = MediaQuery.sizeOf(context).height * 0.45;
     return DecoratedBox(
       decoration: BoxDecoration(
         color: AppTheme.bg,
@@ -200,28 +197,25 @@ class BottomActionBar extends StatelessWidget {
       ),
       child: SafeArea(
         top: false,
-        child: Padding(
-          padding: EdgeInsets.fromLTRB(a.gutter, 12, a.gutter, 12),
-          child: ContentWidth(
-            alignment: Alignment.center,
-            heightFactor: 1,
-            child: stack
-                ? Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      for (var i = 0; i < children.length; i++) ...[if (i > 0) const SizedBox(height: 8), children[i]],
-                    ],
-                  )
-                : Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      for (var i = 0; i < children.length; i++) ...[if (i > 0) const SizedBox(width: 12), Expanded(child: children[i])],
-                    ],
-                  ),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: maxBar),
+          child: SingleChildScrollView(
+            padding: EdgeInsets.fromLTRB(a.gutter, 12, a.gutter, 12),
+            child: ContentWidth(
+              alignment: Alignment.center,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  FitRow(gap: 12, runGap: 8, forceStack: a.isCompact || a.bigText, children: children),
+                  if (footer != null) ...[const SizedBox(height: 4), footer!],
+                ],
+              ),
+            ),
           ),
         ),
       ),
     );
   }
 }
+

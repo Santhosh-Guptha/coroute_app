@@ -221,27 +221,19 @@ class _PlaceReviewSheetState extends State<PlaceReviewSheet> {
                 IconButton(tooltip: 'Remove photo', onPressed: _sending ? null : () => setState(() => _photo = null), icon: const Icon(Icons.close_rounded)),
               ])
             else
-              Row(children: [
-                Expanded(
-                  child: OutlinedButton.icon(
+              FitRow(gap: Space.s12, children: [OutlinedButton.icon(
                     key: const ValueKey('placeReviewCamera'),
                     onPressed: _sending || _picking ? null : () => _pick(ImageSource.camera),
                     icon: const Icon(Icons.photo_camera_outlined),
                     label: const Text('Camera'),
                     style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48)),
-                  ),
-                ),
-                const SizedBox(width: Space.s12),
-                Expanded(
-                  child: OutlinedButton.icon(
+                  ), OutlinedButton.icon(
                     key: const ValueKey('placeReviewGallery'),
                     onPressed: _sending || _picking ? null : () => _pick(ImageSource.gallery),
                     icon: const Icon(Icons.photo_outlined),
                     label: const Text('Photo'),
                     style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48)),
-                  ),
-                ),
-              ]),
+                  )]),
             if (_photo == null)
               Padding(
                 padding: const EdgeInsets.only(top: Space.s4),

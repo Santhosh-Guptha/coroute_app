@@ -297,30 +297,20 @@ class _RouteStopsPanelState extends State<RouteStopsPanel> {
                   ),
                   if (lead) ...[
                     const SizedBox(height: Space.s12),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: DsButton(
+                    FitRow(gap: 10, children: [DsButton(
                             tone: DsButtonTone.outline,
                             height: 48,
                             fontSize: 15,
                             icon: Icons.close_rounded,
                             label: 'Decline',
                             onPressed: () => service.declineStop(s.stopId),
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: DsButton(
+                          ), DsButton(
                             height: 48,
                             fontSize: 15,
                             icon: Icons.check_rounded,
                             label: 'Add to route',
                             onPressed: () => service.acceptStop(s.stopId),
-                          ),
-                        ),
-                      ],
-                    ),
+                          )]),
                   ],
                 ],
               ),

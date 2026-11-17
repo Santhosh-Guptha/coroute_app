@@ -413,13 +413,7 @@ class _PeopleScreenState extends State<PeopleScreen> {
     return ListView(
       padding: _listPadding,
       children: [
-        Row(
-          children: [
-            Expanded(child: DsButton(label: 'Invite link', icon: Icons.ios_share_rounded, tone: DsButtonTone.outline, height: 48, fontSize: 15, onPressed: _shareInvite)),
-            const SizedBox(width: Space.s8),
-            Expanded(child: DsButton(label: 'Enter code', icon: Icons.pin_outlined, tone: DsButtonTone.outline, height: 48, fontSize: 15, onPressed: _enterCode)),
-          ],
-        ),
+        FitRow(gap: Space.s8, children: [DsButton(label: 'Invite link', icon: Icons.ios_share_rounded, tone: DsButtonTone.outline, height: 48, fontSize: 15, onPressed: _shareInvite), DsButton(label: 'Enter code', icon: Icons.pin_outlined, tone: DsButtonTone.outline, height: 48, fontSize: 15, onPressed: _enterCode)]),
         if (suggestions.isNotEmpty) ...[
           const SizedBox(height: Space.s24),
           const DsSectionHeader('People you rode with'),
@@ -827,13 +821,7 @@ class _RequestTileState extends State<_RequestTile> {
           ),
           if (r.incoming) ...[
             const SizedBox(height: 10),
-            Row(
-              children: [
-                Expanded(child: DsButton(label: 'Decline', tone: DsButtonTone.outline, height: 48, fontSize: 15, onPressed: _busy ? null : () => _run(widget.onDecline))),
-                const SizedBox(width: Space.s8),
-                Expanded(child: DsButton(label: _acceptLabel, height: 48, fontSize: 15, onPressed: _busy ? null : () => _run(widget.onAccept))),
-              ],
-            ),
+            FitRow(gap: Space.s8, children: [DsButton(label: 'Decline', tone: DsButtonTone.outline, height: 48, fontSize: 15, onPressed: _busy ? null : () => _run(widget.onDecline)), DsButton(label: _acceptLabel, height: 48, fontSize: 15, onPressed: _busy ? null : () => _run(widget.onAccept))]),
           ],
         ],
       ),

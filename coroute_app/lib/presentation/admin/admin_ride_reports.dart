@@ -289,13 +289,7 @@ class _AdminRideReportSheetState extends State<AdminRideReportSheet> {
             const SizedBox(height: 8),
             DsButton(label: 'Warn', icon: Icons.report_outlined, tone: DsButtonTone.warn, onPressed: _busy ? null : _warn),
             const SizedBox(height: 8),
-            Row(
-              children: [
-                Expanded(child: DsButton(label: 'Suspend 7 days', tone: DsButtonTone.sos, onPressed: _busy || _riderId.isEmpty ? null : () => _suspend(7))),
-                const SizedBox(width: 8),
-                Expanded(child: DsButton(label: 'Suspend 30 days', tone: DsButtonTone.sos, onPressed: _busy || _riderId.isEmpty ? null : () => _suspend(30))),
-              ],
-            ),
+            FitRow(gap: 8, children: [DsButton(label: 'Suspend 7 days', tone: DsButtonTone.sos, onPressed: _busy || _riderId.isEmpty ? null : () => _suspend(7)), DsButton(label: 'Suspend 30 days', tone: DsButtonTone.sos, onPressed: _busy || _riderId.isEmpty ? null : () => _suspend(30))]),
             const SizedBox(height: 8),
           ],
           if (suspended) ...[

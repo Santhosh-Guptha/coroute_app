@@ -762,27 +762,17 @@ class _TripFeedbackSheetState extends State<TripFeedbackSheet> {
             padding: const EdgeInsets.only(bottom: Space.s8),
             child: Text('Tick the box to send these photos.', style: AppText.caption.copyWith(color: AppTheme.warnText, fontWeight: FontWeight.w700)),
           ),
-        Row(
-          children: [
-            Expanded(
-              child: OutlinedButton.icon(
+        FitRow(gap: Space.s8, children: [OutlinedButton.icon(
                 onPressed: canAdd ? () => _pickPhotos(ImageSource.gallery) : null,
                 style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48)),
                 icon: const Icon(Icons.photo_library_outlined, size: 20),
                 label: const Text('Gallery'),
-              ),
-            ),
-            const SizedBox(width: Space.s8),
-            Expanded(
-              child: OutlinedButton.icon(
+              ), OutlinedButton.icon(
                 onPressed: canAdd ? () => _pickPhotos(ImageSource.camera) : null,
                 style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48)),
                 icon: const Icon(Icons.photo_camera_outlined, size: 20),
                 label: const Text('Camera'),
-              ),
-            ),
-          ],
-        ),
+              )]),
         if (!_consentPhoto)
           Padding(
             padding: const EdgeInsets.only(top: 4),

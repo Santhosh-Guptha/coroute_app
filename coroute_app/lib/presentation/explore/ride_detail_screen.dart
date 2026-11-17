@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
@@ -45,7 +46,41 @@ class _RideDetailScreenState extends State<RideDetailScreen> {
   bool _routesLoading = true;
   int _selected = 0;
 
+  /// v3.63: the rider's position when the screen was opened without one ("Use my location").
+  (double, double)? _myPos;
+  bool _locating = false;
+  (double, double)? get _from => widget.from ?? _myPos;
+
   Destination get _d => widget.ranked.destination;
+
+  Future<void> _useMyLocation() async {
+    if (_locating) return;
+    setState(() => _locating = true);
+    try {
+      var perm = await Geolocator.checkPermission();
+      if (perm == LocationPermission.denied) perm = await Geolocator.requestPermission();
+      if (perm == LocationPermission.deniedForever) {
+        if (mounted) showAppToast(context, 'Location is off for CoRoute. Turn it on in the phone settings.', error: true);
+        await Geolocator.openAppSettings();
+        return;
+      }
+      if (perm == LocationPermission.denied) return;
+      if (!await Geolocator.isLocationServiceEnabled()) {
+        if (mounted) showAppToast(context, 'Turn on location (GPS) to see the way from you.', error: true);
+        await Geolocator.openLocationSettings();
+        return;
+      }
+      final p = await Geolocator.getLastKnownPosition() ??
+          await Geolocator.getCurrentPosition(locationSettings: const LocationSettings(accuracy: LocationAccuracy.medium, timeLimit: Duration(seconds: 8)));
+      if (!mounted) return;
+      setState(() => _myPos = (p.latitude, p.longitude));
+      _loadIntel();
+    } catch (_) {
+      if (mounted) showAppToast(context, 'Could not find your position. Try again outdoors.', error: true);
+    } finally {
+      if (mounted) setState(() => _locating = false);
+    }
+  }
 
   @override
   void initState() {
@@ -78,7 +113,7 @@ class _RideDetailScreenState extends State<RideDetailScreen> {
       setState(() => _intelLoading = false);
       return;
     }
-    final i = await ExploreService(api).intelFor(_d, fromLat: widget.from?.$1, fromLng: widget.from?.$2);
+    final i = await ExploreService(api).intelFor(_d, fromLat: _from?.$1, fromLng: _from?.$2);
     if (mounted) {
       setState(() {
         _intel = i;
@@ -96,8 +131,60 @@ class _RideDetailScreenState extends State<RideDetailScreen> {
   }
 
   Future<void> _navigate() async {
-    final ok = await navigateTo(_d.lat, _d.lng, label: _d.name, startLat: widget.from?.$1, startLng: widget.from?.$2);
+    final ok = await navigateTo(_d.lat, _d.lng, label: _d.name, startLat: _from?.$1, startLng: _from?.$2);
     if (!ok && mounted) showAppToast(context, 'No maps app could open this place.', error: true);
+  }
+
+  Widget _hero(BuildContext context, ApiClient? api, String? photo) {
+    final w = MediaQuery.sizeOf(context).width;
+    final h = (w * 0.66).clamp(220.0, 360.0);
+    final scale = MediaQuery.textScalerOf(context).scale(1);
+    return SliverAppBar(
+      pinned: true,
+      stretch: true,
+      expandedHeight: h,
+      // Taller toolbar with big text so the folded title is never clipped.
+      toolbarHeight: kToolbarHeight + (scale > 1 ? (scale - 1) * 20 : 0),
+      backgroundColor: AppTheme.bg,
+      surfaceTintColor: Colors.transparent,
+      foregroundColor: AppTheme.text,
+      automaticallyImplyLeading: false,
+      leadingWidth: 64,
+      leading: Padding(
+        padding: const EdgeInsets.only(left: 12),
+        child: Center(child: DsRoundButton(icon: Icons.chevron_left_rounded, label: 'Back', size: 44, onTap: () => Navigator.maybePop(context))),
+      ),
+      flexibleSpace: LayoutBuilder(builder: (context, box) {
+        final top = MediaQuery.paddingOf(context).top;
+        final collapsed = box.maxHeight <= top + kToolbarHeight + 24;
+        return FlexibleSpaceBar(
+          collapseMode: CollapseMode.parallax,
+          titlePadding: const EdgeInsetsDirectional.only(start: 72, end: 16, bottom: 14),
+          title: collapsed
+              ? Text(_d.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.title.copyWith(fontSize: 18, color: AppTheme.text))
+              : null,
+          background: Stack(
+            fit: StackFit.expand,
+            children: [
+              DestinationImage(destination: _d, photoUrl: photo, headers: api?.authHeaders, width: w, height: h, borderRadius: BorderRadius.zero, scrim: true),
+              Positioned(
+                left: 20,
+                right: 20,
+                bottom: 18,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Semantics(header: true, child: Text(_d.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.w700, height: 1.15))),
+                    if (_d.region.isNotEmpty) Text(_d.region, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: DsHeroCard.secondary, fontSize: 15)),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        );
+      }),
+    );
   }
 
   @override
@@ -111,38 +198,9 @@ class _RideDetailScreenState extends State<RideDetailScreen> {
       body: CustomScrollView(
         physics: AppScrollBehavior.physics,
         slivers: [
-          SliverToBoxAdapter(
-            child: LayoutBuilder(builder: (context, box) {
-              final w = box.maxWidth;
-              final h = (w * 0.66).clamp(220.0, 360.0);
-              final top = MediaQuery.paddingOf(context).top;
-              return SizedBox(
-                height: h,
-                child: Stack(
-                  children: [
-                    DestinationImage(destination: _d, photoUrl: photo, headers: api?.authHeaders, width: w, height: h, borderRadius: BorderRadius.zero, scrim: true),
-                    Positioned(
-                      left: 16,
-                      top: top + 8,
-                      child: DsRoundButton(icon: Icons.chevron_left_rounded, label: 'Back', size: 48, onTap: () => Navigator.maybePop(context)),
-                    ),
-                    Positioned(
-                      left: 20,
-                      right: 20,
-                      bottom: 18,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Semantics(header: true, child: Text(_d.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.w700, height: 1.15))),
-                          if (_d.region.isNotEmpty) Text(_d.region, style: const TextStyle(color: DsHeroCard.secondary, fontSize: 15)),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              );
-            }),
-          ),
+          // v3.63: a collapsing header. At rest the photo fills the top (behind the status bar); once scrolled it folds
+          // into a solid bar with the place name, so page text never runs under the clock and battery icons.
+          _hero(context, api, photo),
           SliverToBoxAdapter(
             child: ContentWidth(
               maxWidth: 680,
@@ -167,16 +225,29 @@ class _RideDetailScreenState extends State<RideDetailScreen> {
                     const SizedBox(height: Space.s24),
                     RoadSectionHeader((_routes ?? const []).isNotEmpty ? 'The way riders went' : 'Route preview'),
                     const SizedBox(height: Space.s8),
-                    _RoutePreview(dest: _d, from: widget.from, routes: _routes ?? const [], selected: _selected),
+                    _RoutePreview(key: ValueKey(_from), dest: _d, from: _from, routes: _routes ?? const [], selected: _selected),
                     const SizedBox(height: 6),
                     Text(
                       (_routes ?? const []).isNotEmpty
                           ? 'A route a CoRoute rider shared (the first and last kilometre are left out). The planner finds the road from you.'
-                          : widget.from == null
-                              ? 'Turn on location to see the way from you. The planner finds the road.'
+                          : _from == null
+                              ? 'Share your location to see the way from you. The planner finds the road.'
                               : 'Straight guide line from you. The planner and your maps app find the road; ~km is an estimate.',
                       style: AppText.caption,
                     ),
+                    if (_from == null && (_routes ?? const []).isEmpty)
+                      Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: TextButton.icon(
+                          key: const Key('detail_use_location'),
+                          onPressed: _locating ? null : _useMyLocation,
+                          style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+                          icon: _locating
+                              ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                              : const Icon(Icons.my_location_rounded),
+                          label: Text(_locating ? 'Finding you...' : 'Use my location'),
+                        ),
+                      ),
                     const SizedBox(height: Space.s24),
                     const RoadSectionHeader('Ridden by CoRoute riders', subtitle: 'Routes riders chose to share after their ride.'),
                     const SizedBox(height: Space.s8),
@@ -220,21 +291,16 @@ class _RideDetailScreenState extends State<RideDetailScreen> {
         ],
       ),
       bottomNavigationBar: BottomActionBar(
+        footer: TextButton.icon(
+          key: const Key('detail_navigate'),
+          onPressed: _navigate,
+          style: TextButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+          icon: const Icon(Icons.navigation_outlined),
+          label: const Text('Navigate in your maps app', textAlign: TextAlign.center),
+        ),
         children: [
-          Row(
-            children: [
-              Expanded(child: DsButton(key: const Key('detail_solo'), label: 'Ride solo', icon: Icons.person_outline_rounded, tone: DsButtonTone.outline, height: 52, fontSize: 15, onPressed: () => RideStartView.startRide(context))),
-              const SizedBox(width: Space.s8),
-              Expanded(child: DsButton(key: const Key('detail_group'), label: 'Plan group ride', icon: Icons.groups_rounded, height: 52, fontSize: 15, onPressed: _planGroup)),
-            ],
-          ),
-          TextButton.icon(
-            key: const Key('detail_navigate'),
-            onPressed: _navigate,
-            style: TextButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-            icon: const Icon(Icons.navigation_outlined),
-            label: const Text('Navigate in your maps app'),
-          ),
+          DsButton(key: const Key('detail_solo'), label: 'Ride solo', icon: Icons.person_outline_rounded, tone: DsButtonTone.outline, height: 52, fontSize: 15, onPressed: () => RideStartView.startRide(context)),
+          DsButton(key: const Key('detail_group'), label: 'Plan group ride', icon: Icons.groups_rounded, height: 52, fontSize: 15, onPressed: _planGroup),
         ],
       ),
     );
@@ -246,7 +312,7 @@ class _RoutePreview extends StatelessWidget {
   final (double, double)? from;
   final List<RiderRoute> routes;
   final int selected;
-  const _RoutePreview({required this.dest, this.from, this.routes = const [], this.selected = 0});
+  const _RoutePreview({super.key, required this.dest, this.from, this.routes = const [], this.selected = 0});
 
   @override
   Widget build(BuildContext context) {

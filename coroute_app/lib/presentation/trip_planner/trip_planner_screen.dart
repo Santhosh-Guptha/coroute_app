@@ -727,20 +727,13 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
             Expanded(child: _form()),
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 10, 20, 12),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: DsButton(
+              child: FitRow(gap: 10, children: [DsButton(
                       tone: DsButtonTone.outline,
                       icon: Icons.add_rounded,
                       fontSize: 15,
                       label: 'Add stop',
                       onPressed: _stops.length >= _maxStops || _launching || _isReviewing ? null : _addStop,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: DsButton(
+                    ), DsButton(
                       icon: (_launching || _isReviewing) ? Icons.hourglass_top_rounded : Icons.fact_check_rounded,
                       fontSize: 15,
                       label: _launching
@@ -749,10 +742,7 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
                               ? (_loadingMessage ?? 'Checking trip details...')
                               : 'Review'),
                       onPressed: (_launching || _isReviewing) ? null : _review,
-                    ),
-                  ),
-                ],
-              ),
+                    )]),
             ),
           ],
         ),

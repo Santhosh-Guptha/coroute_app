@@ -292,15 +292,20 @@ class DsButton extends StatelessWidget {
     }
     return PressScale(
       enabled: onPressed != null && !loading,
-      child: SizedBox(
-      height: height,
+      // v3.63: [height] is the MINIMUM height; with big text the button grows and the label wraps to a second line
+      // instead of being cut ("Plan g…"). Horizontal padding is part of the measured width (FitRow).
+      child: ConstrainedBox(
+      constraints: BoxConstraints(minHeight: height),
       child: Material(
         color: onPressed == null ? bg.withValues(alpha: 0.5) : bg,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Radii.md), side: side),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: loading ? null : onPressed,
-          child: Center(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            child: Center(
+            heightFactor: 1,
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -318,13 +323,15 @@ class DsButton extends StatelessWidget {
                 Flexible(
                   child: Text(
                     label,
-                    maxLines: 1,
+                    maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(color: fg, fontSize: fontSize, fontWeight: FontWeight.w600),
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: fg, fontSize: fontSize, fontWeight: FontWeight.w600, height: 1.2),
                   ),
                 ),
               ],
             ),
+          ),
           ),
         ),
       ),
