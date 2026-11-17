@@ -80,6 +80,11 @@ class VoiceJitterBuffer {
     _ended = false;
     _prevTransit = null;
     _overSince = -1;
+    // v3.64: a reset (playback cleared) starts at the minimum delay again; a target raised by an earlier bad
+    // network no longer adds up to 80 ms of lag to the next voice.
+    _jitterMs = 0;
+    _targetMs = minDelayMs;
+    _lastLowerAt = 0;
   }
 
   /// A frame arrived at [nowMs] (monotonic ms).

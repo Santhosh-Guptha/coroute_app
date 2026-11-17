@@ -298,3 +298,125 @@ Owner: "remove all duplicate screens and configurations in website only". One pl
 Old links and bookmarks redirect. The public website pages were reviewed: /privacy (policy), /privacy-and-security
 (summary), /security (report a vulnerability), /how-it-works (overview) and /guide (step-by-step manual) serve different
 purposes and stay.
+
+## 21. Round 26: bug fixes only (admin sign-in once, new-rider logout, fuel and routing, real-world sweep)
+
+**Admin asked to sign in twice.** Website: `/signin` now hands an admin straight to the console after one password (the
+console asks only the 2-step code; no throwaway website session). App: the admin console's parallel calls shared one
+2-step prompt (`session_policy.dart`, `api_client.dart`); the 2-step mark is now dropped from the other node's cache at
+once (`sessions.js`, `app.js`).
+
+**New rider "logged out" after the first ride while the ride ran in the background.** Not reproducible on the gateway;
+causes found and fixed: account changes (e-mail confirmed, plan, role, hold) now refresh the account cache on BOTH nodes
+(was 30-60 s stale on the other node); the app's session watcher never shows the sign-in screen during a ride, SOS,
+crash countdown, convoy or pending emergency texts, or while the phone still holds the session (re-checked before
+acting); a profile reply without a user id is ignored; a busy secure storage after a restart (common on Samsung) is read
+again for ~8 s and a failed save retried; nothing is wiped on a failed read. If it still happens: device log (see
+release prompt).
+
+**Fuel: ask before rerouting.** `lib/domain/fuel/fuel_reroute_advisor.dart`, `fuel_approval_card.dart`. Levels Plan
+(destination out of range) / Low (<= max(50 km, 20 % of a tank)) / Urgent (<= 20 km) / Critical (<= 10 km or reserve).
+Best station by detour, distance, fuel type, open hours, brand; skips closed / declined. Card + short voice line
+("Fuel low. Indian Oil 6 km ahead, 1 km detour. Go there?"), "Go there" / "Not now" (20 s = Not now). Never reroutes
+without Go there; after the stop the route continues to the next stop / destination. Decline: asks again only when
+worse (or after 15 min with a different station); offers >= 60 s apart; none during SOS / crash alarm; lead can make
+it a group fuel stop. Fixes: "Filled up" no longer the dismiss button; closing a station no longer reroutes on its own;
+fill-up asked after 3 min at a station (never assumed); GPS wander while stopped no longer eats range; destination
+reachability considered; detours without a destination; hung detour requests time out; EV wording; invalid numbers.
+Gateway routing: Valhalla down -> OSRM; optional `GEO_ROUTE_FALLBACK_URL`; all down -> last cached route marked stale.
+
+**Real-world sweep.** Host leaving a live ride (leave, join another ride, delete account) left it with nobody in charge
+-> ownership hands over (trip head, then a lead, then the earliest rider; never a browser guest), `TRIP_OWNER_CHANGED`
+event, snapshot carries the owner and head. Approving after the ride ended -> 409 RIDE_ENDED. A destination object no
+longer shows "[object Object]".
+
+Tests: `admin_single_signin_363`, `two_node_session_cache_363`, `route_fallback_363`, `qa_realworld_363` (gateway);
+`session_watch_363`, `fuel_reroute_363`, `routing_scenarios_363` (Dart). Changed on purpose: `fuel_warning_pipeline_test`
+(new offer wording / buttons).
+
+## 22. In-app update control (v3.63, build 3.55.0+10035)
+
+Web admin > Configuration > **App update** (also a card in Settings). MASTER_ADMIN only, audited (`app.update.rule`).
+
+- **Minimum build (must update)**: phones below it see the "Update required" screen over the whole app. It is NEVER
+  shown while a ride, an SOS, a crash countdown, a convoy or emergency texts run (SessionGuard): the phone keeps riding
+  and shows it within 15 s of the ride ending. Buttons: "Get the update" (download link from /api/meta, else the Play
+  Store) and "I have updated, check again".
+- **Latest build (asked to update)**: phones below it see a bottom banner ("Update" / "Later"); "Later" hides it for
+  24 h. Never during a ride.
+- **Message for riders**: optional, up to 200 characters; shown on the screen and the banner.
+- The page shows how many riders active in the last 30 days a minimum would force to update, and the builds in use.
+- Stored in `subscription_config` k=`app_update`; both nodes read it (30 s cache). Not saved = the VM values
+  `MIN_APP_BUILD` / `LATEST_APP_BUILD`. `MIN_APP_BUILD` is a floor the page cannot go below.
+- The app asks `/api/meta` at start, on return to the app (if 10 min passed) and every 6 h while open. An unknown
+  build (0) or no answer from the server never blocks anything.
+
+Files: `gateway/src/app_update.js`, `gateway/public/admin/app_update.js`, `lib/domain/update/update_policy.dart`,
+`lib/main.dart` (_UpdateGate), `lib/data/services/meta_service.dart`, `app_version_service.dart`, `splash_screen.dart`.
+Tests: `gateway/test/app_update_363.test.js`, `test/app_update_363_test.dart`.
+
+Also in this round: the website sign-in no longer writes localStorage (website rule); the admin console treats the
+/signin hand-over as activity through a sessionStorage marker instead.
+
+## 23. Round 27: every phone, every text size, real-world sweep (v3.64, still build 3.55.0+10035)
+
+Screens and text size
+- `FitRow` (lib/core/ui/fit_row.dart): buttons share a row only when each label fits on one line in its share,
+  measured with the phone's real text size and display size; otherwise they stack full width. `BottomActionBar`
+  uses it (and still always stacks on small phones and with big text), gains a `footer` line, and scrolls inside a
+  capped height so very big text never eats the screen. `DsButton` grows with the text (two lines) instead of
+  cutting the label. Applied to 15 button rows (ride detail, people, trip report, planner, stops, timeline,
+  assist sheet, SOS sheet dial buttons, incident banners, feedback, wrap-up, place review, admin reports).
+- Ride detail (the owner's screenshot): collapsing header, so text never runs under the status bar (place name in
+  the folded bar); "Ride solo" / "Plan group ride" no longer cut; "Navigate in your maps app" on its own line;
+  new "Use my location" button when the position is unknown (asks permission, opens settings when needed).
+- Safety labels (108 / 100 / 1033 / emergency SMS) wrap to two lines instead of being cut.
+
+Real bugs found by the sweep and fixed
+- Sessions: two refreshes racing on the same token (app + a second engine, or two calls on resume) could leave the
+  phone holding the "sibling" token; its next refresh was treated as theft and the rider was signed out mid-ride.
+  The sibling is now accepted like a lost reply (src/sessions.js `_siblingWithinGrace`). Theft protection is kept
+  (a token three rotations old still ends the session).
+- Positions: a broken fix ("NaN", 999, a lone lat) moved the rider to 0,0 (the sea) on every map and SOS; now
+  a position is applied only as a real pair in range, and (0, 0) without a privacy zone is "no fix".
+- A rider removed by the host could rejoin at once with the same code; now kept out of that ride.
+- Trip names were unbounded (a 2,000-character name broke lists); now max 80 characters, control characters removed.
+- Siren alerts: a police yelp heard through highway wind was recognised but rejected as "irregular" (its low end
+  sits in the wind noise): alert 7 s late. A very steady top now allows a looser bottom: alert in ~2.8 s. All 52
+  earlier siren cases (incl. every false-alarm sound) still pass; 20-seed false-alarm stress unchanged.
+- NHAI highway helpline corrected from 1073 to 1033 (app dial buttons, SOS screen, SOS SMS text, docs). The PDF
+  handbooks under docs/handbook still say 1073 and must be regenerated.
+
+Scenario suites (each scenario is a rider situation)
+- gateway/test/realworld_sweep_364.test.js: 56 (sign-in and sessions 12, creating a trip 10, many riders joining 12
+  with host approval on as in production, riding 10, SOS 12).
+- test/siren_realworld_364_test.dart 13, test/mesh_realworld_364_test.dart 12, test/sos_texts_realworld_364_test.dart
+  14, test/fit_row_363_test.dart 11. Fuel and routing: the 53 round 26 scenarios.
+- Mesh note: an SOS reaches a rider stopped far behind (out of radio range of every phone) as soon as they are back
+  in range (store-and-forward); the simulated rides run long enough for stragglers to regroup.
+- tool/pure_dart_test/run.sh now copies test/support/ (synth helpers) next to the test.
+
+## 24. Round 28: the remaining features swept (v3.64, still build 3.55.0+10035)
+
+Scenario suites added (each a rider situation):
+- gateway/test/realworld_sweep2_364.test.js: 70 (guests from a browser 10, ride expenses 10, privacy zones 10,
+  family live link 10, communities and chat 10, Medical ID and push 10, website and admin pages 10). All passed;
+  the four first-run differences were test assumptions (markup names refused, wrong code answers "no live ride",
+  private clubs show a summary only, the club owner moderates messages).
+- gateway/test/load_latency_364.test.js: 20 live rides x 8 riders sending positions every second, then 20 SOS at
+  once: all 140 riders alerted, p95 53 ms on one node (in-memory store; real VMs add network and Oracle time).
+- test/privacy_rescue_card_realworld_364_test.dart 30 (privacy zones 10, rescue beacon 10, ride card 10),
+  test/intercom_realworld_364_test.dart 10, test/checklist_realworld_364_test.dart 11.
+- Already 10+ before: ride lock 12, lock-screen cockpit 13, weather 16, operator console 16, fuel / routing 53.
+
+Fixed:
+- Intercom: reset() of the jitter buffer kept a delay raised by an earlier bad network (up to 120 ms); it now
+  starts again at the minimum (40 ms).
+- docs/handbook/users/safety_guide.pdf rebuilt with the NHAI helpline 1033 (the only PDF that contained 1073; the
+  other matches were inside compressed data).
+
+Widget tests for the release agent (need the Flutter SDK, written here without it):
+- test/fit_row_widget_364_test.dart: the ride detail bottom bar at 6 phone sizes x 4 text sizes (no label cut, no
+  overflow, 48 px targets), FitRow side by side / stacked, equal widths, taps, DsButton growth, bar height cap.
+- test/ride_detail_layout_364_test.dart: the owner's screenshot screen at 4 sizes x 3 text sizes with a status bar:
+  buttons whole, "Use my location" shown, the pinned header covers the status bar after scrolling.
