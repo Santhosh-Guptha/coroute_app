@@ -14,6 +14,9 @@ import '../../domain/safety/overspeed_gate.dart';
 import '../../domain/safety/riding_motion.dart';
 import '../../domain/safety/fatigue_tracker.dart';
 import '../../domain/places/fuel_advisor.dart';
+import '../../domain/fuel/fuel_reroute_advisor.dart';
+import '../../domain/ride/bike_markers.dart';
+import '../../domain/places/fuel_match.dart';
 import '../../domain/places/fuel_ahead.dart';
 import '../../domain/safety/fuel_range.dart';
 import '../../domain/safety/hard_brake_counter.dart';
@@ -549,6 +552,70 @@ class SafetyService extends ChangeNotifier {
   FuelAheadView? Function(double lat, double lng, double? usableKm, double marginKm)? fuelAheadSource;
   FuelAheadView? _fuelAhead;
 
+  // Round 25: fuel reroute WITH APPROVAL (lib/domain/fuel/fuel_reroute_advisor.dart). The route only
+  // changes after "Go there"; Not now / 20 s silence declines and the rider is asked again only when
+  // it is worse. Never asked during an SOS or crash alarm.
+  final FuelRerouteFlow _fuelFlow = FuelRerouteFlow();
+  final RefuelDetector _refuelDetector = RefuelDetector();
+  FuelCandidate? _pendingFuelRoute;
+  FuelSpot? _refuelAsk;
+  final Map<String, FuelSpot> _fuelSpots = <String, FuelSpot>{};
+
+  /// Distance left to the destination in km (null without a destination). Set by the ride map.
+  double? Function()? fuelRemainingRouteKmSource;
+
+  /// Extra stations (nearby search, behind me, no route): set by the ride map. reachKm from me.
+  List<FuelCandidate> Function(double lat, double lng)? fuelExtraCandidatesSource;
+
+  /// The open "Go there?" offer (null when none).
+  FuelRerouteDecision? get fuelOffer => _fuelFlow.offer;
+  int get fuelOfferSecondsLeft => _fuelFlow.secondsLeft(_now());
+  FuelFlowState get fuelFlowState => _fuelFlow.state;
+  String? get fuelRoutingStationId => _fuelFlow.routingStationId;
+
+  /// The station a stop was detected at ("Filled up at X?"), null when not asking.
+  FuelSpot? get refuelQuestion => _refuelAsk;
+
+  /// Go there: the station to route to (the ride map adds it as my stop). Null: nothing offered.
+  FuelCandidate? acceptFuelOffer() {
+    final s = _fuelFlow.accept(_now());
+    _removePrompt(SafetyConstants.promptFuel, notify: false);
+    notifyListeners();
+    return s;
+  }
+
+  /// Not now (or closing the card). Asked again only when it gets worse.
+  void declineFuelOffer() {
+    if (_fuelFlow.state != FuelFlowState.offered) return;
+    _fuelFlow.decline(_now());
+    _removePrompt(SafetyConstants.promptFuel, notify: false);
+    notifyListeners();
+  }
+
+  /// "Go there" pressed on the notification while the map was not on screen: the map takes it.
+  FuelCandidate? takePendingFuelRoute() {
+    final s = _pendingFuelRoute;
+    _pendingFuelRoute = null;
+    return s;
+  }
+
+  /// The rider picked a station themselves (map / sheet tap): no offer while that detour runs.
+  void fuelRouteStarted(String stationId) => _fuelFlow.routingTo(stationId, _now());
+
+  /// The detour ended (reached, passed, removed).
+  void fuelRouteDone() => _fuelFlow.routeDone();
+
+  /// Answer to "Filled up at X?": yes = a full fill, no = nothing changes.
+  void answerRefuelQuestion(bool filled) {
+    if (_refuelAsk == null) return;
+    _refuelAsk = null;
+    if (filled) {
+      filledUp();
+    } else {
+      notifyListeners();
+    }
+  }
+
   /// What the last fuel check saw ahead (for the fuel capsule and sheets).
   FuelAheadView? get fuelAhead => _fuelAhead;
   final HardBrakeCounter _brakes = HardBrakeCounter();
@@ -877,7 +944,12 @@ class SafetyService extends ChangeNotifier {
   bool get fuelTrackingActive => _rideActive;
   double get riddenSinceFillM => _fuel.riddenM;
   FuelAlertTier get currentFuelAlertTier => _fuel.lastAlertTier;
-  void markStationClosed(String stationId) => _fuel.markStationClosed(stationId);
+  void markStationClosed(String stationId) {
+    _fuel.markStationClosed(stationId);
+    final wasOffered = _fuelFlow.offer?.station?.id == stationId;
+    _fuelFlow.stationClosed(stationId);
+    if (wasOffered) _removePrompt(SafetyConstants.promptFuel);
+  }
   bool isStationClosed(String stationId) => _fuel.isStationClosed(stationId);
 
   double? get estimatedUsableKm {
@@ -898,6 +970,7 @@ class SafetyService extends ChangeNotifier {
     fuelEconomy.recordFill(kmSincePrev: sinceKm, amount: addedL, full: full, reliable: reliable,
         ratedKmPerUnit: _settings.fuelProfile.mileageKmL, at: _now()).ignore();
     _fuelMutation++;
+    _fuelRefilled();
     _removePrompt(SafetyConstants.promptFuel, notify: false);
     _saveFuel(force: true);
     notifyListeners();
@@ -930,9 +1003,17 @@ class SafetyService extends ChangeNotifier {
     fuelEconomy.recordFill(kmSincePrev: sinceKm, full: true, reliable: reliable,
         ratedKmPerUnit: _settings.fuelProfile.mileageKmL, at: _now()).ignore();
     _fuelMutation++;
+    _fuelRefilled();
     _removePrompt(SafetyConstants.promptFuel, notify: false);
     _saveFuel(force: true);
     notifyListeners();
+  }
+
+  void _fuelRefilled() {
+    _fuelFlow.refuelled();
+    _refuelAsk = null;
+    _pendingFuelRoute = null;
+    _removePrompt(SafetyConstants.promptRefuelCheck, notify: false);
   }
 
   /// Item 22: an impact reported by a wearable (or the hidden developer action). Opens
@@ -1044,10 +1125,23 @@ class SafetyService extends ChangeNotifier {
       // The lead was told "No reply": tell them the rider is fine. Otherwise nothing is sent.
       if (told) _port.sendCheckIn(CheckInResult.ok);
     } else if (key == SafetyConstants.promptFuel) {
-      if (!primary) {
+      // Round 25 fix: the second button used to be "Filled up" and reset the tank to full when a
+      // rider just wanted the prompt gone. It is now "Not now"; a fill is only "I filled up".
+      if (_fuelFlow.state == FuelFlowState.offered) {
+        if (primary) {
+          _pendingFuelRoute = _fuelFlow.accept(_now());
+        } else {
+          _fuelFlow.decline(_now());
+        }
+      } else if (!primary && _prompts[key]?.secondaryLabel == L10n.t('fuel.filled')) {
+        // Range-only reminder (no bike profile): its second button really says "Filled up".
         filledUp();
         return;
       }
+    } else if (key == SafetyConstants.promptRefuelCheck) {
+      _removePrompt(key);
+      answerRefuelQuestion(primary);
+      return;
     } else if (key == SafetyConstants.promptFollowUp) {
       if (primary) {
         _sendCheckInWith(CheckInResult.ok, context: CheckInContext.followUp);
@@ -2013,30 +2107,8 @@ class SafetyService extends ChangeNotifier {
       }
       _fuelAhead = ahead;
       final warning = decideFuelWarning(usableKm: usableKm, marginKm: profile.marginKm, fullRangeKm: profile.rangeKm, ahead: ahead);
-
-      // "Fill up here" before a long stretch without fuel: once per station per fill.
-      if (warning.kind == FuelWarningKind.longGap) {
-        if (fuelEconomy.claimLongGap(warning.stationId ?? '')) {
-          _voice?.speak(warning.voice);
-          HapticFeedback.heavyImpact();
-          _showPrompt(
-            SafetyPrompt(
-              key: SafetyConstants.promptFuel,
-              kind: SafetyPromptKind.fuel,
-              title: warning.title,
-              message: warning.message,
-              primaryLabel: 'Route to fuel',
-              secondaryLabel: L10n.t('fuel.filled'),
-            ),
-            notifyAlways: true,
-          );
-          _saveFuel(force: true);
-        } else {
-          _saveFuel();
-        }
-        return;
-      }
-
+      // The old tier pipeline still records the tier (fuel capsule, notifications) but no longer
+      // shows its own prompt: the reroute offer below is the one fuel prompt.
       final tier = switch (warning.kind) {
         FuelWarningKind.critical => FuelAlertTier.critical,
         FuelWarningKind.urgent => FuelAlertTier.urgent,
@@ -2044,38 +2116,9 @@ class SafetyService extends ChangeNotifier {
         FuelWarningKind.rangeRisk => FuelAlertTier.rangeRisk,
         _ => FuelAlertTier.none,
       };
-
-      // One pipeline, one prompt key: a new or higher tier replaces the prompt, never adds one.
-      if (_fuel.shouldTriggerAlert(tier)) {
-        switch (tier) {
-          case FuelAlertTier.critical:
-            HapticFeedback.vibrate();
-            break;
-          case FuelAlertTier.urgent:
-          case FuelAlertTier.warning:
-          case FuelAlertTier.rangeRisk:
-            HapticFeedback.heavyImpact();
-            break;
-          case FuelAlertTier.none:
-            return;
-        }
-        _voice?.speak(warning.voice);
-
-        _showPrompt(
-          SafetyPrompt(
-            key: SafetyConstants.promptFuel,
-            kind: SafetyPromptKind.fuel,
-            title: warning.title,
-            message: warning.message,
-            primaryLabel: 'Route to fuel',
-            secondaryLabel: L10n.t('fuel.filled'),
-          ),
-          notifyAlways: true,
-        );
-        _saveFuel(force: true);
-      } else {
-        _saveFuel();
-      }
+      final newTier = warning.kind != FuelWarningKind.longGap && _fuel.shouldTriggerAlert(tier);
+      _fuelRerouteStep(p, usableKm: usableKm, marginKm: profile.marginKm, fullRangeKm: profile.rangeKm,
+          ahead: ahead, warning: warning, newTier: newTier);
     } else if (range > 0 && _fuel.shouldWarn(range)) {
       final km = (_fuel.riddenM / 1000).round();
       _showPrompt(
@@ -2093,6 +2136,130 @@ class SafetyService extends ChangeNotifier {
     } else {
       _saveFuel();
     }
+  }
+
+  /// One fix of the reroute-with-approval flow (round 25).
+  void _fuelRerouteStep(TrackPoint p,
+      {required double? usableKm, required double marginKm, required double fullRangeKm, required FuelAheadView? ahead,
+      required FuelWarning warning, required bool newTier}) {
+    final now = _now();
+    // A seated pillion rides on someone else's tank: no offers, no "Filled up?" on their phone.
+    final uid = _port.myUserId;
+    final riders = _port.activeConvoy?.riders;
+    final meRider = uid == null ? null : riders?[uid];
+    final seatedPillion = meRider != null && riders != null && BikeMarkerPlan.riderOf(meRider, riders) != null;
+    final emergency = emergencyOpen || seatedPillion;
+    // An open offer goes at once when an alarm / SOS opens (not counted as Not now).
+    if (emergency && _fuelFlow.state == FuelFlowState.offered) {
+      _fuelFlow.withdraw();
+      _removePrompt(SafetyConstants.promptFuel);
+    }
+    if (_fuelFlow.tick(now)) _removePrompt(SafetyConstants.promptFuel); // 20 s: Not now
+
+    final type = ahead?.type ?? BikeFuelType.petrol;
+    final candidates = <FuelCandidate>[];
+    final seen = <String>{};
+    for (final s in ahead?.stops ?? const <FuelStop>[]) {
+      if (_fuel.isStationClosed(s.poi.id) || !seen.add(s.poi.id)) continue;
+      candidates.add(FuelCandidate(
+        id: s.poi.id,
+        name: s.poi.displayName,
+        lat: s.poi.lat,
+        lng: s.poi.lng,
+        reachKm: s.distanceKm,
+        detourKm: 2 * s.offM / 1000,
+        confirmed: s.confirmed,
+        openNow: s.poi.open24h ? true : null,
+        brand: s.poi.tags['brand'],
+      ));
+    }
+    try {
+      for (final c in fuelExtraCandidatesSource?.call(p.lat, p.lng) ?? const <FuelCandidate>[]) {
+        if (_fuel.isStationClosed(c.id) || !seen.add(c.id)) continue;
+        candidates.add(c);
+      }
+    } catch (_) {}
+    for (final c in candidates) {
+      _fuelSpots[c.id] = FuelSpot(c.id, c.displayName, c.lat, c.lng);
+    }
+    if (_fuelSpots.length > 60) _fuelSpots.remove(_fuelSpots.keys.first);
+
+    // Refuel detection: stopped at a station for a few minutes -> ask "Filled up?" (one tap).
+    if (!emergency && _refuelAsk == null) {
+      final hit = _refuelDetector.onFix(lat: p.lat, lng: p.lng, speedMps: p.speedKmh / 3.6, now: now,
+          spots: _fuelSpots.values, routedId: _fuelFlow.routingStationId);
+      if (hit != null) {
+        _refuelAsk = hit;
+        _showPrompt(SafetyPrompt(
+          key: SafetyConstants.promptRefuelCheck,
+          kind: SafetyPromptKind.fuel,
+          title: type == BikeFuelType.ev ? 'Charged up?' : 'Filled up?',
+          message: 'You stopped at ${hit.name}. Did you fill the tank?',
+          primaryLabel: 'Yes, full',
+          secondaryLabel: 'No',
+        ), notifyAlways: false);
+      }
+    }
+
+    double? remaining;
+    try {
+      remaining = fuelRemainingRouteKmSource?.call();
+    } catch (_) {
+      remaining = null;
+    }
+    final skip = <String>{..._fuelFlow.declinedIds};
+    var d = decideFuelReroute(usableKm: usableKm, marginKm: marginKm, fullRangeKm: fullRangeKm,
+        remainingRouteKm: remaining, candidates: candidates, skipIds: skip, stationWord: type.stationWord,
+        coverageKm: ahead?.coverageKm ?? 0);
+    // "Fill up here" before a long stretch without fuel becomes an offer for that station.
+    if (warning.kind == FuelWarningKind.longGap && warning.stationId != null && !skip.contains(warning.stationId)) {
+      final c = candidates.where((c) => c.id == warning.stationId).firstOrNull;
+      if (c != null && fuelEconomy.claimLongGap(c.id)) {
+        d = FuelRerouteDecision.offerFor(c, FuelNeed.low, usableKm: usableKm,
+            title: warning.title, message: '${warning.message} Go there?', voice: '${warning.voice} Go there?');
+      }
+    }
+    // A group fuel stop within range covers it: no personal offer (the group plan already stops).
+    final group = ahead?.groupStopKm;
+    final groupCovers = group != null && group.isFinite && usableKm != null && group <= usableKm + marginKm;
+
+    if (!groupCovers && _fuelFlow.shouldShow(d, now, emergency: emergency)) {
+      _fuelFlow.show(d, now);
+      d.need == FuelNeed.critical ? HapticFeedback.vibrate() : HapticFeedback.heavyImpact();
+      _voice?.speak(d.voice);
+      _showPrompt(
+        SafetyPrompt(
+          key: SafetyConstants.promptFuel,
+          kind: SafetyPromptKind.fuel,
+          title: d.title,
+          message: d.message,
+          primaryLabel: 'Go there',
+          secondaryLabel: 'Not now',
+        ),
+        notifyAlways: true,
+      );
+      _saveFuel(force: true);
+      return;
+    }
+    if (!groupCovers && _fuelFlow.claimNoneReachable(d, now, emergency: emergency)) {
+      HapticFeedback.heavyImpact();
+      _voice?.speak(d.voice);
+      _showPrompt(
+        SafetyPrompt(
+          key: SafetyConstants.promptFuel,
+          kind: SafetyPromptKind.fuel,
+          title: d.title,
+          message: d.message,
+          primaryLabel: L10n.t('prompt.ok'),
+        ),
+        notifyAlways: true,
+      );
+      _saveFuel(force: true);
+      return;
+    }
+    // Group stop covers it, but the tier still rose: one quiet line (no prompt, no reroute).
+    if (groupCovers && newTier && !emergency) _voice?.speak(warning.voice);
+    _saveFuel(force: newTier);
   }
 
   /// Written when the count moved by 500 m, on a fill or a reminder (cheap JSON, no timer).

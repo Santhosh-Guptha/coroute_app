@@ -9,7 +9,7 @@ class SafetyConstants {
   static const String emergencyNumber = '112';
   static const String ambulanceNumber = '108';
   static const String policeNumber = '100';
-  static const String highwayHelpline = '1073';
+  static const String highwayHelpline = '1033'; // v3.64: NHAI national highway helpline (1073 was the old number)
   static const List<String> emergencyNumbers = [emergencyNumber, ambulanceNumber, policeNumber, highwayHelpline];
 
   // ---------------------------------------------------------------- crash detector
@@ -176,6 +176,8 @@ class SafetyConstants {
   static const String promptFatigue = 'LOCAL:FATIGUE';
   static const String promptCheckIn = 'LOCAL:CHECK_IN';
   static const String promptFuel = 'LOCAL:FUEL';
+  /// Round 25: "Filled up at (station)?" after a stop at a fuel station (never counted on its own).
+  static const String promptRefuelCheck = 'LOCAL:REFUEL_CHECK';
   static const String promptFollowUp = 'LOCAL:FOLLOW_UP';
   static const String promptOverspeed = 'LOCAL:OVERSPEED';
   static const int fuelId = 1104;

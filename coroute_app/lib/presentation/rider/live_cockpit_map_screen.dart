@@ -130,6 +130,8 @@ import '../../data/services/intercom_service.dart';
 import '../widgets/rider_status_sheet.dart';
 import 'rider_home_screen.dart';
 import 'widgets/cockpit_action_stack.dart';
+import 'widgets/fuel_approval_card.dart';
+import '../../domain/fuel/fuel_reroute_advisor.dart';
 import 'widgets/cockpit_hud_toast.dart';
 import 'widgets/coroute_orbit_control.dart';
 import 'widgets/glove_quick_settings_modal.dart';
@@ -449,6 +451,13 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
     final safety = context.read<SafetyService?>();
     if (safety != null) {
       safety.fuelAheadSource ??= (lat, lng, usableKm, marginKm) => places.fuelAhead(lat, lng, usableKm: usableKm, marginKm: marginKm);
+      // Round 25 fuel reroute offer: the distance to the end and the gateway's stations (cached
+      // essentials work offline) next to the phone's own map places.
+      safety.fuelRemainingRouteKmSource ??= () {
+        final m = _guide.remainingM;
+        return m == null || !m.isFinite ? null : m / 1000;
+      };
+      safety.fuelExtraCandidatesSource ??= _fuelExtraCandidates;
       // 3.55: the places a dwell is measured against (no extra fetch).
       context.read<PlaceReviewService?>()?.placesSource ??= () => places.all;
       final type = safety.fuelEconomy.fuelType;
@@ -1400,7 +1409,7 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
   /// without a route yet (no signal; retried from the next fixes). A second tap while a request is on
   /// its way does nothing. The group plan is never changed.
   Future<void> _autoRouteToFuel(ConvoyService service, RiderModel me,
-      {required double lat, required double lng, required String name, double distM = 0}) async {
+      {required double lat, required double lng, required String name, double distM = 0, String? stationId}) async {
     if (_fuelRouting) return;
     // 3.55 admin feature switch: no automatic detour while fuel auto-route is off; the pump is shown.
     if (!context.featureOnNow('fuelAutoRoute')) {
@@ -1412,6 +1421,8 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
     final voice = context.read<VoiceService?>();
     final messenger = ScaffoldMessenger.maybeOf(context);
     final safety = context.read<SafetyService?>();
+    // Every way here is the rider's own choice (Go there, a tap on a station): no offer while it runs.
+    safety?.fuelRouteStarted(stationId ?? 'pin:${lat.toStringAsFixed(5)},${lng.toStringAsFixed(5)}');
     final distText = distM > 0 ? ' ${(distM / 1000).toStringAsFixed(1)} km ahead' : '';
     bool ok = false;
     try {
@@ -1443,13 +1454,73 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
     final service = _convoys;
     final uid = service?.myUserId;
     if (service != null && uid != null) service.updateStatusReason(userId: uid, reason: '', message: '');
+    context.read<SafetyService?>()?.fuelRouteDone();
     final voice = context.read<VoiceService?>();
     voice?.speak(reached ? 'You have reached ${stop.name}.' : 'Fuel stop removed.', priority: VoicePriority.important);
+  }
+
+  /// Round 25: the stations the gateway knows (route essentials, cached for offline) for the fuel
+  /// offer: on-route ones ahead with their real detour, nearby ones off the route only to name the
+  /// nearest when nothing ahead is reachable (flagged behind; never offered as "ahead").
+  List<FuelCandidate> _fuelExtraCandidates(double lat, double lng) {
+    final e = _essentials;
+    if (e == null) return const [];
+    final progress = e.progressM;
+    final out = <FuelCandidate>[];
+    final ids = <String>{};
+    for (final s in e.onRouteFuelAhead) {
+      final along = s.routePositionM - progress;
+      final reachM = (along.isFinite && along > 0 ? along : 0.0) + (s.detourDistanceM > 0 ? s.accessDistanceM : 0);
+      if (!reachM.isFinite || !ids.add(s.placeId)) continue;
+      out.add(FuelCandidate(id: s.placeId, name: s.name, lat: s.lat, lng: s.lng, reachKm: reachM / 1000,
+          detourKm: s.detourDistanceM.isFinite ? s.detourDistanceM / 1000 : 0, brand: s.operatorName,
+          openNow: s.openingHours?.replaceAll(' ', '') == '24/7' ? true : null));
+    }
+    for (final s in e.nearbyFuelStations) {
+      if (s.category != 'FUEL' || !ids.add(s.placeId)) continue;
+      final d = GeoMath.haversine(lat, lng, s.lat, s.lng);
+      if (!d.isFinite) continue;
+      out.add(FuelCandidate(id: s.placeId, name: s.name, lat: s.lat, lng: s.lng, reachKm: d * 1.3 / 1000,
+          detourKm: d * 2 / 1000, brand: s.operatorName, behind: true));
+    }
+    return out;
+  }
+
+  /// Go there on the fuel offer: my own detour to the offered station (the group plan is unchanged).
+  void _acceptFuelOffer(ConvoyService service, RiderModel me) {
+    final s = context.read<SafetyService?>()?.acceptFuelOffer();
+    if (s != null) _routeToFuelCandidate(service, me, s);
+  }
+
+  void _routeToFuelCandidate(ConvoyService service, RiderModel me, FuelCandidate s) {
+    _autoRouteToFuel(service, me, lat: s.lat, lng: s.lng, name: s.displayName, distM: s.reachKm * 1000, stationId: s.id).ignore();
+  }
+
+  /// The lead's "Fuel stop for the whole group": the station becomes a group stop (everyone is
+  /// routed through it by the group plan). Falls back to my own detour when the stop cannot be sent.
+  void _acceptFuelOfferForGroup(ConvoyService service, RiderModel me) {
+    final safety = context.read<SafetyService?>();
+    final s = safety?.acceptFuelOffer();
+    if (s == null) return;
+    final ok = service.addStop(PickedPlace(name: s.displayName, lat: s.lat, lng: s.lng, category: 'FUEL'));
+    if (!ok) {
+      _routeToFuelCandidate(service, me, s);
+      return;
+    }
+    service.updateStatusReason(userId: me.userId, reason: 'FUELING', message: 'Group fuel stop: ${s.displayName}');
+    context.read<VoiceService?>()?.speak('Fuel stop added for the group: ${s.displayName}.', priority: VoicePriority.important);
+    ScaffoldMessenger.maybeOf(context)
+      ?..clearSnackBars()
+      ..showSnackBar(SnackBar(content: Text('Group fuel stop added: ${s.displayName}'), backgroundColor: AppTheme.brand));
   }
 
   void _handleFuelPromptAction(ConvoyService service, RiderModel? me) {
     if (me == null) return;
     final safety = context.read<SafetyService?>();
+    if (safety?.fuelOffer != null) {
+      _acceptFuelOffer(service, me); // the station the rider was asked about
+      return;
+    }
     // First choice: the next station on the route that sells this bike's fuel (matched on the phone).
     final matched = safety?.fuelAhead?.stops
         .where((s) => s.confirmed && !safety.isStationClosed(s.poi.id))
@@ -1712,28 +1783,26 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
     final mine = _guide.personalFuelStop;
     if (mine != null && GeoMath.haversine(mine.lat, mine.lng, station.lat, station.lng) < 60) _guide.clearPersonalFuelStop();
 
-    final upcomingFuel = _essentials?.upcoming
-        .where((e) => e.category == 'FUEL' && !(safety?.isStationClosed(e.placeId) ?? false))
-        .toList() ?? [];
-    final nextStation = upcomingFuel.isNotEmpty ? upcomingFuel.first : null;
-    final usableKm = safety?.estimatedUsableKm ?? 30.0;
+    // Round 25: never a reroute without the rider's Yes (this used to auto-route to the next pump).
+    // The closed pump is skipped and, if fuel is needed, the next station is OFFERED on the next fix.
+    final usableKm = safety?.estimatedUsableKm;
     final voice = context.read<VoiceService?>();
-
-    if (nextStation != null) {
-      final distKm = nextStation.aheadM(_essentials?.progressM ?? 0) / 1000;
-      if (distKm <= usableKm) {
-        voice?.speak('Station closed. Next one: ${nextStation.name}, ${distKm.toStringAsFixed(1)} kilometers.');
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text('${station.name} closed · Routing you to ${nextStation.name}'),
-          backgroundColor: AppTheme.warnText,
-        ));
-        // 3.55: my own detour (the group plan is not changed for a closed pump; the lead can still
-        // add a group fuel stop from Stops).
-        _autoRouteToFuel(service, me,
-            lat: nextStation.lat, lng: nextStation.lng,
-            name: nextStation.name.isEmpty ? 'Petrol pump' : nextStation.name, distM: distKm * 1000).ignore();
-        return;
-      }
+    final next = (_essentials?.onRouteFuelAhead ?? const <RouteEssential>[])
+        .where((e) => e.placeId != station.placeId && !(safety?.isStationClosed(e.placeId) ?? false))
+        .firstOrNull;
+    final nextKm = next == null ? null : next.aheadM(_essentials?.progressM ?? 0) / 1000 + (next.detourDistanceM > 0 ? next.accessDistanceM / 1000 : 0);
+    // Unknown range (no bike profile, pillion): no guess (it used to assume 30 km).
+    // Plenty of fuel and nothing mapped ahead yet is not an emergency either (no SOS dialog then).
+    if (usableKm == null || (next != null && nextKm! <= usableKm) || (next == null && usableKm > fuelLowAtKm(0))) {
+      final name = station.name.isEmpty ? 'This station' : station.name;
+      voice?.speak('$name marked closed.'); // the offer (if any) names the next one
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(next == null ? '$name marked closed.' : '$name marked closed · next: ${next.name.isEmpty ? 'Petrol pump' : next.name} (${nextKm!.toStringAsFixed(1)} km)'),
+        backgroundColor: AppTheme.warnText,
+        // No action button: when fuel is needed the next station is offered on the card (one
+        // question, never two), and the rider can still tap any station in the fuel capsule.
+      ));
+      return;
     }
 
     voice?.speak('Warning: no fuel station within ${usableKm.round()} kilometers. Turn back or call for help.');
@@ -3340,6 +3409,50 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
                       child: MinimalSpeedAlert(speedKmh: me.speedKmh, limitKmh: speedLimit),
                     ),
                   ],
+                  // Round 25: the fuel reroute question (route changes only on Go there) and
+                  // "Filled up?" after a stop at a pump. Never shown during an alarm / SOS.
+                  Builder(builder: (ctx) {
+                    final safety = ctx.watch<SafetyService?>();
+                    if (safety == null) return const SizedBox.shrink();
+                    // "Go there" pressed on the notification: route now that the map is here.
+                    final pending = safety.takePendingFuelRoute();
+                    if (pending != null) {
+                      WidgetsBinding.instance.addPostFrameCallback((_) {
+                        if (mounted) _routeToFuelCandidate(service, me, pending);
+                      });
+                    }
+                    if (safety.emergencyOpen) return const SizedBox.shrink();
+                    final offer = safety.fuelOffer;
+                    if (offer != null) {
+                      final groupLead = lead && convoy.riders.length > 1;
+                      return Padding(
+                        padding: const EdgeInsets.only(top: Space.s8),
+                        child: FuelApprovalCard(
+                          key: ValueKey('fuel-offer-${offer.station?.id}-${offer.need.name}'),
+                          title: offer.title,
+                          message: offer.message,
+                          secondsLeft: safety.fuelOfferSecondsLeft,
+                          urgent: offer.need == FuelNeed.critical,
+                          onGo: () => _acceptFuelOffer(service, me),
+                          onNotNow: safety.declineFuelOffer,
+                          onTimeout: safety.declineFuelOffer,
+                          onGroup: groupLead ? () => _acceptFuelOfferForGroup(service, me) : null,
+                        ),
+                      );
+                    }
+                    final ask = safety.refuelQuestion;
+                    if (ask != null) {
+                      return Padding(
+                        padding: const EdgeInsets.only(top: Space.s8),
+                        child: RefuelQuestionCard(
+                          title: 'Filled up?',
+                          message: 'You stopped at ${ask.name}.',
+                          onAnswer: (filled) => safety.answerPrompt(SafetyConstants.promptRefuelCheck, primary: filled),
+                        ),
+                      );
+                    }
+                    return const SizedBox.shrink();
+                  }),
                   // Round 7: the road's limit sign and the bend chip sit at the start edge of the row
                   // whose end edge holds the action stack, so they share the row without overlapping
                   // and nothing below is pushed down. They repaint on their own (RepaintBoundary +

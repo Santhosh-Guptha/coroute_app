@@ -77,6 +77,10 @@ void main() {
     expect(safety.prompts.map((p) => p.key), [SafetyConstants.promptFuel]);
     expect(safety.prompts.single.title, 'Fill up here');
     expect(safety.prompts.single.message, contains('Next fuel after this is 147 km away'));
+    // Round 25: the fuel prompt is an offer; the second button declines (never "Filled up").
+    expect(safety.prompts.single.primaryLabel, 'Go there');
+    expect(safety.prompts.single.secondaryLabel, 'Not now');
+    expect(safety.fuelOffer?.station?.id, 'here');
     expect(safety.fuelAhead?.stops.first.poi.id, 'here');
 
     port.fixes.add(at(10, 0.1));
@@ -89,7 +93,7 @@ void main() {
     port.fixes.add(at(20, 0.2));
     await tester.pump();
     expect(safety.prompts.single.title, 'Fuel low');
-    expect(safety.prompts.single.message, contains('Fuel low — next petrol station in 30 km'));
+    expect(safety.prompts.single.message, contains('Pump next 30 km ahead, on your route.'));
     port.fixes.add(at(30, 0.3));
     await tester.pump();
     expect(safety.prompts.length, 1, reason: 'same tier: no duplicate');
@@ -102,7 +106,7 @@ void main() {
     port.fixes.add(at(0, 0));
     await tester.pump();
     expect(safety.prompts.single.title, 'Fuel low');
-    expect(safety.prompts.single.message, contains('no petrol station mapped ahead yet'));
+    expect(safety.prompts.single.message, contains('No petrol station mapped nearby yet'));
     expect(safety.fuelAhead, isNull);
     await end(tester);
   });

@@ -202,16 +202,7 @@ class RouteGuide extends ChangeNotifier {
       return false;
     }
     final waypoints = [start, ..._detourTail(first: (target.lat, target.lng), requireDest: false)];
-    _fuelBusy = true; // one detour request at a time, fuel or group
-    final gen = ++_generation;
-    RouteModel? route;
-    try {
-      route = await fetchRoute(waypoints);
-    } catch (_) {
-      route = null;
-    } finally {
-      _fuelBusy = false;
-    }
+    final (route, gen) = await _detourFetch(waypoints); // one detour request at a time, fuel or group
     if (_disposed || !identical(_groupTarget, target)) return false;
     if (route == null || route.points.length < 2 || gen != _generation) {
       _groupDetourPending = true;
@@ -311,10 +302,15 @@ class RouteGuide extends ChangeNotifier {
       final line = convoy?.routeLine ?? const [];
       if (line.length >= 2) dest = line.last;
     }
-    if (start == null || (start.$1 == 0 && start.$2 == 0) || dest == null) {
-      // No fix yet (or no destination): tried again from the next fix.
+    if (start == null || (start.$1 == 0 && start.$2 == 0)) {
+      // No fix yet: tried again from the next fix.
       _fuelRetryAtMs = 0;
       return false;
+    }
+    // Round 25 fix: a ride without a destination (free ride, meet-first) used to retry for ever
+    // ("No route yet") because the detour needed an end. Now: my position -> the pump only.
+    if (dest == null) {
+      return _applyFuelDetour(stop, await _detourFetch([start, (stop.lat, stop.lng)]));
     }
     final myAlongM = _plan?.matched?.alongM;
     final stops = <(double, double)>[
@@ -325,17 +321,28 @@ class RouteGuide extends ChangeNotifier {
     ];
     final room = RouteConstants.maxWaypoints - 2;
     final waypoints = [start, ...stops.take(room < 0 ? 0 : room), dest];
+    return _applyFuelDetour(stop, await _detourFetch(waypoints));
+  }
+
+  /// One detour request at a time (fuel or group), never longer than the reroute timeout plus a
+  /// grace: a hung request used to keep [_fuelBusy] set and block every later detour.
+  Future<(RouteModel?, int)> _detourFetch(List<(double, double)> waypoints) async {
     _fuelBusy = true;
     // A re-route already on its way would land without the pump: it no longer applies.
     final gen = ++_generation;
     RouteModel? route;
     try {
-      route = await fetchRoute(waypoints);
+      route = await fetchRoute(waypoints).timeout(RerouteRules.requestTimeout + const Duration(seconds: 5), onTimeout: () => null);
     } catch (_) {
       route = null;
     } finally {
       _fuelBusy = false;
     }
+    return (route, gen);
+  }
+
+  bool _applyFuelDetour(StopPointModel stop, (RouteModel?, int) answer) {
+    final (route, gen) = answer;
     if (_disposed) return false;
     // The pump was reached, cleared or replaced meanwhile, or a new group plan came in.
     if (!identical(_personalFuelStop, stop)) return false;
@@ -354,7 +361,7 @@ class RouteGuide extends ChangeNotifier {
     _rejoin.reset(OffRouteState.offRoute);
     _offStatusShown = false;
     _routeVersion++;
-    _setStatus('Auto-routed to ${stop.name}: ${TimelineText.distance(route.distanceM)}', force: true);
+    _setStatus('Routing to ${stop.name}: ${TimelineText.distance(route.distanceM)}', force: true);
     _notify();
     return true;
   }

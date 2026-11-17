@@ -131,6 +131,14 @@ class FuelRangeTracker {
     if (lat != null && lng != null && _lastTs > 0 && p.ts >= _lastTs) {
       dt = p.ts - _lastTs;
       d = GeoMath.haversine(lat, lng, p.lat, p.lng);
+      // Round 25 drift fix: standing still, every fix wanders a few metres and the sum grew by
+      // ~1-2 km per 10 min at a stop. Below the fix's accuracy (5-25 m) and slower than 3 km/h the
+      // last counted point stays the anchor; real slow motion is counted once it leaves that circle.
+      final jitterM = p.accuracyM.clamp(5.0, 25.0);
+      if (p.speedKmh < 3 && d < jitterM && dt <= SafetyConstants.fuelMaxGap.inMilliseconds) {
+        _lastTs = p.ts;
+        return;
+      }
       if (dt <= SafetyConstants.fuelMaxGap.inMilliseconds && d <= SafetyConstants.fuelMaxJumpM) {
         _riddenM += d;
       } else {

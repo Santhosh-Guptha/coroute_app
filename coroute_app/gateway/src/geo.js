@@ -228,14 +228,26 @@ class GeoProxy {
     // Round 4 (feature 13): ROUTER_KIND=valhalla routes through Valhalla's motorcycle costing (owner-gated, A1 only;
     // src/intel/router_adapter.js). Its answers get their own cache keys. The default OSRM path below is unchanged.
     const routerKind = require('./intel/config').intelConfig().routerKind;
-    if (routerKind === 'valhalla') return this._routeValhalla(wp, coords, bearing);
+    if (routerKind === 'valhalla') {
+      const v = await this._routeValhalla(wp, coords, bearing);
+      if (v.error !== 'UPSTREAM') return v;
+      // Round 25: Valhalla down or timing out -> the OSRM server (as the table service uses), so a
+      // rider still gets a route instead of "no route" while the motorcycle router is away.
+      return this._routeOsrm(wp, coords, bearing, osrmBaseForFallback());
+    }
+    return this._routeOsrm(wp, coords, bearing, config.geoRouteUrl);
+  }
+
+  /** The OSRM route path (default router; also the fallback when Valhalla is down). */
+  async _routeOsrm(wp, coords, bearing, routeBase) {
     const key = `r:${hash(bearing === null ? coords : `${coords}|b${bearing}`)}`;
     const miss = this.noRouteCache?.get(key);
     if (miss && Date.now() - miss < 60000) return { error: 'NO_ROUTE' };
     let failure = 'UPSTREAM';
     const route = await this._cached(key, 7, async () => {
       try {
-        const base = `${config.geoRouteUrl}/route/v1/driving/${coords}?overview=full&geometries=geojson&steps=true`;
+        const path = `/route/v1/driving/${coords}?overview=full&geometries=geojson&steps=true`;
+        const base = `${routeBase}${path}`;
         let j = null;
         if (bearing !== null) {
           // OSRM: one "value,range" per coordinate, empty for the others.
@@ -246,7 +258,16 @@ class GeoProxy {
           });
           if (j && !j.routes?.length) j = null;
         }
-        if (!j) j = await this._queuedRoute(() => this._getOsrm(base));
+        if (!j) {
+          j = await this._queuedRoute(() => this._getOsrm(base)).catch(async (e) => {
+            // Round 25: an optional second OSRM-compatible server (GEO_ROUTE_FALLBACK_URL) when the
+            // first is down or times out. A real "no route" answer is not retried elsewhere.
+            const fb = String(process.env.GEO_ROUTE_FALLBACK_URL || '').trim().replace(/\/+$/, '');
+            if (e.osrmCode || !fb || fb === routeBase) throw e;
+            this.log.warn('[geo] route upstream failed, trying the fallback router', e.message);
+            return this._queuedRoute(() => this._getOsrm(`${fb}${path}`));
+          });
+        }
         const r = j?.routes?.[0];
         if (!r) { failure = 'NO_ROUTE'; return null; }
         const line = (r.geometry?.coordinates || []).map(([x, y]) => ({ lat: y, lng: x }));
@@ -282,6 +303,15 @@ class GeoProxy {
       if (!this.noRouteCache) this.noRouteCache = new Map();
       if (this.noRouteCache.size > 500) this.noRouteCache.clear();
       this.noRouteCache.set(key, Date.now());
+      return { error: failure };
+    }
+    // Round 25: every router down. An older answer for the same waypoints (past the 7 day cache,
+    // or the same trip without the start direction) beats "no route" for a rider who needs one.
+    const plainKey = bearing === null ? null : `r:${hash(coords)}`;
+    for (const k of [key, plainKey]) {
+      if (!k) continue;
+      const old = await this.repo.geoCacheGet(k).catch(() => null);
+      if (old && old.value && old.value.polyline) return { route: { ...old.value, stale: true } };
     }
     return { error: failure };
   }
@@ -637,6 +667,11 @@ class GeoProxy {
 
 
 /** One Open-Meteo location result reduced to what is stored: { hourlyFrom (epoch s), probs[], mm[], codes[], temps[] }. */
+/** OSRM base used when Valhalla is the router and is down (same server as the table service). */
+function osrmBaseForFallback() {
+  return String(process.env.OSRM_TABLE_URL || 'https://router.project-osrm.org').trim().replace(/\/+$/, '');
+}
+
 function weatherCell(r) {
   const h = r && r.hourly;
   if (!h || !Array.isArray(h.time) || !h.time.length) return null;
