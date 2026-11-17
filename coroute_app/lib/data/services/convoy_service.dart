@@ -1454,6 +1454,14 @@ class ConvoyService extends ChangeNotifier {
           autoRoles: e['autoRoles'] is bool ? e['autoRoles'] as bool : null,
         );
         break;
+      case 'TRIP_OWNER_CHANGED':
+        // v3.63 QA: the host left a live ride; the gateway handed it to the next rider so someone can
+        // still end, pause and let riders in (canEndTrip reads tripOwnerUserId).
+        final newOwner = e['tripOwnerUserId']?.toString();
+        if (convoy != null && newOwner != null && newOwner.isNotEmpty) {
+          _allConvoys[gid] = convoy.copyWith(tripOwnerUserId: newOwner);
+        }
+        break;
       case 'TRIP_STATUS':
         final status = e['tripStatus']?.toString() ?? convoy?.tripStatus;
         if (convoy != null) {

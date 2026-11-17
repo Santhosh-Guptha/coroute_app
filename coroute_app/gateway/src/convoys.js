@@ -257,6 +257,9 @@ class ConvoyManager extends EventEmitter {
       joinCode: m.joinCode,
       createdByUserId: m.createdByUserId,
       createdByUserName: m.createdByUserName,
+      // v3.63 QA: who holds the ride now (hand-over when the host leaves); a reconnecting phone needs it.
+      tripOwnerUserId: m.tripOwnerUserId || m.createdByUserId,
+      tripHeadUserId: m.tripHeadUserId || null,
       startLocationName: m.startLocationName || '',
       destinationName: m.destinationName || '',
       destinationLat: m.destinationLat || 0,
@@ -459,7 +462,8 @@ class ConvoyManager extends EventEmitter {
    * host's personal plan and access mode are not consulted (the one-active-trip rule still applies).
    */
   async createConvoy(user, p, opts = {}) {
-    const name = String(p.name || '').trim();
+    // v3.64: control characters removed and the length capped (a 2,000-character name broke every list and card).
+    const name = String(p.name || '').replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80).trim();
     if (name.length < 2) throw new ConvoyError('Convoy name is required.');
     this._admitNewRider(user.userId);
 
@@ -507,7 +511,10 @@ class ConvoyManager extends EventEmitter {
       createdByUserName: user.name,
       startLocationName: String(p.startPoint || p.startLocationName || p.start?.name || '').slice(0, 120),
       start: sanitizePlace(p.start),
-      destinationName: String(p.destination || p.destinationName || '').slice(0, 120),
+      // v3.63 QA: a client sending destination as an object ({ name, lat, lng }) showed "[object Object]".
+      destinationName: String((typeof p.destination === 'string' && p.destination)
+        || (p.destination && typeof p.destination === 'object' && typeof p.destination.name === 'string' && p.destination.name)
+        || (typeof p.destinationName === 'string' && p.destinationName) || '').slice(0, 120),
       destinationLat: clampLat(p.destLat ?? p.destinationLat),
       destinationLng: clampLng(p.destLng ?? p.destinationLng),
       tripStatus: 'STARTED',
@@ -598,6 +605,10 @@ class ConvoyManager extends EventEmitter {
     const by = byUser.userId;
     if (by !== (m.tripOwnerUserId || m.createdByUserId) && by !== m.tripHeadUserId) {
       throw new ConvoyError('Only the host or the ride head can let riders in.', 403, 'NOT_HOST');
+    }
+    // v3.63 QA: a stale "Let in" card tapped after the ride ended said "approved" though nobody can join.
+    if (m.tripStatus && !ACTIVE_STATUSES.includes(m.tripStatus)) {
+      throw new ConvoyError('This ride has ended.', 409, 'RIDE_ENDED');
     }
     const pending = this._pendingMembers(m);
     if (!pending[targetUserId]) throw new ConvoyError('This rider is no longer waiting.', 404, 'NO_REQUEST');
@@ -762,10 +773,40 @@ class ConvoyManager extends EventEmitter {
           .catch((e) => this.log.warn('[convoys] lead hand-back failed', e.message));
       }
     }
+    // v3.63 QA: the Trip owner left a live ride (joined another ride, account deleted, left from another phone):
+    // the riders still on the road were stuck with nobody able to end, pause, let riders in or lead. The ride is
+    // handed to the Trip head if riding, else the Lead, else the rider who joined first (never a browser guest).
+    if (rider && room.riders.size > 0 && userId === (room.meta.tripOwnerUserId || room.meta.createdByUserId)) {
+      await this._handOverOwner(room).catch((e) => this.log.warn('[convoys] owner hand-over failed', e.message));
+    }
     this.emit('fleet');
     if (room.riders.size === 0 && ACTIVE_STATUSES.includes(room.meta.tripStatus)) {
       await this.setTripStatus(groupId, 'ENDED', { system: true });
     }
+  }
+
+  /** v3.63: picks and installs the next Trip owner of a live ride whose owner left (see leave()). */
+  async _handOverOwner(room) {
+    const m = room.meta;
+    const app = [...room.riders.values()].filter((r) => r && r.isGuest !== true);
+    if (!app.length) return null; // only browser guests left: they keep riding; nobody can manage (owner may rejoin)
+    const joinedAt = (r) => Number((m.members && m.members[r.userId] && m.members[r.userId].joinedAt) || r.joinedAt || 0) || Number.MAX_SAFE_INTEGER;
+    const pick = app.find((r) => r.userId === m.tripHeadUserId)
+      || app.find((r) => this._roleOfRider(room, r) === 'LEAD')
+      || [...app].sort((a, b) => joinedAt(a) - joinedAt(b))[0];
+    const prevOwner = m.tripOwnerUserId || m.createdByUserId;
+    m.tripOwnerUserId = pick.userId;
+    if (!m.tripHeadUserId || m.tripHeadUserId === prevOwner || !room.riders.has(m.tripHeadUserId)) m.tripHeadUserId = pick.userId;
+    this._touch(room);
+    await this.repo.saveConvoyMeta(m);
+    await this.repo.setActiveTrip(pick.userId, { groupId: room.groupId, role: 'OWNER', status: m.tripStatus || 'STARTED' }).catch(() => {});
+    this._emit(room.groupId, 'TRIP_OWNER_CHANGED', { tripOwnerUserId: pick.userId, name: pick.name || '', previousOwnerUserId: prevOwner });
+    const anyLead = [...room.riders.values()].some((r) => this._roleOfRider(room, r) === 'LEAD');
+    if (!anyLead) {
+      await this._commitRoles(room, new Map([[pick.userId, 'LEAD']]), { userId: 'SYSTEM', name: '' }, { target: pick.userId })
+        .catch((e) => this.log.warn('[convoys] lead for new owner failed', e.message));
+    }
+    return pick.userId;
   }
 
   async setTripStatus(groupId, status, { system = false } = {}) {
@@ -820,7 +861,8 @@ class ConvoyManager extends EventEmitter {
     if (room.meta.tripStatus === 'ENDED') return null;
     const current = room.riders.get(userId);
     if (!current) throw new ConvoyError('Not a member of this convoy.', 403, 'NOT_MEMBER');
-    const next = { ...current, ...sanitizeTelemetry(patch) };
+    const clean = sanitizeTelemetry(patch);
+    const next = { ...current, ...clean };
     if (!featurePolicy(room.meta.featurePolicy).groupFuelEnabled) next.fuelEstimate = null;
     if (trusted && patch) {
       if (patch.isCoRiding !== undefined) next.isCoRiding = !!patch.isCoRiding;
@@ -839,7 +881,7 @@ class ConvoyManager extends EventEmitter {
     room.riders.set(userId, next);
     room.dirty.add(userId);
     this._schedulePersist(room);
-    if (patch && patch.lat !== undefined && patch.lng !== undefined) this.emit('telemetry', room.groupId, next);
+    if (clean.lat !== undefined && clean.lng !== undefined) this.emit('telemetry', room.groupId, next);
     if (emit) this._emit(room.groupId, 'RIDER_UPDATE', { rider: publicRider(next) });
     return next;
   }
@@ -2861,6 +2903,12 @@ class ConvoyManager extends EventEmitter {
     // The trip head role goes back to the owner. Riding roles are not touched here: leave() hands
     // the LEAD back to the owner when the removed rider was the Lead (never two LEADs).
     if (room.meta.tripHeadUserId === targetUserId) room.meta.tripHeadUserId = ownerId;
+    // v3.64 QA: a removed rider rejoined at once with the same code ("rode in this ride before" skipped the host's
+    // approval). Removed = kept out of THIS ride; the host's earlier approval is withdrawn too.
+    room.meta.joinBlocked = { ...(room.meta.joinBlocked || {}), [String(targetUserId)]: now() };
+    if (room.meta.approvedJoins && room.meta.approvedJoins[targetUserId]) {
+      const rest = { ...room.meta.approvedJoins }; delete rest[targetUserId]; room.meta.approvedJoins = rest;
+    }
 
     await this.leave(groupId, targetUserId);
     return { ok: true, removedUserId: targetUserId };
@@ -2943,8 +2991,15 @@ function sanitizeTelemetry(patch) {
   const out = {};
   if (!patch || typeof patch !== 'object') return out;
   const has = (k) => patch[k] !== undefined && patch[k] !== null;
-  if (has('lat')) out.lat = clampLat(patch.lat);
-  if (has('lng')) out.lng = clampLng(patch.lng);
+  // v3.64 QA: a broken fix ("NaN", 999, a lone lat) moved the rider to 0,0 (the sea) on every map and in an SOS.
+  // A position is applied only as a pair of real numbers in range; (0, 0) without a privacy zone is "no fix".
+  if (has('lat') || has('lng')) {
+    const la = typeof patch.lat === 'number' ? patch.lat : (typeof patch.lat === 'string' && patch.lat.trim() !== '' ? Number(patch.lat) : NaN);
+    const lo = typeof patch.lng === 'number' ? patch.lng : (typeof patch.lng === 'string' && patch.lng.trim() !== '' ? Number(patch.lng) : NaN);
+    if (Number.isFinite(la) && Number.isFinite(lo) && Math.abs(la) <= 90 && Math.abs(lo) <= 180 && !(la === 0 && lo === 0)) {
+      out.lat = clampLat(la); out.lng = clampLng(lo);
+    }
+  }
   if (has('speedKmh')) out.speedKmh = Math.max(0, Math.min(300, num(patch.speedKmh)));
   if (has('heading')) out.heading = ((num(patch.heading) % 360) + 360) % 360;
   if (has('batteryLevel')) out.batteryLevel = Math.max(0, Math.min(100, Math.round(num(patch.batteryLevel, 100))));
