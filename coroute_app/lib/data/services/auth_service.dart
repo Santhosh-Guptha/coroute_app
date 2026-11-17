@@ -236,6 +236,14 @@ class AuthService extends ChangeNotifier {
     _emergencyContactName = await _secure.read(prefs, AppConstants.keyEmergencyName) ?? '';
     _keepEmergencyInfo = prefs.getBool(keyKeepEmergencyInfo) ?? true;
     _vehicleNo = prefs.getString(AppConstants.keyVehicleNo) ?? '';
+    // v3.63: a signed-in rider whose keystore could not be read yet (busy right after a restart, Samsung One UI while
+    // the ride service starts) is not shown as signed out: read again for up to ~8 s more before deciding.
+    if (_api.storageReadFailed && _userId != null) {
+      for (var i = 0; i < 6 && _api.storageReadFailed; i++) {
+        await Future.delayed(Duration(milliseconds: 600 + 300 * i));
+        await _api.reloadFromStorage();
+      }
+    }
     // Guest mode was retired in 3.55: a saved guest session is cleared once, with a clear message.
     if (isGuest) {
       _lastSignOutReason = 'Guest mode has ended. Create a free CoRoute account (Community plan) to keep riding.';
@@ -276,7 +284,12 @@ class AuthService extends ChangeNotifier {
   }
 
   Future<void> _applyUser(Map<String, dynamic> u) async {
-    _userId = u['userId']?.toString();
+    // v3.63: a reply without the user id (a partial profile echo, an older or proxied answer) never clears the signed-in
+    // user: a null id made isAuthenticated false and the app showed the sign-in screen while the session still worked.
+    // Such a reply is ignored as a whole (it would also blank the name, e-mail and emergency contact).
+    final id = u['userId']?.toString();
+    if (id == null || id.isEmpty) return;
+    _userId = id;
     _email = u['email']?.toString();
     _role = u['role']?.toString() ?? AppConstants.riderRole;
     _name = u['name']?.toString();
@@ -366,7 +379,7 @@ class AuthService extends ChangeNotifier {
   };
 
   Future<Map<String, dynamic>> _consume(dynamic res) async {
-    if (res is! Map || res['token'] == null || res['user'] is! Map) {
+    if (res is! Map || res['token'] == null || res['user'] is! Map || ((res['user'] as Map)['userId'] ?? '').toString().isEmpty) {
       return {'success': false, 'error': 'Unexpected server response.'};
     }
     clearSignOutReason();

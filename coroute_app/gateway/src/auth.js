@@ -236,6 +236,16 @@ class UserGate {
 
   invalidate(userId) {
     if (!userId) return;
+    this.invalidateLocal(userId);
+    // v3.63: the other node drops its copy too (app.js wires this to the mirror). Without it a just-verified e-mail,
+    // a new plan or a role change could be read from the peer's 30-60 s old copy, so a brand-new rider's next call
+    // on the other node saw the account as it was before (two-node sign-up / first-ride bug).
+    if (this.onInvalidate) { try { this.onInvalidate(userId); } catch { /* the peer's copy expires within ttlMs */ } }
+  }
+
+  /** Drops only this node's copy (used for pokes from the peer, so they never echo back). */
+  invalidateLocal(userId) {
+    if (!userId) return;
     this.cache.delete(userId);
     this.inflight.delete(userId);
   }

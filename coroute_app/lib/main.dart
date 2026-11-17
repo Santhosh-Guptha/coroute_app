@@ -13,6 +13,7 @@ import 'core/native_licenses.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:timezone/data/latest_all.dart' as tz_data;
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'core/constants/app_constants.dart';
 import 'data/local/review_prompt_store.dart';
@@ -63,6 +64,7 @@ import 'data/services/audio_priority_manager.dart'; // 3.55 sound awareness (mic
 import 'data/services/ride_notification_service.dart';
 import 'data/services/medical_id_lock_sync.dart';
 import 'data/services/safety_native.dart';
+import 'domain/update/update_policy.dart'; // v3.63 in-app update
 import 'data/services/safety_service.dart';
 import 'data/services/session_guard.dart'; // 3.57 never signed out mid-ride
 import 'domain/auth/session_policy.dart';
@@ -925,43 +927,156 @@ class _App extends StatelessWidget {
   }
 }
 
-/// Blocks the app when the server says this build is too old to be safe.
-class _UpdateGate extends StatelessWidget {
+/// v3.63 in-app update (web admin > App update; lib/domain/update/update_policy.dart):
+/// - below the minimum build the update screen covers the app, but never while a ride, an SOS, a crash countdown, a
+///   convoy or emergency texts run (SessionGuard): it waits and shows when the ride is over;
+/// - below the latest build a "new version" banner the rider can close (back after a day; never during a ride);
+/// - the app asks the server again on return to the app (after 10 min) and every 6 h while open.
+class _UpdateGate extends StatefulWidget {
   final Widget child;
   const _UpdateGate({required this.child});
 
   @override
+  State<_UpdateGate> createState() => _UpdateGateState();
+}
+
+class _UpdateGateState extends State<_UpdateGate> with WidgetsBindingObserver {
+  static const _prefBannerKey = 'update_banner_closed_at_v363';
+  Timer? _tick;
+  int _bannerClosedAt = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    // Every 15 s: is a waiting forced update now allowed (ride over)? Every 6 h: ask the server again.
+    _tick = Timer.periodic(const Duration(seconds: 15), (_) {
+      if (!mounted) return;
+      context.read<MetaService>().refreshIfDue();
+      setState(() {});
+    });
+    SharedPreferences.getInstance().then((p) {
+      final v = p.getInt(_prefBannerKey) ?? 0;
+      if (mounted && v != _bannerClosedAt) setState(() => _bannerClosedAt = v);
+    }).catchError((_) {});
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _tick?.cancel();
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && mounted) {
+      context.read<MetaService>().refreshIfDue(resumed: true);
+      setState(() {});
+    }
+  }
+
+  void _closeBanner() {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    setState(() => _bannerClosedAt = now);
+    SharedPreferences.getInstance().then((p) => p.setInt(_prefBannerKey, now)).catchError((_) => false);
+  }
+
+  void _open(String url) {
+    if (url.isEmpty) return;
+    launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication).catchError((_) => false);
+  }
+
+  @override
   Widget build(BuildContext context) {
     final meta = context.watch<MetaService>();
-    if (!meta.updateRequired) return child;
-    final url = meta.meta?.downloadUrl ?? '';
-    return Material(
-      color: AppTheme.obsidianVoid,
-      child: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(Space.s24),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 420),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const CoRouteAppIcon(size: 72),
-                  const SizedBox(height: Space.s24),
-                  Text('Update required', textAlign: TextAlign.center, style: AppText.title),
-                  const SizedBox(height: Space.s8),
-                  Text(
-                    'This version of CoRoute no longer works with the convoy service. Install the latest version to keep riding with your group.',
-                    textAlign: TextAlign.center,
-                    style: AppText.body.copyWith(color: AppTheme.textSecondary),
+    final m = meta.meta;
+    if (m == null) return widget.child;
+    final step = UpdatePolicy.decide(
+      currentBuild: MetaService.currentBuild,
+      minBuild: m.minBuild,
+      latestBuild: m.latestBuild,
+      rideBusy: SessionGuard.instance.busy,
+      bannerDismissedAtMs: _bannerClosedAt,
+      nowMs: DateTime.now().millisecondsSinceEpoch,
+    );
+    final url = m.downloadUrl.isNotEmpty ? m.downloadUrl : AppConstants.playStoreUrl;
+    if (step == UpdateStep.force) return _forced(UpdatePolicy.message(m.updateMessage, forced: true), url);
+    if (step != UpdateStep.banner) return widget.child;
+    return Stack(
+      children: [
+        widget.child,
+        Positioned(
+          left: Space.s12,
+          right: Space.s12,
+          bottom: 0,
+          child: SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: Space.s12),
+              child: Material(
+                color: AppTheme.obsidianVoid,
+                elevation: 6,
+                borderRadius: BorderRadius.circular(16),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(Space.s16, Space.s12, Space.s8, Space.s12),
+                  child: Row(
+                    children: [
+                      Icon(Icons.system_update_rounded, color: AppTheme.textPrimary),
+                      const SizedBox(width: Space.s12),
+                      Expanded(
+                        child: Text(
+                          UpdatePolicy.message(m.updateMessage, forced: false),
+                          style: AppText.body.copyWith(color: AppTheme.textPrimary),
+                          maxLines: 3,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      TextButton(onPressed: _closeBanner, child: const Text('Later')),
+                      FilledButton(onPressed: () => _open(url), child: const Text('Update')),
+                    ],
                   ),
-                  const SizedBox(height: Space.s24),
-                  FilledButton(
-                    onPressed: url.isEmpty ? null : () => launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication),
-                    style: FilledButton.styleFrom(minimumSize: const Size(200, 56)),
-                    child: const Text('Get the update'),
-                  ),
-                ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _forced(String text, String url) {
+    return PopScope(
+      canPop: false,
+      child: Material(
+        color: AppTheme.obsidianVoid,
+        child: SafeArea(
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(Space.s24),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 420),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const CoRouteAppIcon(size: 72),
+                    const SizedBox(height: Space.s24),
+                    Text('Update required', textAlign: TextAlign.center, style: AppText.title),
+                    const SizedBox(height: Space.s8),
+                    Text(text, textAlign: TextAlign.center, style: AppText.body.copyWith(color: AppTheme.textSecondary)),
+                    const SizedBox(height: Space.s24),
+                    FilledButton(
+                      onPressed: () => _open(url),
+                      style: FilledButton.styleFrom(minimumSize: const Size(200, 56)),
+                      child: const Text('Get the update'),
+                    ),
+                    const SizedBox(height: Space.s12),
+                    TextButton(
+                      onPressed: () => context.read<MetaService>().load(),
+                      child: const Text('I have updated, check again'),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -987,6 +1102,15 @@ class _SessionBinderState extends State<_SessionBinder> {
   String _shownNotice = '';
   List<Listenable> _lockCockpitSources = const [];
   VoidCallback? _lockCockpitRefresh;
+  Timer? _recheck;
+
+  /// v3.63: looked signed out during a ride (or with the token still held): look again when the ride state changes
+  /// and every few seconds, and only then decide (SessionWatch).
+  void _recheckLater(AuthService auth) {
+    _recheck ??= Timer.periodic(const Duration(seconds: 5), (_) {
+      if (mounted) _evaluate(auth);
+    });
+  }
 
   /// 3.57: what a sign-out must wait for (lib/data/services/session_guard.dart), the push token removed before
   /// the session is revoked, cached personal data wiped after it, and the "signed out after the ride" notice.
@@ -1065,6 +1189,7 @@ class _SessionBinderState extends State<_SessionBinder> {
 
   @override
   void dispose() {
+    _recheck?.cancel();
     SessionGuard.instance.removeListener(_guardChanged);
     final refresh = _lockCockpitRefresh;
     if (refresh != null) {
@@ -1079,12 +1204,32 @@ class _SessionBinderState extends State<_SessionBinder> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     _wire();
-    final auth = context.watch<AuthService>();
+    _evaluate(context.watch<AuthService>());
+  }
+
+  /// Decides with [SessionWatch] (pure, tested) what a change of the sign-in state means right now.
+  void _evaluate(AuthService auth) {
     final convoys = context.read<ConvoyService>();
     final intercom = context.read<IntercomService>();
     final trips = context.read<TripStorageService>();
+    final api = context.read<ApiClient>();
 
-    if (auth.isAuthenticated && auth.currentUserId != _boundUserId) {
+    // v3.63: never the sign-in screen while a ride, an SOS, a crash countdown, a convoy or emergency texts run, nor
+    // while the phone still holds the session token.
+    final step = SessionWatch.decide(
+      authenticated: auth.isAuthenticated,
+      userId: auth.currentUserId,
+      boundUserId: _boundUserId,
+      rideBusy: SessionGuard.instance.busy,
+      tokenHeld: api.hasToken,
+    );
+    if (step == SessionWatchStep.wait) {
+      _recheckLater(auth);
+      return;
+    }
+    _recheck?.cancel();
+    _recheck = null;
+    if (step == SessionWatchStep.bind) {
       _boundUserId = auth.currentUserId;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         convoys.startSession(token: auth.token ?? '', userId: auth.currentUserId!, admin: auth.isMasterAdmin);
@@ -1092,9 +1237,16 @@ class _SessionBinderState extends State<_SessionBinder> {
         // Round 7: next-likely screens' data after a few idle seconds (never during a ride).
         if (mounted) StartupWarmup.schedule(context, userId: auth.currentUserId!);
       });
-    } else if (!auth.isAuthenticated && _boundUserId != null) {
+    } else if (step == SessionWatchStep.showSignIn) {
+      final was = _boundUserId;
       _boundUserId = null;
       WidgetsBinding.instance.addPostFrameCallback((_) {
+        // Asked again just before acting: a ride or the session may have come back within the frame.
+        if (auth.isAuthenticated || SessionGuard.instance.busy || api.hasToken) {
+          _boundUserId = auth.isAuthenticated ? auth.currentUserId : was;
+          if (!auth.isAuthenticated) _recheckLater(auth);
+          return;
+        }
         intercom.reset();
         convoys.endSession();
         trips.clearLocal();

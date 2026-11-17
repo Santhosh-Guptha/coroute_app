@@ -296,6 +296,12 @@ class SessionStore {
       // also the reply lost on a bad mobile network, or a token the phone could not save before it was closed: the
       // previous token is accepted for REFRESH_REUSE_GRACE_APP_SEC (0 = any time) instead of 60 s.
       graced = true;
+    } else if (s.sibRefreshHash && n === s.sibRefreshCounter && safeEq(h, s.sibRefreshHash) && this._siblingWithinGrace(s, t)) {
+      // v3.64: two refreshes raced on the SAME token (the app and its background ride service, or two calls on resume):
+      // the first rotated, the second was graced from the previous token, and the phone happened to keep the first
+      // answer. That token is the sibling of the current one, not a stolen one: rotate again instead of signing the
+      // rider out mid-ride ("logged out right after creating my first trip").
+      graced = true;
     } else if (n <= s.refreshCounter) {
       await this.revoke(s.sessionId, 'REFRESH_REUSE');
       this._audit('REFRESH_REUSE', s.userId, s.sessionId);
@@ -325,6 +331,8 @@ class SessionStore {
     Object.assign(patch, {
       refreshHash: next.hash, refreshCounter: s.refreshCounter + 1, lastSeenAt: t,
       ...(graced ? {} : { prevRefreshHash: s.refreshHash, prevRefreshCounter: s.refreshCounter, rotatedAt: t, prevLateUses: 0 }),
+      // v3.64: the token this graced rotation supersedes stays valid as a sibling for a short while (see above).
+      ...(graced ? { sibRefreshHash: s.refreshHash, sibRefreshCounter: s.refreshCounter, sibAt: t } : { sibRefreshHash: '', sibRefreshCounter: -1, sibAt: 0 }),
     });
     // v3.62 security: after the short (60 s) window the previous token is a lost reply on a bad network; it may rotate
     // only a few times (PREV_LATE_MAX), so a stolen old refresh token can no longer mint new tokens forever.
@@ -356,6 +364,16 @@ class SessionStore {
     return since <= config.refreshReuseGraceSec * 1000;
   }
 
+  /** v3.64: may the sibling of a raced refresh still rotate at time t? (phones: as long as a lost reply; web: 60 s) */
+  _siblingWithinGrace(s, t) {
+    const since = t - (Number(s.sibAt) || 0);
+    if (since <= config.refreshReuseGraceSec * 1000) return true;
+    if (!isPhoneKind(s.kind)) return false;
+    if ((Number(s.prevLateUses) || 0) >= PREV_LATE_MAX) return false;
+    const g = Number(config.refreshReuseGraceAppSec) || 0;
+    return g <= 0 || since <= g * 1000;
+  }
+
   /** v3.62: live phone sessions (for the admin page; capped count). */
   async countLiveApp() {
     // v3.62: cached 5 min (the command center polls the admin page every 15 s; a 5000-row scan each time is a load).
@@ -373,13 +391,24 @@ class SessionStore {
   async markReauth(sessionId) {
     const s = await this._read(sessionId, { fresh: true });
     if (!s || s.revokedAt) return null;
-    return this._save(s, { reauthAt: this.clock() });
+    const r = await this._save(s, { reauthAt: this.clock() });
+    if (r) this._changed([sessionId]);
+    return r;
   }
 
   async markMfa(sessionId) {
     const s = await this._read(sessionId, { fresh: true });
     if (!s || s.revokedAt) return null;
-    return this._save(s, { mfa: true });
+    const r = await this._save(s, { mfa: true });
+    // v3.63: the peer node drops its cached copy, else its next admin call still sees mfa:false (30-60 s) and the
+    // app asks for the 2-step code a second time.
+    if (r) this._changed([sessionId]);
+    return r;
+  }
+
+  /** v3.63: a session record changed (not revoked): the peer drops its cached copy; no socket is closed. */
+  _changed(sids) {
+    try { if (this.mirror) this.mirror.ext('ss', { op: 'DROP', sids: sids.slice(0, 1000) }); } catch { /* expires within ttl */ }
   }
 
   recentlyAuthenticated(s) {
@@ -491,6 +520,14 @@ class SessionStore {
   exportState() { return {}; }
   importState() { /* nothing to import: sessions live in the database */ }
   applyRemote(op) {
+    if (op && op.op === 'DROP') {
+      // v3.63: a change on the peer (2-step passed, re-auth, user doc changed): forget local copies, close nothing.
+      const sids = Array.isArray(op.sids) ? op.sids.filter((x) => SID_RE.test(String(x))).slice(0, 1000) : [];
+      this.invalidateLocal({ sids });
+      const gateUser = typeof op.gateUser === 'string' ? op.gateUser.slice(0, 120) : null;
+      if (gateUser && this.onRemoteUserChanged) { try { this.onRemoteUserChanged(gateUser); } catch { /* expires */ } }
+      return;
+    }
     if (!op || op.op !== 'REVOKE') return;
     const sids = Array.isArray(op.sids) ? op.sids.filter((x) => SID_RE.test(String(x))).slice(0, 1000) : [];
     const userId = typeof op.userId === 'string' ? op.userId.slice(0, 120) : null;

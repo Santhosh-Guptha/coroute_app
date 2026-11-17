@@ -101,10 +101,12 @@ class ApiClient extends ChangeNotifier {
   Future<void> init() async {
     if (_loaded) return;
     // v3.62: up to ~10 s (the keystore can be busy for seconds right after boot); nothing is wiped on a failure.
+    storageReadFailed = true;
     for (var attempt = 0; attempt < 8; attempt++) {
       try {
         _token = await _storage.read(key: _tokenKey);
         _refreshToken = await _storage.read(key: _refreshKey);
+        storageReadFailed = false;
         break;
       } catch (e) {
         debugPrint('Secure storage read note (attempt ${attempt + 1}): $e');
@@ -118,41 +120,78 @@ class ApiClient extends ChangeNotifier {
     if (hasToken) notifyListeners();
   }
 
+  /// v3.63: true when every keystore read at start-up failed (not "nothing saved"): the session may still be there.
+  bool storageReadFailed = false;
+
+  /// v3.63: reads the saved session again after [init] could not read the keystore. True when a token was found.
+  /// Never clears anything.
+  Future<bool> reloadFromStorage() async {
+    if (!storageReadFailed) return hasToken;
+    try {
+      final t = await _storage.read(key: _tokenKey);
+      final r = await _storage.read(key: _refreshKey);
+      storageReadFailed = false;
+      if (t != null && t.isNotEmpty && !hasToken) {
+        _token = t;
+        _refreshToken = r ?? _refreshToken;
+        notifyListeners();
+      }
+      return hasToken;
+    } catch (e) {
+      debugPrint('Secure storage re-read note: $e');
+      return false;
+    }
+  }
+
+  Timer? _persistRetry;
+
   Future<void> setToken(String? token) async {
+    if (token == null || (_token != null && SessionPolicy.sidOf(token) != SessionPolicy.sidOf(_token))) mfaGate.reset();
     _token = token;
     if (token == null) _refreshToken = null; // the session is over: its refresh token goes too
+    if (!await _persist()) _schedulePersist();
+    notifyListeners();
+  }
+
+  /// Writes the session as held in memory now (token and refresh token, or their removal). False when the keystore
+  /// refused every attempt.
+  Future<bool> _persist() async {
     for (var attempt = 0; attempt < 3; attempt++) {
       try {
+        final token = _token;
         if (token == null) {
           await _storage.delete(key: _tokenKey);
           await _storage.delete(key: _refreshKey);
         } else {
           await _storage.write(key: _tokenKey, value: token);
+          final rt = _refreshToken;
+          if (rt != null && rt.isNotEmpty) await _storage.write(key: _refreshKey, value: rt);
         }
-        break;
+        return true;
       } catch (e) {
         debugPrint('Secure storage write note (attempt ${attempt + 1}): $e');
         await Future.delayed(Duration(milliseconds: 250 * (attempt + 1)));
       }
     }
-    notifyListeners();
+    return false;
+  }
+
+  /// v3.63: a session the keystore refused to save is written again later (every 5 s for 2 min). Before, a new
+  /// account whose first write failed (a busy keystore right after sign-up / the first ride's service start) was
+  /// signed out at the next app restart although the session was fine.
+  void _schedulePersist() {
+    _persistRetry?.cancel();
+    var left = 24;
+    _persistRetry = Timer.periodic(const Duration(seconds: 5), (t) async {
+      if (--left <= 0) t.cancel();
+      if (await _persist()) t.cancel();
+    });
   }
 
   /// 3.57: stores a new session (sign-in or refresh). [refreshToken] null keeps the stored one.
   Future<void> setSession(String token, {String? refreshToken}) async {
-    if (refreshToken != null && refreshToken.isNotEmpty) {
-      _refreshToken = refreshToken;
-      for (var attempt = 0; attempt < 3; attempt++) {
-        try {
-          await _storage.write(key: _refreshKey, value: refreshToken);
-          break;
-        } catch (e) {
-          debugPrint('Secure storage write note (attempt ${attempt + 1}): $e');
-          await Future.delayed(Duration(milliseconds: 250 * (attempt + 1)));
-        }
-      }
-    }
-    await setToken(token);
+    if (refreshToken != null && refreshToken.isNotEmpty) _refreshToken = refreshToken;
+    await setToken(token); // writes the token and the refresh token (retried later if the keystore refuses)
   }
 
   Future<bool>? _refreshing;
@@ -361,11 +400,15 @@ class ApiClient extends ChangeNotifier {
   /// when the session passed the step-up (POST /auth/mfa/step-up), so the call is repeated once.
   Future<bool> Function(Map<String, dynamic> challenge)? onMfaRequired;
 
+  /// v3.63: at most one 2-step prompt at a time and one per pass (lib/domain/auth/session_policy.dart).
+  final MfaPromptGate mfaGate = MfaPromptGate();
+
   Future<dynamic> _send(Future<http.Response> Function() call, Duration timeout, {bool retried = false, bool refreshed = false, bool mfaRetried = false, String method = '?', String path = ''}) async {
     http.Response res;
     // Domain move: the base this attempt used (call() reads AppConfig.apiUrl when it runs).
     final base = AppConfig.apiBaseUrl;
     final sw = Stopwatch()..start();
+    final sentAt = DateTime.now();
     try {
       res = await call().timeout(timeout);
     } on TimeoutException catch (e) {
@@ -422,12 +465,9 @@ class ApiClient extends ChangeNotifier {
     // Round 4: an admin call answered MFA_REQUIRED: the app asks for the 2-step code (step-up), then repeats once.
     final mfa = onMfaRequired;
     if (fromGateway && res.statusCode == 403 && code == 'MFA_REQUIRED' && mfa != null && !mfaRetried) {
-      bool ok = false;
-      try {
-        ok = await mfa(decoded is Map ? Map<String, dynamic>.from(decoded) : const <String, dynamic>{});
-      } catch (_) {
-        ok = false;
-      }
+      // v3.63: one prompt at a time, shared by every admin call waiting on it (MfaPromptGate).
+      final body = decoded is Map ? Map<String, dynamic>.from(decoded) : const <String, dynamic>{};
+      final ok = await mfaGate.ask(() => mfa(body), sentAt: sentAt);
       if (ok) return _send(call, timeout, retried: retried, refreshed: refreshed, mfaRetried: true, method: method, path: path);
     }
     final error = ApiException(res.statusCode, PlanGateMessages.neutral(code, reason, message), code, reason,

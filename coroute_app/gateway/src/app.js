@@ -320,6 +320,9 @@ async function createApp({ soda = createSoda(), intelSoda = null, logger = conso
   };
   sessions.onRemoteRevoke = (ev) => kickRevoked(ev);
   mirror.register('ss', sessions);
+  // v3.63: a user document changed on this node (e-mail verified, plan, role, hold) -> the peer drops its copy.
+  gate.onInvalidate = (userId) => { try { mirror.ext('ss', { op: 'DROP', sids: [], gateUser: String(userId) }); } catch { /* expires */ } };
+  sessions.onRemoteUserChanged = (userId) => gate.invalidateLocal(userId);
   // Round 4: a ride handover asked for on the node without the room (the web node) is told to the group by the peer.
   mirror.register('rl', rideLock);
   rideLock.toPeer = (op) => { if (!mirror.linked()) return false; mirror.ext('rl', op); return true; };

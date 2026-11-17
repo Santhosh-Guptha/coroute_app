@@ -1205,6 +1205,20 @@
     initSignIn();
     // Sign out: the server session ends and the cookie is cleared, then the home page (Back cannot return).
     $('signout').addEventListener('click', function () { signOut('', { server: true, home: true }); });
+    // v3.63b one sign-in: the website /signin signed this administrator in already and handed over the 2-step step
+    // (a short-lived 2-step token, read and removed at once). The password is not asked again.
+    var handoff = null;
+    try { handoff = JSON.parse(sessionStorage.getItem('cr.admin.handoff') || 'null'); sessionStorage.removeItem('cr.admin.handoff'); } catch (e) { handoff = null; }
+    if (handoff && handoff.mfaToken && (handoff.mfa === 'verify' || handoff.mfa === 'enroll') && Date.now() - (Number(handoff.at) || 0) < 4 * 60000) {
+      touch();
+      $('signin').hidden = false; $('shell').hidden = true;
+      startMfa({ mfa: handoff.mfa, mfaToken: handoff.mfaToken });
+      return;
+    }
+    // Just signed in on the website (/signin hands over here): that is activity, not an idle session.
+    var handAt = 0;
+    try { handAt = Number(sessionStorage.getItem('cr.admin.handoffAt')) || 0; sessionStorage.removeItem('cr.admin.handoffAt'); } catch (e) { handAt = 0; }
+    if (handAt && Date.now() - handAt < 4 * 60000) touch();
     var idle = lastActive() && Date.now() - lastActive() > IDLE_MS;
     if (idle) { signOut('You were signed out after 30 minutes without activity.', { server: true }); return; }
     // A reload or a new tab: the session continues through the httpOnly cookie (refresh), if it is still valid.

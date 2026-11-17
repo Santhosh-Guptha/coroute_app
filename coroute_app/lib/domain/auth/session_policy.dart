@@ -39,6 +39,19 @@ class SessionPolicy {
     return SessionAction.none;
   }
 
+  /// v3.63: the session id (`sid`) inside a JWT, or null. A new token of the same session keeps it (refresh).
+  static String? sidOf(String? jwt) {
+    if (jwt == null) return null;
+    final parts = jwt.split('.');
+    if (parts.length != 3) return null;
+    try {
+      final json = utf8.decode(base64Url.decode(base64Url.normalize(parts[1])));
+      return RegExp(r'"sid"\s*:\s*"([^"]+)"').firstMatch(json)?.group(1);
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// Seconds left on a JWT (from its `exp`), or null when it cannot be read. Used to refresh just before a
   /// socket reconnect instead of being refused first.
   static int? secondsLeft(String? jwt, {DateTime? now}) {
@@ -112,5 +125,82 @@ class SignOutPolicy {
       case SignOutCause.userEverywhere:
         return 'You can sign out after the ride: $why.';
     }
+  }
+}
+
+/// v3.63: what the app-wide session watcher (main.dart RootSessionWatcher) does when the sign-in state changes.
+enum SessionWatchStep {
+  /// Nothing to do.
+  none,
+
+  /// Signed in as a new user: start the live session (socket, trips, warm-up).
+  bind,
+
+  /// Signed out for real and nothing safety related runs: stop the live session and show the sign-in screen.
+  showSignIn,
+
+  /// Looks signed out, but a ride / SOS / crash countdown / convoy / emergency texts run, or the phone still holds
+  /// the session token (a profile reply without the user id, a keystore hiccup): keep everything as it is and look
+  /// again later. The rider is never sent to the sign-in screen mid-ride (owner report v3.63: a new rider was shown
+  /// the sign-in screen right after creating the first ride while the ride kept running behind it).
+  wait,
+}
+
+class SessionWatch {
+  SessionWatch._();
+
+  static SessionWatchStep decide({
+    required bool authenticated,
+    required String? userId,
+    required String? boundUserId,
+    required bool rideBusy,
+    required bool tokenHeld,
+  }) {
+    if (authenticated && userId != null && userId != boundUserId) return SessionWatchStep.bind;
+    if (authenticated || boundUserId == null) return SessionWatchStep.none;
+    if (rideBusy || tokenHeld) return SessionWatchStep.wait;
+    return SessionWatchStep.showSignIn;
+  }
+}
+
+/// v3.63: the admin 2-step prompt is shown at most once at a time and once per pass. The admin console loads several
+/// admin lists at once; each answered 403 MFA_REQUIRED and each opened its own prompt (owner: "asking two times").
+/// Callers waiting while a prompt is open share its answer; a call that was sent before the code was accepted and
+/// comes back MFA_REQUIRED shortly after is simply repeated (no second prompt).
+class MfaPromptGate {
+  MfaPromptGate({DateTime Function()? clock}) : _clock = clock ?? DateTime.now;
+
+  final DateTime Function() _clock;
+  Future<bool>? _open;
+  DateTime? _passedAt;
+
+  /// True while a prompt is on screen.
+  bool get prompting => _open != null;
+
+  /// Runs [prompt] unless one is already open (its answer is shared) or the call ([sentAt]) left before the code
+  /// was accepted (it is repeated without a new prompt).
+  Future<bool> ask(Future<bool> Function() prompt, {DateTime? sentAt}) {
+    final open = _open;
+    if (open != null) return open;
+    final passed = _passedAt;
+    if (passed != null && sentAt != null && !sentAt.isAfter(passed)) return Future<bool>.value(true);
+    final f = () async {
+      try {
+        final ok = await prompt();
+        if (ok) _passedAt = _clock();
+        return ok;
+      } catch (_) {
+        return false;
+      } finally {
+        _open = null;
+      }
+    }();
+    _open = f;
+    return f;
+  }
+
+  /// A new or ended session: the next MFA_REQUIRED asks again.
+  void reset() {
+    _passedAt = null;
   }
 }

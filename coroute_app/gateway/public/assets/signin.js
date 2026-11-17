@@ -23,9 +23,43 @@
     n.hidden = !text;
   }
   function say(node, text) { node.textContent = text || ''; }
-  // v3.63: an administrator goes straight to the admin console (one place, no rider account page first).
-  var isAdmin = false;
-  function go() { window.location.replace(isAdmin ? '/admin' : next); }
+  function go() { window.location.replace(next); }
+
+  /* v3.63b ONE sign-in for administrators. The website session is for riders; the admin console has its own session
+     (admin cookie, 2-step for MASTER_ADMIN). An administrator who signs in here is signed in to the admin console with
+     the same e-mail and password (still in this page's memory, never stored), any website session just made is ended,
+     and the 2-step step (verify or first-time set-up) continues in the admin console itself through a one-time hand-off
+     of the short-lived 2-step token (sessionStorage, read and removed at once by /admin). The password is asked once. */
+  var creds = null;
+  var ADMIN_HANDOFF = 'cr.admin.handoff';
+  function adminHeaders() { return { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CoRoute-Client': 'admin' }; }
+  function toAdminConsole(webJson) {
+    // A website session that was minted for the administrator is ended (the console is the only admin place).
+    if (webJson && webJson.token) {
+      fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin', cache: 'no-store', keepalive: true,
+        headers: { 'Content-Type': 'application/json', 'X-CoRoute-Client': 'web', 'X-CoRoute-CSRF': '1', Authorization: 'Bearer ' + webJson.token },
+        body: JSON.stringify({ client: 'web' }) }).catch(function () {});
+    }
+    try { sessionStorage.removeItem('coroute_session'); } catch (e) { /* ignore */ }
+    var c = creds; creds = null;
+    function hand(j) {
+      try {
+        sessionStorage.setItem('cr.admin.handoffAt', String(Date.now())); // the console treats this as activity
+        if (j && j.token && j.user) {
+          sessionStorage.setItem('cr.admin.token', j.token);
+          sessionStorage.setItem('cr.admin.user', JSON.stringify({ name: j.user.name || '', email: j.user.email || '', role: j.user.role }));
+        } else if (j && j.mfa && j.mfaToken) {
+          sessionStorage.setItem(ADMIN_HANDOFF, JSON.stringify({ mfa: j.mfa, mfaToken: j.mfaToken, at: Date.now() }));
+        }
+      } catch (e) { /* storage blocked: /admin asks to sign in */ }
+      window.location.replace('/admin');
+    }
+    if (!c) { hand(null); return; } // Google sign-in: no password here, the console asks once
+    say(status, 'Opening the admin console…');
+    fetch('/api/auth/login', { method: 'POST', credentials: 'same-origin', cache: 'no-store', headers: adminHeaders(), body: JSON.stringify({ identifier: c.id, password: c.pw, client: 'admin' }) })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { ok: r.ok, j: j }; }); })
+      .then(function (r) { hand(r.ok ? r.j : null); }, function () { hand(null); });
+  }
 
   var mfaToken = null;
   var mfaEmail = false;
@@ -39,6 +73,7 @@
   }
   // After a session: the 2-step code, the temporary-password step, or straight on.
   function signedIn(json) {
+    if (json && json.user && json.user.role === 'MASTER_ADMIN') { toAdminConsole(json); return; }
     if (json && json.mfa === 'verify' && json.mfaToken) {
       mfaToken = json.mfaToken;
       var methods = Array.isArray(json.methods) ? json.methods : ['totp', 'recovery'];
@@ -50,7 +85,6 @@
     }
     if (!json || !json.token) { say(status, 'Sign in did not complete. Try again.'); return; }
     S.setToken(json.token);
-    isAdmin = !!(json.user && json.user.role === 'MASTER_ADMIN');
     if (!S.token()) { say(status, 'This browser blocks session storage, so you cannot stay signed in. Allow site data for this site, or use another browser.'); return; }
     if (json.user && json.user.mustChangePassword) {
       form.hidden = true;
@@ -117,8 +151,10 @@
     say(status, '');
     submit.disabled = true;
     submit.textContent = 'Signing in…';
+    creds = { id: id, pw: pw };
     S.api('POST', '/auth/login', { identifier: id, password: pw, client: 'web' }, { auth: false }).then(function (r) {
       submit.disabled = false;
+      if (!r.ok) creds = null;
       submit.textContent = 'Sign in';
       if (!r.ok) {
         if (rideLocked(r)) return;
