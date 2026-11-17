@@ -37,6 +37,7 @@ const SITE_PAGES = {
   '/delete-account': 'delete-account.html',
   '/refunds': 'refund_policy.html', // refund & cancellation policy (website purchases)
   '/security': 'security.html', // responsible disclosure (linked from /.well-known/security.txt)
+  '/testers': 'testers.html', // v3.64 tester checklist for closed testing (not in the sitemap, noindex)
 };
 /** Pages rendered by other handlers (not routes of their own). 3.16: the live emergency link pages (/e/<token>). */
 const SPECIAL_PAGES = ['404.html', 'join.html', 'join_friend.html', 'live.html', 'live_expired.html', 'watch.html',

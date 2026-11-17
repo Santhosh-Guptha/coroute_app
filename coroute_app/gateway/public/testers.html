@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Tester checklist | CoRoute</title>
+  <meta name="description" content="Help test CoRoute before release: work through the checks on your phone and send one report.">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <link rel="canonical" href="__ORIGIN__/testers">
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#F6F4F0">
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#15181C">
+  <meta name="color-scheme" content="light dark">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="manifest" href="/site.webmanifest">
+  <link rel="preload" href="/fonts/manrope-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/assets/site.css">
+  <link rel="stylesheet" href="/assets/testers.css">
+  <script src="/assets/theme-init.js"></script>
+  <script src="/assets/site.js" defer></script>
+  <script src="/assets/testers.js" defer></script>
+</head>
+<body data-page="testers">
+<!--#include header-->
+<main id="main" class="site-main" tabindex="-1">
+  <noscript><div class="noscript-note container" role="note"><strong>JavaScript is turned off.</strong> This checklist needs it. Turn on JavaScript in your browser settings.</div></noscript>
+  <section class="ts-hero">
+    <div class="container">
+      <p class="eyebrow">Closed testing</p>
+      <h1 class="ts-title">Tester checklist</h1>
+      <p class="t-lead">Thank you for testing CoRoute. Do the checks you can on your phone, mark each one, and send one report at the end. Skip anything you cannot try. Your answers stay on this phone until you send them.</p>
+      <div class="ts-warn" role="note">
+        <p><strong>Safety first.</strong> Never dial 112, 108, 100 or 1033 for a test. Before any SOS test, tell your emergency contact that a test text may come. Test only when you are stopped, never while riding in traffic.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="container ts-body">
+    <form id="ts-form" class="ts-form" novalidate>
+      <fieldset class="ts-card">
+        <legend class="ts-card__title">About you and your phone</legend>
+        <div class="ts-grid">
+          <div class="form-group">
+            <label class="form-label" for="ts-name">First name or nickname</label>
+            <input class="form-input" id="ts-name" name="name" type="text" maxlength="40" autocomplete="nickname" required>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="ts-contact">Reddit name or e-mail <span class="t-xs t-muted">(optional, only the CoRoute team sees it)</span></label>
+            <input class="form-input" id="ts-contact" name="contact" type="text" maxlength="80" autocomplete="email">
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="ts-brand">Phone brand</label>
+            <input class="form-input" id="ts-brand" name="brand" type="text" maxlength="30" placeholder="Samsung, Xiaomi, OnePlus, iPhone">
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="ts-model">Phone model</label>
+            <input class="form-input" id="ts-model" name="model" type="text" maxlength="40" placeholder="Galaxy S24">
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="ts-android">Android or iOS version</label>
+            <input class="form-input" id="ts-android" name="android" type="text" maxlength="12" placeholder="14">
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="ts-build">CoRoute version <span class="t-xs t-muted">(Profile, bottom of the page)</span></label>
+            <input class="form-input" id="ts-build" name="appBuild" type="text" maxlength="20" placeholder="3.55.0 (10035)">
+          </div>
+        </div>
+        <label class="ts-check"><input type="checkbox" id="ts-bigtext"> I use a large font or display size on this phone</label>
+      </fieldset>
+
+      <div id="ts-checks" aria-busy="true"><p class="t-muted">Loading the checklist...</p></div>
+
+      <fieldset class="ts-card">
+        <legend class="ts-card__title">Anything else?</legend>
+        <div class="form-group">
+          <label class="form-label" for="ts-general">Other problems, ideas or crashes</label>
+          <textarea class="form-input form-textarea" id="ts-general" rows="4" maxlength="1500"></textarea>
+        </div>
+        <div class="ts-hp" aria-hidden="true">
+          <label for="ts-website">Leave this empty</label>
+          <input id="ts-website" type="text" tabindex="-1" autocomplete="off">
+        </div>
+      </fieldset>
+
+      <div class="ts-send">
+        <p class="ts-progress" id="ts-progress" aria-live="polite"></p>
+        <p class="ts-status" id="ts-status" role="alert" aria-live="assertive"></p>
+        <button class="btn btn--primary btn--lg btn--block" type="submit" id="ts-submit">Send my report</button>
+      </div>
+    </form>
+    <div class="ts-card ts-done" id="ts-done" hidden>
+      <h2 class="ts-card__title">Thank you, report sent</h2>
+      <p>The CoRoute team reads every report. Keep the app installed for the whole test (14 days) and send another report if you find something new.</p>
+      <button class="btn btn--lg" type="button" id="ts-again">Start a new report</button>
+    </div>
+  </section>
+</main>
+<!--#include footer-->
+</body>
+</html>

@@ -1,0 +1,35 @@
+/* v3.64 tester checklist (/testers). Uses the site tokens (site.css); large-text and phone friendly. */
+.ts-hero { padding-block: clamp(28px, 6vw, 56px) 8px; }
+.ts-title { font-size: var(--fs-h1); margin: 8px 0 12px; text-wrap: balance; }
+.ts-warn { margin-top: 18px; padding: 14px 16px; border-radius: var(--r-md); background: var(--c-red-soft); color: var(--c-text); border: 1px solid var(--c-red); max-width: 46em; }
+.ts-warn p { margin: 0; }
+.ts-body { padding-block: 16px 64px; }
+.ts-form { display: grid; gap: 18px; max-width: 760px; }
+.ts-card { border: 1px solid var(--c-border); border-radius: var(--r-lg); background: var(--c-surface); padding: 18px; margin: 0; min-width: 0; }
+.ts-card__title { font-size: var(--fs-h4); font-weight: 700; padding: 0 4px; margin: 0 0 6px; }
+.ts-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 12px 16px; }
+.ts-check { display: flex; gap: 10px; align-items: flex-start; margin-top: 12px; font-size: var(--fs-small); }
+.ts-check input { width: 22px; height: 22px; flex: none; margin-top: 1px; }
+.ts-group { display: grid; gap: 12px; }
+.ts-group__title { font-size: var(--fs-h4); margin: 6px 0 0; }
+.ts-item { border: 1px solid var(--c-border); border-radius: var(--r-md); padding: 14px; background: var(--c-bg); display: grid; gap: 10px; min-width: 0; }
+.ts-item--safety { border-left: 4px solid var(--c-red); }
+.ts-item__head { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: baseline; }
+.ts-item__title { font-weight: 700; margin: 0; }
+.ts-tag { font-size: var(--fs-xs); font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--c-red); }
+.ts-item__how { margin: 0; color: var(--c-text-2); font-size: var(--fs-small); overflow-wrap: anywhere; }
+.ts-choice { display: flex; flex-wrap: wrap; gap: 8px; border: 0; padding: 0; margin: 0; }
+.ts-choice label { flex: 1 1 80px; display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 8px 12px; border: 1px solid var(--c-border-strong); border-radius: var(--r-md); cursor: pointer; font-weight: 600; text-align: center; }
+.ts-choice input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.ts-choice input:focus-visible + span { outline: 3px solid var(--c-brand); outline-offset: 3px; border-radius: 4px; }
+.ts-choice label.is-pass { background: var(--c-green-soft); border-color: var(--c-green); }
+.ts-choice label.is-fail { background: var(--c-red-soft); border-color: var(--c-red); }
+.ts-choice label.is-skip { background: var(--c-surface); border-color: var(--c-text-3); }
+.ts-note { width: 100%; min-height: 44px; }
+.ts-note[hidden] { display: none; }
+.ts-send { display: grid; gap: 10px; max-width: 760px; position: sticky; bottom: 0; padding-block: 12px calc(12px + env(safe-area-inset-bottom, 0px)); background: var(--c-bg); border-top: 1px solid var(--c-border); }
+.ts-progress, .ts-status { margin: 0; font-size: var(--fs-small); }
+.ts-status { color: var(--c-danger); font-weight: 600; }
+.ts-status:empty, .ts-progress:empty { display: none; }
+.ts-done { max-width: 760px; display: grid; gap: 12px; }
+.ts-hp { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }

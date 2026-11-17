@@ -92,6 +92,11 @@ Path syntax: `:param` = one segment, trailing `/*` = the path itself and everyth
 | Class | Methods | Path | Source | Why |
 |---|---|---|---|---|
 | WEB | GET | /api/meta | routes.js | static metadata |
+| WEB | GET | /api/public/tester-checks | tester_reports.js | v3.64 tester checklist (static) |
+| WEB | POST | /api/public/tester-report | tester_reports.js | v3.64 tester report (database) |
+| WEB | GET | /api/admin/tester-reports | tester_reports.js | v3.64 web admin tester reports (database) |
+| WEB | DELETE | /api/admin/tester-reports/:id | tester_reports.js | v3.64 delete a tester report (database) |
+| WEB | GET | /testers | app.js | v3.64 tester checklist page |
 | WEB | GET | /api/shard | shards.js | round 8 shard lookup (stage 4, SHARDS=1 = off): hash of a group id, or one database read for a join code; no room state |
 | WEB | GET | /api/web/config | web_shop.js | website config (Google web client id, support address) |
 | WEB | GET | /api/web/receipt/:orderId | web_shop.js | the rider's own receipt (database) |

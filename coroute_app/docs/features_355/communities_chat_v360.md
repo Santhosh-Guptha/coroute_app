@@ -420,3 +420,19 @@ Widget tests for the release agent (need the Flutter SDK, written here without i
   overflow, 48 px targets), FitRow side by side / stacked, equal widths, taps, DsButton growth, bar height cap.
 - test/ride_detail_layout_364_test.dart: the owner's screenshot screen at 4 sizes x 3 text sizes with a status bar:
   buttons whole, "Use my location" shown, the pinned header covers the status bar after scrolling.
+
+## 25. Tester checklist for closed testing (v3.64, website /testers, web admin > Tester reports)
+
+For the Play 14-day closed test (20+ testers) and friends: one page anyone opens on their phone, no account needed.
+- 30 checks in plain words, grouped (install, sign-in, text size, group ride, safety, riding features, trip tools,
+  battery). 11 are marked Safety. Each check: Works / Problem / Skip and a note (asked for on Problem). Phone brand,
+  model, Android / iOS version, CoRoute version and "I use a large font" are asked once. A draft stays in the
+  browser until sent.
+- Testers are told on the page and on every SOS check: never dial 112 / 108 / 100 / 1033 for a test; tell the
+  emergency contact before an SOS test; test only when stopped. Crash test mode never texts anyone.
+- POST /api/public/tester-report: 5 an hour per network, a hidden honeypot field, every field capped, no IP or
+  account stored; the optional contact (Reddit name or e-mail) is shown to admins only.
+- Web admin > Website & community > Tester reports: totals, a per-check table (problems first, safety first), every
+  note with the phone, every report with Delete (audited).
+- The checks live in gateway/src/tester_reports.js (one list for the page and the admin). Test:
+  gateway/test/tester_reports_364.test.js.

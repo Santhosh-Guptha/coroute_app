@@ -277,6 +277,8 @@ function buildRouter({ auth, convoys, repo, soda, hub, startedAt, tracks, timeli
   require('./public_live').registerPublicLiveRoutes({ r, convoys, wrap });
 
   // ---- authenticated ----
+  // v3.64 tester checklist (website /testers): public checklist and report submit (src/tester_reports.js).
+  require('./tester_reports').registerTesterPublicRoutes({ r, repo, wrap });
   r.use(requireAuth(gate), apiLimiter);
   // Sliding session on EVERY authenticated call (not only /me): a phone that stays on one long
   // multi-day ride (sockets, telemetry, SOS) without reopening the app is never signed out by
@@ -298,6 +300,8 @@ function buildRouter({ auth, convoys, repo, soda, hub, startedAt, tracks, timeli
   require('./pricing_model').registerPricingModelRoutes({ r, repo, wrap, requireAdmin });
   // v3.63 in-app update control (force / recommended) from the web admin.
   require('./app_update').registerAppUpdateRoutes({ r, repo, auth, wrap, requireAdmin });
+  // v3.64 web admin > Tester reports.
+  require('./tester_reports').registerTesterAdminRoutes({ r, repo, wrap, requireAdmin });
   // v3.62 phone sign-in rule (web admin Security > Phone sign-in): applies to new phone sign-ins only.
   if (auth.sessions && auth.sessions.settings) {
     require('./session_settings').registerSessionSettingsRoutes({ r, settings: auth.sessions.settings, repo, wrap, requireAdmin, sessions: auth.sessions });
