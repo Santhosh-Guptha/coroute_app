@@ -48,6 +48,8 @@ app.*.map.json
 .widget_preview/
 
 # CoRoute: never commit secrets
+support/out/
+**/support/out/
 CLUSTER_CREDENTIALS.md
 android/key.properties
 android/app/*.jks*
