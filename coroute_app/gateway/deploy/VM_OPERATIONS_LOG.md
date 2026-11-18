@@ -249,3 +249,35 @@
      - `app-release.apk` (29.7 MB, SHA-256: `3730CFCBFEA19FBFF3F7A06DAE6E86E3E17E56387FF1C05919EE1F98B0E4D2CF`).
   5. Git tagged `v3.37.0` on `main`.
 
+### Release 3.64 / Gateway v3.56.0 Intelligence Platform Infrastructure (2026-11-18)
+- **Operator User**: `antigravity` / `santhosh`
+- **Scope**: Hardening and activation of CoRoute v3.64 intelligence pipeline across OCI tenancies.
+- **Node & Database Roles**:
+  - `vm1` (Primary live node, Tenancy 1): `coroute-gateway` (v3.56.0, role `live`, `mode: intel`). Raw export enabled with local spool; curated layer reading active. Auto-provisioner stopped, `.oci` credentials purged.
+  - `vm2` (Secondary web / hot mirror, Tenancy 1): `coroute-gateway` (v3.56.0, role `web`, `mode: intel`). Raw export enabled; curated layer reading active; holds scheduled leases including `intel-export-pull`.
+  - `vm3` (DR Standby, Tenancy 2): `coroute-gateway` (v3.56.0, role `standby`). Holds 0 leases, sends 0 notifications. Retains production DR secrets (mode 0600). `coroute-watchdog` monitoring 6 endpoints every 30s with email alerts.
+  - `vm4` (Intelligence Worker & Staging Micro, Tenancy 2): `coroute-gateway` stopped and disabled to prevent staging access to production analytics. Staging HTTP exposure `, :80, http://` reverted. Runs `coroute-ampere-autoscale.service` daemon. Runs nightly `coroute-intel-worker.timer` at 01:00 IST for layer generation and curated database backups.
+  - `coroutedb` (Production Safety Autonomous Database, Tenancy 1): Whitelisted ACL hardened (vm4 removed; limited to vm1, vm2, vm3 DR, and VCN CIDR). All historical intel collections preserved intact.
+  - `coroutestaging` (Dedicated Intelligence Autonomous Database, Tenancy 1): Dedicated intelligence store (`mode: intel`). Whitelisted ACL restricted to vm1, vm2, and vm4. Daily activity keepalive verified active.
+- **Activities & Verifications**:
+  1. **Secrets & Access Hardening**:
+     - Stripped all production keys (`DATA_ENC_KEY`, `BLIND_INDEX_KEY`, `JWT_SECRET`, `MESH_KEY_SECRET`, DB passwords) from vm4. Configured isolated `/etc/coroute/intel-worker.env` (mode 0640).
+     - Verified vm3 retains DR secrets at `/etc/coroute/secrets.env` (mode 0600, owner `coroute`).
+     - Auto-provisioner relocated from vm1 to vm4 (`coroute-ampere-autoscale.service` active and polling on vm4).
+  2. **Raw-Data Pipeline Activation**:
+     - Object Storage bucket `coroute-intel-raw` provisioned (private, NoPublicAccess) with 180-day lifecycle rule on `raw/` and 14-day lifecycle rule on `curated-backup/`.
+     - Generated write-only PAR for vm1/vm2 and read+list PAR for vm4.
+     - Generated `INTEL_PSEUDO_KEY` and configured on vm1/vm2 in `/etc/coroute/crypto.env` (persisted into `/run/coroute/secrets.env`).
+     - Spool directories `/var/lib/coroute/intel-spool` verified with synchronous flushing and automated unlinking upon upload.
+  3. **Nightly Curated Layer Generation**:
+     - Fixed intel worker environment loading and systemd unit (`coroute-intel-worker.service`).
+     - Validated `--dry-run` and live batch execution on vm4. Confirmed idempotent runs (`run: 1ce3b06b01ccb511`).
+     - Scheduled via systemd timer `coroute-intel-worker.timer` for 01:00 IST daily.
+     - Activated `INTEL_CURATED_ENABLED=true` on vm1 and vm2; verified live authenticated read-back via `GET /api/intel/curated/hotspots?tiles=te7u`.
+  4. **Curated Backups & Database Keepalive**:
+     - Implemented `tool/intel_worker/backup_curated.js` executing immediately post-worker run (`ExecStartPost`).
+     - Automated AES-256-GCM encrypted export of `intel_cur`, `intel_cur_meta`, `intel_cur_erased` to Object Storage with SHA-256 verified manifests.
+     - Verified end-to-end decryption drill on vm4.
+     - Daily keepalive `coroute-staging-keepalive.timer` verified active across nodes.
+
+

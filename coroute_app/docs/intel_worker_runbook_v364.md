@@ -97,6 +97,15 @@ the filtered files under the same names. (Automating this needs a delete-capable
 | worker killed at 400 MB | journal | shorten `INTEL_WORKER_WINDOW_DAYS` or move to the A1 |
 | curated layer empty | `INTEL_CURATED_ENABLED`, `intel_cur_meta` latest | run the worker; check `INTEL_SODA_URL` on the gateways points at the same database |
 
+## Curated database backups & keep-alive
+
+- **Nightly Curated Backup**: `tool/intel_worker/backup_curated.js` runs directly after the worker finishes (`ExecStartPost` in `coroute-intel-worker.service`).
+  - Exports `intel_cur`, `intel_cur_meta`, `intel_cur_erased` page by page.
+  - Encrypted with AES-256-GCM using `INTEL_BACKUP_KEY` (AES-256-GCM + HKDF per-file key).
+  - Uploaded to Object Storage under `curated-backup/<yyyy>/<mm>/<dd>/<hh>-intel-curated-<ts>.json.gz.enc` and manifest `.manifest.json`.
+  - Retention: 14 days, enforced by Object Storage lifecycle rule `delete-curated-backup-after-14d`.
+- **Database Keep-Alive**: `coroute-staging-keepalive.timer` runs daily on vm1 and vm2 (`scripts/staging_keepalive.js`), executing heartbeat writes into `_staging_keepalive` to guarantee the Always Free database never pauses due to 7-day inactivity.
+
 ## Phase 5 (later, on the A1)
 
 Model training (hazard / crash scoring) and long backfills read the same raw zone. Run the same worker with a larger

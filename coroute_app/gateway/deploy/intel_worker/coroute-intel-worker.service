@@ -14,6 +14,7 @@ WorkingDirectory=/opt/coroute/gateway
 EnvironmentFile=/etc/coroute/intel-worker.env
 Environment=NODE_OPTIONS=--max-old-space-size=320
 ExecStart=/usr/bin/node tool/intel_worker/worker.js
+ExecStartPost=/usr/bin/node tool/intel_worker/backup_curated.js
 # The plan's cap for the staging micro VM: 400 MB, low CPU / IO priority so staging stays usable.
 MemoryHigh=360M
 MemoryMax=400M
@@ -21,7 +22,7 @@ CPUWeight=20
 Nice=10
 IOSchedulingClass=idle
 # Hard stop at 4 h (01:00 -> 05:00 IST): a stuck run never overlaps the morning.
-RuntimeMaxSec=4h
+TimeoutStartSec=4h
 TimeoutStopSec=30
 # Hardening (no inbound ports; outbound HTTPS to Object Storage and the database only)
 NoNewPrivileges=true
