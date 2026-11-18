@@ -56,6 +56,7 @@ function exportConfig(env = process.env) {
     batchEvents: int('INTEL_EXPORT_BATCH_EVENTS', 5000, 10, 100000),
     timeoutMs: int('INTEL_EXPORT_TIMEOUT_MS', 15000, 1000, 120000),
     posSampleS: int('INTEL_EXPORT_POS_SAMPLE_S', 30, 5, 600),
+    expiresAt: env.INTEL_RAW_EXPIRES_AT ? Date.parse(env.INTEL_RAW_EXPIRES_AT) : Date.parse('2027-02-16T10:12:12Z'),
   };
 }
 
@@ -367,7 +368,26 @@ class IntelExport {
   }
 
   status() {
-    return { enabled: this.enabled, off: this.off || null, buffered: this.buf.length + this.pending.length, ...this.stats };
+    const alerts = [];
+    if (this.stats.uploadFailed > 0) {
+      alerts.push(`Upload failures detected: ${this.stats.uploadFailed} failed (last error: ${this.stats.lastError || 'unknown'})`);
+    }
+    if (this.cfg.expiresAt) {
+      const msLeft = this.cfg.expiresAt - this.clock();
+      const daysLeft = Math.floor(msLeft / 86400000);
+      if (daysLeft < 14) {
+        alerts.push(daysLeft <= 0 ? 'PAR upload URL has expired! Renew immediately.' : `PAR upload URL expires in ${daysLeft} days (${new Date(this.cfg.expiresAt).toISOString().slice(0, 10)}) - renewal required.`);
+      }
+    }
+    return {
+      enabled: this.enabled,
+      off: this.off || null,
+      buffered: this.buf.length + this.pending.length,
+      expiresAt: this.cfg.expiresAt ? new Date(this.cfg.expiresAt).toISOString() : null,
+      daysUntilExpiry: this.cfg.expiresAt ? Math.floor((this.cfg.expiresAt - this.clock()) / 86400000) : null,
+      alerts,
+      ...this.stats
+    };
   }
 }
 

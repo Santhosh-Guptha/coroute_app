@@ -56,7 +56,7 @@ function check(target, { timeoutMs = 8000 } = {}) {
   const t0 = Date.now();
   return new Promise((resolve) => {
     let done = false;
-    const finish = (ok, detail) => { if (!done) { done = true; resolve({ ok, ms: Date.now() - t0, detail: String(detail).slice(0, 200) }); } };
+    const finish = (ok, detail, intelAlerts = []) => { if (!done) { done = true; resolve({ ok, ms: Date.now() - t0, detail: String(detail).slice(0, 200), intelAlerts }); } };
     let u;
     try { u = new URL(target.url.replace(/^ws/, 'http')); } catch (e) { return finish(false, e.message); }
     const mod = u.protocol === 'https:' ? https : http;
@@ -72,7 +72,14 @@ function check(target, { timeoutMs = 8000 } = {}) {
       res.on('end', () => {
         if (target.kind === 'ws') return finish(false, `no upgrade (HTTP ${res.statusCode})`);
         if (res.statusCode < 200 || res.statusCode >= 300) return finish(false, `HTTP ${res.statusCode} ${body.slice(0, 80)}`);
-        if (/\/api\/health$/.test(u.pathname) && !/"status"\s*:\s*"HEALTHY"/.test(body)) return finish(false, `not HEALTHY: ${body.slice(0, 80)}`);
+        if (/\/api\/health$/.test(u.pathname)) {
+          if (!/"status"\s*:\s*"HEALTHY"/.test(body)) return finish(false, `not HEALTHY: ${body.slice(0, 80)}`);
+          try {
+            const j = JSON.parse(body);
+            const alerts = j.intel?.export?.alerts || [];
+            return finish(true, `HTTP ${res.statusCode}${alerts.length ? ' (intel alert)' : ''}`, alerts);
+          } catch { /* best effort */ }
+        }
         finish(true, `HTTP ${res.statusCode}`);
       });
     });
@@ -112,6 +119,14 @@ class Watchdog {
         s.okChecks++;
         if (s.down) events.push({ type: 'RECOVERED', target: t.name, downMin: Math.round((now - s.downSince) / 60000), detail: r.detail });
         s.fails = 0; s.down = false; s.downSince = 0;
+        if (r.intelAlerts && r.intelAlerts.length) {
+          if (!s.intelAlerted) {
+            s.intelAlerted = true;
+            events.push({ type: 'INTEL_ALERT', target: t.name, alerts: r.intelAlerts });
+          }
+        } else {
+          s.intelAlerted = false;
+        }
       } else {
         s.fails++;
         if (s.fails === 1) s.firstFailAt = now;
@@ -121,6 +136,7 @@ class Watchdog {
     for (const e of events) {
       if (e.type === 'ALERT') await this.mail(`[CoRoute] DOWN: ${e.target}`, `${e.target} failed ${e.fails} checks in a row.\nLast error: ${e.detail}\n\nRunbook: gateway/deploy/RUNBOOK.md, "DR and failover". Promotion of vm3 is manual unless WATCH_AUTO_PROMOTE=1.\n`);
       if (e.type === 'RECOVERED') await this.mail(`[CoRoute] RECOVERED: ${e.target}`, `${e.target} is answering again after about ${e.downMin} min.\n${e.detail}\n`);
+      if (e.type === 'INTEL_ALERT') await this.mail(`[CoRoute] INTEL EXPORT ALERT: ${e.target}`, `Intelligence raw export alert on ${e.target}:\n${e.alerts.join('\n')}\n\nSee docs/intel_worker_runbook_v364.md for PAR renewal steps.\n`);
     }
     await this._maybePromote(now, events);
     await this._maybeProbe(now, events);

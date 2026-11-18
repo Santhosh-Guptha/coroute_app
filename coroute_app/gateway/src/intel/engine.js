@@ -1021,6 +1021,7 @@ class IntelEngine {
       accumulators: this.acc.size, rawQueue: this.rawQueue.length, memoryKB: Math.round(this.memoryEstimate() / 1024),
       // v3.62: own intelligence database (main only, or separate with its switch state).
       database: await require('../oracle/intel_store').intelDbHealth(this.intelDb || null).catch(() => null),
+      export: typeof this.exporter?.status === 'function' ? this.exporter.status() : null,
     };
   }
 

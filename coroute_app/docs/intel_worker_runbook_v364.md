@@ -42,9 +42,11 @@ counter `coroute_intel_export_total{kind=...}` on `/metrics`.
 1. Tenancy 2 (plan phase 1–2 done): create the raw bucket (private, no public access), lifecycle rule "delete after
    180 days" on `raw/`.
 2. Create two pre-authenticated requests on that bucket:
-   - **write-only** (AnyObjectWrite, no read, no listing), expiry 90 days → `INTEL_RAW_PAR_URL` on both gateways;
-   - **read + list** (AnyObjectRead with object listing), expiry 90 days → `INTEL_RAW_READ_PAR_URL` on vm4 only.
-   Both URLs are secrets: Vault / `/run/coroute/secrets.env` only. Calendar reminder to rotate both every 90 days.
+   - **write-only** (AnyObjectWrite, no read, no listing), expiry 90 days → `INTEL_RAW_PAR_URL` on both gateways (`coroute-intel-raw-write-vm1-vm2`);
+   - **read + list** (AnyObjectRead with object listing), expiry 90 days → `INTEL_RAW_READ_PAR_URL` on vm4 only (`coroute-intel-raw-read-vm4`).
+   - **Active Expiration**: **2027-02-16 10:12:12 UTC** (90 days from creation on 2026-11-18).
+   - Both URLs are secrets: Vault / server env only.
+   - **Automated Alerts**: The admin overview (`/api/admin/intel/overview`) and watchdog on vm3 alert when `uploadFailed > 0` or when expiry is less than 14 days away.
 3. Generate the pseudonym key once: `openssl rand -base64 48` → Vault → `INTEL_PSEUDO_KEY` on both gateways (the same
    value on both, or the same rider gets two pseudonyms).
 4. Gateways (`/etc/coroute/gateway.env`, no secrets there):
@@ -85,6 +87,26 @@ Raw files hold pseudonyms, so "delete my data" also means deleting that pseudony
 pseudonyms to delete are the documents in `intel_cur_erased` added since the last clean-up. On vm4 with an OCI CLI
 profile that may write the bucket: download the affected day folders, filter out lines with those `ph` values, upload
 the filtered files under the same names. (Automating this needs a delete-capable credential on vm4; not built.)
+
+## PAR renewal steps (every 90 days)
+
+When the watchdog sends an expiry alert or less than 14 days remain (current link expires **2027-02-16 10:12:12 UTC**):
+
+1. **Generate replacement PARs** in Object Storage (via OCI Console or CLI/SDK):
+   - Write-only PAR on bucket (`AnyObjectWrite`), expiry 90 days:
+     `oci os preauth-request create --bucket-name coroute-intel-raw --name coroute-intel-raw-write-vm1-vm2 --access-type AnyObjectWrite --time-expires <YYYY-MM-DDTHH:MM:SSZ>`
+   - Read+list PAR on bucket (`AnyObjectRead` with `ListObjects`), expiry 90 days:
+     `oci os preauth-request create --bucket-name coroute-intel-raw --name coroute-intel-raw-read-vm4 --access-type AnyObjectRead --time-expires <YYYY-MM-DDTHH:MM:SSZ>`
+2. **Update server environments**:
+   - On `vm1` and `vm2`: update `INTEL_RAW_PAR_URL` in `/etc/coroute/crypto.env` and `/run/coroute/secrets.env`.
+   - On `vm4`: update `INTEL_RAW_READ_PAR_URL` and `INTEL_RAW_PAR_URL` in `/etc/coroute/intel-worker.env`.
+3. **Restart gateways**:
+   - On `vm2`: `sudo systemctl restart coroute-gateway` (verify `/api/health`).
+   - On `vm1`: `sudo systemctl restart coroute-gateway` (verify `/api/health`).
+4. **Verify**:
+   - Check `GET /api/admin/intel/overview` → `alerts: []`, `expiresAt` refreshed.
+   - Run worker dry run on `vm4`: `node --env-file=/etc/coroute/intel-worker.env tool/intel_worker/worker.js --dry-run`.
+5. **Delete expired PARs**: Delete the older PARs from OCI Object Storage once the new ones are confirmed working.
 
 ## Failure handling
 

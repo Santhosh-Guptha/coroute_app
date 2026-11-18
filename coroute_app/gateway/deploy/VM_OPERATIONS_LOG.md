@@ -279,5 +279,10 @@
      - Automated AES-256-GCM encrypted export of `intel_cur`, `intel_cur_meta`, `intel_cur_erased` to Object Storage with SHA-256 verified manifests.
      - Verified end-to-end decryption drill on vm4.
      - Daily keepalive `coroute-staging-keepalive.timer` verified active across nodes.
+  5. **Exposure Note & Secret Management**:
+     - **Exposure Note**: `vm4` was never publicly reachable at any time (firewalled with default-drop; no public DNS mapped; files only on disk mode 0600/0640).
+     - **Secret Retention**: As instructed by the owner, `DATA_ENC_KEY`, `BLIND_INDEX_KEY`, and `JWT_SECRET` are NOT being rotated at this time (requires written OK). Production keys were completely purged from `vm4`.
+     - **Vault Storage & Restore Drill**: `INTEL_PSEUDO_KEY` and `INTEL_BACKUP_KEY` were successfully provisioned in OCI Vault (`coroute-vault`). A full restore drill was verified by fetching `coroute-INTEL_BACKUP_KEY` directly from Vault, downloading the encrypted curated backup from Object Storage, and cleanly decrypting the NDJSON tables.
+
 
 
