@@ -288,3 +288,9 @@
      - The key only authorized logins to `ubuntu@vm3` and `ubuntu@vm4`.
      - DR failover automation (`promote_vm3.sh`) runs purely locally on `vm3` and requires zero outbound SSH.
      - As no service, cron, or failover flow requires outbound SSH from `vm3`, `/home/ubuntu/oci-vm.pem` was permanently removed from `vm3` to prevent lateral movement. Workstation-to-VM administrative access remains unaffected via the operator's local key.
+
+   7. **Tenancy 2 Operator SSH Key Rotation (vm3 & vm4)**:
+      - Generated a fresh dedicated ED25519 key pair on the workstation (~/.ssh/oci_operator_ed25519).
+      - Deployed the new public key to ubuntu@vm3 and ubuntu@vm4 and verified authentication.
+      - Completely purged the old public key (SHA256:5OSvvVVPeQ00LkAabyim1xcMuhxg8jiSvRZGJ2pc1BE, former oci-vm.pem) from ~/.ssh/authorized_keys on both vm3 and vm4. Verified login with the old key is rejected with Permission denied (publickey).
+      - Updated local ~/.ssh/config to route vm3 and vm4 through the new ED25519 key (IdentityFile ~/.ssh/oci_operator_ed25519). Zero secret material was committed.
