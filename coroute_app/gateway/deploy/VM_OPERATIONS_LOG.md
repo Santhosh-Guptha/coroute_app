@@ -283,6 +283,8 @@
      - **Exposure Note**: `vm4` was never publicly reachable at any time (firewalled with default-drop; no public DNS mapped; files only on disk mode 0600/0640).
      - **Secret Retention**: As instructed by the owner, `DATA_ENC_KEY`, `BLIND_INDEX_KEY`, and `JWT_SECRET` are NOT being rotated at this time (requires written OK). Production keys were completely purged from `vm4`.
      - **Vault Storage & Restore Drill**: `INTEL_PSEUDO_KEY` and `INTEL_BACKUP_KEY` were successfully provisioned in OCI Vault (`coroute-vault`). A full restore drill was verified by fetching `coroute-INTEL_BACKUP_KEY` directly from Vault, downloading the encrypted curated backup from Object Storage, and cleanly decrypting the NDJSON tables.
-
-
-
+  6. **Standby VM (vm3) SSH Key Review & Hardening**:
+     - `/home/ubuntu/oci-vm.pem` on `vm3` was audited. Verified that it does NOT reach `vm1` or `vm2` (absent from `~/.ssh/authorized_keys` and `/root/.ssh/authorized_keys` on both nodes).
+     - The key only authorized logins to `ubuntu@vm3` and `ubuntu@vm4`.
+     - DR failover automation (`promote_vm3.sh`) runs purely locally on `vm3` and requires zero outbound SSH.
+     - As no service, cron, or failover flow requires outbound SSH from `vm3`, `/home/ubuntu/oci-vm.pem` was permanently removed from `vm3` to prevent lateral movement. Workstation-to-VM administrative access remains unaffected via the operator's local key.
