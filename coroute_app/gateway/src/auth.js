@@ -1411,6 +1411,7 @@ function requireAuth(gate) {
       req.dbUser = user;
       req.user = identityOf(user);
       req.authSession = session;
+      req.hasSessionStore = !!gate.sessions; // v3.64: admin tools need a session when sessions exist
       if (!claims.sid && gate.sessions) {
         // 3.57 silent migration: a token from before server sessions keeps working; it is bound to a new session
         // record now and the client (every app build adopts X-CoRoute-Token) continues with the session-bound one.
@@ -1463,6 +1464,11 @@ function adminMfaRequired(req) {
 
 function requireAdmin(req, res, next) {
   if (req.user?.role !== ROLE_ADMIN) return res.status(403).json({ error: 'Admin only' });
+  // v3.64 hardening: admin tools need a real, revocable sign-in session. A token without a session id (pre-3.57 style,
+  // or one signed outside the sign-in flow) can't be revoked one by one and skipped the 2-step check, so it is refused.
+  if (req.hasSessionStore && !req.authSession) {
+    return res.status(401).json({ error: 'Please sign in again to use admin tools.', code: 'SESSION_REQUIRED' });
+  }
   if (adminMfaRequired(req) && !(req.authSession && req.authSession.mfa)) {
     const u = req.dbUser || {};
     // Round 4: the app shows its 2-step prompt on this code (POST /api/auth/mfa/step-up), the web admin signs in again.
