@@ -91,11 +91,12 @@ test('live.js and live.css: served, versioned, no analytics, documented tile use
   assert.ok(js.includes("'/api/public/live/'"), 'polls the public JSON endpoint');
   assert.ok(js.includes('REFRESH_MS = 30000'), '30 second refresh');
   assert.ok(js.includes('410'), 'handles the expired status');
-  assert.ok(js.includes('https://tile.openstreetmap.org/') && js.includes("referrerPolicy = 'no-referrer'"), 'OSM tiles without a referrer');
+  // v3.64: map tiles come through our own server (/tiles/, src/tiles.js); OSM refused referrer-less browser requests.
+  assert.ok(js.includes("TILE_BASE = '/tiles/'") && !js.includes('tile.openstreetmap.org/'), 'tiles through our own server');
   assert.ok(!/[–—]/.test(js) && !/[–—]/.test(read('assets/live.css')));
-  // The only external hosts the page can contact: OSM tiles (map images) and the Google Maps link the viewer taps.
+  // The only external host the page can contact: the Google Maps link the viewer taps.
   const hosts = new Set([...js.matchAll(/https:\/\/([a-z0-9.-]+)/g)].map((m) => m[1]));
-  assert.deepEqual([...hosts].sort(), ['tile.openstreetmap.org', 'www.google.com']);
+  assert.deepEqual([...hosts].sort(), ['www.google.com']);
 });
 
 test('privacy page documents live links, weather, the hospital lookup and tiles on the phone; safety page mentions 3.16', async () => {

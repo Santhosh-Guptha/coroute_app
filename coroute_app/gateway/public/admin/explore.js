@@ -11,7 +11,7 @@
   if (!CR) return;
   var h = CR.util.h, clear = CR.util.clear, date = CR.util.date;
   var api = CR.api, ui = CR.ui;
-  var TILE = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+  var TILE = '/tiles/{z}/{x}/{y}.png'; // v3.64: through our server (OSM answered 403 to the no-Referer admin pages)
   var ATTR = '&copy; <a href="https://www.openstreetmap.org/copyright" rel="noreferrer noopener" target="_blank">OpenStreetMap</a> contributors';
   var SECTION_HELP = {
     featured: 'Destinations you pick, shown first as large cards.',

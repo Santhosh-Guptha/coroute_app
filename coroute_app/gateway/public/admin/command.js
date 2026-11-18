@@ -23,6 +23,7 @@
     riderstops: 'M12 21s-7-6-7-11a7 7 0 0 1 14 0c0 5-7 11-7 11zm0-9a2 2 0 1 0 0-4 2 2 0 0 0 0 4', roadquality: 'M4 20 9 4m6 0 5 16M12 6v2m0 4v2m0 4v2', twisty: 'M4 20c0-6 8-4 8-10S6 6 6 4m8 16c0-4 6-4 6-8', dangertimes: 'M12 7v5l3 2m7-2a10 10 0 1 1-20 0 10 10 0 0 1 20 0',
     dataprivacy: 'M12 2 4 5v6c0 5 3.4 9.7 8 11 4.6-1.3 8-6 8-11V5z', business: 'M3 3v18h18M7 14l4-4 3 3 5-6', retention: 'M21 12a9 9 0 1 1-3-6.7L21 8m0-5v5h-5', conversion: 'M3 4h18l-7 8v6l-4 2v-8z', atrisk: 'M12 9v4m0 4h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0',
     insights: 'M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2zM9 21h6', sendtimes: 'M22 2 11 13M22 2l-7 20-4-9-9-4z', review: 'M9 11l3 3 8-8M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9', servers: 'M3 4h18v6H3zm0 10h18v6H3zM7 7h.01M7 17h.01', settings: 'M4 21v-7m0-4V3m8 18v-9m0-4V3m8 18v-5m0-4V3M1 14h6m2-6h6m2 8h6', audit: 'M9 5h11M9 12h11M9 19h11M4 5h.01M4 12h.01M4 19h.01',
+    myaccount: 'M20 21v-1a5 5 0 0 0-5-5H9a5 5 0 0 0-5 5v1M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z', testers: 'M9 2h6v4l5 12a2 2 0 0 1-2 3H6a2 2 0 0 1-2-3l5-12z', placereviews: 'M12 2l3 7h7l-5.5 4.5L18 21l-6-4-6 4 1.5-7.5L2 9h7z',
     search: 'M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16zm10 2-4.3-4.3', sos: 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 5v6m0 4h.01', live: 'M6 19a3 3 0 1 0 0-6 3 3 0 0 0 0 6zm12 0a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 16l4-8h5l3 8M9 8h3',
   };
   function icon(name, size) {
@@ -182,7 +183,6 @@
   // ==================================================================== configuration portal
   var CONFIG = [
     ['Riders and access', [
-      ['Access mode', 'Paid, free for everyone, or free up to limits for hosting group rides.', '#/plans', 'plans', 'access'],
       ['Phone sign-in', 'How long riders stay signed in on the app. Changes never sign anyone out.', '#/phonesignin', 'phonesignin', 'session'],
       ['Feature switches', 'Turn app features on or off for everyone. Safety stays on.', '#/features', 'features', 'features'],
       ['App update', 'Ask riders to update the app, or make them update (never during a ride).', '#/appupdate', 'phonesignin', 'appupdate'],
@@ -190,7 +190,7 @@
     ['Plans and money', [
       ['Pricing model', 'Group plans (host buys) or Rider Pass (every rider, all features, monthly).', '#/pricingmodel', 'plans', 'pricingmodel'],
       ['Features by plan', 'What Community, Small Group, Large Group and Rider Pass include, and their limits.', '#/planfeatures', 'planfeatures', 'planfeatures'],
-      ['Plans and pricing', 'Plan prices, offers and the access mode.', '#/plans', 'payments', null],
+      ['Plans and access mode', 'Plan prices, offers, and paid / free for everyone / free up to limits.', '#/plans', 'plans', 'access'],
       ['Coupons', 'Codes, limits and who may use them.', '#/coupons', 'coupons', null],
     ]],
     ['Messages', [
@@ -296,7 +296,11 @@
     var out = [], group = '';
     document.querySelectorAll('#nav > *').forEach(function (n) {
       if (n.classList.contains('nav__group')) { group = n.textContent; return; }
-      if (n.tagName === 'A') out.push({ label: n.textContent.trim(), group: group || 'Pages', href: n.getAttribute('href'), icon: n.dataset.section });
+      if (n.tagName !== 'A') return;
+      var hub = CR.HUBS && CR.HUBS[n.dataset.section];
+      if (!hub) { out.push({ label: n.textContent.trim(), group: group || 'Pages', href: n.getAttribute('href'), icon: n.dataset.section }); return; }
+      // v3.64: every tab of a menu entry can be found by name too
+      hub.tabs.forEach(function (t) { out.push({ label: t[1] === 'Summary' || t[1] === 'All settings' ? hub.title : t[1], group: hub.title, href: t[0], icon: /^#\/([a-z]+)/.exec(t[0])[1] }); });
     });
     out.push({ label: 'Switch light / dark theme', group: 'Actions', run: function () { var t = document.getElementById('theme'); if (!t) return; t.value = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark'; t.dispatchEvent(new Event('change')); }, icon: 'settings' });
     out.push({ label: 'Search riders, orders, coupons', group: 'Actions', run: function () { var s = document.getElementById('gsearch'); if (s) s.focus(); }, icon: 'search' });

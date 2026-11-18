@@ -442,7 +442,7 @@ class GeoProxy {
    * commercial use with credit; one call per cell, kept until its Expires time and revalidated with
    * If-Modified-Since) or 'open-meteo' (free tier is non-commercial; one call for all cells).
    */
-  async weather(points) {
+  async weather(points, { detail = false } = {}) {
     if (!this.weatherEnabled || !Array.isArray(points) || !points.length) return null;
     const now = Date.now();
     const ttl = config.weatherCacheMin * 60000;
@@ -495,7 +495,11 @@ class GeoProxy {
       if (idx < 0 || idx >= f.probs.length) return null;
       const n = (v) => (Number.isFinite(v) ? v : null);
       if (n(f.probs[idx]) === null && n(f.codes[idx]) === null) return null;
-      return { lat: round(p.lat, 5), lng: round(p.lng, 5), at: p.at, precipProb: n(f.probs[idx]), precipMm: n(f.mm[idx]), code: n(f.codes[idx]), tempC: n(f.temps[idx]), windKmh: Array.isArray(f.winds) ? n(f.winds[idx]) : null };
+      const opt = (a) => (Array.isArray(a) ? n(a[idx]) : null);
+      const base = { lat: round(p.lat, 5), lng: round(p.lng, 5), at: p.at, precipProb: n(f.probs[idx]), precipMm: n(f.mm[idx]), code: n(f.codes[idx]), tempC: n(f.temps[idx]), windKmh: opt(f.winds) };
+      if (!detail) return base;
+      // v3.64 route weather (src/route_weather.js): the extra fields, null when the provider / an older cache lacks them.
+      return { ...base, cloudPct: opt(f.clouds), gustKmh: opt(f.gusts), humidity: opt(f.hums), fogPct: opt(f.fogs), visKm: opt(f.vis), feelsC: opt(f.feels) };
     });
     return provider === 'metno'
       ? { points: out, source: wxMet.SOURCE, attribution: wxMet.ATTRIBUTION }
@@ -539,7 +543,7 @@ class GeoProxy {
   /** One Open-Meteo call for several grid cells. Returns one stored forecast per cell (or null), or null when the call failed. */
   async _weatherFetch(cells) {
     const lat = cells.map((g) => g.la).join(','), lng = cells.map((g) => g.ln).join(',');
-    const url = `${config.weatherUrl}/v1/forecast?latitude=${lat}&longitude=${lng}&hourly=precipitation_probability,precipitation,weather_code,temperature_2m&forecast_days=3&timezone=UTC`;
+    const url = `${config.weatherUrl}/v1/forecast?latitude=${lat}&longitude=${lng}&hourly=precipitation_probability,precipitation,weather_code,temperature_2m,wind_speed_10m,wind_gusts_10m,cloud_cover,relative_humidity_2m,visibility,apparent_temperature&forecast_days=3&timezone=UTC`;
     let j;
     try {
       j = await this._queued(() => this._getJson(url));
@@ -683,7 +687,9 @@ function weatherCell(r) {
     const v = Number(Array.isArray(list) ? list[i] : NaN);
     return Number.isFinite(v) ? (int ? Math.round(v) : Math.round(v * 10) / 10) : null;
   });
-  return { hourlyFrom: from, probs: arr(h.precipitation_probability, true), mm: arr(h.precipitation, false), codes: arr(h.weather_code, true), temps: arr(h.temperature_2m, false) };
+  const vis = arr(h.visibility, false).map((v) => (v == null ? null : Math.round(v / 100) / 10)); // m -> km, 1 decimal
+  return { hourlyFrom: from, probs: arr(h.precipitation_probability, true), mm: arr(h.precipitation, false), codes: arr(h.weather_code, true), temps: arr(h.temperature_2m, false),
+    winds: arr(h.wind_speed_10m, true), gusts: arr(h.wind_gusts_10m, true), clouds: arr(h.cloud_cover, true), hums: arr(h.relative_humidity_2m, true), vis, feels: arr(h.apparent_temperature, false) };
 }
 
 /** "Shamshabad, Rangareddy, Telangana": locality, district, state (country only when abroad). */

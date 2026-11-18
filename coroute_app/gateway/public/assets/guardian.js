@@ -37,7 +37,7 @@
       return await res.json();
     } finally { clearTimeout(timeout); }
   }
-  const TILE_BASE = 'https://tile.openstreetmap.org/';
+  const TILE_BASE = '/tiles/'; // v3.64: map tiles through our server
   const ZOOM = 15, TILE = 256;
   let lastPos = null, drawn = null;
 

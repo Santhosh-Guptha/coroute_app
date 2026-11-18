@@ -19,13 +19,15 @@ import 'realtime_service.dart';
 import 'safety_native.dart';
 
 /// Why a log bundle is sent (the gateway accepts exactly these).
-enum DiagUploadReason { manual, safetyPrompt, adminRequest }
+/// v3.64 [autoSignout]: sent once after the sign-in that follows an unexpected sign-out (sudden logout).
+enum DiagUploadReason { manual, safetyPrompt, adminRequest, autoSignout }
 
 extension on DiagUploadReason {
   String get wire => switch (this) {
         DiagUploadReason.manual => 'manual',
         DiagUploadReason.safetyPrompt => 'safety_prompt',
         DiagUploadReason.adminRequest => 'admin_request',
+        DiagUploadReason.autoSignout => 'auto_signout',
       };
 }
 

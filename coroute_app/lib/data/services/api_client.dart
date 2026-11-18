@@ -9,6 +9,8 @@ import '../../domain/diag/diag_log.dart'; // 3.55 diagnostics log (no personal d
 import '../../domain/diag/diag_redact.dart';
 import '../../domain/membership/plan_gate_messages.dart'; // Play payments policy: neutral plan refusals
 import '../../domain/auth/session_policy.dart'; // 3.57 sessions: refresh once, end only on gateway codes
+import '../../domain/auth/signout_record.dart'; // v3.64 why this phone was last signed out
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// Thrown for any non-2xx gateway response.
 class ApiException implements Exception {
@@ -123,6 +125,39 @@ class ApiClient extends ChangeNotifier {
   /// v3.63: true when every keystore read at start-up failed (not "nothing saved"): the session may still be there.
   bool storageReadFailed = false;
 
+  // ---- v3.64 sign-out record (sent with the next sign-in; see SignOutRecord) ----
+  static const _signOutKey = 'coroute_last_signout_v364';
+
+  /// True while a ride / SOS / crash runs (set by main.dart from SessionGuard; recorded with a server sign-out).
+  static bool Function() ridingNow = () => false;
+
+  Future<void> recordSignOut(String cause, {String code = '', String path = ''}) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final r = SignOutRecord(cause: cause, code: code, path: path, at: DateTime.now().millisecondsSinceEpoch, build: appBuild, riding: ridingNow());
+      await prefs.setString(_signOutKey, r.encode());
+      DiagLog.warn(DiagCat.network, 'signed_out', {'cause': cause, 'code': code, 'path': SignOutRecord.cleanPath(path)});
+    } catch (_) {}
+  }
+
+  /// The last sign-out record when it is recent (sent with the sign-in), else null.
+  Future<SignOutRecord?> lastSignOut() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final r = SignOutRecord.decode(prefs.getString(_signOutKey));
+      return r != null && r.fresh(DateTime.now().millisecondsSinceEpoch) ? r : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> clearSignOutRecord() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove(_signOutKey);
+    } catch (_) {}
+  }
+
   /// v3.63: reads the saved session again after [init] could not read the keystore. True when a token was found.
   /// Never clears anything.
   Future<bool> reloadFromStorage() async {
@@ -230,6 +265,7 @@ class ApiClient extends ChangeNotifier {
     final code = body?['code']?.toString();
     if (body != null && SessionPolicy.actionFor(res.statusCode, code, canRefresh: false) == SessionAction.end && hasToken) {
       lastSessionEndMessage = body['error']?.toString() ?? 'You were signed out. Please sign in again.';
+      await recordSignOut('refresh_refused', code: code ?? '', path: '/auth/refresh');
       await setToken(null);
     }
     return false;
@@ -298,9 +334,13 @@ class ApiClient extends ChangeNotifier {
     } catch (_) {}
     final error = ApiException(res.statusCode, PlanGateMessages.neutral(code, reason, message ?? 'Request failed (${res.statusCode})'), code, reason);
     if (error.endsSession && hasToken) {
-      // Same rule as JSON calls: only the gateway saying so ends the session.
-      lastSessionEndMessage = error.message;
-      await setToken(null);
+      // Same rule as JSON calls: only the gateway saying so ends the session (v3.64: confirmed by a refresh first).
+      if (code == 'SESSION_INVALID' && hasRefreshToken && await refreshSession()) throw error; // still signed in
+      if (hasToken) {
+        lastSessionEndMessage = error.message;
+        await recordSignOut('server_ended', code: code ?? '', path: path);
+        await setToken(null);
+      }
     }
     throw error;
   }
@@ -474,8 +514,18 @@ class ApiClient extends ChangeNotifier {
         fromGateway && decoded is Map ? Map<String, dynamic>.from(decoded) : null);
     if (error.endsSession && hasToken) {
       // Only the gateway saying so ends the session; bad networks never sign anyone out.
-      lastSessionEndMessage = message;
-      await setToken(null);
+      // v3.64: SESSION_INVALID is confirmed with one refresh first. A refresh that works means the session is fine
+      // (the call is repeated once); a refresh that cannot reach the gateway keeps the session; only the gateway
+      // refusing the refresh too ends it (_doRefresh records that).
+      if (code == 'SESSION_INVALID' && hasRefreshToken && !refreshed) {
+        if (await refreshSession()) return _send(call, timeout, retried: retried, refreshed: true, mfaRetried: mfaRetried, method: method, path: path);
+        if (hasToken && hasRefreshToken) throw error; // the refresh could not reach the gateway: still signed in
+      }
+      if (hasToken) {
+        lastSessionEndMessage = message;
+        await recordSignOut('server_ended', code: code ?? '', path: path);
+        await setToken(null);
+      }
     }
     throw error;
   }

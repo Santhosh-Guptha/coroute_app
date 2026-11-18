@@ -37,7 +37,7 @@
   var map = doc.querySelector('.live-map');
   if (!card || !map) return; // the expired page has no map
 
-  var TILE_BASE = 'https://tile.openstreetmap.org/';
+  var TILE_BASE = '/tiles/'; // v3.64: map tiles through our server
   var ZOOM = 15, TILE = 256, REFRESH_MS = 30000, MOVE_M = 50;
   var tilesBox = map.querySelector('[data-tiles]');
   var posEl = card.querySelector('[data-pos]');

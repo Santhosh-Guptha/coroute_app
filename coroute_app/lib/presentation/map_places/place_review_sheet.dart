@@ -59,6 +59,15 @@ class PlaceReviewSheet extends StatefulWidget {
     return null;
   }
 
+  /// v3.64 quick tags per category: (id, label). Ids match the gateway's engagement chips (src/engagement.js).
+  static List<(String, String)> tagsFor(PoiCategory c) => switch (c) {
+        PoiCategory.stay => const [('clean', 'Clean'), ('bike_parking', 'Bike parking'), ('safe', 'Safe'), ('good_value', 'Good value')],
+        PoiCategory.food => const [('tasty', 'Tasty'), ('quick', 'Quick'), ('hygienic', 'Hygienic'), ('bike_parking', 'Bike parking')],
+        PoiCategory.fuel || PoiCategory.ev => const [('quick', 'Quick'), ('clean_toilets', 'Clean toilets'), ('air_pump', 'Air pump')],
+        PoiCategory.viewpoint || PoiCategory.heritage => const [('great_view', 'Great view'), ('safe_parking', 'Safe parking'), ('crowded', 'Crowded')],
+        _ => const [('helpful', 'Helpful'), ('clean', 'Clean'), ('safe', 'Safe')],
+      };
+
   @override
   State<PlaceReviewSheet> createState() => _PlaceReviewSheetState();
 }
@@ -66,6 +75,11 @@ class PlaceReviewSheet extends StatefulWidget {
 class _PlaceReviewSheetState extends State<PlaceReviewSheet> {
   late int _rating = widget.mine?.rating ?? 0;
   late final TextEditingController _text = TextEditingController(text: widget.mine?.text ?? '');
+
+  /// v3.64 quick tags (ids of the gateway's engagement config) and a name for a stop the map does not know.
+  late final Set<String> _chips = <String>{};
+  final TextEditingController _name = TextEditingController();
+  bool get _unmapped => widget.place.id.startsWith('cell:') && !widget.place.hasName;
   Uint8List? _photo;
   String? _photoMime;
   bool _sending = false;
@@ -76,6 +90,7 @@ class _PlaceReviewSheetState extends State<PlaceReviewSheet> {
   @override
   void dispose() {
     _text.dispose();
+    _name.dispose();
     super.dispose();
   }
 
@@ -125,7 +140,14 @@ class _PlaceReviewSheetState extends State<PlaceReviewSheet> {
     String? error;
     var photoFailed = false;
     try {
-      final review = await widget.service.submit(place: widget.place, rating: _rating, text: _text.text, dwellMin: widget.dwellMin);
+      final review = await widget.service.submit(
+        place: widget.place,
+        rating: _rating,
+        text: _text.text,
+        dwellMin: widget.dwellMin,
+        chips: _chips.toList(),
+        placeName: _unmapped ? _name.text : null,
+      );
       final photo = _photo, mime = _photoMime;
       if (photo != null && mime != null && review != null) {
         try {
@@ -149,10 +171,12 @@ class _PlaceReviewSheetState extends State<PlaceReviewSheet> {
     }
     final messenger = ScaffoldMessenger.maybeOf(context);
     Navigator.of(context).pop(true);
+    final pts = widget.service.lastAward;
+    final ptsLine = pts > 0 ? ' +$pts review points.' : '';
     messenger?.showSnackBar(SnackBar(
       content: Text(photoFailed
-          ? 'Thanks! Your rating is in, but the photo did not upload.'
-          : (_photo != null ? 'Thanks! Your photo appears after a quick check.' : 'Thanks! Your rating helps the riders coming after you.')),
+          ? 'Thanks! Your rating is in, but the photo did not upload.$ptsLine'
+          : (_photo != null ? 'Thanks! Your photo appears after a quick check.$ptsLine' : 'Thanks! Your rating helps the riders coming after you.$ptsLine')),
     ));
   }
 
@@ -172,7 +196,8 @@ class _PlaceReviewSheetState extends State<PlaceReviewSheet> {
               const SizedBox(width: Space.s12),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('Rate ${p.displayName}', style: AppText.title, maxLines: 2, overflow: TextOverflow.ellipsis),
+                  Text(_unmapped ? (p.category == PoiCategory.stay ? 'Rate your stay' : 'Rate your food stop') : 'Rate ${p.displayName}',
+                      style: AppText.title, maxLines: 2, overflow: TextOverflow.ellipsis),
                   Text(
                     widget.dwellMin > 0 ? 'You spent ${widget.dwellMin} min here' : p.category.singular,
                     style: AppText.caption.copyWith(color: AppTheme.muted),
@@ -198,6 +223,27 @@ class _PlaceReviewSheetState extends State<PlaceReviewSheet> {
                 ],
               ),
             ),
+            const SizedBox(height: Space.s8),
+            Wrap(spacing: Space.s8, runSpacing: Space.s4, children: [
+              for (final c in PlaceReviewSheet.tagsFor(p.category))
+                FilterChip(
+                  key: ValueKey('placeTag_${c.$1}'),
+                  label: Text(c.$2),
+                  selected: _chips.contains(c.$1),
+                  onSelected: _sending ? null : (on) => setState(() => on ? _chips.add(c.$1) : _chips.remove(c.$1)),
+                ),
+            ]),
+            if (_unmapped) ...[
+              const SizedBox(height: Space.s12),
+              TextField(
+                key: const ValueKey('placeReviewName'),
+                controller: _name,
+                enabled: !_sending,
+                maxLength: 80,
+                textCapitalization: TextCapitalization.words,
+                decoration: const InputDecoration(labelText: 'Name of the place (optional)', border: OutlineInputBorder()),
+              ),
+            ],
             const SizedBox(height: Space.s12),
             TextField(
               key: const ValueKey('placeReviewText'),

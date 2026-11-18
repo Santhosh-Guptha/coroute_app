@@ -4,7 +4,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/ui/ui.dart';
 import '../../data/services/place_review_service.dart';
 import '../../domain/places/place_dwell.dart';
-import 'place_review_sheet.dart';
+import 'stop_reason_sheet.dart';
 import 'place_style.dart';
 
 /// 3.55: the polite cockpit question after a while at a place (shown only when stopped):
@@ -19,7 +19,8 @@ class PlaceReviewPromptBanner extends StatelessWidget {
   /// "Rate": the question goes and the rating sheet opens.
   static Future<void> rate(BuildContext context, PlaceReviewService service, PlaceReviewPrompt prompt) async {
     service.dismissPrompt();
-    await showPlaceReviewSheet(context, place: prompt.place, service: service, dwellMin: prompt.dwellMin);
+    // v3.64: "Why did you stop here?" first for an unclear stop; then the rating sheet.
+    await openPlaceReviewFlow(context, service, prompt);
   }
 
   @override
@@ -63,8 +64,8 @@ class PlaceReviewPromptBanner extends StatelessWidget {
               FilledButton.icon(
                 key: const ValueKey('placePromptRate'),
                 onPressed: () => rate(context, service, prompt),
-                icon: const Icon(Icons.star_rounded),
-                label: const Text('Rate'),
+                icon: Icon(prompt.askReason ? Icons.touch_app_rounded : Icons.star_rounded),
+                label: Text(prompt.askReason ? 'Answer' : 'Rate'),
                 style: FilledButton.styleFrom(minimumSize: const Size(104, 48), backgroundColor: AppTheme.brand),
               ),
             ]),

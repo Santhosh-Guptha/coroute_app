@@ -44,7 +44,8 @@ const RETENTION_DAYS = 30;
 const REQUEST_TTL_DAYS = 7;
 const CHUNK_BYTES = 512 * 1024;
 const DAY = 86400000;
-const REASONS = new Set(['manual', 'safety_prompt', 'admin_request']);
+// v3.64 auto_signout: the app sends its log once after the sign-in that follows an unexpected sign-out.
+const REASONS = new Set(['manual', 'safety_prompt', 'admin_request', 'auto_signout']);
 const OBJECT_PREFIX = 'diag-logs/';
 const ID_RE = /^dl_[a-f0-9]{20}$/;
 const REQ_RE = /^dr_[a-f0-9]{16}$/;

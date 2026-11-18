@@ -2,6 +2,7 @@ import '../../domain/membership/plan_gate_messages.dart';
 import '../../domain/tracking/ride_power_policy.dart';
 import '../../domain/tracking/battery_saver.dart';
 import '../../domain/tracking/location_cadence.dart';
+import '../../domain/tracking/gps_watchdog.dart'; // v3.64
 import '../../domain/tracking/adaptive_position_rate.dart'; // round 8 adaptive position rate
 import '../../domain/tracking/speed_estimator.dart';
 import 'solo_fix_source.dart' show speedFixOf;
@@ -1315,6 +1316,7 @@ class ConvoyService extends ChangeNotifier {
         if (alert.resolved || alert.liveLinkRevokedAt > 0) _liveLinks.remove(alert.alertId);
         _allConvoys[gid] = convoy.copyWith(activeAlerts: alerts);
         _networkRevision++;
+        _resubscribeIfPreStartChanged(); // v3.64: an alert before the start gets the full GPS cadence at once
         break;
       case 'ALERT_RESOLVED':
         if (convoy == null) return;
@@ -1465,7 +1467,13 @@ class ConvoyService extends ChangeNotifier {
       case 'TRIP_STATUS':
         final status = e['tripStatus']?.toString() ?? convoy?.tripStatus;
         if (convoy != null) {
-          _allConvoys[gid] = convoy.copyWith(tripStatus: status);
+          // v3.64: start time and pause bookkeeping travel with the state (riding time without pauses).
+          _allConvoys[gid] = convoy.copyWith(
+            tripStatus: status,
+            startedAtEpochMs: (e['startedAtEpochMs'] as num?)?.toInt(),
+            pausedAt: (e['pausedAt'] as num?)?.toInt(),
+            pausedTotalMs: (e['pausedTotalMs'] as num?)?.toInt(),
+          );
         }
         if (status == 'ENDED') {
           if (convoy != null) {
@@ -1476,6 +1484,10 @@ class ConvoyService extends ChangeNotifier {
         } else if (status == 'STARTED' || status == 'PAUSED') {
           refreshEmergencyRoster().ignore();
         }
+        _resubscribeIfPreStartChanged(); // v3.64: Start / Pause / Resume switches the 5 s pre-start cadence at once
+        break;
+      case 'TRIP_SCHEDULE':
+        if (convoy != null) _allConvoys[gid] = convoy.copyWith(scheduledAt: (e['scheduledAt'] as num?)?.toInt() ?? 0);
         break;
       case 'DISSOLVED':
         final c = activeConvoy;
@@ -1713,6 +1725,10 @@ class ConvoyService extends ChangeNotifier {
     PickedPlace? start,
     List<PickedPlace> stops = const [],
     bool gatherAtStart = false,
+    // v3.64 one ride type, rider-started: 'later' = planned (the host taps Start ride), 'now' = starts at once.
+    String startMode = 'now',
+    int? scheduledAt,
+    bool roundTrip = false,
   }) async {
     // 3.56 audit L-01: a second tap on "Start ride" while the first request is on its way gets the
     // same ride (two requests could create two rides and leave the rider in both).
@@ -1728,6 +1744,7 @@ class ConvoyService extends ChangeNotifier {
         routeBreadcrumbs: routeBreadcrumbs, distanceThresholdMeters: distanceThresholdMeters,
         stopThresholdSeconds: stopThresholdSeconds, voiceGuidanceEnabled: voiceGuidanceEnabled,
         speedLimitKmh: speedLimitKmh, start: start, stops: stops, gatherAtStart: gatherAtStart,
+        startMode: startMode, scheduledAt: scheduledAt, roundTrip: roundTrip,
       );
       done.complete(convoy);
       return convoy;
@@ -1771,6 +1788,9 @@ class ConvoyService extends ChangeNotifier {
     required PickedPlace? start,
     required List<PickedPlace> stops,
     bool gatherAtStart = false,
+    String startMode = 'now',
+    int? scheduledAt,
+    bool roundTrip = false,
   }) async {
     final pos = await _getCurrentPosition();
     await _refreshBatteryLevel();
@@ -1786,6 +1806,10 @@ class ConvoyService extends ChangeNotifier {
       if (stops.isNotEmpty) 'stops': stops.map((p) => p.toJson()).toList(),
       // v3.60 meet first: riders come from different places and gather at the start.
       if (gatherAtStart && start != null) 'gathering': true,
+      // v3.64 lifecycle (older gateways ignore these and start the ride at once).
+      'startMode': startMode == 'later' ? 'later' : 'now',
+      if (scheduledAt != null && scheduledAt > 0) 'scheduledAt': scheduledAt,
+      if (roundTrip) 'roundTrip': true,
       'destination': destination,
       'destLat': destLat,
       'destLng': destLng,
@@ -1836,8 +1860,13 @@ class ConvoyService extends ChangeNotifier {
     });
   }
 
+  /// v3.64: the gateway's code of the last refused join (null when it worked or was not a gateway refusal).
+  String? _lastErrorCode;
+  String? get lastErrorCode => _lastErrorCode;
+
   Future<ConvoyModel?> _joinNow(RiderModel rider, Future<dynamic> Function(Map<String, dynamic> body) send) async {
     _lastError = null;
+    _lastErrorCode = null;
     _lastErrorIsServerBusy = false;
     try {
       await _refreshBatteryLevel();
@@ -1869,6 +1898,7 @@ class ConvoyService extends ChangeNotifier {
       _activate(convoy);
       return convoy;
     } on ApiException catch (e) {
+      _lastErrorCode = e.code; // v3.64: e.g. EMAIL_VERIFY_REQUIRED -> the join sheet offers "Send link"
       if (e.code == 'JOIN_DECLINED') _pendingJoin = null;
       if (e.isServerBusy) {
         // HTTP 503 SERVER_BUSY: plain words, the sheet offers "Try again". Nothing else changes.
@@ -2009,6 +2039,25 @@ class ConvoyService extends ChangeNotifier {
     }
   }
 
+  /// v3.64 sets (or clears with null) the planned start of the active ride before it starts. Host / ride head.
+  Future<bool> scheduleRide(DateTime? at) async {
+    final gid = _activeGroupId;
+    if (gid == null) return false;
+    try {
+      final res = await _api.post('/convoys/$gid/schedule', {'scheduledAt': at?.millisecondsSinceEpoch});
+      final c = _allConvoys[gid];
+      if (c != null && res is Map) {
+        _allConvoys[gid] = c.copyWith(scheduledAt: (res['scheduledAt'] as num?)?.toInt() ?? 0);
+        notifyListeners();
+      }
+      return true;
+    } catch (e) {
+      if (e is ApiException) _lastError = e.message;
+      notifyListeners();
+      return false;
+    }
+  }
+
   /// Update trip status ('PAUSED', 'STARTED', 'ENDED')
   Future<bool> updateTripStatus(String status) async {
     final gid = _activeGroupId;
@@ -2019,6 +2068,8 @@ class ConvoyService extends ChangeNotifier {
     } catch (e) {
       debugPrint('[convoy_service] updateTripStatus error: $e');
       if (e is ApiException) _lastError = e.message;
+      // v3.64: an open SOS blocks the end; the server's message names the rider.
+      if (e is ApiException && e.statusCode == 409 && e.code == 'OPEN_EMERGENCY') _lastError = e.message;
       if (e is ApiException && e.statusCode == 409 && e.code == 'RIDE_ENDED') {
         _lastError = 'This ride has ended.';
         _onRideEndedError().ignore();
@@ -2049,7 +2100,8 @@ class ConvoyService extends ChangeNotifier {
   /// The GPS subscription for the current state: navigation-grade, frequent fixes while riding
   /// fast; gentler when slow, parked ([idle]) or on [lowBattery] ([LocationCadence]).
   LocationSettings _settingsFor({required bool idle, bool lowBattery = false, SpeedBand? band}) {
-    final plan = LocationCadence.plan(band ?? _gpsBand.band, idle: idle, lowBattery: lowBattery);
+    _gpsPreStartNow = _preStartWanted(band ?? _gpsBand.band);
+    final plan = LocationCadence.plan(band ?? _gpsBand.band, idle: idle, lowBattery: lowBattery, preStart: _gpsPreStartNow);
     final accuracy = switch (plan.precision) {
       GpsPrecision.low => LocationAccuracy.low,
       GpsPrecision.medium => LocationAccuracy.medium,
@@ -2120,6 +2172,36 @@ class ConvoyService extends ChangeNotifier {
     return true;
   }
 
+  // v3.64 before the ride is started: one position every 5 s (LocationCadence.preStart), never while
+  // moving at riding speed or while an alert is open. [setPreStartCadence] lets the ride flow force it.
+  bool _gpsPreStartNow = false;
+  bool _preStartForced = false;
+
+  bool _preStartWanted(SpeedBand band) {
+    final c = activeConvoy;
+    if (c == null) return false;
+    return LocationCadence.usePreStart(
+      tripStatus: c.tripStatus,
+      emergencyOpen: c.activeAlerts.any((a) => !a.resolved) || pendingSos != null,
+      band: band,
+      forced: _preStartForced,
+    );
+  }
+
+  /// Forces (or releases) the 5 s pre-start cadence; re-opens the GPS stream when the plan changes.
+  void setPreStartCadence(bool on) {
+    _preStartForced = on;
+    _resubscribeIfPreStartChanged();
+  }
+
+  /// True while the GPS runs at the 5 s pre-start cadence.
+  bool get gpsPreStartCadence => _gpsPreStartNow;
+
+  void _resubscribeIfPreStartChanged() {
+    if (!_isRealGpsActive || _gpsIdleProfile) return;
+    if (_preStartWanted(_gpsBand.band) != _gpsPreStartNow) _subscribeGps();
+  }
+
   void _subscribeGps() {
     _gpsRestartTimer?.cancel();
     _gpsRestartTimer = null;
@@ -2181,10 +2263,35 @@ class ConvoyService extends ChangeNotifier {
     _deadReckoningAccelSub = null;
   }
 
+  // v3.64 GPS watchdog (lib/domain/tracking/gps_watchdog.dart): a stream that went quiet without an error
+  // (screen off on some phones) is opened again.
+  int _gpsReopenedAtMs = 0;
+  int _lastRawFixMs = 0; // any fix from the stream, even one the filters drop
+
+  void _gpsWatchdogTick() {
+    final now = _clock();
+    final lastAny = _lastRawFixMs > _lastGpsFixTime ? _lastRawFixMs : _lastGpsFixTime;
+    if (lastAny <= 0 || _gpsRestartTimer != null || _locationRevoked) return;
+    final plan = LocationCadence.plan(_gpsBand.band, idle: _gpsIdleProfile, lowBattery: batterySaverActive, preStart: _gpsPreStartNow);
+    if (!GpsWatchdog.shouldReopen(
+      active: _isRealGpsActive && activeConvoy != null,
+      idleProfile: _gpsIdleProfile,
+      intervalMs: plan.intervalMs,
+      fixAgeMs: now - lastAny,
+      sinceReopenMs: now - _gpsReopenedAtMs,
+    )) {
+      return;
+    }
+    _gpsReopenedAtMs = now;
+    DiagLog.warn(DiagCat.location, 'gps_stream_silent_reopen', {'silentS': (now - lastAny) ~/ 1000});
+    _subscribeGps();
+  }
+
   void _onDeadReckoningTick([Timer? timer, int? overrideNowMs]) {
     if (!_isRealGpsActive && timer != null) return;
     // Battery: parked (idle GPS profile) and not coasting: nothing to estimate this second.
     if (timer != null && _gpsIdleProfile && !_deadReckoning.isCoasting && !_deadReckoning.isConverging) return;
+    if (timer != null) _gpsWatchdogTick();
     final userId = _myUserId;
     final convoy = activeConvoy;
     if (userId == null || convoy == null) return;
@@ -2367,6 +2474,7 @@ class ConvoyService extends ChangeNotifier {
   }
 
   void _onPosition(Position position) {
+    _lastRawFixMs = _clock();
     final userId = _myUserId;
     final convoy = activeConvoy;
     if (userId == null || convoy == null) return;
@@ -2397,7 +2505,11 @@ class ConvoyService extends ChangeNotifier {
     }
     // Speed-adaptive GPS cadence: the faster the ride, the more often and finer the fixes. The band
     // has hysteresis and a dwell time, so the stream is re-subscribed only on a real change.
-    if (_gpsBand.update(speedKmh, _clock()) && _isRealGpsActive && !_gpsIdleProfile) _subscribeGps();
+    if (_gpsBand.update(speedKmh, _clock()) && _isRealGpsActive && !_gpsIdleProfile) {
+      _subscribeGps();
+    } else {
+      _resubscribeIfPreStartChanged(); // v3.64: started / paused / an alert / riding speed changes the 5 s plan
+    }
     final accuracy = position.accuracy.isFinite ? position.accuracy : 999.0;
     final gpsHeading = position.heading.isFinite ? position.heading.clamp(0.0, 360.0).toDouble() : 0.0;
     final hasActiveRoute = convoy.routeLine.length >= 2;
@@ -2625,7 +2737,9 @@ class ConvoyService extends ChangeNotifier {
     );
     // A 40 m jump or a cleared stop still goes out at once, as before (but never closer than the 1 s floor).
     final floorOk = since.inMilliseconds >= AdaptivePositionRate.floorMs;
-    if (_posRate.shouldSend(rateCtx, _clock()) || (floorOk && (movedFar || shouldClearStatus))) {
+    // v3.64: before the start every 5 s fix goes out (the group sees who is on the way to the start).
+    final preStartDue = _gpsPreStartNow && since.inMilliseconds >= LocationCadence.preStart.intervalMs - 500;
+    if (_posRate.shouldSend(rateCtx, _clock()) || preStartDue || (floorOk && (movedFar || shouldClearStatus))) {
       _pushTelemetry(updated);
     }
   }

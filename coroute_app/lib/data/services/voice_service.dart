@@ -416,7 +416,8 @@ class VoiceService extends ChangeNotifier {
       ttl: ttl,
       dedupeWindow: dedupeWindow ?? NotifConstants.voiceDedupe,
       isRecoverable: isRecoverable,
-      pauseOthers: pauseOthers ?? (priority == VoicePriority.critical || _settings.pauseOtherAudio),
+      // v3.64: critical lines duck music; callers pass pauseOthers: true only for SOS / crash / rider down.
+      pauseOthers: pauseOthers ?? _settings.pauseOtherAudio,
     );
   }
 
@@ -570,7 +571,7 @@ class VoiceService extends ChangeNotifier {
         dedupeKey: OverspeedVoice.key(limitKmh: limitKmh, nowMs: now, far: true),
         dedupeWindow: OverspeedVoice.dedupeWindow,
         ttl: const Duration(seconds: 10),
-        pauseOthers: true,
+        pauseOthers: false, // v3.64: loud (alarm usage) but music only ducks; pause is for emergencies
         metadata: const {'kind': 'overspeed'},
       );
     }

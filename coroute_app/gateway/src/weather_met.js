@@ -85,12 +85,20 @@ function cellOf(json) {
   if (!Number.isFinite(t0)) return null;
   const from = Math.floor(t0 / 3600000) * 3600;
   const probs = [], mm = [], codes = [], temps = [], winds = [];
+  // v3.64 route weather (src/route_weather.js): cloud cover %, gusts km/h, humidity %, fog %.
+  const clouds = [], gusts = [], hums = [], fogs = [];
   const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+  let extra = null;
   const put = (i, p, m, c, t, w = null) => {
     if (i < 0 || i >= MAX_HOURS || probs[i] !== undefined) return;
     probs[i] = p; mm[i] = m == null ? null : Math.round(m * 10) / 10; codes[i] = c; temps[i] = t == null ? null : Math.round(t * 10) / 10;
     // v3.63: wind for the stop weather (MET wind_speed m/s -> km/h, whole numbers).
     winds[i] = w == null ? null : Math.round(w * 3.6);
+    const x = extra || {};
+    clouds[i] = x.cloud == null ? null : Math.round(x.cloud);
+    gusts[i] = x.gust == null ? null : Math.round(x.gust * 3.6);
+    hums[i] = x.hum == null ? null : Math.round(x.hum);
+    fogs[i] = x.fog == null ? null : Math.round(x.fog);
   };
   for (const e of ts) {
     const at = Date.parse(e && e.time);
@@ -99,6 +107,8 @@ function cellOf(json) {
     const i = Math.round((at / 1000 - from) / 3600);
     const temp = num(d.instant && d.instant.details && d.instant.details.air_temperature);
     const wind = num(d.instant && d.instant.details && d.instant.details.wind_speed);
+    const det = (d.instant && d.instant.details) || {};
+    extra = { cloud: num(det.cloud_area_fraction), gust: num(det.wind_speed_of_gust), hum: num(det.relative_humidity), fog: num(det.fog_area_fraction) };
     const h1 = d.next_1_hours, h6 = d.next_6_hours;
     const p6 = num(h6 && h6.details && h6.details.probability_of_precipitation);
     if (h1) {
@@ -116,7 +126,8 @@ function cellOf(json) {
   const n = probs.length;
   if (!n) return null;
   const fill = (a) => Array.from({ length: n }, (_, i) => (a[i] === undefined ? null : a[i]));
-  return { hourlyFrom: from, probs: fill(probs), mm: fill(mm), codes: fill(codes), temps: fill(temps), winds: fill(winds) };
+  return { hourlyFrom: from, probs: fill(probs), mm: fill(mm), codes: fill(codes), temps: fill(temps), winds: fill(winds),
+    clouds: fill(clouds), gusts: fill(gusts), hums: fill(hums), fogs: fill(fogs) };
 }
 
 /** `Expires` header -> epoch ms, at most 6 hours ahead (a broken header never pins a cell), or 0. */

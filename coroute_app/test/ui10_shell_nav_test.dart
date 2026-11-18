@@ -92,7 +92,8 @@ void main() {
       expect(ys[i], greaterThan(ys[i - 1]), reason: QuickActionsSheet.rowKeys[i]);
     }
     expect(find.text('Emergency'), findsOneWidget);
-    expect(find.text('Start solo ride'), findsOneWidget);
+    expect(find.text('Start solo ride'), findsNothing, reason: 'v3.64 one ride type');
+    expect(find.text('Start or plan a ride'), findsOneWidget);
     expect(find.text('Join with a code'), findsOneWidget);
     expect(tester.getSize(find.byKey(const Key('qa_emergency'))).height, greaterThanOrEqualTo(56));
   });

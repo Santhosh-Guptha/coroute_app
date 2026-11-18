@@ -7,7 +7,7 @@
   var CR = window.CR;
   if (!CR) return;
   var h = CR.util.h, clear = CR.util.clear, ui = CR.ui, api = CR.api;
-  var TILE = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+  var TILE = '/tiles/{z}/{x}/{y}.png'; // v3.64: through our server (OSM answered 403 to the no-Referer admin pages)
   var ATTR = '&copy; <a href="https://www.openstreetmap.org/copyright" rel="noreferrer noopener" target="_blank">OpenStreetMap</a> contributors';
   var TYPE_LABEL = { hard_brake: 'Hard braking', swerve: 'Swerve', skid: 'Skid', crash: 'Crash alerts', sos: 'SOS', pothole: 'Pothole', rough: 'Rough road' };
   var DIRS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
@@ -309,7 +309,7 @@
         box.appendChild(h('div.card', h('h2', { text: 'Rider requests' }), h('p.muted', { text: 'Riders can export or delete their own contributions in the app (Settings) and on the website (/account). Use this only for a support request.' }),
           h('div.row', uid, exp, del),
           h('p.muted.small', { text: 'What can be deleted: raw rows of the last ' + s.rawDays + ' days (exact, including their share of the totals). What cannot: contributions older than that, which live only inside anonymous decayed totals with no link to the rider; and de-identified crash alarm training rows (no rider hash, no position).' })));
-        box.appendChild(h('p.muted.small', { text: 'Map tiles come from tile.openstreetmap.org (OpenStreetMap Foundation tile usage policy: low volume, attribution, no bulk downloads). The admin is the only user of these maps; the app uses its own offline map cache.' }));
+        box.appendChild(h('p.muted.small', { text: 'Map data OpenStreetMap contributors. Tiles are fetched once by the CoRoute server and cached (OpenStreetMap tile usage policy); the app uses its own offline map cache.' }));
       }
       load();
     },

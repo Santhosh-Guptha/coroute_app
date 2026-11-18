@@ -83,7 +83,9 @@ test('a rider gets the other riders\' numbers only, without opt-outs, names or t
   // Paused ride still works; planning and ended rides answer 409.
   await t.api('POST', `/convoys/${c.groupId}/status`, { status: 'PAUSED' }, lead.token);
   assert.equal((await roster(c.groupId, twin.token)).status, 200);
-  await t.api('POST', `/convoys/${c.groupId}/status`, { status: 'PLANNING' }, lead.token);
+  // v3.64: a started ride cannot go back to planning (409 BAD_TRANSITION); the planning state is set directly.
+  assert.equal((await t.api('POST', `/convoys/${c.groupId}/status`, { status: 'PLANNING' }, lead.token)).json.code, 'BAD_TRANSITION');
+  t.gw.convoys.rooms.get(c.groupId).meta.tripStatus = 'PLANNING';
   const planning = await roster(c.groupId, twin.token);
   assert.equal(planning.status, 409);
   assert.equal(planning.json.code, 'RIDE_NOT_ACTIVE');

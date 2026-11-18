@@ -184,12 +184,18 @@ test('sessions list ("Where you are signed in") and signing out one; another rid
   assert.equal(uaSummary('Mozilla/5.0 (iPhone; CPU iPhone OS 17_0) Version/17.0 Mobile Safari/604.1'), 'Safari on iPhone');
 });
 
-test('idle and absolute expiry: web 60 min idle / 7 days, admin 30 min; the phone app has no time limit (v3.60)', async () => {
+test('idle and absolute expiry: web idle SESSION_WEB_IDLE_MIN (7 days since v3.64) / absolute, admin 30 min; the phone app has no time limit (v3.60)', async () => {
   const u = await rider('idle');
   const web = await login(u.email, 'Password#123', { 'X-CoRoute-Client': 'web' });
   const sid = web.json.sessionId;
   const row = await env.gw.soda.findOne('auth_sessions', { sessionId: sid });
+  // v3.64: an hour away no longer signs a rider out of the website ...
   await env.gw.soda.replace('auth_sessions', row.key, { ...row.value, lastSeenAt: Date.now() - 61 * 60000 });
+  env.gw.sessions.cache.delete(sid);
+  assert.equal((await call('GET', '/me', null, web.json.token)).status, 200, '61 min idle: still signed in (v3.64)');
+  // ... the website idle limit (SESSION_WEB_IDLE_MIN, 7 days) still does.
+  const rowB = await env.gw.soda.findOne('auth_sessions', { sessionId: sid });
+  await env.gw.soda.replace('auth_sessions', rowB.key, { ...rowB.value, lastSeenAt: Date.now() - (require('../src/config').sessionWebIdleMin + 1) * 60000 });
   env.gw.sessions.cache.delete(sid);
   const idle = await call('GET', '/me', null, web.json.token);
   assert.equal(idle.status, 401);
@@ -685,6 +691,12 @@ test('a sign-out never cuts a rider out of a live ride: the ride socket stays (S
   // A reconnect during the ride (tunnel) is allowed back into the ride.
   const back = await socket(phone.json.token);
   assert.ok(back.inbox, 'reconnect during the ride');
+  // v3.64: the ride cannot end while that SOS is open (OPEN_EMERGENCY); the lead closes it first.
+  const blocked = await call('POST', `/convoys/${c.json.groupId}/status`, { status: 'ENDED' }, lead.token);
+  assert.equal(blocked.status, 409);
+  assert.equal(blocked.json.code, 'OPEN_EMERGENCY');
+  wl.sendJson({ type: 'SOS_RESOLVE', alertId: alert.alert.alertId || alert.alert.id, reason: 'SAFE' });
+  await wl.next((m) => m.type === 'ALERT_RESOLVED');
   // The ride ends: the kept sockets close.
   assert.equal((await call('POST', `/convoys/${c.json.groupId}/status`, { status: 'ENDED' }, lead.token)).status, 200);
   assert.equal((await wr.closed), 4401);

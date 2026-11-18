@@ -10,10 +10,12 @@ import '../../core/theme/app_theme.dart';
 import '../../core/ui/ui.dart';
 import '../../data/services/friends_service.dart';
 import '../../data/services/garage_service.dart';
+import '../../data/services/place_review_service.dart';
 import '../../domain/media/avatar_crop.dart';
 import '../../domain/social/username_rules.dart';
 import '../account/change_password_screen.dart';
 import '../account/edit_profile_screen.dart';
+import '../map_places/review_points_card.dart';
 import '../score/leaderboard_screen.dart';
 import '../score/rider_score_card.dart';
 import '../widgets/feature_switch.dart';
@@ -310,6 +312,11 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
                         }),
                       ),
                     ],
+                  ],
+                  // v3.64 review points (rating food stops and stays where I really stopped; future rewards).
+                  if (context.featureOn('placeReviews') && context.read<PlaceReviewService?>() != null) ...[
+                    const SizedBox(height: Space.s24),
+                    ReviewPointsCard(service: context.read<PlaceReviewService>()),
                   ],
                   // Moved here from the Profile tab (Nov 11): the details editor and the password.
                   const SizedBox(height: Space.s24),

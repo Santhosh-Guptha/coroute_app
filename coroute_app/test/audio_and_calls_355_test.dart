@@ -71,20 +71,22 @@ void main() {
   });
 
   group('other apps\' sound', () {
-    test('ordinary lines duck (no pause, guidance stream); critical lines pause and use the alarm stream', () async {
+    test('v3.64: ordinary lines duck; critical non-emergency lines are loud (alarm stream) but only duck music', () async {
       await voice.speakHazard('Pothole ahead');
       expect(engine.calls.last.isEmergency, isFalse);
       expect(engine.calls.last.pauseOthers, isFalse);
       await voice.speakFatigueConfirmation('Are you OK?');
       expect(engine.calls.last.isEmergency, isTrue, reason: 'P1 is critical: alarm stream');
-      expect(engine.calls.last.pauseOthers, isTrue, reason: 'P1 always pauses music');
+      expect(engine.calls.last.pauseOthers, isFalse, reason: 'v3.64: only SOS / crash / rider down / near siren pause music');
+      await voice.speakEmergency('Emergency: crash reported 2 km behind.');
+      expect(engine.calls.last.pauseOthers, isTrue, reason: 'emergencies pause music');
     });
 
-    test('far over the limit the overspeed line is critical', () async {
+    test('far over the limit the overspeed line is critical but only ducks music (v3.64)', () async {
       expect(await voice.speakOverspeed(currentSpeedKmh: 120, limitKmh: 80), isTrue);
       expect(engine.calls.last.text, startsWith('Slow down'));
       expect(engine.calls.last.isEmergency, isTrue);
-      expect(engine.calls.last.pauseOthers, isTrue);
+      expect(engine.calls.last.pauseOthers, isFalse);
     });
 
     test('announce() speaks at the given priority (API for the siren detector)', () async {

@@ -644,6 +644,8 @@ class RideLifecycleBar extends StatelessWidget {
   /// Null keeps the old rule (shown with [isLead]).
   final bool? canEnd;
   final bool isPaused;
+  /// v3.64: the ride is planned and not started; the toggle reads "Start ride".
+  final bool notStarted;
   final VoidCallback onTogglePause;
   final VoidCallback onEndRide;
   final VoidCallback onLeaveRide;
@@ -653,6 +655,7 @@ class RideLifecycleBar extends StatelessWidget {
     required this.isLead,
     this.canEnd,
     required this.isPaused,
+    this.notStarted = false,
     required this.onTogglePause,
     required this.onEndRide,
     required this.onLeaveRide,
@@ -678,10 +681,11 @@ class RideLifecycleBar extends StatelessWidget {
             ),
             onPressed: onTogglePause,
             icon: Icon(
-              isPaused ? Icons.play_arrow_rounded : Icons.pause_rounded,
+              isPaused || notStarted ? Icons.play_arrow_rounded : Icons.pause_rounded,
             ),
             label: Text(
-              isPaused ? 'Resume group ride' : 'Pause group ride',
+              // v3.64 one ride type: the same words for one rider and a group.
+              notStarted ? 'Start ride' : (isPaused ? 'Resume ride' : 'Pause ride'),
               style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
             ),
           ),

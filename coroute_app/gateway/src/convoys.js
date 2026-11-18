@@ -48,6 +48,16 @@ const MAX_STOPS = 20;
 const RESPONSE_KINDS = new Set(['GOING', 'WITH_THEM', 'CANCEL']);
 const PRESENCE = new Set(['ONLINE', 'NO_SIGNAL', 'APP_CLOSED']);
 const LIVE_STATUSES = ['STARTED', 'PAUSED'];
+/** v3.64 ride lifecycle: the moves allowed from each state (ENDED is allowed from any; a repeat is a no-op). */
+const TRIP_MOVES = { PLANNING: ['STARTED'], STARTED: ['PAUSED'], PAUSED: ['STARTED'] };
+/** v3.64 a planned start: up to 60 days ahead; a time in the past (beyond 5 minutes) or junk reads as none. */
+const SCHEDULE_MAX_MS = 60 * 24 * 3600 * 1000;
+function cleanScheduledAt(v, t = Date.now()) {
+  const n = Number(v);
+  if (!Number.isFinite(n) || n <= 0) return 0;
+  if (n < t - 5 * 60000 || n > t + SCHEDULE_MAX_MS) return 0;
+  return Math.round(n);
+}
 /** Alert storm guard: once a rider has SOS_STORM_MAX open alerts of one kind raised within SOS_DEDUPE_MS,
  * further presses (any clientId, any socket) are answered as duplicates of the latest one. */
 const SOS_DEDUPE_MS = (() => { const n = parseInt(process.env.SOS_DEDUPE_MS || '', 10); return Number.isFinite(n) && n >= 0 ? n : 60000; })();
@@ -90,6 +100,9 @@ function severityOf(alertType, source) {
   if (source === 'CRASH_AUTO') return 'CRITICAL';
   return HIGH_TYPES.has(alertType) ? 'HIGH' : 'LOW';
 }
+
+/** v3.64: re-ask the routing service after a straight-line fallback (ms after each failure). */
+const ROUTE_RETRY_MS = process.env.NODE_ENV === 'test' ? [] : [20000, 60000, 180000]; // tests set convoys.routeRetryMs
 
 class ConvoyError extends Error {
   /** reason: machine-readable cause. The app leaves a convoy only for NOT_MEMBER / CONVOY_GONE, never for other errors. */
@@ -298,8 +311,15 @@ class ConvoyManager extends EventEmitter {
       capacityPlan: m.capacityPlan || null,
       // 3.56 access mode: the group features of this ride ('all', or the list a hybrid free tier includes).
       groupFeatures: Array.isArray(m.groupFeatures) ? [...m.groupFeatures] : 'all',
-      // A solo ride (Community host): the app hides talk, messages, invite and regroup.
+      // A 1-seat ride (host plan); kept for older builds. v3.64 apps have one ride type and read riderCount.
       soloRide: this.isSoloRide(room),
+      // v3.64 lifecycle: planned start, actual start, pause bookkeeping, round trip.
+      scheduledAt: Number(m.scheduledAt) || 0,
+      startedAtEpochMs: Number(m.startedAtEpochMs) || (m.tripStatus === 'PLANNING' ? 0 : Number(m.createdAtEpochMs) || 0),
+      pausedAt: Number(m.pausedAt) || 0,
+      pausedTotalMs: Number(m.pausedTotalMs) || 0,
+      roundTrip: m.roundTrip === true,
+      turnaround: m.turnaround || null,
       // 3.55: automatic riding roles (front rider leads, last one sweeps), off unless the lead turned it on.
       autoRoles: m.autoRoles === true,
       // 3.55 buddy pairs (large groups): {userId: buddyId}, empty when not assigned.
@@ -321,7 +341,7 @@ class ConvoyManager extends EventEmitter {
   /** Throws 403 SOLO_RIDE for a group feature used in a solo ride. */
   _requireGroupRide(room) {
     if (this.isSoloRide(room)) {
-      throw new ConvoyError('Talk, messages and regroup are for group rides. This is a solo ride.', 403, 'SOLO_RIDE');
+      throw new ConvoyError('Talk, messages and regroup start when another rider joins. This ride has one seat on the host\'s plan.', 403, 'SOLO_RIDE');
     }
   }
 
@@ -501,6 +521,11 @@ class ConvoyManager extends EventEmitter {
 
     const t = now();
     const groupId = `GRP-${shortId(4)}`;
+    // v3.64 one ride type, rider-started: the new app sends startMode 'later' (plan / schedule; the host taps Start)
+    // or 'now'. Older builds send neither and their rides start at once, as before. scheduledAt = a planned start.
+    const scheduledAt = cleanScheduledAt(p.scheduledAt, t);
+    const startNow = p.startMode === 'now' || (p.startMode !== 'later' && !scheduledAt);
+    const roundTrip = p.roundTrip === true;
     const meta = await this.repo.createConvoyMeta({
       groupId,
       name,
@@ -517,8 +542,11 @@ class ConvoyManager extends EventEmitter {
         || (typeof p.destinationName === 'string' && p.destinationName) || '').slice(0, 120),
       destinationLat: clampLat(p.destLat ?? p.destinationLat),
       destinationLng: clampLng(p.destLng ?? p.destinationLng),
-      tripStatus: 'STARTED',
+      tripStatus: startNow ? 'STARTED' : 'PLANNING',
       createdAtEpochMs: t,
+      startedAtEpochMs: startNow ? t : 0,
+      scheduledAt: startNow ? 0 : scheduledAt,
+      ...(roundTrip ? { roundTrip: true } : {}),
       distanceThresholdMeters: num(p.distanceThresholdMeters, 1000),
       stopThresholdSeconds: num(p.stopThresholdSeconds, 180),
       voiceGuidanceEnabled: p.voiceGuidanceEnabled !== false,
@@ -545,11 +573,22 @@ class ConvoyManager extends EventEmitter {
     };
     this.rooms.set(groupId, room);
     if (this.mirror) this.mirror.roomCreated(room);
-    await this.repo.setActiveTrip(user.userId, { groupId, role: 'OWNER', status: 'STARTED' });
+    await this.repo.setActiveTrip(user.userId, { groupId, role: 'OWNER', status: meta.tripStatus });
     this.emit('fleet');
     const at = meta.start || (rider.lat || rider.lng ? { lat: rider.lat, lng: rider.lng, name: '' } : null);
-    this.emit('activity', groupId, { type: 'TRIP_STARTED', user, name, lat: at?.lat, lng: at?.lng, placeName: at?.name || meta.startLocationName || '' });
+    if (startNow) this.emit('activity', groupId, { type: 'TRIP_STARTED', user, name, lat: at?.lat, lng: at?.lng, placeName: at?.name || meta.startLocationName || '' });
     if (!meta.start && at) meta.start = { lat: at.lat, lng: at.lng, name: meta.startLocationName || '' };
+    // v3.64 round trip: the ride comes back to its start. A destination picked becomes the turnaround point
+    // (start -> stops -> turnaround -> start); without one the stops are the loop.
+    if (roundTrip && meta.start) {
+      if ((meta.destinationLat || meta.destinationLng) && !(meta.destinationLat === meta.start.lat && meta.destinationLng === meta.start.lng)) {
+        meta.turnaround = { lat: meta.destinationLat, lng: meta.destinationLng, name: meta.destinationName || '' };
+      }
+      meta.destinationLat = meta.start.lat;
+      meta.destinationLng = meta.start.lng;
+      meta.destinationName = meta.start.name || meta.startLocationName || 'Back to start';
+      await this.repo.saveConvoyMeta(meta).catch((e) => this.log.warn('[convoys] round trip save failed', e.message));
+    }
     this.recomputeRoute(groupId).catch((e) => this.log.warn('[convoys] route failed', e.message));
     return this.snapshot(room);
   }
@@ -648,6 +687,8 @@ class ConvoyManager extends EventEmitter {
     await this.repo.saveConvoyMeta(m);
     this._emit(groupId, 'GATHERING', { gathering: { lat: m.gathering.lat, lng: m.gathering.lng, name: m.gathering.name || '', startedAt: m.gathering.startedAt || 0 } });
     if (meetingPoint) this.recomputeRoute(groupId).catch((e) => this.log.warn('[convoys] route failed', e.message));
+    // v3.64: a planned ride starts when the host starts it from the meeting point.
+    if (start && m.tripStatus === 'PLANNING') await this.setTripStatus(groupId, 'STARTED');
     return { ok: true, gathering: m.gathering };
   }
 
@@ -678,7 +719,7 @@ class ConvoyManager extends EventEmitter {
     const ownerId = meta.tripOwnerUserId || meta.createdByUserId;
     const allowedCapacity = await this._currentCapacity(room);
     if (allowedCapacity <= 1 && !room.riders.has(user.userId) && user.userId !== ownerId) {
-      throw new ConvoyError("This is a solo ride. Others can't join it.", 409, 'SOLO_TRIP_ONLY');
+      throw new ConvoyError("This ride is full: the host's plan has one seat. Ask the host to add seats.", 409, 'SOLO_TRIP_ONLY');
     }
     // Removed from the owner's membership group: no new join (a rider already riding is never dropped).
     if (!room.riders.has(user.userId) && room.meta.joinBlocked && room.meta.joinBlocked[user.userId]) {
@@ -809,15 +850,64 @@ class ConvoyManager extends EventEmitter {
     return pick.userId;
   }
 
-  async setTripStatus(groupId, status, { system = false } = {}) {
+  /**
+   * v3.64 schedule (or clear) the planned start of a ride that has not started. Host or ride head only.
+   * Members get TRIP_SCHEDULE. Starting stays a tap by the host (POST /convoys/:id/status STARTED).
+   */
+  async scheduleRide(groupId, byUser, scheduledAt) {
+    const room = await this.getRoom(groupId);
+    const m = room.meta;
+    if (byUser.userId !== (m.tripOwnerUserId || m.createdByUserId) && byUser.userId !== m.tripHeadUserId) {
+      throw new ConvoyError('Only the host or the ride head can schedule the ride.', 403, 'NOT_HOST');
+    }
+    if (m.tripStatus !== 'PLANNING') throw new ConvoyError('The ride has already started.', 409, 'ALREADY_STARTED');
+    const clear = scheduledAt === null || scheduledAt === 0 || scheduledAt === '';
+    const at = clear ? 0 : cleanScheduledAt(scheduledAt);
+    if (!clear && !at) throw new ConvoyError('Pick a start time within the next 60 days.', 400, 'BAD_TIME');
+    m.scheduledAt = at;
+    this._touch(room);
+    await this.repo.saveConvoyMeta(m);
+    this._emit(groupId, 'TRIP_SCHEDULE', { scheduledAt: at });
+    return { ok: true, scheduledAt: at };
+  }
+
+  async setTripStatus(groupId, status, { system = false, force = false } = {}) {
     if (!['PLANNING', 'STARTED', 'PAUSED', 'ENDED'].includes(status)) throw new ConvoyError('Invalid trip status.');
     const room = await this.getRoom(groupId);
+    // v3.64 safety: a rider's SOS / crash alert still open means someone may be down. The host cannot end the ride
+    // (that dissolved the group: nobody saw the alarm any more, and the alert stayed open in the database for ever).
+    // Close the SOS first ("I am safe" / Resolve). Only the system (last rider left, stale ride) or a platform admin
+    // ends it anyway; then each open alert is closed with resolveReason RIDE_ENDED and audited.
+    const openAlerts = status === 'ENDED' && room.meta.tripStatus !== 'ENDED'
+      ? [...room.alerts.values()].filter((a) => !a.resolved && EMERGENCY_OPEN.includes(statusOf(a))) : [];
+    if (openAlerts.length && !system && !force) {
+      const who = openAlerts[0].userName ? firstNameOfUser(openAlerts[0].userName) : 'A rider';
+      throw new ConvoyError(`${who}'s SOS is still open. Make sure ${who === 'A rider' ? 'they are' : who + ' is'} safe and close the SOS before ending the ride.`, 409, 'OPEN_EMERGENCY');
+    }
     if (room.meta.tripStatus === 'ENDED') {
       // An ended ride is final: a retried "end" (timeout, double tap) must not move its end time,
       // and a late pause/resume must never bring it back (its report, trips and reviews stand).
       if (this.rooms.get(groupId) === room) this.rooms.delete(groupId); // loaded only to answer this
       if (status === 'ENDED') return 'ENDED';
       throw new ConvoyError('This ride has ended.', 409, 'RIDE_ENDED');
+    }
+    // v3.64 lifecycle: PLANNING (planned / scheduled) -> STARTED <-> PAUSED -> ENDED. A repeat is a no-op
+    // (double tap, retry); going back to planning or pausing a ride that has not started is refused.
+    const from = room.meta.tripStatus || 'STARTED';
+    if (status === from && status !== 'ENDED') return status;
+    if (status !== 'ENDED' && !TRIP_MOVES[from]?.includes(status)) {
+      const msg = from === 'PLANNING' ? 'Start the ride first.' : 'The ride has already started.';
+      throw new ConvoyError(msg, 409, 'BAD_TRANSITION');
+    }
+    const tNow = now();
+    if (status === 'STARTED' && from === 'PLANNING') {
+      room.meta.startedAtEpochMs = tNow;
+      if (room.meta.gathering && !room.meta.gathering.startedAt) room.meta.gathering = { ...room.meta.gathering, startedAt: tNow };
+    }
+    if (status === 'PAUSED') room.meta.pausedAt = tNow;
+    if (from === 'PAUSED' && status !== 'PAUSED') {
+      room.meta.pausedTotalMs = (Number(room.meta.pausedTotalMs) || 0) + Math.max(0, tNow - (Number(room.meta.pausedAt) || tNow));
+      room.meta.pausedAt = 0;
     }
     room.meta.tripStatus = status;
     if (status === 'ENDED') {
@@ -833,13 +923,30 @@ class ConvoyManager extends EventEmitter {
     this._touch(room);
     await this.flushRoom(room);
     await this.repo.saveConvoyMeta(room.meta);
-    this._emit(groupId, 'TRIP_STATUS', { tripStatus: status, system });
+    this._emit(groupId, 'TRIP_STATUS', { tripStatus: status, system, startedAtEpochMs: room.meta.startedAtEpochMs || 0, pausedAt: room.meta.pausedAt || 0, pausedTotalMs: room.meta.pausedTotalMs || 0 });
+    if (status === 'STARTED' && from === 'PLANNING') {
+      const owner = room.meta.members?.[room.meta.tripOwnerUserId || room.meta.createdByUserId] || {};
+      const at = room.meta.start;
+      this.emit('activity', groupId, { type: 'TRIP_STARTED', user: { userId: owner.userId || room.meta.createdByUserId, name: owner.name || room.meta.createdByUserName || '' }, name: room.meta.name, lat: at?.lat, lng: at?.lng, placeName: at?.name || room.meta.startLocationName || '' });
+      const ownerId = room.meta.tripOwnerUserId || room.meta.createdByUserId;
+      for (const uid of room.riders.keys()) {
+        this.repo.setActiveTrip(uid, { groupId, role: uid === ownerId ? 'OWNER' : (uid === room.meta.tripHeadUserId ? 'HEAD' : 'PARTICIPANT'), status: 'STARTED' }).catch(() => {});
+      }
+    }
     if (status === 'ENDED') {
       this._emit(groupId, 'DISSOLVED', { reason: 'TRIP_ENDED' });
     }
     this.emit('fleet');
     if (status === 'ENDED') {
       await this.repo.releaseAllActiveTripsForGroup(groupId);
+      // v3.64: alerts still open when the system / an admin ended the ride are closed, never left open for ever.
+      for (const a of openAlerts) {
+        const t = now();
+        Object.assign(a, { status: 'RESOLVED', resolved: true, resolvedAt: t, resolvedBy: 'SYSTEM', resolveReason: 'RIDE_ENDED' });
+        await this.repo.resolveAlert(groupId, a.alertId, 'SYSTEM', { status: 'RESOLVED', resolveReason: 'RIDE_ENDED', resolvedAt: t, lastUpdateAt: t })
+          .catch((e) => this.log.warn('[convoys] ride-end alert close failed', e.message));
+        this._audit({ kind: 'SOS_CLOSED_RIDE_END', actorId: 'SYSTEM', subjectId: a.userId, alertId: a.alertId, groupId, detail: force ? 'ADMIN_END' : 'SYSTEM_END' });
+      }
       clearTimeout(room.persistTimer);
       this.rooms.delete(groupId);
       // 3.15: the safety network and discovery close everything of this room (no DB change).
@@ -2604,8 +2711,10 @@ class ConvoyManager extends EventEmitter {
       if (s.status === 'SUGGESTED' || s.status === 'SKIPPED') continue;
       wp.push({ lat: s.lat, lng: s.lng, stopId: s.stopId });
     }
+    // v3.64 round trip: out to the turnaround, then back to the start (the destination).
+    if (meta.roundTrip && meta.turnaround && Number.isFinite(meta.turnaround.lat)) wp.push({ lat: meta.turnaround.lat, lng: meta.turnaround.lng });
     if (meta.destinationLat || meta.destinationLng) wp.push({ lat: meta.destinationLat, lng: meta.destinationLng });
-    return wp.slice(0, 25);
+    return wp.length > 25 ? [...wp.slice(0, 24), wp[wp.length - 1]] : wp;
   }
 
   /**
@@ -2614,7 +2723,7 @@ class ConvoyManager extends EventEmitter {
    * straight line between the points, marked approximate, so the app always
    * has something to show and measure against.
    */
-  async recomputeRoute(groupId) {
+  async recomputeRoute(groupId, { attempt = 0 } = {}) {
     const room = await this.getRoom(groupId, { required: false });
     if (!room) return null;
     const wp = this.routeWaypoints(room.meta);
@@ -2638,6 +2747,17 @@ class ConvoyManager extends EventEmitter {
     this._touch(room);
     await this.repo.saveConvoyMeta(room.meta);
     this._emit(groupId, 'ROUTE', { route: publicRoute(route) });
+    // v3.64 (field report "planned route slow / no re-route"): a straight-line fallback used to stay for the
+    // whole ride (no turns, no re-route: the app never re-routes off an approximate line). Ask the routing
+    // service again a few times in the background; a newer route request or a closed room stops it.
+    const retryMs = this.routeRetryMs || ROUTE_RETRY_MS;
+    if (route.approximate && this.router && attempt < retryMs.length) {
+      const t = setTimeout(() => {
+        if (this.routeSeq.get(groupId) !== seq || !this.rooms.has(groupId)) return;
+        this.recomputeRoute(groupId, { attempt: attempt + 1 }).catch((e) => this.log.warn('[convoys] route retry failed', e.message));
+      }, retryMs[attempt]);
+      t.unref?.();
+    }
     return route;
   }
 
@@ -2928,7 +3048,8 @@ class ConvoyManager extends EventEmitter {
   }
 
   async autoEndStaleConvoys(cutoffMs) {
-    const stale = await this.repo.listStaleActiveConvoys(cutoffMs);
+    // v3.64: a ride scheduled for later is not stale before its start time has passed.
+    const stale = (await this.repo.listStaleActiveConvoys(cutoffMs)).filter((m) => !(m.tripStatus === 'PLANNING' && Number(m.scheduledAt) > cutoffMs));
     for (const m of stale) {
       try { await this.setTripStatus(m.groupId, 'ENDED', { system: true }); } catch { /* ignore */ }
     }

@@ -5,10 +5,12 @@ import '../../../core/constants/safety_constants.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/theme_controller.dart';
 import '../../../core/ui/ui.dart';
+import '../../../data/services/focus_mode_service.dart';
 import '../../../data/services/intercom_service.dart';
 import '../../../data/services/settings_service.dart';
 import '../../ride/fuel_sheet.dart';
 import '../../ride/guardian_sheet.dart';
+import 'cockpit_quick_toggles.dart' show toggleFocusMode;
 
 /// The cockpit's quick settings: three big in-ride toggles, sized for gloves
 /// (tiles >= 96 dp tall; the whole tile toggles). Everything else is in Settings.
@@ -116,7 +118,7 @@ class _GloveQuickSettingsModalState extends State<GloveQuickSettingsModal> {
     // tap the row kept its old state, and a second tap repeated the same change (Voice could not be
     // turned back on without closing the sheet).
     return ListenableBuilder(
-      listenable: Listenable.merge([settings, intercom]),
+      listenable: Listenable.merge([settings, intercom, FocusModeService.instance]),
       builder: (context, _) => _content(context, settings, intercom),
     );
   }
@@ -177,6 +179,20 @@ class _GloveQuickSettingsModalState extends State<GloveQuickSettingsModal> {
           widget.onSettingToggled?.call('Battery saver', next);
         },
       ),
+      // v3.64 Focus mode: other apps' notifications silent; calls ring; off at ride end.
+      if (FocusModeService.instance.supported)
+        _QuickSettingItem(
+          key: const Key('quick_setting_focus_mode'),
+          label: 'Focus',
+          subtitle: FocusModeService.instance.on ? 'Other apps silent' : 'Off',
+          icon: FocusModeService.instance.on ? Icons.do_not_disturb_on_rounded : Icons.do_not_disturb_off_outlined,
+          isActive: FocusModeService.instance.on,
+          onToggle: () {
+            final next = !FocusModeService.instance.on;
+            toggleFocusMode(context, wantOn: next).ignore();
+            widget.onSettingToggled?.call('Focus', next);
+          },
+        ),
     ];
 
     final media = MediaQuery.of(context);

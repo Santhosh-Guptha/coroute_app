@@ -51,7 +51,7 @@
             img.decoding = 'async';
             img.referrerPolicy = 'no-referrer';
             img.onerror = function () { this.style.visibility = 'hidden'; };
-            img.src = 'https://tile.openstreetmap.org/' + st.z + '/' + wx + '/' + y + '.png';
+            img.src = '/tiles/' + st.z + '/' + wx + '/' + y + '.png'; // v3.64: through our server (OSM refused no-Referer requests)
             cache[key] = img;
             tiles.appendChild(img);
           }

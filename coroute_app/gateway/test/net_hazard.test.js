@@ -88,7 +88,10 @@ test('HAZARD_CLEAR when the subject group ends its trip', async () => {
   const W = await other(line(lng, 17.40, 17.70), 17.473, lng, 0, 60);
   await h.sos(V.ws, E_LAT, lng);
   const hz = await W.ws.next((m) => m.type === 'HAZARD');
-  await h.endRide(V);
+  // v3.64: a host cannot end a ride while its SOS is open (OPEN_EMERGENCY); the system end (every rider gone)
+  // still ends it, closes the alert (RIDE_ENDED) and must clear the hazard for others.
+  assert.equal((await h.t.api('POST', `/convoys/${V.gid}/status`, { status: 'ENDED' }, V.lead.token)).status, 409);
+  await h.t.gw.convoys.setTripStatus(V.gid, 'ENDED', { system: true });
   const clr = await W.ws.next((m) => m.type === 'HAZARD_CLEAR');
   assert.equal(clr.hazardId, hz.hazardId);
   assert.equal(h.net.incidents.size, 0);

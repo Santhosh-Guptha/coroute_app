@@ -66,7 +66,7 @@ function createIntelSoda() {
   return new SodaClient({ baseUrl: config.intelSodaUrl, user: config.intelOracleUser || config.oracleUser, password: config.intelOraclePassword || config.oraclePassword, timeoutMs: config.oracleTimeoutMs });
 }
 
-async function createApp({ soda = createSoda(), intelSoda = null, logger = console, migrate = true, googleVerifier, geoFetch, clock, emergencyFetch, lease, mirror: mirrorOpts, pushTransport, diagObjectStore, mailTransport, smsProviders, smsFetch, pushImageStore } = {}) {
+async function createApp({ soda = createSoda(), intelSoda = null, logger = console, migrate = true, googleVerifier, geoFetch, clock, emergencyFetch, lease, mirror: mirrorOpts, pushTransport, diagObjectStore, mailTransport, smsProviders, smsFetch, pushImageStore, tileFetch } = {}) {
   // 3.57 security: every log line is redacted (tokens, passwords, OTPs, e-mails, phone numbers; src/redact.js).
   logger = require('./redact').redactingLogger(logger);
   // v3.56: Prometheus metrics (GET /metrics, loopback / METRICS_ALLOW / METRICS_TOKEN only) and SODA call counters.
@@ -166,6 +166,9 @@ async function createApp({ soda = createSoda(), intelSoda = null, logger = conso
   auth.onProfileChanged = (user, keys) => convoys.applyProfile(user.userId, user, keys);
   const tracks = new TrackStore(repo);
   const geo = new GeoProxy({ repo, logger, ...(geoFetch ? { fetchImpl: geoFetch } : {}) });
+  // v3.64 route weather (#53, src/route_weather.js): planning answer + live WEATHER_UPDATE for rides (rooms: live node).
+  const routeWeather = new (require('./route_weather').RouteWeather)({ geo, convoys, logger, canRunLive: () => !['web', 'standby'].includes(lease.role) });
+  geo.routeWeather = routeWeather;
   // Dedicated queue: background POI checks never block emergency hospital routing.
   const essentialsGeo = new GeoProxy({ repo, logger, ...(geoFetch ? { fetchImpl: geoFetch } : {}) });
   const essentials = new EssentialsService({ repo,
@@ -437,7 +440,7 @@ async function createApp({ soda = createSoda(), intelSoda = null, logger = conso
     if (process.env.GUARDIAN_ENABLED !== 'true') return notFoundPage(req, res);
     res.set('Cache-Control', 'no-store').set('Referrer-Policy', 'no-referrer')
       .set('X-Robots-Tag', 'noindex, nofollow')
-      .set('Content-Security-Policy', "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: https://tile.openstreetmap.org https://*.tile.openstreetmap.org; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'; worker-src 'self'; manifest-src 'self'")
+      .set('Content-Security-Policy', "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'; worker-src 'self'; manifest-src 'self'")
       .type('html').send(site.render('watch.html', pageVars(req)));
   });
   // 3.57 ride summary e-mail link: /trip/<tripId> shows the signed-in owner's own ride (numbers only; the page
@@ -465,7 +468,7 @@ async function createApp({ soda = createSoda(), intelSoda = null, logger = conso
     if (!/^[A-Z0-9]{4,10}$/.test(code)) return next(); // the page's own files (/ride/ride.js ...) and 404s
     res.set('Cache-Control', 'no-store').set('Referrer-Policy', 'no-referrer').set('X-Robots-Tag', 'noindex, nofollow')
       .set('Permissions-Policy', 'geolocation=(self), camera=(), microphone=()')
-      .set('Content-Security-Policy', "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data: https://tile.openstreetmap.org https://*.tile.openstreetmap.org; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'; manifest-src 'self'")
+      .set('Content-Security-Policy', "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'; manifest-src 'self'")
       .type('html').sendFile(pub('ride/index.html'));
   });
   // 3.16 live emergency link page: the rider's first name, last position and time for 30 minutes. Never cached,
@@ -506,6 +509,9 @@ async function createApp({ soda = createSoda(), intelSoda = null, logger = conso
     }
   });
   // 3.55 web admin (src/web_admin.js): /admin page + assets with their own strict CSP and noindex.
+  // v3.64 map tiles through this server (/tiles/z/x/y.png): OpenStreetMap refused the no-Referer browser requests
+  // of the admin and ride pages (403). Cached; identified upstream as the tile policy asks (src/tiles.js).
+  require('./tiles').attachTiles(app, { ...(tileFetch ? { fetchImpl: tileFetch } : {}), logger });
   app.use(require('./web_admin').webAdminPages({ publicDir: pub('') }));
   // 3.56 operator / club console (src/operator_routes.js): /operator console, /operators/apply, /clubs, /rides/<slug>
   // and their /api routes. Before the static files (console assets carry their own CSP). The mailer is read lazily.
@@ -597,6 +603,12 @@ async function createApp({ soda = createSoda(), intelSoda = null, logger = conso
       .ensureIntelIndexes().catch((e) => logger.warn(`[intel-db] index setup failed: ${e.message}`));
   }
   intel.start();
+  // v3.64 intelligence raw export to the intelligence tenancy (plan phase 3; src/intel_export.js). OFF unless
+  // INTEL_EXPORT_ENABLED=true + INTEL_PSEUDO_KEY + INTEL_RAW_PAR_URL; off = no listeners, no timers.
+  const intelExport = require('./intel_export').attachIntelExport({ intel, convoys, soda, repo, lease, shedder, metrics, logger, nodeName });
+  intel.exportStatus = () => intelExport.status();
+  // v3.64 curated layers written by the intelligence worker (plan phase 4; read-only, cached; INTEL_CURATED_ENABLED).
+  intel.curated = new (require('./intel_curated').CuratedReader)({ soda: intelDb ? intelDb.intel : soda, logger, ...(clock ? { clock } : {}) });
   // Round 7: road-geometry cells for curve prediction and speed limits on the phone, and "wrong limit" votes
   // (src/road_cells.js, docs/features_355/curve_and_speed_limit.md). Before the main router, like the mounts above.
   const roadCells = require('./road_cells').attachRoadCells({ app, repo, soda, gate, intel, logger, audit, hashKey: intel.key, ...(geoFetch ? { fetchImpl: geoFetch } : {}), ...(clock ? { clock } : {}) });
@@ -665,6 +677,8 @@ async function createApp({ soda = createSoda(), intelSoda = null, logger = conso
     lease.run('retention', config.retentionRunEveryMinutes * min, () => retention.runOnce(Date.now(), { autoEnd: false }), { firstDelayMs: min });
     // Ending a stale convoy goes through its room: run it where rooms live.
     lease.run('convoy-auto-end', 60 * min, () => retention.autoEnd(), { prefer: 'live', firstDelayMs: min });
+    // v3.64 route weather of live rides (reads rooms: the live node). Checks are spaced per ride by ROUTE_WEATHER_EVERY_MIN.
+    lease.run('route-weather-live', 5 * min, () => routeWeather.tick(), { prefer: 'live', firstDelayMs: 2 * min });
     lease.run('db-keepalive', config.keepAliveEveryMinutes * min, () => retention.keepAlive());
     lease.run('subscriptions', subscriptions.everyMs, () => subscriptions.runOnce(), { firstDelayMs: 90000 });
     lease.run('rider-score-daily', 24 * 60 * min, ({ signal } = {}) => riderScore.recomputeAll({ signal }), { firstDelayMs: 10 * min });
@@ -732,6 +746,7 @@ async function createApp({ soda = createSoda(), intelSoda = null, logger = conso
     retention.stop();
     subscriptions.stop();
     timeline.stop();
+    routeWeather.stop();
     network.stop();
     discovery.stop();
     publicRides.stop();
@@ -744,6 +759,7 @@ async function createApp({ soda = createSoda(), intelSoda = null, logger = conso
     await timeline.idle();
     await audit.flush().catch(() => {});
     await intel.stop().catch(() => {});
+    await intelExport.stop().catch(() => {});
     if (typeof tracks.flush === 'function') await tracks.flush().catch(() => {});
     await leaseStopped.catch(() => {});
     await new Promise((resolve) => server.close(resolve));

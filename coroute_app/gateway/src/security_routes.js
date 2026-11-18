@@ -50,9 +50,27 @@ function ctxOf(req) {
       id: typeof dev.id === 'string' ? dev.id.slice(0, 128) : '', installId: typeof dev.installId === 'string' ? dev.installId.slice(0, 128) : '',
     },
     build: buildOf(req),
+    // v3.64: why this phone was last signed out (the app's own record, codes only), audited at the next sign-in.
+    lastSignOut: cleanSignOutReport(b.lastSignOut),
     ip: req.ip || '',
     ua: String(req.get('user-agent') || '').slice(0, 300),
   };
+}
+
+/** v3.64: { cause, code, path, agoMin, build } from the app, codes and numbers only; null when absent or junk. */
+function cleanSignOutReport(r) {
+  if (!r || typeof r !== 'object') return null;
+  const code = (v, n) => String(v == null ? '' : v).toUpperCase().replace(/[^A-Z0-9_]/g, '').slice(0, n);
+  const at = Number(r.at);
+  const out = {
+    cause: code(r.cause, 30) || 'UNKNOWN',
+    code: code(r.code, 30),
+    path: code(String(r.path || '').replace(/^\/+/, '').split(/[/?]/)[0], 20),
+    agoMin: Number.isFinite(at) && at > 0 ? Math.max(0, Math.min(525600, Math.round((Date.now() - at) / 60000))) : -1,
+    build: Number.isInteger(Number(r.build)) && Number(r.build) > 0 && Number(r.build) < 1000000 ? Number(r.build) : 0,
+    riding: r.riding === true,
+  };
+  return out;
 }
 
 /** The app build of a request (X-CoRoute-Build), 0 when absent (website, scripts, builds before 65). */
@@ -434,7 +452,7 @@ function attachSecurityRoutes({ app, auth, gate, sessions, rideLock = null, mail
   r.get('/me/security', authed, wrap(async (req, res) => {
     const u = req.dbUser;
     res.json({
-      mfaEnabled: !!u.mfaEnabled, mfaEmail: !!u.mfaEmail && u.role !== 'MASTER_ADMIN', mfaEligible: await auth.mfaEligible(u), mfaRecoveryLeft: Array.isArray(u.mfaRecovery) ? u.mfaRecovery.length : 0,
+      mfaEnabled: !!u.mfaEnabled, mfaOptOut: u.mfaOptOut === true && !u.mfaEnabled, mfaEmail: !!u.mfaEmail && u.role !== 'MASTER_ADMIN', mfaEligible: await auth.mfaEligible(u), mfaRecoveryLeft: Array.isArray(u.mfaRecovery) ? u.mfaRecovery.length : 0,
       passwordSet: !!u.passwordHash, provider: u.provider || 'password', sessionKind: req.authSession ? req.authSession.kind : null,
       sessions: (await sessions.list(u.userId)).length,
     });
@@ -480,10 +498,16 @@ function attachSecurityRoutes({ app, auth, gate, sessions, rideLock = null, mail
     await requireRecentAuth(req);
     res.json(await auth.mfaSetEmail(req.user.userId, req.body?.enable !== false));
   }));
-  r.delete('/me/mfa', authed, reauthLimiter, wrap(async (req, res) => {
+  // v3.64 switch: off needs the password (recent sign-in or currentPassword) AND a current code / recovery code.
+  const mfaOff = wrap(async (req, res) => {
     await requireRecentAuth(req);
-    res.json(await auth.mfaDisable(req.user.userId));
-  }));
+    const b = req.body && typeof req.body === 'object' ? req.body : {};
+    const out = await auth.mfaDisable(req.user.userId, { code: typeof b.code === 'string' ? b.code.replace(/\s+/g, '') : '', recoveryCode: typeof b.recoveryCode === 'string' ? b.recoveryCode : '' });
+    try { if (sessions.audit) sessions.audit.add({ kind: 'AUTH', subjectId: req.user.userId, actorId: req.user.userId, detail: 'MFA_TURNED_OFF_BY_USER' }); } catch { /* audit only */ }
+    res.json(out);
+  });
+  r.delete('/me/mfa', authed, reauthLimiter, mfaOff);
+  r.post('/me/mfa/disable', authed, reauthLimiter, mfaOff); // the same, for clients that cannot send a DELETE body
 
   // Errors with a machine-readable code keep it (the app and the website act on codes, never on words).
   r.use((err, req, res, next) => {
@@ -496,4 +520,5 @@ function attachSecurityRoutes({ app, auth, gate, sessions, rideLock = null, mail
   return { requireRecentAuth, mail };
 }
 
-module.exports = { attachSecurityRoutes, sendSession, ctxOf, buildOf, isLegacyClient, parseCookies, csrfProblem, setRefreshCookie, clearRefreshCookie, COOKIE_NAMES, securityMailer };
+module.exports = {
+  cleanSignOutReport, attachSecurityRoutes, sendSession, ctxOf, buildOf, isLegacyClient, parseCookies, csrfProblem, setRefreshCookie, clearRefreshCookie, COOKIE_NAMES, securityMailer };

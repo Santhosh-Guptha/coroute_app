@@ -1930,6 +1930,7 @@ class SafetyService extends ChangeNotifier {
       'Emergency! Rider needs help! Check phone screen!',
       priority: VoicePriority.critical,
       key: 'bystander_siren_${_now() ~/ 10000}',
+      pauseOthers: true, // rider down: music paused (v3.64 AlertAudioPolicy)
     );
   }
 

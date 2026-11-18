@@ -8,7 +8,7 @@ void main() {
       expect(SpeedAudioPolicy.levelFor(65, 60), SpeedAudioLevel.normal); // 8 %
       expect(SpeedAudioPolicy.levelFor(66, 60), SpeedAudioLevel.duck60); // 10 %
       expect(SpeedAudioPolicy.levelFor(75, 60), SpeedAudioLevel.duck30); // 25 %
-      expect(SpeedAudioPolicy.levelFor(84, 60), SpeedAudioLevel.pause); // 40 %
+      expect(SpeedAudioPolicy.levelFor(84, 60), SpeedAudioLevel.duck30); // 40 %: v3.64 never paused for speed
       expect(SpeedAudioPolicy.levelFor(120, 0), SpeedAudioLevel.normal); // no limit
       expect(SpeedAudioPolicy.levelFor(double.nan, 60), SpeedAudioLevel.normal);
     });
@@ -35,20 +35,20 @@ void main() {
       expect(p.onSample(speedKmh: 70, limitKmh: 60, nowMs: 7000), const SpeedAudioCommand.apply(SpeedAudioLevel.duck60));
     });
 
-    test('escalates to 30 % and pause, never back up within the episode', () {
+    test('escalates to 30 %, never pauses, never back up within the episode (v3.64)', () {
       final p = SpeedAudioPolicy();
       p.onSample(speedKmh: 70, limitKmh: 60, nowMs: 0);
       expect(p.onSample(speedKmh: 76, limitKmh: 60, nowMs: 4000), const SpeedAudioCommand.apply(SpeedAudioLevel.duck30));
-      expect(p.onSample(speedKmh: 90, limitKmh: 60, nowMs: 5000), const SpeedAudioCommand.apply(SpeedAudioLevel.pause));
-      // Slower but still over: stays paused.
+      expect(p.onSample(speedKmh: 90, limitKmh: 60, nowMs: 5000), isNull);
+      // Slower but still over: stays at 30 %.
       expect(p.onSample(speedKmh: 67, limitKmh: 60, nowMs: 6000), isNull);
-      expect(p.applied, SpeedAudioLevel.pause);
+      expect(p.applied, SpeedAudioLevel.duck30);
     });
 
-    test('far over at once still waits 4 s, then pauses directly', () {
+    test('far over at once still waits 4 s, then goes to 30 % (no pause)', () {
       final p = SpeedAudioPolicy();
       expect(p.onSample(speedKmh: 100, limitKmh: 60, nowMs: 0), isNull);
-      expect(p.onSample(speedKmh: 100, limitKmh: 60, nowMs: 4000), const SpeedAudioCommand.apply(SpeedAudioLevel.pause));
+      expect(p.onSample(speedKmh: 100, limitKmh: 60, nowMs: 4000), const SpeedAudioCommand.apply(SpeedAudioLevel.duck30));
     });
 
     test('restores 5 s after being 3 km/h under the limit (hysteresis)', () {

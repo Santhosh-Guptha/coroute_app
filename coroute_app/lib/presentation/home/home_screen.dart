@@ -26,6 +26,7 @@ import '../../domain/home/home_feed.dart';
 import '../../domain/home/safety_nudges.dart';
 import '../../domain/score/rider_score.dart';
 import '../account/edit_profile_screen.dart';
+import '../account/email_verify_banner.dart';
 import '../diagnostics/pre_ride_phone_check_screen.dart';
 import '../rider/rider_home_screen.dart';
 import '../score/leaderboard_screen.dart';
@@ -198,6 +199,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 _HomeHeader(key: Key(HomeScreen.sectionKeys[0]), auth: auth),
                 const SizedBox(height: Space.s12),
                 if (alert != null) ...[alert, const SizedBox(height: Space.s12)],
+                const EmailVerifyBanner(), // v3.64: older accounts confirm their e-mail (hidden while riding)
                 const AdminWarningCard(),
                 // v3.59: safety first. CoRoute's home opens with the rider's safety panel (Emergency one tap away),
                 // then the ride ideas.

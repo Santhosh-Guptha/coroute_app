@@ -35,6 +35,8 @@
 <script defer src="/admin/pricing_model.js"></script>
 <script defer src="/admin/app_update.js"></script>
 <script defer src="/admin/tester_reports.js"></script>
+<script defer src="/admin/place_reviews.js"></script>
+<script defer src="/admin/account_security.js"></script>
 <script defer src="/admin/business.js"></script>
 <script defer src="/admin/console.js"></script>
 <script defer src="/admin/command.js"></script>
@@ -81,50 +83,30 @@
   <aside class="side" id="side" aria-label="Menu">
     <div class="brandline"><img src="/favicon.svg" alt="" width="28" height="28"><span>CoRoute <b>Admin</b></span></div>
     <nav id="nav" class="nav" aria-label="Sections">
+      <!-- v3.64: one entry per area; related pages are tabs inside it (CR.HUBS in admin.js). Old addresses keep working. -->
+      <p class="nav__group">Overview</p>
       <a href="#/command" data-section="command">Command center</a>
+      <a href="#/business" data-section="business">Business reports</a>
+      <p class="nav__group">Riders &amp; safety</p>
       <a href="#/riders" data-section="riders">Riders</a>
-      <p class="nav__group">Configuration</p>
-      <a href="#/config" data-section="config">Settings</a>
-      <a href="#/features" data-section="features">Feature switches</a>
-      <a href="#/phonesignin" data-section="phonesignin">Phone sign-in</a>
-      <a href="#/pricingmodel" data-section="pricingmodel">Pricing model</a>
-      <a href="#/appupdate" data-section="appupdate">App update</a>
-      <p class="nav__group">Plans &amp; coupons</p>
-      <a href="#/payments" data-section="payments">Payments</a>
-      <a href="#/plans" data-section="plans">Plans &amp; pricing</a>
-      <a href="#/planfeatures" data-section="planfeatures">Features by plan</a>
+      <a href="#/insights" data-section="insights">Road intelligence</a>
+      <a href="#/engagement" data-section="engagement">Feedback</a>
+      <p class="nav__group">Plans &amp; money</p>
+      <a href="#/plans" data-section="plans">Plans</a>
       <a href="#/coupons" data-section="coupons">Coupons</a>
-      <a href="#/revenue" data-section="revenue">Revenue</a>
+      <a href="#/payments" data-section="payments">Payments</a>
       <p class="nav__group">Messages</p>
       <a href="#/email" data-section="email">E-mail</a>
       <a href="#/push" data-section="push">Push notifications</a>
+      <a href="#/marketing" data-section="marketing">Marketing studio</a>
       <p class="nav__group">Website &amp; community</p>
       <a href="#/board" data-section="board">Board</a>
-      <a href="#/marketing" data-section="marketing">Marketing studio</a>
       <a href="#/explore" data-section="explore">Explore</a>
       <a href="#/operators" data-section="operators">Operators</a>
-      <a href="#/engagement" data-section="engagement">Ratings &amp; feedback</a>
-      <a href="#/testers" data-section="testers">Tester reports</a>
-      <p class="nav__group">Road &amp; safety intelligence</p>
-      <a href="#/insights" data-section="insights">Insights</a>
-      <a href="#/hazards" data-section="hazards">Hazard map</a>
-      <a href="#/crashbrain" data-section="crashbrain">Crash brain</a>
-      <a href="#/riderstops" data-section="riderstops">Rider stops</a>
-      <a href="#/roadquality" data-section="roadquality">Road quality</a>
-      <a href="#/twisty" data-section="twisty">Twisty roads</a>
-      <a href="#/dangertimes" data-section="dangertimes">Dangerous times</a>
-      <a href="#/dataprivacy" data-section="dataprivacy">Data &amp; privacy</a>
-      <p class="nav__group">Business</p>
-      <a href="#/business" data-section="business">Business summary</a>
-      <a href="#/overview" data-section="overview">Trends</a>
-      <a href="#/retention" data-section="retention">Retention</a>
-      <a href="#/conversion" data-section="conversion">Conversion</a>
-      <a href="#/atrisk" data-section="atrisk">At risk</a>
-      <a href="#/sendtimes" data-section="sendtimes">Best send time</a>
-      <a href="#/review" data-section="review">Review list</a>
-      <p class="nav__group">Admin</p>
-      <a href="#/servers" data-section="servers">Servers</a>
-      <a href="#/audit" data-section="audit">Audit log</a>
+      <p class="nav__group">System</p>
+      <a href="#/config" data-section="config">Settings</a>
+      <a href="#/servers" data-section="servers">Servers &amp; audit</a>
+      <a href="#/myaccount" data-section="myaccount">My account</a>
     </nav>
     <div class="side__foot">
       <div id="whoami" class="whoami"></div>

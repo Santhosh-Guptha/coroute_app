@@ -25,6 +25,7 @@ class HudControlColumn extends StatelessWidget {
     this.onZoomOut,
     this.showZoom = true,
     this.leading,
+    this.extras = const [],
   });
 
   final bool headingUp;
@@ -44,10 +45,13 @@ class HudControlColumn extends StatelessWidget {
   /// Extra control above the pill (the ride chat button in a group ride).
   final Widget? leading;
 
+  /// v3.64: small switches at the end of the main pill (turn-by-turn voice, Focus mode), 56 dp each.
+  final List<Widget> extras;
+
   /// Height of the column for a given set of buttons (the cockpit checks the room it has).
-  static double heightFor({required bool group, required bool recenter, required bool zoom, bool leading = false}) {
+  static double heightFor({required bool group, required bool recenter, required bool zoom, bool leading = false, int extras = 0}) {
     const gap = Space.s8;
-    var h = kHudGlove * (group ? 4 : 3);
+    var h = kHudGlove * ((group ? 4 : 3) + extras);
     if (recenter) h += gap + kHudGlove;
     if (zoom) h += gap + kHudGlove * 2;
     if (leading) h += gap + kHudGlove;
@@ -80,6 +84,7 @@ class HudControlColumn extends StatelessWidget {
             ),
             if (onFitGroup != null)
               HudControlButton(key: const Key('hud_fit_group'), icon: Icons.groups_outlined, tooltip: 'Show all riders', onTap: onFitGroup),
+            ...extras,
           ]),
           if (!following) ...[
             const SizedBox(height: Space.s8),

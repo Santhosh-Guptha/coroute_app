@@ -336,7 +336,8 @@ class AlertService with WidgetsBindingObserver {
       changed = true;
       final p = speechPriority(a);
       if (voice.willSpeak(p)) _voicedNow.add(a.key);
-      voice.speak(line, priority: p, key: a.key).ignore();
+      // v3.64: the SOS channel (SOS, crash, rider down) pauses music; everything else ducks it.
+      voice.speak(line, priority: p, key: a.key, pauseOthers: a.channel == AlertChannel.sos).ignore();
     }
     if (changed) _persistSpoken();
   }

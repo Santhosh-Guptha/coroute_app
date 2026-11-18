@@ -68,8 +68,24 @@ class LocationCadence {
   static const CadencePlan idle = CadencePlan(20000, 25, GpsPrecision.medium);
   static const CadencePlan idleLowBattery = CadencePlan(45000, 40, GpsPrecision.low);
 
-  static CadencePlan plan(SpeedBand band, {required bool idle, bool lowBattery = false}) {
+  /// v3.64 before the ride is started (planned / waiting / paused): one position every 5 s
+  /// (the rider asked for exactly this), still precise enough for "you seem to be riding" and the map.
+  static const CadencePlan preStart = CadencePlan(5000, 0, GpsPrecision.high);
+  static const CadencePlan preStartLowBattery = CadencePlan(5000, 0, GpsPrecision.medium);
+
+  /// True when the 5 s pre-start cadence applies: the trip is not started (or paused), the rider is
+  /// not moving at riding speed and nothing urgent is open. Riding without pressing Start (or an alert
+  /// in the group) always gets the full riding cadence, so speed, crash-stop and rider-down checks
+  /// never run on 5 s old positions.
+  static bool usePreStart({required String tripStatus, required bool emergencyOpen, SpeedBand band = SpeedBand.stopped, bool forced = false}) {
+    if (emergencyOpen || band != SpeedBand.stopped) return false;
+    if (forced) return true;
+    return tripStatus != 'STARTED' && tripStatus != 'ENDED';
+  }
+
+  static CadencePlan plan(SpeedBand band, {required bool idle, bool lowBattery = false, bool preStart = false}) {
     if (idle) return lowBattery ? LocationCadence.idleLowBattery : LocationCadence.idle;
+    if (preStart) return lowBattery ? LocationCadence.preStartLowBattery : LocationCadence.preStart;
     return (lowBattery ? LocationCadence.lowBattery : normal)[band]!;
   }
 

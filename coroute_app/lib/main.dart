@@ -51,6 +51,8 @@ import 'data/services/convoy_service.dart';
 import 'data/services/geo_service.dart';
 import 'data/services/intercom_service.dart';
 import 'data/services/speed_audio_service.dart';
+import 'data/services/turn_voice_service.dart';
+import 'data/services/focus_mode_service.dart';
 import 'data/services/meta_service.dart';
 import 'data/services/app_version_service.dart';
 import 'data/services/device_diagnostic_service.dart';
@@ -88,6 +90,7 @@ import 'domain/diag/diag_redact.dart';
 import 'data/services/diag_log_service.dart';
 import 'presentation/settings/diag_prompt_host.dart';
 import 'data/services/weather_service.dart';
+import 'data/services/route_weather_service.dart'; // v3.64 route weather (#53)
 import 'data/services/permission_revocation_safety_service.dart';
 import 'data/services/place_review_service.dart';
 import 'data/services/group_safety_service.dart';
@@ -166,6 +169,12 @@ Future<void> _main() async {
   // entries logged before it is ready wait in memory). Starts as soon as the build number is known.
   final packageInfo = MetaService.readPackageInfo().then((_) {
     DiagLogService.instance.init(build: '${MetaService.currentVersion}+${MetaService.currentBuild}').ignore();
+    // v3.64 sudden logout: the reason is recorded with SessionGuard's ride state; after the next sign-in following an
+    // UNEXPECTED sign-out the app log is sent once, so the cause can be found (no personal data in the log).
+    ApiClient.ridingNow = () => SessionGuard.instance.busy;
+    AuthService.onRecoveredFromUnexpectedSignOut = (rec) {
+      DiagLogService.instance.upload(DiagUploadReason.autoSignout, auto: true).ignore();
+    };
   });
   // Light or dark is decided before the first frame, so there is no flash.
   final theme = ThemeController();
@@ -276,6 +285,8 @@ class CoRouteApp extends StatelessWidget {
         ChangeNotifierProvider<DeviceDiagnosticService>(create: (ctx) => DeviceDiagnosticService(apiClient: ctx.read<ApiClient>())..loadCachedReport()),
         // Weather along the route (3.16): two small requests per ride through the gateway.
         ChangeNotifierProvider<WeatherService>(create: (ctx) => WeatherService(ctx.read<ApiClient>(), ctx.read<SettingsService>())),
+        // v3.64 route weather (#53): planner strip + gear advice, live badges / changes on the cockpit (gateway proxy only).
+        ChangeNotifierProvider<RouteWeatherService>(create: (ctx) => RouteWeatherService(ctx.read<ApiClient>(), ctx.read<SettingsService>())),
         // Route map tiles saved before the ride (3.16): one bounded job, on Wi-Fi or by a tap.
         ChangeNotifierProvider<TilePrefetcher>(create: (_) => TilePrefetcher(TileCache.instance)),
         ChangeNotifierProvider(create: (ctx) {
@@ -846,6 +857,21 @@ class CoRouteApp extends StatelessWidget {
           create: (ctx) => SpeedAudioService(ctx.read<ConvoyService>(), ctx.read<SettingsService>(),
               safety: ctx.read<SafetyService>(), intercom: ctx.read<IntercomService>()),
           dispose: (_, s) => s.dispose(),
+        ),
+        // v3.64 spoken turn-by-turn (cockpit voice switch; only turn lines follow it).
+        Provider<TurnVoiceService>(
+          lazy: false,
+          create: (ctx) => TurnVoiceService(ctx.read<ConvoyService>(), ctx.read<RideEssentialsCoordinator>(), ctx.read<VoiceService>()),
+          dispose: (_, s) => s.dispose(),
+        ),
+        // v3.64 Focus mode (manual): restores a leftover at start; off at ride end, sign-out, app exit.
+        Provider<FocusModeService>(
+          lazy: false,
+          create: (ctx) {
+            final f = FocusModeService.instance;
+            f.start(convoys: ctx.read<ConvoyService>(), auth: ctx.read<AuthService>()).ignore();
+            return f;
+          },
         ),
       ],
       child: const _SessionBinder(

@@ -84,7 +84,7 @@
     var t = Date.parse(v + ':00Z');
     return isFinite(t) ? t - IST : 0;
   }
-  CR.util = { h: h, append: append, clear: clear, inr: inr, date: date, planLabel: planLabel, dayMs: dayMs, toLocalInput: toLocalInput, fromLocalInput: fromLocalInput };
+  CR.util = { drawQr: function (box, text) { return drawQr(box, text); }, h: h, append: append, clear: clear, inr: inr, date: date, planLabel: planLabel, dayMs: dayMs, toLocalInput: toLocalInput, fromLocalInput: fromLocalInput };
 
   // ------------------------------------------------------------------ toasts and dialogs
   function toast(msg, bad) {
@@ -433,8 +433,69 @@
     // pricing; e-mail settings live in E-mail.
     [/^#\/settings\/?$/, '#/config'], [/^#\/settings\/pricing/, '#/plans'], [/^#\/settings\/email/, '#/email/settings'],
   ];
+  /* v3.64 simpler console: the menu has one entry per area; related pages are tabs of that entry (a "hub").
+     Every page keeps its own address (#/hazards still works), so bookmarks and links never break. Each tab:
+     [hash, label, one-line help]. A page is in exactly one hub, so every control has exactly one place. */
+  var HUBS = {
+    business: { title: 'Business reports', tabs: [
+      ['#/business', 'Summary', 'Sign-up to paying funnel, revenue and renewals due.'],
+      ['#/overview', 'Trends', 'Riders, rides and revenue per day.'],
+      ['#/retention', 'Retention', 'How many riders come back, week by week.'],
+      ['#/conversion', 'Conversion', 'Which plans, coupons and e-mails turn into payments.'],
+      ['#/atrisk', 'At risk', 'Riders who may stop, with a win-back e-mail.'],
+      ['#/sendtimes', 'Best send time', 'When riders open messages.'],
+      ['#/review', 'Review list', 'Payments and sign-ups to check by hand (never blocked automatically).']] },
+    engagement: { title: 'Feedback', tabs: [
+      ['#/engagement', 'Ratings & feedback', 'When the app asks for a rating, and the feedback inbox.'],
+      ['#/testers', 'Tester reports', 'Reports from the testers page.'],
+      ['#/placereviews', 'Place reviews', 'Reviews held back or reported by riders: publish or hide.']] },
+    insights: { title: 'Road intelligence', tabs: [
+      ['#/insights', 'Summary', 'What riders taught the map, and the intelligence database.'],
+      ['#/hazards', 'Hazards', 'Reported and detected hazards on a map.'],
+      ['#/crashbrain', 'Crash detection', 'How crash detection performs; nothing here turns it off.'],
+      ['#/riderstops', 'Rider stops', 'Where riders stop: fuel, food, stays.'],
+      ['#/roadquality', 'Road quality', 'Rough and smooth roads.'],
+      ['#/twisty', 'Twisty roads', 'Curvy roads riders enjoy.'],
+      ['#/dangertimes', 'Dangerous times', 'Hours and days with more incidents.'],
+      ['#/dataprivacy', 'Data & privacy', 'What is kept, for how long, and deletion.']] },
+    plans: { title: 'Plans', tabs: [
+      ['#/plans', 'Plans & access', 'Plan prices, offers and the access mode (paid, free, free up to limits).'],
+      ['#/pricingmodel', 'Pricing model', 'Group plans (host buys) or Rider Pass.'],
+      ['#/planfeatures', 'Features by plan', 'What each plan includes, and its limits.']] },
+    payments: { title: 'Payments', tabs: [
+      ['#/payments', 'Payments', 'Every order, refunds and receipts.'],
+      ['#/revenue', 'Revenue', 'Money in per day and month, after refunds.']] },
+    config: { title: 'Settings', tabs: [
+      ['#/config', 'All settings', 'Every setting with its current value.'],
+      ['#/features', 'Feature switches', 'App features on or off for everyone. Safety is locked on.'],
+      ['#/phonesignin', 'Phone sign-in', 'How long riders stay signed in on the app.'],
+      ['#/appupdate', 'App update', 'Ask or require riders to update (never during a ride).'],
+      ['#/settings/templates', 'Message words', 'Words of receipts, welcome, SMS and push notices.'],
+      ['#/settings/sms', 'SOS SMS', 'The SMS provider for emergency texts.'],
+      ['#/settings/summary', 'Weekly summary', 'The Monday e-mail to administrators.']] },
+    servers: { title: 'Servers & audit', tabs: [
+      ['#/servers', 'Servers', 'Both gateway nodes, scheduled jobs and backups.'],
+      ['#/audit', 'Audit log', 'Every admin change, who and when.']] },
+  };
+  CR.HUBS = HUBS;
   /** Which menu item a section belongs to (sub-pages light up their parent). */
   var NAV_OF = { templates: 'config', settings: 'config' };
+  Object.keys(HUBS).forEach(function (k) { HUBS[k].tabs.forEach(function (t) { NAV_OF[/^#\/([a-z]+)/.exec(t[0])[1]] = k; }); });
+  /** The tab strip of the hub a page belongs to (null for a page with its own menu entry). */
+  function hubTabs(name, arg) {
+    var hub = HUBS[NAV_OF[name]];
+    if (!hub) return null;
+    var here = '#/' + name + (arg ? '/' + arg : '');
+    var active = null;
+    hub.tabs.forEach(function (t) { if (here === t[0] || here.indexOf(t[0] + '/') === 0) { if (!active || t[0].length > active[0].length) active = t; } });
+    var bar = h('nav.hub-tabs', { 'aria-label': hub.title });
+    hub.tabs.forEach(function (t) {
+      var a = h('a.hub-tab', { href: t[0], title: t[2], text: t[1] });
+      if (t === active) a.setAttribute('aria-current', 'page');
+      bar.appendChild(a);
+    });
+    return h('div.hub', h('p.hub__eyebrow', { text: hub.title }), bar, active ? h('p.hub__help.small.muted', { text: active[2] }) : null);
+  }
   function route() {
     if (!token()) return;
     for (var i = 0; i < MOVED.length; i++) {
@@ -452,7 +513,15 @@
     current = name;
     var view = clear($('view'));
     document.title = CR.sections[name].title + ' · CoRoute Admin';
+    var tabs = hubTabs(name, arg);
+    if (tabs) { view.appendChild(tabs); view = view.appendChild(h('div.hub__body')); }
     try { CR.sections[name].render(view, arg); } catch (e) { view.appendChild(h('div.banner.banner--bad', { text: e.message })); }
+    // one line of help per page: the page's own sub-title when it has one, otherwise the tab's help line
+    if (tabs) setTimeout(function () {
+      var help = tabs.querySelector('.hub__help'); if (help && view.querySelector('.page-head p, .cc-hero p.muted')) help.remove();
+      var cur = tabs.querySelector('.hub-tab[aria-current]'); var bar = tabs.querySelector('.hub-tabs');
+      if (cur && bar && bar.scrollWidth > bar.clientWidth) bar.scrollLeft = Math.max(0, cur.offsetLeft - bar.offsetLeft - 24); // phone: show the open tab
+    }, 0);
     view.focus({ preventScroll: true });
   }
   CR.go = function (hash) { if (location.hash === hash) route(); else location.hash = hash; };

@@ -31,6 +31,14 @@ import '../garage/complete_bike_sheet.dart'; // 3.55 mandatory bike details
 import '../../domain/intel/route_difficulty.dart'; // v3.62 route difficulty chip
 import '../checklist/pre_ride_checklist_screen.dart'; // v3.63 trip planning lite
 import 'stop_weather_list.dart';
+import '../weather/route_weather_widgets.dart'; // v3.64 route weather (#53)
+import '../../data/services/place_review_service.dart'; // v3.64 suggestions along the route
+import '../../domain/places/place_suggestion.dart';
+import '../map_places/review_points_card.dart' show PlaceSuggestionsStrip;
+import '../widgets/feature_switch.dart';
+import '../../domain/ride/ride_lifecycle.dart'; // v3.64 plan / schedule / start
+import '../home/ride_start_view.dart' show RideStartView;
+import '../account/email_verify_banner.dart';
 
 /// Plan a ride on one screen, map first: name, start, destination, stops
 /// (picked on the map or by long-pressing it), then Review and Start Ride.
@@ -60,10 +68,17 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
 
   /// v3.60 meet first: riders come from different places and gather at the start before the ride begins.
   bool _gather = false;
+  // v3.64 one ride type, rider-started: nothing starts by itself. Default: plan now, the rider taps Start ride.
+  bool _startNow = false;
+  DateTime? _scheduledAt;
+  bool _roundTrip = false;
   PickedPlace? _destination;
   final List<PickedPlace> _stops = [];
   List<PickedPlace> _recent = const [];
   RouteModel? _route;
+  // v3.64 food / stays other riders liked along this route (skippable; never in the way of planning).
+  List<PlaceSuggestion> _suggestions = const [];
+  bool _suggestionsHidden = false;
   List<LatLng> _cachedDisplayLine = const [];
   Timer? _routeDebounce;
   bool _routing = false;
@@ -125,6 +140,8 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
         if (_start != null) (_start!.lat, _start!.lng),
         for (final s in _stops) (s.lat, s.lng),
         if (_destination != null) (_destination!.lat, _destination!.lng),
+        // v3.64 round trip: back to the start.
+        if (_roundTrip && _start != null) (_start!.lat, _start!.lng),
       ];
 
   /// Recomputes the route. The old line stays on the map (with a thin
@@ -153,6 +170,7 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
       _routing = false;
     });
     _fit();
+    unawaited(_loadSuggestions(req));
     // Round 4: road intelligence tiles along the planned route (learned rider stops for the map layer and the fuel
     // gap check; hazards for the ride, kept offline). Never in the way of planning.
     if (r != null && SafetyService.hasInstance) {
@@ -326,7 +344,7 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
         startLng: _start?.lng,
         destinationLat: _destination?.lat,
         destinationLng: _destination?.lng,
-        confirmLabel: 'Confirm and Create Trip',
+        confirmLabel: _startNow ? 'Create and start the ride' : 'Create the ride',
       );
 
       if (limit == null || !mounted) return;
@@ -386,6 +404,9 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
         stops: List.of(_stops),
         speedLimitKmh: _speedLimit,
         gatherAtStart: _gather,
+        startMode: _startNow ? 'now' : 'later',
+        scheduledAt: _startNow ? null : RideLifecycle.cleanSchedule(_scheduledAt, DateTime.now()),
+        roundTrip: _roundTrip,
       );
     } catch (e) {
       if (mounted) {
@@ -394,9 +415,16 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
           _loadingMessage = null;
         });
       }
-      if (e is ApiException && e.isServerBusy) {
+      if (e is ApiException && EmailVerifyPrompt.handles(e.code)) {
+        // v3.64: after the 7 days an older account confirms its e-mail before a NEW ride.
+        if (mounted) await EmailVerifyPrompt.show(context);
+      } else if (e is ApiException && e.isServerBusy) {
         // The gateway is full for new rides right now: plain words and a retry, nothing else.
         _busySnack(name);
+      } else if ((e is! ApiException || e.isOffline) && _startNow && mounted) {
+        // v3.64 one ride type: no separate "solo ride" entry any more. Without internet the same Start offers
+        // crash detection and SOS by text on this phone (the former offline solo ride); the group ride needs data.
+        await RideStartView.startOfflineSolo(context);
       } else {
         _snack(e is ApiException ? e.message : 'Could not start the ride. Check your connection.');
       }
@@ -425,6 +453,25 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
     HapticFeedback.mediumImpact();
     // Back to the home shell; it switches to the Ride tab when the active ride appears.
     Navigator.of(context).popUntil((r) => r.isFirst);
+  }
+
+  /// v3.64 a planned start (optional). The ride still starts only when the rider taps Start ride.
+  Future<void> _pickStartTime() async {
+    final now = DateTime.now();
+    final initial = _scheduledAt ?? now.add(const Duration(hours: 1));
+    final day = await showDatePicker(context: context, initialDate: initial, firstDate: now, lastDate: now.add(const Duration(days: 60)));
+    if (day == null || !mounted) return;
+    final time = await showTimePicker(context: context, initialTime: TimeOfDay.fromDateTime(initial));
+    if (time == null || !mounted) return;
+    final at = DateTime(day.year, day.month, day.day, time.hour, time.minute);
+    if (RideLifecycle.cleanSchedule(at, DateTime.now()) == null) {
+      _snack('Pick a time from now up to 60 days ahead.');
+      return;
+    }
+    setState(() {
+      _scheduledAt = at;
+      _startNow = false;
+    });
   }
 
   void _snack(String m) {
@@ -845,6 +892,14 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
             ),
           // v3.63 trip planning lite: weather at the stops (after the review sheet asked) and the optional checklist.
           const StopWeatherList(),
+          // v3.64 route weather (#53): weather along the route at the departure time, with what to wear (planning only).
+          RouteWeatherPlanCard(
+            polyline: r.polyline,
+            durationS: r.durationS,
+            departAt: _startNow ? DateTime.now() : (_scheduledAt ?? DateTime.now()),
+            stops: [for (final s in _stops) (s.name, s.lat, s.lng)],
+            destinationName: destinationName ?? '',
+          ),
           Align(
             alignment: Alignment.centerLeft,
             child: TextButton.icon(
@@ -875,6 +930,28 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
           value: _gather,
           divider: false,
           onChanged: (v) => setState(() => _gather = v),
+        ),
+        // v3.64 round trip: the ride comes back to the start (the destination is the turnaround point).
+        DsSwitchRow(
+          key: const ValueKey('planner_round_trip'),
+          label: 'Round trip',
+          subtitle: _roundTrip ? 'Out to the destination and back to the start.' : 'Come back to where you started.',
+          value: _roundTrip,
+          divider: false,
+          onChanged: (v) {
+            setState(() => _roundTrip = v);
+            _scheduleRouteRefresh();
+          },
+        ),
+        _StartWhenRow(
+          startNow: _startNow,
+          scheduledAt: _scheduledAt,
+          onStartNow: (v) => setState(() {
+            _startNow = v;
+            if (v) _scheduledAt = null;
+          }),
+          onPickTime: _pickStartTime,
+          onClearTime: () => setState(() => _scheduledAt = null),
         ),
         ReorderableListView.builder(
           shrinkWrap: true,
@@ -963,8 +1040,33 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
           ),
         const SizedBox(height: 6),
         Text('Stops are optional. Long-press the map to add one there.', style: AppText.caption),
+        if (!_suggestionsHidden && _suggestions.isNotEmpty) ...[
+          const SizedBox(height: Space.s12),
+          PlaceSuggestionsStrip(
+            suggestions: _suggestions,
+            onClose: () => setState(() => _suggestionsHidden = true),
+            onOpen: _stops.length >= _maxStops ? null : _addSuggestedStop,
+          ),
+        ],
       ],
     );
+  }
+
+  /// v3.64: suggestions along start -> destination (place reviews by riders, src/stop_intel.js).
+  Future<void> _loadSuggestions(int req) async {
+    final svc = context.read<PlaceReviewService?>();
+    final a = _start, b = _destination;
+    if (svc == null || a == null || b == null || !context.featureOn('placeReviews')) return;
+    final list = await svc.suggest(lat: a.lat, lng: a.lng, toLat: b.lat, toLng: b.lng, kind: 'both');
+    if (!mounted || req != _routeRequest) return;
+    setState(() => _suggestions = list.take(6).toList());
+  }
+
+  void _addSuggestedStop(PlaceSuggestion s) {
+    if (_stops.any((x) => (x.lat - s.lat).abs() < 1e-4 && (x.lng - s.lng).abs() < 1e-4)) return;
+    setState(() => _stops.add(PickedPlace(lat: s.lat, lng: s.lng, name: s.name, category: s.isStay ? 'OTHER' : 'FOOD', plannedDwellMin: s.isStay ? 0 : 30)));
+    _scheduleRouteRefresh();
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text('${s.name} added as a stop. We will ask how it was.')));
   }
 }
 
@@ -1191,6 +1293,72 @@ class _AddStopSheetState extends State<_AddStopSheet> {
             label: 'Add stop',
             onPressed: _kind == null ? null : _add,
           ),
+        ],
+      ),
+    );
+  }
+}
+
+
+/// v3.64 when the ride starts: "Plan, start later" (default; the rider taps Start ride, optionally at a planned
+/// time the group sees) or "Start right away".
+class _StartWhenRow extends StatelessWidget {
+  final bool startNow;
+  final DateTime? scheduledAt;
+  final ValueChanged<bool> onStartNow;
+  final VoidCallback onPickTime;
+  final VoidCallback onClearTime;
+  const _StartWhenRow({required this.startNow, required this.scheduledAt, required this.onStartNow, required this.onPickTime, required this.onClearTime});
+
+  @override
+  Widget build(BuildContext context) {
+    final at = scheduledAt;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('When', style: AppText.caption.copyWith(color: AppTheme.text2)),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              ChoiceChip(
+                key: const ValueKey('planner_start_later'),
+                label: const Text('Plan, start later'),
+                selected: !startNow,
+                onSelected: (_) => onStartNow(false),
+              ),
+              ChoiceChip(
+                key: const ValueKey('planner_start_now'),
+                label: const Text('Start right away'),
+                selected: startNow,
+                onSelected: (_) => onStartNow(true),
+              ),
+            ],
+          ),
+          if (!startNow) ...[
+            const SizedBox(height: 4),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    at == null
+                        ? 'You start the ride from the map when you set off.'
+                        : 'Planned for ${RideLifecycle.whenLabel(at, DateTime.now())}. You still tap Start ride.',
+                    style: AppText.caption.copyWith(color: AppTheme.text2),
+                  ),
+                ),
+                TextButton(
+                  key: const ValueKey('planner_pick_time'),
+                  onPressed: onPickTime,
+                  child: Text(at == null ? 'Set a time' : 'Change'),
+                ),
+                if (at != null) IconButton(tooltip: 'Clear the time', onPressed: onClearTime, icon: const Icon(Icons.close_rounded, size: 20)),
+              ],
+            ),
+          ],
         ],
       ),
     );

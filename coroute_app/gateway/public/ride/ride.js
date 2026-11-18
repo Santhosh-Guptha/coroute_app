@@ -114,7 +114,7 @@
     show('view-ride');
     if (!st.map && window.L) {
       st.map = window.L.map('map', { zoomControl: false, attributionControl: true }).setView([20.6, 78.9], 5);
-      window.L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: 'OpenStreetMap contributors' }).addTo(st.map);
+      window.L.tileLayer('/tiles/{z}/{x}/{y}.png', { maxZoom: 19, attribution: 'OpenStreetMap contributors' }).addTo(st.map);
       st.layers.route = window.L.layerGroup().addTo(st.map);
       st.layers.riders = window.L.layerGroup().addTo(st.map);
       st.layers.alerts = window.L.layerGroup().addTo(st.map);

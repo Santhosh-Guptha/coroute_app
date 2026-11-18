@@ -48,6 +48,8 @@ app.*.map.json
 .widget_preview/
 
 # CoRoute: never commit secrets
+_incoming/
+**/_incoming/
 support/out/
 **/support/out/
 CLUSTER_CREDENTIALS.md
@@ -71,5 +73,6 @@ inventory.local.env
 !gateway/deploy/inventory.example.env
 !gateway/deploy/backup/backup.example.env
 !gateway/deploy/watchdog/watchdog.example.env
+!gateway/deploy/intel_worker/worker.example.env
 # Round 6: the gateway env template is documentation (placeholders only; test/config_env_example_356.test.js checks it)
 !gateway/deploy/.env.example

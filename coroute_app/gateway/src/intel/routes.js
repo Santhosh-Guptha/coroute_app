@@ -123,6 +123,17 @@ function attachIntel({ app, soda, repo, gate, lease, convoys, mirror, poiCells =
   r.get('/road-quality', readLimiter, layer((a) => intel.roadQuality(a)));
   r.get('/stops', readLimiter, layer((a) => intel.stops(a)));
   r.get('/twisty', readLimiter, layer((a) => intel.twisty(a)));
+  // v3.64 curated layers from the intelligence worker (src/intel_curated.js; INTEL_CURATED_ENABLED, read-only, cached).
+  r.get('/curated/:layer', readLimiter, wrap(async (req, res) => {
+    const cur = intel.curated;
+    if (!cur || !cur.enabled) return res.json({ version: 1, enabled: false, cells: [] });
+    const name = String(req.params.layer || '');
+    if (!require('../intel_curated').LAYERS.includes(name)) return res.status(404).json({ error: 'Unknown layer.', code: 'UNKNOWN_LAYER' });
+    const area = areaOf(req.query);
+    const meta = await cur.meta();
+    IntelEngine.sendJson(req, res, { version: 1, enabled: true, layer: name, window: meta?.window || null, day: meta?.day || null, kMin: intelConfig().kMin,
+      cells: await cur.layer(name, area), attribution: 'CoRoute riders (anonymous, k-anonymous cells)' });
+  }));
   r.get('/ride-tip', readLimiter, wrap(async (req, res) => {
     const lat = Number(req.query.lat), lng = Number(req.query.lng);
     if (!Number.isFinite(lat) || !Number.isFinite(lng)) return res.status(400).json({ error: 'lat and lng are required.', code: 'INVALID' });
@@ -161,6 +172,7 @@ function attachIntel({ app, soda, repo, gate, lease, convoys, mirror, poiCells =
     res.json({ health: await intel.health(), consent: await intel.consent.counts().catch(() => null),
       settings: { enabled: cfg.enabled, killed: cfg.killed, kMin: cfg.kMin, rawDays: cfg.rawDays, halfLifeDays: cfg.halfLifeDays, trimM: cfg.trimM,
         crashBrainMode: cfg.crashBrainMode, routerKind: cfg.routerKind, fuelGapKm: cfg.fuelGapKm, hashKey: cfg.hashKey ? 'set' : 'derived' },
+      export: typeof intel.exportStatus === 'function' ? intel.exportStatus() : null, curated: intel.curated ? await intel.curated.status().catch(() => null) : null,
       stats: intel.stats, leases: lease ? Object.fromEntries(Object.entries(lease.status()).filter(([k]) => k.startsWith('intel-'))) : {} });
   }));
   const adminLayer = (name, fn, cols) => a.get(`/${name}`, wrap(async (req, res) => {

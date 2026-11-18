@@ -73,6 +73,11 @@ test('SOLO: start, track, guardian link, SOS reaches guardian + SMS path, end, t
   // I'm safe.
   ws.sendJson({ type: 'SOS_RESOLVE', alertId: alert.alert.alertId, reason: 'CANCELLED' });
   await ws.next((m) => m.type === 'ALERT_RESOLVED');
+  // v3.64: every open alert must be closed before the ride can end (409 OPEN_EMERGENCY otherwise).
+  for (const a of [...t.gw.convoys.rooms.get(gid).alerts.values()].filter((x) => !x.resolved)) {
+    ws.sendJson({ type: 'SOS_RESOLVE', alertId: a.alertId, reason: 'CANCELLED' });
+    await ws.next((m) => m.type === 'ALERT_RESOLVED' && (m.alertId === a.alertId || m.alert?.alertId === a.alertId));
+  }
 
   // End the ride; the trip record is saved and the report endpoint answers.
   const end = await t.api('POST', `/convoys/${gid}/status`, { status: 'ENDED' }, solo.token);

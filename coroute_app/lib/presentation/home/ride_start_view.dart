@@ -27,6 +27,7 @@ import '../diagnostics/pre_ride_phone_check_screen.dart';
 import '../garage/garage_screen.dart';
 import '../garage/complete_bike_sheet.dart'; // 3.55 mandatory bike details
 import '../checklist/pre_ride_checklist_screen.dart'; // v3.63 trip planning lite
+import '../account/email_verify_banner.dart';
 
 /// The Home tab when no ride is active: greeting, the "No active ride" hero
 /// card with [Start Ride], the "Plan a route" / "Join Ride" tiles, the bike
@@ -124,7 +125,7 @@ class RideStartView extends StatelessWidget {
       final ok = await showAppDialog<bool>(
         context, // round 7: app motion (spring scale + fade, reduce-motion aware)
         builder: (ctx) => AlertDialog(
-          title: const Text('Ride solo without internet?'),
+          title: const Text('No internet. Ride with phone safety only?'),
           content: Text(
             'Crash detection runs on this phone once you ride (from about 12 km/h). If it senses a crash '
             'and you do not answer within 30 seconds, your phone texts your emergency contact an SOS with '
@@ -134,7 +135,7 @@ class RideStartView extends StatelessWidget {
           ),
           actions: [
             TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Cancel')),
-            TextButton(onPressed: () => Navigator.of(ctx).pop(true), child: const Text('Start solo ride')),
+            TextButton(onPressed: () => Navigator.of(ctx).pop(true), child: const Text('Start riding')),
           ],
         ),
       );
@@ -143,7 +144,7 @@ class RideStartView extends StatelessWidget {
       if (settings != null && !settings.crashDetection) await settings.setCrashDetection(true);
       final started = safety.startOfflineSoloRide();
       messenger?.showSnackBar(SnackBar(
-        content: Text(started ? 'Solo ride started. Crash detection is on.' : 'A ride is already running.'),
+        content: Text(started ? 'Ride started on this phone. Crash detection is on.' : 'A ride is already running.'),
       ));
     } finally {
       _isStartingSolo = false;
@@ -285,7 +286,8 @@ class RideStartView extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: Space.s12),
-                const OfflineSoloCard(),
+                // v3.64 one ride type: no separate solo entry; the card shows only while an offline ride runs.
+                const OfflineSoloCard(showEntry: false),
                 const SizedBox(height: Space.s24),
                 const DsSectionHeader('Bike status'),
                 const SizedBox(height: Space.s12),
@@ -413,8 +415,8 @@ class _NoRideHero extends StatelessWidget {
           const SizedBox(height: 4),
           Text(
             hostsGroup
-                ? 'Start one and share the code.'
-                : 'Start a solo ride for free.',
+                ? 'Plan it, start when you set off, share the code.'
+                : 'Plan it and start when you set off.',
             style: const TextStyle(
               color: DsHeroCard.secondary,
               fontSize: 15,
@@ -839,6 +841,12 @@ class _JoinRideSheetState extends State<JoinRideSheet> {
       if (gate == BikeGateResult.pillion) convoyService.requestPillionPick(); // 3.55 pillion seat
       Navigator.pop(context, true);
     } else {
+      if (EmailVerifyPrompt.handles(convoyService.lastErrorCode)) {
+        // v3.64: after the 7 days an older account confirms its e-mail before joining a NEW ride.
+        setState(() => _busy = false);
+        await EmailVerifyPrompt.show(context);
+        return;
+      }
       setState(() {
         _busy = false;
         _serverBusy = convoyService.lastErrorIsServerBusy;

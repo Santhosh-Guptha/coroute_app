@@ -76,7 +76,7 @@ class _SplashScreenState extends State<SplashScreen> {
 
       if (_checkMandatoryUpdate()) return;
       if (changed != true) {
-        await auth.logout();
+        await auth.logout(recordCause: 'forced_password');
         if (!mounted || _navigated) return;
 
         if (_checkMandatoryUpdate()) return;

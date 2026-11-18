@@ -82,13 +82,9 @@
     render: function (view, arg) {
       var sub = arg || '';
       if (!sub || sub === 'pricing' || sub === 'email') { CR.go(sub === 'pricing' ? '#/plans' : sub === 'email' ? '#/email/settings' : '#/config'); return; }
-      view.appendChild(ui.pageHead('Settings', 'Message words, the SOS SMS provider and the weekly summary. Everything else: Settings in the menu.'));
-      var nav = h('div.row.eng-tabs.es-tabs', { role: 'tablist', 'aria-label': 'Settings' });
-      SETTINGS_TABS.forEach(function (t) {
-        nav.appendChild(h('button.btn.btn--sm', { type: 'button', role: 'tab', title: t[2], 'aria-selected': String(sub === t[0]), 'aria-pressed': String(sub === t[0]), text: t[1],
-          onclick: function () { CR.go('#/settings/' + t[0]); } }));
-      });
-      view.appendChild(nav);
+      // v3.64: the Settings tabs above (CR.HUBS.config) lead here; no second row of tabs.
+      var tab = SETTINGS_TABS.filter(function (t) { return t[0] === sub; })[0];
+      view.appendChild(ui.pageHead(tab ? tab[1] : 'Settings', '')); // the one-line help is the tab's (CR.HUBS.config)
       var inner = h('div.settings-body');
       view.appendChild(inner);
       if (sub === 'templates') { if (CR.sections.templates) CR.sections.templates.render(inner, ''); return; }

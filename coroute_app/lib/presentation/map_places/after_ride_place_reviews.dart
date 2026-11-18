@@ -4,7 +4,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/ui/ui.dart';
 import '../../data/services/place_review_service.dart';
 import '../../domain/places/place_dwell.dart';
-import 'place_review_sheet.dart';
+import 'stop_reason_sheet.dart';
 import 'place_style.dart';
 
 /// 3.55 follow-up (owner approved): the place review question after the ride ends.
@@ -63,7 +63,8 @@ class AfterRidePlaceReviews extends StatelessWidget {
   }
 
   Future<void> _rate(BuildContext context, PlaceReviewPrompt p) async {
-    await showPlaceReviewSheet(context, place: p.place, service: service, dwellMin: p.dwellMin);
+    // v3.64: an unclear stop asks why first (stop_reason_sheet.dart).
+    await openPlaceReviewFlow(context, service, p);
     service.answerAfterRide(p.placeId);
     if (service.afterRidePrompts(enabled: enabled, rideId: rideId).isEmpty) onDone?.call();
   }

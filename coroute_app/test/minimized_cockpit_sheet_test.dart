@@ -231,11 +231,11 @@ void main() {
       ),
     );
 
-    expect(find.text('Pause group ride'), findsOneWidget);
+    expect(find.text('Pause ride'), findsOneWidget);
     expect(find.text('End Ride'), findsOneWidget);
     expect(find.text('Leave Ride'), findsOneWidget);
 
-    await tester.tap(find.text('Pause group ride'));
+    await tester.tap(find.text('Pause ride'));
     expect(pauseToggled, isTrue);
 
     await tester.tap(find.text('End Ride'));

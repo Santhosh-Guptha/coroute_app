@@ -162,7 +162,9 @@ async function netBoot(opts = {}) {
   const got = (ws, type) => ws.frames.filter((f) => f.type === type);
 
   async function endRide(ride) {
-    await t.api('POST', `/convoys/${ride.gid}/status`, { status: 'ENDED' }, ride.lead.token);
+    const r = await t.api('POST', `/convoys/${ride.gid}/status`, { status: 'ENDED' }, ride.lead.token);
+    // v3.64: an open SOS blocks the host's end (OPEN_EMERGENCY); test clean-up ends it like the system does.
+    if (r.status === 409 && r.json.code === 'OPEN_EMERGENCY') await t.gw.convoys.setTripStatus(ride.gid, 'ENDED', { system: true });
   }
 
   return { t, fake, net, rider, rideOn, join, net1, oldApp, place, pathTo, sos, settle, got, endRide, waitRoute };

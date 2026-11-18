@@ -43,6 +43,7 @@ Path syntax: `:param` = one segment, trailing `/*` = the path itself and everyth
 | LIVE | POST | /api/convoys/join | routes.js | `convoys.joinByCode` (room membership, join limits in memory) |
 | LIVE | POST | /api/convoys/:groupId/gathering | routes.js | v3.60 meet first: start from the meeting point / move it (`convoys.updateGathering`, room meta) |
 | LIVE | POST | /api/convoys/:groupId/join-requests/:userId | routes.js | v3.60 host approves / declines a waiting rider (`convoys.decideJoin`, room meta) |
+| LIVE | GET | /api/convoys/:groupId/weather | routes.js | v3.64 latest live route weather of a ride (`convoys.isMember`, in-memory report) |
 | LIVE | GET | /api/convoys/:groupId/expenses | expenses.js | v3.63 expense split: membership from the room (`convoys.getRoom`) |
 | LIVE | POST | /api/convoys/:groupId/expenses | expenses.js | v3.63 add an expense; EXPENSES_CHANGED to the room |
 | LIVE | PUT | /api/convoys/:groupId/expenses/:id | expenses.js | v3.63 edit own expense; room event |
@@ -57,6 +58,7 @@ Path syntax: `:param` = one segment, trailing `/*` = the path itself and everyth
 | LIVE | POST | /api/convoys/:groupId/trip-head | routes.js | `convoys.setTripHead` |
 | LIVE | DELETE | /api/convoys/:groupId/riders/:targetUserId | routes.js | `convoys.removeRider` |
 | LIVE | POST | /api/convoys/:groupId/status | routes.js | `convoys.getRoom` + `setTripStatus` |
+| LIVE | POST | /api/convoys/:groupId/schedule | routes.js | v3.64 `convoys.scheduleRide` (planned start; ride room in memory) |
 | LIVE | POST | /api/convoys/:groupId/tracks | routes.js | track upload reads `convoys.rooms` meta and schedules `timeline.scheduleRebuild` (in-memory timer); on VM2 a second report rebuild would race VM1's |
 | LIVE | DELETE | /api/v1/sos/live-links | routes.js | `emergencyGateway.revokeLinksFor` (in-memory link table) |
 | LIVE | POST | /api/v1/sos/dispatch-external | routes.js | `emergencyGateway.dispatchExternal`; in-memory dedupe and live links |
@@ -97,6 +99,10 @@ Path syntax: `:param` = one segment, trailing `/*` = the path itself and everyth
 | WEB | GET | /api/admin/tester-reports | tester_reports.js | v3.64 web admin tester reports (database) |
 | WEB | DELETE | /api/admin/tester-reports/:id | tester_reports.js | v3.64 delete a tester report (database) |
 | WEB | GET | /testers | app.js | v3.64 tester checklist page |
+| WEB | GET | /tiles/:z/:x/:y.png | tiles.js | v3.64 map tile proxy (OpenStreetMap, cached in memory) |
+| WEB | POST | /api/me/mfa/disable | security_routes.js | v3.64 2-step off (database) |
+| WEB | POST | /api/me/email/verify-link | routes.js | v3.64 e-mail confirmation link for older accounts (database) |
+| WEB | POST | /api/me/device-profile | routes.js | v3.64 device info for support, whitelisted (database) |
 | WEB | GET | /api/shard | shards.js | round 8 shard lookup (stage 4, SHARDS=1 = off): hash of a group id, or one database read for a join code; no room state |
 | WEB | GET | /api/web/config | web_shop.js | website config (Google web client id, support address) |
 | WEB | GET | /api/web/receipt/:orderId | web_shop.js | the rider's own receipt (database) |
@@ -189,6 +195,7 @@ Path syntax: `:param` = one segment, trailing `/*` = the path itself and everyth
 | WEB | GET | /api/geo/reverse | routes.js | Nominatim proxy |
 | WEB | POST | /api/geo/route | routes.js | OSRM proxy |
 | WEB | POST | /api/geo/weather | routes.js | Open-Meteo proxy |
+| WEB | POST | /api/geo/weather/route | routes.js | v3.64 route weather for planning (weather proxy + cache, no rooms) |
 | WEB | * | /api/subscription/* | subscription_routes.js | payments and plans (database, Razorpay). `hub.sendToUser` notices are relayed to VM1 sockets by the mirror |
 | WEB | POST | /api/validate-coupon | subscription_routes.js | coupons (database) |
 | WEB | GET | /api/checkout/order/:orderId | subscription_routes.js | signed web-checkout link (database) |
@@ -210,6 +217,12 @@ Path syntax: `:param` = one segment, trailing `/*` = the path itself and everyth
 | WEB | GET | /api/places/reviews | road_and_places.js | database |
 | WEB | GET | /api/places/review-summary | road_and_places.js | database |
 | WEB | GET | /api/places/reviews/:reviewId/photo/:photoId | road_and_places.js | database / object storage |
+| WEB | POST | /api/places/stops | stop_intel.js | v3.64 a rider's stop (database) |
+| WEB | POST | /api/places/stops/:stopId/reason | stop_intel.js | v3.64 "why did you stop here" (database) |
+| WEB | GET | /api/places/suggest | stop_intel.js | v3.64 food / stay suggestions along a route (database; ride meta read from the database, no room) |
+| WEB | POST | /api/places/reviews/:reviewId/report | stop_intel.js | v3.64 rider flags a review (database) |
+| WEB | GET | /api/me/review-points | stop_intel.js | v3.64 review points (database) |
+| WEB | GET | /api/admin/review-points | stop_intel.js | v3.64 points leaderboard (database) |
 | WEB | * | /api/explore/* | explore.js | v3.59 riders' shared Explore routes (database) |
 | WEB | POST | /api/road-risk/brakes | road_risk.js | database |
 | WEB | GET | /api/road-risk/near | road_risk.js | database |

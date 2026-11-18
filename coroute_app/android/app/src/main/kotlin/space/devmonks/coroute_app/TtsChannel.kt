@@ -38,8 +38,11 @@ import java.util.Locale
  *     * ordinary lines: usage "navigation guidance" (goes to a Bluetooth helmet set over A2DP like
  *       map directions; SCO is never forced for speech) with transient focus that DUCKS other apps
  *       (AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK), or PAUSES them when the rider chose "Pause music".
- *     * isEmergency (P0 / P1 critical): AUDIOFOCUS_GAIN_TRANSIENT so music apps pause, and (3.55 rule
- *       for ALL critical lines) the route decides the usage:
+ *     * isEmergency (P0 / P1 critical): loud and clear (see below). v3.64 music rule: other apps are
+ *       PAUSED (AUDIOFOCUS_GAIN_TRANSIENT) only when Dart sends pauseOthers=true, which it does only
+ *       for SOS, crash, rider down and a very-near siren (lib/domain/audio/alert_audio_policy.dart);
+ *       every other line, critical or not, DUCKS music (AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK) and it
+ *       comes back when focus is given up. And (3.55 rule for ALL critical lines) the route decides the usage:
  *         - a headset is connected (Bluetooth A2DP / LE audio / hearing aid / wired / USB): usage
  *           "navigation guidance", so the line plays in the helmet / earbuds over A2DP like media.
  *           Noise cancellation does not block playback. USAGE_ALARM is NOT used then, because
@@ -173,7 +176,7 @@ class TtsChannel(context: Context) : MethodChannel.MethodCallHandler {
                 currentFocusGain = 0
                 if (activeCritical.isNotEmpty()) {
                     main.postDelayed({
-                        if (activeCritical.isNotEmpty() && !hasFocus) requestFocus(isEmergency = true, pauseOthers = true)
+                        if (activeCritical.isNotEmpty() && !hasFocus) requestFocus(isEmergency = true, pauseOthers = lastPauseOthers)
                     }, 300L)
                 }
             }
@@ -252,7 +255,7 @@ class TtsChannel(context: Context) : MethodChannel.MethodCallHandler {
                 result.success(true)
             }
             "requestEmergencyFocus" -> {
-                requestFocus(isEmergency = true)
+                requestFocus(isEmergency = true, pauseOthers = true)
                 result.success(hasFocus)
             }
             "abandonEmergencyFocus" -> {
@@ -938,7 +941,10 @@ class TtsChannel(context: Context) : MethodChannel.MethodCallHandler {
     @Suppress("DEPRECATION")
     private fun requestFocus(isEmergency: Boolean = false, pauseOthers: Boolean = false) {
         val am = audio ?: return
-        val targetGain = if (isEmergency || pauseOthers) {
+        lastPauseOthers = pauseOthers
+        // v3.64: only an explicit pause (SOS / crash / rider down / very-near siren) pauses music;
+        // every other line ducks it, critical or not (isEmergency only picks the loud route / usage).
+        val targetGain = if (pauseOthers) {
             AudioManager.AUDIOFOCUS_GAIN_TRANSIENT
         } else {
             AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK
@@ -985,6 +991,9 @@ class TtsChannel(context: Context) : MethodChannel.MethodCallHandler {
         }
         diag("focus $kind ${if (isEmergency) "critical" else "line"} $result music=${try { am.isMusicActive } catch (e: Exception) { false }}")
     }
+
+    /** v3.64: the last line's pause / duck choice, re-used when focus is asked again during a critical line. */
+    private var lastPauseOthers = false
 
     @Suppress("DEPRECATION")
     private fun abandonFocus() {

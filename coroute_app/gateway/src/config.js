@@ -117,9 +117,13 @@ const config = {
   sessionAppAbsoluteDays: int('SESSION_APP_ABSOLUTE_DAYS', 0),
   sessionAppIdleDays: int('SESSION_APP_IDLE_DAYS', 0),
   sessionWebAbsoluteDays: int('SESSION_WEB_ABSOLUTE_DAYS', 7),
-  sessionWebIdleMin: int('SESSION_WEB_IDLE_MIN', 60),
+  // v3.64 (owner): riders on the website are not signed out after an hour of reading; 7 days without activity (the
+  // web session ends after 7 days anyway). The web admin keeps its 30 minutes (SESSION_ADMIN_IDLE_MIN).
+  sessionWebIdleMin: int('SESSION_WEB_IDLE_MIN', 7 * 24 * 60),
   sessionAdminAbsoluteHours: int('SESSION_ADMIN_ABSOLUTE_HOURS', 12),
   sessionAdminIdleMin: int('SESSION_ADMIN_IDLE_MIN', 30),
+  // v3.64: days an account made before verify-first sign-up may ride before confirming its e-mail (src/auth.js).
+  emailVerifyGraceDays: int('EMAIL_VERIFY_GRACE_DAYS', 7),
   // A refresh token presented again within this many seconds of its rotation is a lost reply or a second tab,
   // not theft (the session continues with a new token). Older reuse revokes the whole session.
   refreshReuseGraceSec: int('REFRESH_REUSE_GRACE_SEC', 60),
@@ -445,6 +449,8 @@ const config = {
   weatherCacheMin: int('WEATHER_CACHE_MIN', 30),
   weatherPerMin: int('WEATHER_PER_MIN', 20),
   weatherUserPerMin: int('WEATHER_USER_PER_MIN', 6),
+  // v3.64 route weather (src/route_weather.js): minutes between live checks of a ride's route weather.
+  routeWeatherEveryMin: int('ROUTE_WEATHER_EVERY_MIN', 30),
 
   // Free OpenStreetMap services, proxied and cached by the gateway (empty = disabled).
   geoSearchUrl: (process.env.GEO_SEARCH_URL ?? (isTest ? '' : 'https://nominatim.openstreetmap.org')).trim().replace(/\/+$/, ''),

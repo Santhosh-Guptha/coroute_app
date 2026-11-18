@@ -36,8 +36,24 @@ class PlaceReviewPrompt {
   final int atMs;
 
   String get placeId => place.id;
-  String get title => 'How was ${place.displayName}?';
-  String get message => 'You spent $dwellMin min there. A quick rating helps the riders coming after you.';
+
+  /// v3.64: a stop at an unmapped place (lib/domain/places/stop_dwell.dart). Its id is `cell:<stopId>`, or
+  /// `cell:ask_<stopId>` when the rider should first say why they stopped (60-120 min).
+  bool get isStop => place.id.startsWith('cell:');
+  bool get askReason => place.id.startsWith('cell:ask_');
+
+  /// The stop id behind a stop question (for "Why did you stop here?").
+  String? get stopId => !isStop ? null : place.id.substring(askReason ? 'cell:ask_'.length : 'cell:'.length);
+
+  String get title {
+    if (askReason) return 'Why did you stop here?';
+    if (isStop) return place.hasName ? 'How was ${place.name}?' : (place.category == PoiCategory.stay ? 'How was your stay?' : 'How was your food stop?');
+    return 'How was ${place.displayName}?';
+  }
+
+  String get message => askReason
+      ? 'You stopped $dwellMin min. One tap helps us suggest good stops to the riders coming after you.'
+      : 'You spent $dwellMin min there. A quick rating helps the riders coming after you.';
 }
 
 class PlaceDwellTracker {

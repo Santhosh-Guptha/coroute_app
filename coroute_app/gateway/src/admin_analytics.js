@@ -414,6 +414,8 @@ async function riderDetail({ repo, convoys }, userId, now = Date.now()) {
       staff: !isGuest(u) && isStaffAccount(u),
       createdAt: num(u.createdAt), lastSeenAt: Math.max(num(u.lastActiveAt || u.lastLoginAt), tripEnds.length ? Math.max(...tripEnds) : 0),
       appBuild: num(u.appBuild) || null, vehicleType: u.vehicleType || '', riding: riding.get(userId) || null,
+      // v3.64 device info for support (whitelisted on arrival, src/device_profile.js; never shown in the app).
+      device: u.lastDeviceProfile ? { ...u.lastDeviceProfile, at: num(u.lastDeviceProfileAt) } : null,
       // 3.55: the active bike summary the rider's app shared (null when none was shared).
       bike: u.bikeModel || u.bikeColour || num(u.bikeCc) || num(u.bikeTankL) || num(u.bikeMileageKmL) ? {
         model: String(u.bikeModel || ''), cc: num(u.bikeCc), colour: String(u.bikeColour || ''),

@@ -327,8 +327,37 @@ function buildRouter({ auth, convoys, repo, soda, hub, startedAt, tracks, timeli
   // 3.55 marketing studio: coupon / offer image templates (admin only, switch marketingStudio).
   require('./marketing_templates').registerMarketingRoutes({ r, repo, wrap, requireAdmin, flagsOf });
 
+  // v3.64 mandatory e-mail verification for older accounts: send a link, and the state (also in GET /me).
+  const verifyLinkLimiter = rateLimit({ windowMs: 60 * 60 * 1000, limit: 5, standardHeaders: 'draft-7', legacyHeaders: false,
+    keyGenerator: (req) => `vlink:${req.user.userId}`, message: { error: 'Several links were sent already. Check your inbox and spam folder.', code: 'RATE_LIMITED' } });
+  // v3.64 device info for support (never shown in the app; src/device_profile.js): whitelisted, no identifiers.
+  const deviceProfileLimiter = rateLimit({ windowMs: 60 * 60 * 1000, limit: 20, standardHeaders: 'draft-7', legacyHeaders: false,
+    keyGenerator: (req) => `devprof:${req.user.userId}`, message: { error: 'Too many requests.', code: 'RATE_LIMITED' } });
+  r.post('/me/device-profile', deviceProfileLimiter, wrap(async (req, res) => {
+    const { cleanDeviceProfile, sameProfile } = require('./device_profile');
+    const profile = cleanDeviceProfile(req.body && req.body.profile);
+    if (!profile) return res.status(400).json({ error: 'Nothing to save.', code: 'INVALID_PROFILE' });
+    const at = Date.now();
+    const s = req.authSession;
+    if (s && s.sessionId && auth.sessions && !sameProfile(s.deviceProfile, profile)) {
+      await auth.sessions._save(s, { deviceProfile: profile, deviceProfileAt: at }).catch(() => null);
+    }
+    const u = req.dbUser || await repo.findUserById(req.user.userId);
+    if (u && u.key && !sameProfile(u.lastDeviceProfile, profile)) {
+      await repo.updateUser(u.key, { lastDeviceProfile: profile, lastDeviceProfileAt: at }).catch(() => null);
+    }
+    res.json({ ok: true });
+  }));
+  r.post('/me/email/verify-link', verifyLinkLimiter, wrap(async (req, res) => res.json(await auth.sendVerifyLinkFor(req.user.userId))));
+  const requireVerifiedForNewRide = async (req) => {
+    const st = await auth.emailVerifyStateFor(req.user.userId, Date.now(), req.dbUser);
+    if (st.required && st.blocked) {
+      throw new AuthError('Confirm your e-mail address to start or join a new ride. We can send the link again from your profile.', 403, 'EMAIL_VERIFY_REQUIRED');
+    }
+  };
   r.get('/me', wrap(async (req, res) => {
     const me = await auth.me(req.user.userId, { appBuild: parseInt(req.get('X-CoRoute-Build') || '0', 10) });
+    try { me.emailVerify = await auth.emailVerifyStateFor(req.user.userId, Date.now(), req.dbUser); } catch { /* never in the way */ }
     // Sliding session: a rider who opens the app at least once a month is never signed out.
     // The new token is built from the database user, so role changes take effect too.
     if (!req.tokenShort && !res.get('X-CoRoute-Token') && Date.now() - (req.tokenIssuedAt || 0) > config.tokenRefreshAfterHours * 3600000) {
@@ -411,6 +440,7 @@ function buildRouter({ auth, convoys, repo, soda, hub, startedAt, tracks, timeli
   };
   r.post('/convoys', wrap(async (req, res) => {
     await ensureProfileComplete(req);
+    await requireVerifiedForNewRide(req); // v3.64: after the grace period (a ride in progress / SOS never blocked)
     // Another device of this account is on a ride: this session (signed in before) cannot start a second one.
     if (rideLock) await rideLock.assertCanRide(req.user.userId, req.sessionSid, { reason: 'start' });
     const snap = await convoys.createConvoy(req.user, req.body || {});
@@ -429,6 +459,7 @@ function buildRouter({ auth, convoys, repo, soda, hub, startedAt, tracks, timeli
   });
   r.post('/convoys/join', joinLimiterIp, joinLimiterUser, wrap(async (req, res) => {
     await ensureProfileComplete(req);
+    await requireVerifiedForNewRide(req); // v3.64: after the grace period (a ride in progress / SOS never blocked)
     if (rideLock) await rideLock.assertCanRide(req.user.userId, req.sessionSid, { reason: 'join' });
     const snap = await convoys.joinByCode(req.user, req.body?.code, req.body?.rider || {});
     // v3.60: a new rider waits for the host to let them in (202 PENDING); the app asks again with the same code.
@@ -600,7 +631,13 @@ function buildRouter({ auth, convoys, repo, soda, hub, startedAt, tracks, timeli
     if (status === 'ENDED' && !convoys.canManage(room, req.user)) {
       return res.status(403).json({ error: 'Only the Trip owner can end the trip.', reason: 'ONLY_OWNER_CAN_END_TRIP' });
     }
-    res.json({ tripStatus: await convoys.setTripStatus(req.params.groupId, status) });
+    // v3.64: an open SOS blocks the end (409 OPEN_EMERGENCY); a platform admin may still end it (alerts closed, audited).
+    res.json({ tripStatus: await convoys.setTripStatus(req.params.groupId, status, { force: isAdmin && req.body?.force === true }) });
+  }));
+  // v3.64: plan now, start later. Host or ride head sets / clears the planned start of a ride not started yet.
+  r.post('/convoys/:groupId/schedule', wrap(async (req, res) => {
+    const v = req.body?.scheduledAt;
+    res.json(await convoys.scheduleRide(req.params.groupId, req.user, v === null || v === undefined ? null : Number(v)));
   }));
 
   // Trips (summary records are kept forever; GPS trails are trimmed by retention)
@@ -869,6 +906,21 @@ function buildRouter({ auth, convoys, repo, soda, hub, startedAt, tracks, timeli
     const out = await geo.weather(points);
     if (!out) return res.status(503).json({ error: 'Weather is not available.', code: 'WEATHER_OFF' });
     res.set('Cache-Control', 'private, max-age=600').json(out);
+  }));
+  // v3.64 route weather (#53, src/route_weather.js): samples every ~30 km + stops at the hour you get there, gear advice
+  // and a departure hint. Same feature switch ('weather', prefix /geo/weather) and per-rider limit as above.
+  r.post('/geo/weather/route', weatherLimiter, wrap(async (req, res) => {
+    const rw = geo.routeWeather;
+    if (!rw || !geo.weatherEnabled) return res.json({ available: false, samples: [], advice: [], reason: 'WEATHER_OFF' });
+    const input = require('./route_weather').parseRouteInput(req.body);
+    const out = require('./route_weather').compact(await rw.forRoute(input, { planning: true }));
+    res.set('Cache-Control', 'private, max-age=600').json(out);
+  }));
+  // The latest live route weather of a ride (members only); the same body as the WEATHER_UPDATE message.
+  r.get('/convoys/:groupId/weather', wrap(async (req, res) => {
+    if (!(await convoys.isMember(req.params.groupId, req.user.userId))) return res.status(403).json({ error: 'Not a member of this ride.', code: 'NOT_MEMBER' });
+    const w = geo.routeWeather ? geo.routeWeather.latest(req.params.groupId) : null;
+    res.set('Cache-Control', 'no-store').json({ weather: w });
   }));
 
   r.delete('/trips/:tripId', wrap(async (req, res) => res.json({ removed: await repo.deleteTrip(req.params.tripId, req.user.userId) })));
@@ -1267,7 +1319,7 @@ function buildRouter({ auth, convoys, repo, soda, hub, startedAt, tracks, timeli
     require('./explore').registerExploreRoutes({ r, repo, wrap, requireAdmin, flagsOf, getDestination: dx.get, listDestinations: dx.list });
   }
   // 3.55: saved road reports along a ride, CoRoute rider place reviews (+ admin moderation).
-  require('./road_and_places').registerRoadAndPlaceRoutes({ r, repo, convoys, wrap, requireAdmin });
+  require('./road_and_places').registerRoadAndPlaceRoutes({ r, repo, convoys, wrap, requireAdmin, tracks, intelEngine: intel, audit }); // v3.64 tracks: stop proof for review points; intel: popular stops in suggestions
   // 3.55 risky-stretch heads-up: anonymous hard-brake cells, served only with k >= 10 riders.
   require('./road_risk').registerRoadRiskRoutes({ r, repo, convoys, wrap });
   // Admin analytics (overview, riders, groups) and per-rider configuration (role, status, plan, limits).

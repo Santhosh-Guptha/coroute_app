@@ -28,7 +28,7 @@ const NEVER = [
 
 /** Sheddable by default: reads that a rider or visitor can retry later without any safety cost. */
 const DEFAULT_SHED = [
-  'GET /api/places/reviews', 'GET /api/places/review-summary', 'GET /api/public', 'GET /api/community-stats',
+  'GET /api/places/reviews', 'GET /api/places/review-summary', 'GET /api/places/suggest', 'GET /api/me/review-points', 'GET /api/public', 'GET /api/community-stats',
   'GET /api/community-stories', 'GET /community-stories', 'GET /api/usage-stats', 'GET /api/impact-stats', 'GET /api/alltime-stats',
   'GET /api/me/leaderboard', 'GET /api/me/score', 'GET /api/me/stats', 'GET /api/friends/suggestions', 'GET /api/users/search',
   'GET /api/clubs', 'GET /api/intel/hazards', 'GET /api/intel/road-quality', 'GET /api/intel/stops', 'GET /api/intel/twisty',

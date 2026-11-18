@@ -8,6 +8,7 @@ import '../../core/constants/net_constants.dart';
 import '../../core/constants/network_constants.dart';
 import '../models/safety_wire.dart';
 import '../../domain/net/inbound_frame_sequencer.dart';
+import '../../domain/net/link_keepalive.dart'; // v3.64 app-level PING keep-alive
 import '../../domain/sync/reconnect_policy.dart';
 import '../../domain/diag/diag_log.dart'; // 3.55 diagnostics log (no personal data)
 import 'pos2_codec.dart'; // round 8 compact position frames ('pos2')
@@ -83,6 +84,7 @@ class RealtimeService extends ChangeNotifier {
   String? _groupId;
   RealtimeState _state = RealtimeState.disconnected;
   DateTime _lastMessageAt = DateTime.now();
+  DateTime _lastKeepAlivePingAt = DateTime.fromMillisecondsSinceEpoch(0);
 
   final _events = StreamController<Map<String, dynamic>>.broadcast();
   final _voice = StreamController<VoicePacket>.broadcast();
@@ -467,10 +469,23 @@ class RealtimeService extends ChangeNotifier {
       }, cancelOnError: true);
       _lastMessageAt = DateTime.now();
       _staleTimer?.cancel();
-      _staleTimer = Timer.periodic(const Duration(seconds: 40), (_) {
-        // The gateway pings every 30 s; if nothing arrived for 100 s the link is dead.
-        if (DateTime.now().difference(_lastMessageAt).inSeconds > 100) {
-          DiagLog.warn(DiagCat.realtime, 'stale_link', {'silentS': DateTime.now().difference(_lastMessageAt).inSeconds, 'inRide': _groupId != null});
+      _lastKeepAlivePingAt = DateTime.fromMillisecondsSinceEpoch(0);
+      _staleTimer = Timer.periodic(LinkKeepAlive.checkEvery, (_) {
+        // v3.64 (lib/domain/net/link_keepalive.dart): the gateway's heartbeat is a protocol ping the app never
+        // sees, so a quiet link is asked for a PONG; a silent one is given up after 50 s in a ride (was 100 s).
+        final now = DateTime.now();
+        final silentMs = now.difference(_lastMessageAt).inMilliseconds;
+        final step = LinkKeepAlive.decide(
+          connected: isConnected,
+          inRide: _groupId != null,
+          silentMs: silentMs,
+          sinceLastPingMs: now.difference(_lastKeepAlivePingAt).inMilliseconds,
+        );
+        if (step == KeepAliveStep.ping) {
+          _lastKeepAlivePingAt = now;
+          _send({'type': 'PING'});
+        } else if (step == KeepAliveStep.reconnect) {
+          DiagLog.warn(DiagCat.realtime, 'stale_link', {'silentS': silentMs ~/ 1000, 'inRide': _groupId != null});
           _scheduleReconnect();
         }
       });
@@ -572,8 +587,9 @@ class RealtimeService extends ChangeNotifier {
       // room server-side). Drop them if we have since left the room.
       const roomScoped = {
         'SNAPSHOT', 'RIDER_UPDATE', 'RIDER_LEFT', 'MESSAGE', 'ALERT', 'ALERT_RESOLVED', 'STOPS',
-        'WAIT_REQUESTS', 'CONFIG', 'TRIP_STATUS', 'DISSOLVED', 'VOICE_BUSY',
+        'WAIT_REQUESTS', 'CONFIG', 'TRIP_STATUS', 'TRIP_SCHEDULE', 'DISSOLVED', 'VOICE_BUSY',
         'TIMELINE', 'TIMELINE_UPDATE', 'TIMELINE_BATCH', 'REPORT_READY',
+        'WEATHER_UPDATE', // v3.64 route weather (#53)
         'SOS_RESPONSE', 'PRESENCE', 'ROSTER_CHANGED',
         'MIC_STATUS',
         // 3.15 safety and discovery networks.

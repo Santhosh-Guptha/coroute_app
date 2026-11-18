@@ -74,6 +74,7 @@ function redactUser(u) {
     emailVerified: !!u.emailVerified,
     appBuild: u.appBuild || 0,
     appBuildAt: u.appBuildAt || 0,
+    lastDevice: u.lastDeviceProfile || null, // v3.64 device info (whitelisted; no identifiers)
     lastActiveAt: u.lastActiveAt || 0,
     deviceInfo: u.deviceInfo ? {
       brand: u.deviceInfo.brand || '',
@@ -104,6 +105,9 @@ function redactSession(s) {
     mfa: !!s.mfa,
     build: s.build || s.appBuild || 0,
     inRide: !!s.inRide,
+    // v3.64 device info (whitelisted on arrival; no identifiers)
+    device: s.deviceProfile || null,
+    deviceAt: s.deviceProfileAt || 0,
   };
 }
 
@@ -153,15 +157,19 @@ function detectIssuesForUser(dossier, context = {}) {
   const userBuild = Number(user.appBuild || 0);
 
   // --- SAFETY ---
+  const TERMINAL_STATUSES = new Set(['RESOLVED', 'FALSE_ALARM', 'CANCELLED', 'EXPIRED']);
+  const OPEN_STATUSES = new Set(['CONFIRMED_ACCIDENT', 'ASSISTANCE_REQUESTED', 'RESPONDER_ASSIGNED', 'ASSISTANCE_ARRIVED', 'ACTIVE']);
+
   // S1: SOS raised and not delivered to group within 2s, or still ACTIVE after 60 min
   for (const alert of (dossier.alerts || [])) {
     if (alert.kind === 'SOS' || alert.kind === 'CRASH') {
-      const isOldActive = (alert.status === 'ACTIVE' || !alert.status) && (now - (alert.createdAt || 0) > 60 * 60 * 1000);
+      const isOldActive = (!alert.resolvedAt && !TERMINAL_STATUSES.has(alert.status) && OPEN_STATUSES.has(alert.status)) &&
+        (now - (alert.createdAt || 0) > 60 * 60 * 1000);
       let slowOrUndelivered = false;
       const ack = alert.acknowledgedAt || alert.deliveredAt;
       if (ack && alert.createdAt && (ack - alert.createdAt > 2000)) {
         slowOrUndelivered = true;
-      } else if (!ack && alert.createdAt && (now - alert.createdAt > 30000) && alert.status !== 'RESOLVED' && alert.status !== 'FALSE_ALARM') {
+      } else if (!ack && alert.createdAt && (now - alert.createdAt > 30000) && !TERMINAL_STATUSES.has(alert.status)) {
         slowOrUndelivered = true;
       }
       if (isOldActive || slowOrUndelivered) {
@@ -195,7 +203,7 @@ function detectIssuesForUser(dossier, context = {}) {
   // S3: crash / rider-down alarm with no resolution, or emergency texts failed
   for (const alert of (dossier.alerts || [])) {
     const isCrash = alert.kind === 'CRASH' || alert.auto === true;
-    const unresolved = isCrash && (!alert.resolvedAt || !['RESOLVED', 'FALSE_ALARM'].includes(alert.status));
+    const unresolved = isCrash && (!alert.resolvedAt || !TERMINAL_STATUSES.has(alert.status));
     const smsFailed = alert.smsFailed === true || (alert.smsSent === false && alert.status === 'ACTIVE');
     if (unresolved || smsFailed) {
       addIssue(

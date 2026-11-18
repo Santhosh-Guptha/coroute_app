@@ -8,6 +8,7 @@ import '../auth/access_gate_screen.dart';
 import '../subscription/membership_dashboard_screen.dart';
 import 'admin_config_tabs.dart';
 import 'admin_payments_widgets.dart';
+import 'admin_mfa_card.dart';
 import 'admin_ui.dart';
 import 'master_admin_dashboard.dart';
 
@@ -147,6 +148,9 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
+                      // v3.64: the administrator's own 2-step verification switch.
+                      const AdminSectionLabel('My account'),
+                      const AdminMfaCard(),
                       const AdminSectionLabel('Public website'),
                       AdminCard(
                         child: Column(

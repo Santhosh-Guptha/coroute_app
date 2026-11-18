@@ -154,7 +154,13 @@ test('medical info is removed from open alerts when the trip ends', async () => 
   r.ws.rider.sendJson({ type: 'SOS', lat: 17.3, lng: 78.4 });
   await r.ws.lead.next((m) => m.type === 'ALERT');
   assert.ok(JSON.stringify(await t.gw.repo.listAlerts(r.c.groupId)).includes('Penicillin'));
+  // v3.64: the lead cannot end the ride while an SOS is open (the socket answers with OPEN_EMERGENCY) ...
   r.ws.lead.sendJson({ type: 'TRIP_STATUS', status: 'ENDED' });
+  const refused = await r.ws.lead.next((m) => m.type === 'ERROR');
+  assert.equal(refused.reason, 'OPEN_EMERGENCY');
+  assert.equal(refused.code, 409);
+  // ... a system end (every rider gone) still ends it, closes the alert and strips the medical info.
+  await t.gw.convoys.setTripStatus(r.c.groupId, 'ENDED', { system: true });
   await r.ws.p1.next((m) => m.type === 'TRIP_STATUS');
   await sleep(50);
   await t.gw.timeline.idle();

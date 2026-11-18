@@ -116,7 +116,7 @@ class SettingsScreen extends StatefulWidget {
     (Icons.sms_rounded, 'Emergency texts from your phone'),
     (Icons.medical_information_rounded, 'Medical ID for responders'),
     (Icons.person_search_rounded, '"Are you OK?" check-in'),
-    (Icons.timer_rounded, 'Solo ride ETA check-in'),
+    (Icons.timer_rounded, 'ETA check-in when riding alone'),
     (Icons.signal_cellular_connected_no_internet_4_bar_rounded, 'No-signal ahead'),
     (Icons.free_breakfast_rounded, 'Break reminder'),
     (Icons.warning_amber_rounded, 'Road warnings'),

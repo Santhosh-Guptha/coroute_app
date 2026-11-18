@@ -7,7 +7,7 @@
 /// | under 10 %     | unchanged      |
 /// | 10 % or more   | 60 % volume    |
 /// | 25 % or more   | 30 % volume    |
-/// | 40 % or more   | paused         |
+/// | 40 % or more   | 30 % volume (v3.64: never paused for speed; pause is for emergencies only) |
 ///
 /// Rules (all pure, unit tested in test/speed_audio_policy_test.dart):
 ///  * Nothing happens before the rider has been over the limit for [minOverMs] (4 s) without a break.
@@ -100,7 +100,7 @@ class SpeedAudioPolicy {
   static SpeedAudioLevel levelFor(double speedKmh, int limitKmh) {
     if (limitKmh <= 0 || !speedKmh.isFinite || speedKmh <= limitKmh) return SpeedAudioLevel.normal;
     final over = (speedKmh - limitKmh) / limitKmh;
-    if (over >= 0.40) return SpeedAudioLevel.pause;
+    // v3.64 (AlertAudioPolicy): speeding never pauses the music; 25 % or more = 30 % volume.
     if (over >= 0.25) return SpeedAudioLevel.duck30;
     if (over >= 0.10) return SpeedAudioLevel.duck60;
     return SpeedAudioLevel.normal;

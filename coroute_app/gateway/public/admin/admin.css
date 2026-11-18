@@ -703,3 +703,16 @@ details.es-more[open] summary { margin-bottom: 6px; }
 .xp-save { justify-content: flex-end; }
 .xp-map { height: 340px; }
 .xp-form textarea { width: 100%; }
+
+/* v3.64 simpler console: tabs of a menu entry (CR.HUBS in admin.js) */
+.hub { margin: 0 0 18px; }
+.hub__eyebrow { font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--c-brand); margin: 0 0 8px; }
+.hub-tabs { display: flex; gap: 4px; overflow-x: auto; border-bottom: 1px solid var(--c-border); scrollbar-width: thin; -webkit-overflow-scrolling: touch; }
+.hub-tab { flex: 0 0 auto; padding: 9px 14px; border-bottom: 2px solid transparent; margin-bottom: -1px; color: var(--c-text-2); text-decoration: none; font-weight: 500; white-space: nowrap; border-radius: 8px 8px 0 0; }
+.hub-tab:hover { color: var(--c-text); background: var(--c-surface-2); }
+.hub-tab:focus-visible { outline: 2px solid var(--c-brand); outline-offset: -2px; }
+.hub-tab[aria-current="page"] { color: var(--c-brand); border-bottom-color: var(--c-brand); font-weight: 600; }
+.hub__help { margin: 8px 0 0; }
+.hub__body > .cc-hero:first-child, .hub__body > .page-head:first-child { margin-top: 4px; }
+@media (max-width: 640px) { .hub-tab { padding: 8px 11px; font-size: 14px; } }
+.hub__body .cc-eyebrow { display: none; } /* the tab group name above already says where you are */

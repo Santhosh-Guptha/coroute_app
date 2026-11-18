@@ -7,6 +7,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../domain/places/place_dwell.dart';
 import '../../domain/places/place_poi.dart';
+import '../../domain/places/place_suggestion.dart';
+import '../../domain/places/poi_category.dart';
+import '../../domain/places/stop_dwell.dart';
 import '../../domain/places/ride_end_reviews.dart';
 import '../../domain/tracking/track_point.dart';
 import 'api_client.dart';
@@ -114,6 +117,7 @@ class PlaceReviewService extends ChangeNotifier {
   PlaceReviewService(this._api, {int Function()? clock, bool loadPrefs = true}) : _clock = clock ?? _wall {
     if (loadPrefs) {
       unawaited(_loadAsked());
+      unawaited(_loadRecent());
       restored = _loadPending();
     } else {
       restored = Future<void>.value();
@@ -152,6 +156,23 @@ class PlaceReviewService extends ChangeNotifier {
 
   StreamSubscription<TrackPoint>? _fixSub;
   PlaceReviewPrompt? _prompt;
+
+  // ---- v3.64 stops anywhere, review points, suggestions (task #52) ----
+  static const String recentStopsKey = 'place_recent_stops_v364';
+  final StopDwellDetector _stops = StopDwellDetector();
+  RecentStops _recent = RecentStops();
+
+  /// A stop question waiting for a stopped moment (unmapped place; see [PlaceReviewPrompt.isStop]).
+  PlaceReviewPrompt? _stopPrompt;
+
+  /// Places CoRoute suggested in the last 24 h (stopping there asks "How was (name)?"; a review earns a bonus).
+  final List<(PlaceSuggestion, int)> _suggested = [];
+
+  String? _suggestedFor;
+
+  /// My review points (null until loaded) and the points the last review earned.
+  ReviewPoints? points;
+  int lastAward = 0;
 
   /// 3.55 follow-up: places worth asking about after the ride (not answered in the cockpit).
   final RideEndReviews _rideEnd = RideEndReviews();
@@ -269,11 +290,20 @@ class PlaceReviewService extends ChangeNotifier {
     _lastSpeed = f.speedKmh;
     // A new ride: the after-ride list starts empty.
     final active = rideActive?.call() ?? true;
-    if (active && !_rideWasActive) _rideEnd.reset();
+    if (active && !_rideWasActive) {
+      _rideEnd.reset();
+      // v3.64: places riders liked along this ride's route; stopping at one asks "How was it?" (no UI here).
+      final gid = rideIdSource?.call();
+      if (gid != null && gid.isNotEmpty && gid != _suggestedFor) {
+        _suggestedFor = gid;
+        unawaited(suggest(groupId: gid, kind: 'both'));
+      }
+    }
     _rideWasActive = active;
     // Riding along: no place can hold me; skip the scan (the tracker still sees the fix).
     final nearby = f.speedKmh > 25 ? const <PlacePoi>[] : _nearby(f.lat, f.lng);
     _tracker.onFix(lat: f.lat, lng: f.lng, tMs: now, nearby: nearby);
+    _onStopFix(f, now);
     final pending = _tracker.pending;
     if (pending != null && active) _noteRideEnd(pending);
     _evaluate(now);
@@ -307,7 +337,8 @@ class PlaceReviewService extends ChangeNotifier {
       return;
     }
     final ended = rideEnded || !(rideActive?.call() ?? true);
-    final due = _tracker.due(speedKmh: _lastSpeed, rideEnded: ended, emergencyOpen: emergencyOpen?.call() ?? false, nowMs: now);
+    var due = _tracker.due(speedKmh: _lastSpeed, rideEnded: ended, emergencyOpen: emergencyOpen?.call() ?? false, nowMs: now);
+    due ??= _stopDue(now, ended);
     if (due == null) return;
     _tracker.markAsked(due.placeId, now);
     _prompt = due;
@@ -317,13 +348,13 @@ class PlaceReviewService extends ChangeNotifier {
 
   List<PlacePoi> _nearby(double lat, double lng) {
     final src = placesSource;
-    if (src == null) return const [];
     List<PlacePoi> all;
     try {
-      all = src();
+      all = [...?src?.call(), ..._suggestedPois()];
     } catch (_) {
-      return const [];
+      all = _suggestedPois();
     }
+    if (all.isEmpty) return const [];
     const dLat = nearbyM / 111320;
     final dLng = nearbyM / (111320 * math.max(0.2, math.cos(lat * math.pi / 180)));
     return [
@@ -426,10 +457,18 @@ class PlaceReviewService extends ChangeNotifier {
     String text = '',
     int dwellMin = 0,
     List<String> chips = const [],
+    String? placeName,
   }) async {
+    final now = _clock();
+    // v3.64: the stop that proves I was there (review points), and whether CoRoute suggested this place.
+    final stop = _recent.near(place.lat, place.lng, nowMs: now);
+    final isStop = place.id.startsWith('cell:');
+    final typed = (placeName ?? '').trim();
     final res = await _api.post('/places/reviews', {
       'placeId': place.id,
-      'placeName': place.displayName,
+      'placeName': typed.isNotEmpty ? (typed.length > 80 ? typed.substring(0, 80) : typed) : (isStop && !place.hasName ? '' : place.displayName),
+      if (stop != null) 'stopId': stop.stopId,
+      if (_wasSuggested(place, now)) 'suggested': true,
       'category': place.category.name,
       'lat': place.lat,
       'lng': place.lng,
@@ -442,8 +481,15 @@ class PlaceReviewService extends ChangeNotifier {
     _pages.remove(place.id);
     if (_prompt?.placeId == place.id) _prompt = null;
     final item = res is Map ? PlaceReviewItem.fromJson(res['review']) : null;
+    lastAward = 0;
+    if (res is Map && res['points'] is Map) {
+      final pt = res['points'] as Map;
+      lastAward = (pt['points'] as num?)?.toInt() ?? 0;
+      final total = (pt['total'] as num?)?.toInt();
+      if (total != null) points = ReviewPoints(total: total, today: (points?.today ?? 0) + lastAward, reviews: points?.reviews ?? 0, entries: points?.entries ?? const []);
+    }
     // Refresh the place's rating for the map (silently).
-    unawaited(reviewsFor(place.id, force: true).then((_) {}, onError: (_) {}));
+    if (!isStop) unawaited(reviewsFor(place.id, force: true).then((_) {}, onError: (_) {}));
     notifyListeners();
     return item;
   }
@@ -519,6 +565,188 @@ class PlaceReviewService extends ChangeNotifier {
       _fetching = false;
     }
   }
+
+  // ------------------------------------------------------------------ v3.64 stops anywhere
+
+  void _onStopFix(TrackPoint f, int now) {
+    final up = _stops.onFix(lat: f.lat, lng: f.lng, tMs: now, speedKmh: f.speedKmh);
+    if (up.isEmpty) return;
+    for (final s in [up.qualified, up.stayCertain, up.ended]) {
+      if (s == null) continue;
+      _recent.put(s, nowMs: now);
+      unawaited(_reportStop(s));
+    }
+    unawaited(_saveRecent());
+    final stay = up.stayCertain;
+    final ended = up.ended;
+    if (stay != null) {
+      _offerStop(stay, now);
+    } else if (ended != null && ended.guess != StopGuess.stay) {
+      _offerStop(ended, now);
+    }
+  }
+
+  /// A question about a stop at a place the map does not know (a mapped food place / stay asks by its own name).
+  void _offerStop(StopDwell s, int now) {
+    final g = s.guess;
+    if (g == null) return;
+    final mapped = _nearby(s.lat, s.lng).any((p) =>
+        (p.category == PoiCategory.food || p.category == PoiCategory.stay) && _dist(p.lat, p.lng, s.lat, s.lng) <= PlaceDwellTracker.radiusM + 40);
+    if (mapped) return;
+    final id = g == StopGuess.unclear ? 'cell:ask_${s.stopId}' : 'cell:${s.stopId}';
+    if (_tracker.wasAskedRecently(id, now)) return;
+    final p = PlaceReviewPrompt(
+      place: PlacePoi(id: id, lat: s.lat, lng: s.lng, category: g == StopGuess.stay ? PoiCategory.stay : PoiCategory.food),
+      dwellMin: s.minutes.clamp(1, 24 * 60).toInt(),
+      atMs: now,
+    );
+    _stopPrompt = p;
+    if (rideActive?.call() ?? false) _noteRideEnd(p);
+    _evaluate(now);
+  }
+
+  PlaceReviewPrompt? _stopDue(int now, bool rideEnded) {
+    final p = _stopPrompt;
+    if (p == null || (emergencyOpen?.call() ?? false)) return null;
+    if (now - p.atMs > StopDwellDetector.questionValidFor.inMilliseconds || _tracker.wasAskedRecently(p.placeId, now)) {
+      _stopPrompt = null;
+      return null;
+    }
+    if (!rideEnded && !(_lastSpeed.isFinite && _lastSpeed < PlaceDwellTracker.stoppedKmh)) return null;
+    _stopPrompt = null;
+    return p;
+  }
+
+  static double _dist(double a, double b, double c, double d) {
+    const r = 6371000.0;
+    final p1 = a * math.pi / 180, p2 = c * math.pi / 180;
+    final dp = (c - a) * math.pi / 180, dl = (d - b) * math.pi / 180;
+    final h = math.sin(dp / 2) * math.sin(dp / 2) + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) * math.sin(dl / 2);
+    return 2 * r * math.asin(math.min(1, math.sqrt(h)));
+  }
+
+  Future<void> _reportStop(StopDwell s) async {
+    try {
+      await _api.post('/places/stops', {
+        'stopId': s.stopId,
+        'lat': s.lat,
+        'lng': s.lng,
+        'startedAt': s.startMs,
+        'endedAt': s.lastMs,
+        if ((rideIdSource?.call() ?? '').isNotEmpty) 'groupId': rideIdSource!.call(),
+      });
+    } catch (_) {
+      // Offline or an older gateway: the review is still welcome, it just earns no points.
+    }
+  }
+
+  /// "Why did you stop here?" answered. True when the stop should now be reviewed (food or stay).
+  Future<bool> answerStopReason(PlaceReviewPrompt p, StopReason reason) async {
+    final id = p.stopId;
+    _tracker.markAsked(p.placeId, _clock());
+    unawaited(_saveAsked());
+    if (id == null) return reason.reviewable;
+    try {
+      final res = await _api.post('/places/stops/${Uri.encodeComponent(id)}/reason', {'reason': reason.wire});
+      if (res is Map && res['awarded'] is List) {
+        final got = (res['awarded'] as List).fold<int>(0, (a, e) => a + ((e is Map ? e['points'] : 0) as num? ?? 0).toInt());
+        if (got > 0) points = ReviewPoints(total: (points?.total ?? 0) + got, today: (points?.today ?? 0) + got, reviews: points?.reviews ?? 0, entries: points?.entries ?? const []);
+      }
+    } catch (_) {}
+    notifyListeners();
+    return reason.reviewable;
+  }
+
+  /// The prompt's place as the review sheet should rate it after a reason (food / stay, same stop).
+  static PlacePoi placeForReason(PlaceReviewPrompt p, StopReason reason) =>
+      PlacePoi(id: 'cell:${p.stopId ?? ''}', lat: p.place.lat, lng: p.place.lng, category: reason == StopReason.stay ? PoiCategory.stay : PoiCategory.food);
+
+  Future<void> _loadRecent() async {
+    try {
+      final raw = (await SharedPreferences.getInstance()).getString(recentStopsKey);
+      if (raw == null) return;
+      final loaded = RecentStops.fromJson(jsonDecode(raw), nowMs: _clock());
+      for (final s in _recent.items.reversed) {
+        loaded.put(s, nowMs: _clock());
+      }
+      _recent = loaded;
+    } catch (_) {}
+  }
+
+  Future<void> _saveRecent() async {
+    try {
+      await (await SharedPreferences.getInstance()).setString(recentStopsKey, jsonEncode(_recent.toJson()));
+    } catch (_) {}
+  }
+
+  // ------------------------------------------------------------------ v3.64 points and suggestions
+
+  /// My review points (GET /me/review-points). Null when offline / an older gateway.
+  Future<ReviewPoints?> loadPoints() async {
+    try {
+      final p = ReviewPoints.fromJson(await _api.get('/me/review-points'));
+      if (p != null) {
+        points = p;
+        notifyListeners();
+      }
+      return p;
+    } catch (_) {
+      return points;
+    }
+  }
+
+  /// Good food / stays other riders reviewed along a route (from -> to, or a ride's route with [groupId]).
+  /// [kind]: 'auto' (by the hour), 'food', 'stay' or 'both'. Empty when offline or nothing is known.
+  Future<List<PlaceSuggestion>> suggest({double? lat, double? lng, double? toLat, double? toLng, String? groupId, String kind = 'auto'}) async {
+    final q = <String, String>{
+      if (lat != null && lng != null) ...{'lat': lat.toStringAsFixed(5), 'lng': lng.toStringAsFixed(5)},
+      if (toLat != null && toLng != null) ...{'toLat': toLat.toStringAsFixed(5), 'toLng': toLng.toStringAsFixed(5)},
+      if (groupId != null && groupId.isNotEmpty) 'groupId': groupId,
+      'kind': kind,
+      'hour': '${DateTime.now().hour}',
+    };
+    try {
+      final res = await _api.get('/places/suggest?${Uri(queryParameters: q).query}');
+      final list = PlaceSuggestion.listFrom(res);
+      final now = _clock();
+      _suggested.removeWhere((e) => now - e.$2 > const Duration(hours: 24).inMilliseconds || list.any((s) => s.placeId == e.$1.placeId));
+      _suggested.addAll([for (final s in list) (s, now)]);
+      if (_suggested.length > 40) _suggested.removeRange(0, _suggested.length - 40);
+      return list;
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  List<PlacePoi> _suggestedPois() {
+    final now = _clock();
+    return [
+      for (final e in _suggested)
+        if (now - e.$2 <= const Duration(hours: 24).inMilliseconds) e.$1.toPoi(),
+    ];
+  }
+
+  /// v3.64 (round r31): places suggested for this ride in the last 24 h (the cockpit chip picks from these).
+  List<PlaceSuggestion> get rideSuggestions {
+    final now = _clock();
+    return [for (final e in _suggested) if (now - e.$2 <= const Duration(hours: 24).inMilliseconds) e.$1];
+  }
+
+  /// When my last real stop (10 min or more, last 48 h) ended, or null.
+  int? get lastStopEndMs {
+    int? best;
+    for (final s in _recent.items) {
+      if (s.minutes < 10) continue;
+      if (best == null || s.lastMs > best) best = s.lastMs;
+    }
+    return best;
+  }
+
+  bool _wasSuggested(PlacePoi place, int now) => _suggested.any((e) =>
+      now - e.$2 <= const Duration(hours: 24).inMilliseconds && (e.$1.placeId == place.id || _dist(e.$1.lat, e.$1.lng, place.lat, place.lng) <= 150));
+
+  @visibleForTesting
+  StopDwellDetector get stops => _stops;
 
   @visibleForTesting
   PlaceDwellTracker get tracker => _tracker;

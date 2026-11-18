@@ -265,3 +265,26 @@ test('"Meet here" fields are checked: wrong types, non-meeting stops, visited me
   assert.ok((meta.stopPoints || []).some((s) => s.name === 'New gate'));
   wl.close(); wm.close();
 });
+
+// v3.64 field report "planned route slow / never re-routes": a straight-line fallback is asked again in the
+// background, and the real route replaces it as soon as the routing service answers.
+test('v3.64: an approximate route is retried and replaced by the real route', async () => {
+  gw.convoys.routeRetryMs = [40, 80, 120];
+  try {
+    const lead = (await api('POST', '/auth/register', { name: 'Lead Rani', email: 'rani364@coroute.test', password: 'Password#123', phone: '9999999999', vehicleNo: 'TS09AB1234', emergencyContact: '+919000000001', emergencyContactName: 'Family Contact' })).json;
+    const created = await api('POST', '/convoys', { name: 'Retry run', start: { lat: 16.0, lng: 77.0, name: 'Home' }, destination: 'Hill', destLat: 16.2, destLng: 77.1 }, lead.token);
+    const gid = created.json.groupId;
+    const wl = await wsConnect(lead.token);
+    wl.json({ type: 'JOIN', groupId: gid });
+    await wl.wait((m) => m.type === 'SNAPSHOT');
+    routeDown = true;
+    wl.json({ type: 'ROUTE_SET', destination: { lat: 16.3, lng: 77.2, name: 'Falls' } });
+    await wl.wait((m) => m.type === 'ROUTE' && m.route && m.route.approximate === true, 15000);
+    routeDown = false;
+    const real = await wl.wait((m) => m.type === 'ROUTE' && m.route && m.route.approximate === false, 3000);
+    assert.ok(real.route.polyline.length > 0);
+    const snap = (await api('GET', `/convoys/${gid}`, null, lead.token)).json;
+    assert.equal(snap.route.approximate, false);
+    wl.close();
+  } finally { gw.convoys.routeRetryMs = null; routeDown = false; }
+});

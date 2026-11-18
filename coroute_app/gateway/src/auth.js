@@ -450,6 +450,9 @@ class AuthService {
 
   /** Which second step a sign-in needs: 'enroll' (admin without 2-step yet), 'verify', or null. */
   _mfaNeeded(user, kind) {
+    // v3.64: an administrator who turned 2-step off (password + current code, audited, e-mailed) is not forced to set
+    // it up again at each console sign-in.
+    if (kind === 'admin' && user.role === ROLE_ADMIN && user.mfaOptOut === true && !user.mfaEnabled) return null;
     if (kind === 'admin' && user.role === ROLE_ADMIN && config.adminMfaEnforce !== 'off') return user.mfaEnabled ? 'verify' : 'enroll';
     if ((kind === 'admin' || kind === 'operator' || kind === 'web') && (user.mfaEnabled || (user.mfaEmail && user.role !== ROLE_ADMIN))) return 'verify';
     return null;
@@ -469,14 +472,28 @@ class AuthService {
   /** The answer to a correct password / Google sign-in: a session, or the second step first. */
   async _completeSignIn(user, ctx) {
     const { SessionStore } = require('./sessions');
+    // v3.64 ONE sign-in for administrators (prod: every website sign-in of the owner made a web session AND an admin
+    // session, and with 2-step on the code was asked twice, on two different screens). A MASTER_ADMIN signing in on
+    // the website gets the ADMIN session straight away (admin cookie, the admin console's 2-step); no web session.
+    // v3.64: the app tells why it was signed out last time (it never knew it was being signed out silently before).
+    if (ctx.lastSignOut && this.sessions && typeof this.sessions._audit === 'function') {
+      const r = ctx.lastSignOut;
+      this.sessions._audit(`APP_SIGNOUT CAUSE=${r.cause}${r.code ? ' CODE=' + r.code : ''}${r.path ? ' PATH=' + r.path : ''} AGO_MIN=${r.agoMin} BUILD=${r.build}${r.riding ? ' RIDING' : ''}`, user.userId);
+    }
+    let toConsole = false;
+    if (String(ctx.client || '').toLowerCase() === 'web' && user.role === ROLE_ADMIN) {
+      ctx = { ...ctx, client: 'admin' };
+      toConsole = true;
+    }
     const kind = SessionStore.kindOf(ctx.client, ctx.v2);
     // Round 4: the ride lock is checked right after the credentials (before any 2-step step).
     if (this.rideLock && this.sessions) await this.rideLock.checkSignIn(user, ctx);
     const need = this.sessions ? this._mfaNeeded(user, kind) : null;
     if (need) {
-      return { mfa: need, mfaToken: signMfaToken(user, { kind, enroll: need === 'enroll' }), methods: AuthService.mfaMethods(user), user: { name: user.name, role: user.role, email: user.email } };
+      return { mfa: need, mfaToken: signMfaToken(user, { kind, enroll: need === 'enroll' }), methods: AuthService.mfaMethods(user), user: { name: user.name, role: user.role, email: user.email }, ...(toConsole ? { console: '/admin' } : {}) };
     }
-    return this._issue(user, ctx, { rideLockPassed: true });
+    const out = await this._issue(user, ctx, { rideLockPassed: true });
+    return toConsole ? { ...out, console: '/admin' } : out;
   }
 
   async _failedSignIn(id, user) {
@@ -639,6 +656,42 @@ class AuthService {
     if (user && user.emailVerified === false) await this._sendVerifyLink(user);
   }
 
+  /**
+   * v3.64 mandatory e-mail verification for accounts made before verify-first sign-up (round 4): they keep working,
+   * the app asks them to confirm, and after EMAIL_VERIFY_GRACE_DAYS (7) starting or joining a NEW ride needs a
+   * confirmed address. Signing in, a ride in progress, SOS and every safety feature are never blocked.
+   * Google accounts (address checked by Google) and verified accounts: nothing to do.
+   */
+  emailVerifyState(user, now = Date.now()) {
+    if (!user || !user.email || user.emailVerified === true || user.provider === 'google' || user.role === ROLE_ADMIN) return { required: false };
+    if (user.emailVerified === false) return { required: true, deadline: 0, blocked: true }; // pending sign-up (cannot sign in)
+    const deadline = Number(user.emailVerifyDeadline) || 0;
+    return { required: true, deadline, blocked: !!deadline && now > deadline };
+  }
+
+  /** Starts the grace period at the first check (stored once). Returns the state. */
+  async emailVerifyStateFor(userId, now = Date.now(), known = null) {
+    // A verified / Google / admin account (the usual case) is answered from the copy the sign-in gate already read.
+    if (known && known.userId === userId && !this.emailVerifyState(known, now).required) return { required: false };
+    const user = await this.repo.findUserById(userId);
+    const st = this.emailVerifyState(user, now);
+    if (st.required && !st.deadline && user && user.emailVerified !== false) {
+      const deadline = now + Math.max(1, config.emailVerifyGraceDays) * 86400000;
+      // The sign-in gate does not use this field: no cache drop (that would make every node re-read the account).
+      await this.repo.updateUser(user.key, { emailVerifyDeadline: deadline }).catch(() => null);
+      return { required: true, deadline, blocked: false };
+    }
+    return st;
+  }
+
+  /** v3.64: a confirmation link for a signed-in account that has not confirmed its address (rate limited). */
+  async sendVerifyLinkFor(userId) {
+    const user = await this.repo.findUserById(userId);
+    if (!user || !this.emailVerifyState(user).required) return { ok: true, sent: false, alreadyVerified: true };
+    const sent = await this._sendVerifyLink(user);
+    return { ok: true, sent, resendAfterSec: 60 };
+  }
+
   /** The e-mail link: the account becomes usable (welcome e-mail, username, invite). Single use, 24 h. */
   async verifyEmail(token) {
     const t = String(token || '');
@@ -648,8 +701,11 @@ class AuthService {
     const row = await this.repo.soda.findOne('users', { emailVerifyHash: hash });
     const user = row ? { ...row.value, key: row.key } : null;
     if (!user || !(Number(user.emailVerifyExp) > Date.now())) throw bad();
-    const updated = await this.repo.updateUser(user.key, { emailVerified: true, emailVerifiedAt: Date.now(), emailVerifyHash: '', emailVerifyExp: 0, emailVerifySent: [], pendingInvite: '' });
+    const wasPending = user.emailVerified === false;
+    const updated = await this.repo.updateUser(user.key, { emailVerified: true, emailVerifiedAt: Date.now(), emailVerifyHash: '', emailVerifyExp: 0, emailVerifySent: [], pendingInvite: '', emailVerifyDeadline: 0 });
     this._invalidate(user.userId);
+    // v3.64: an existing account confirming its address later is not "new" (no second welcome e-mail).
+    if (!wasPending) return { ok: true, email: user.email, message: 'Your e-mail is confirmed. Thank you.' };
     await this._ready(updated || user, { created: true, inviteCode: user.pendingInvite || null });
     return { ok: true, email: user.email, message: 'Your e-mail is confirmed. Sign in to start riding.' };
   }
@@ -1042,7 +1098,7 @@ class AuthService {
     const step = totpLib.verifyTotp(fresh.mfaPendingSecret, code);
     if (step < 0) throw new AuthError('That code is not right. Check the time on your phone and try the newest code.', 401, 'MFA_CODE_WRONG');
     const rc = totpLib.newRecoveryCodes();
-    const updated = await this.repo.updateUser(fresh.key, { mfaEnabled: true, mfaSecret: fresh.mfaPendingSecret, mfaPendingSecret: '', mfaPendingAt: 0, mfaLastStep: step, mfaRecovery: rc.hashes, mfaEnrolledAt: Date.now() });
+    const updated = await this.repo.updateUser(fresh.key, { mfaEnabled: true, mfaSecret: fresh.mfaPendingSecret, mfaPendingSecret: '', mfaPendingAt: 0, mfaLastStep: step, mfaRecovery: rc.hashes, mfaEnrolledAt: Date.now(), mfaOptOut: false });
     this._invalidate(user.userId);
     this._event('MFA_ENABLED', updated || fresh, {});
     return { user: updated || fresh, recoveryCodes: rc.codes };
@@ -1181,10 +1237,20 @@ class AuthService {
     return { ...(await this._issue(u, { ...ctx, client: kind }, { mfa: true })), recoveryCodes };
   }
 
-  async mfaDisable(userId) {
+  /**
+   * Turns 2-step off. v3.64 (owner: a switch for administrators): a current authenticator code or a recovery code is
+   * required (with the password, checked by the route), so a stolen password alone cannot switch it off. For an
+   * administrator the choice sticks (mfaOptOut): no forced set-up at the next console sign-in and no 2-step step-up on
+   * admin calls, until 2-step is turned on again. Audited by the caller; e-mailed (MFA_DISABLED).
+   */
+  async mfaDisable(userId, { code, recoveryCode } = {}) {
     const user = await this.repo.findUserById(userId);
     if (!user) throw new AuthError(MSG_GONE, 404, 'ACCOUNT_GONE');
-    const updated = await this.repo.updateUser(user.key, { mfaEnabled: false, mfaSecret: '', mfaPendingSecret: '', mfaRecovery: [], mfaLastStep: -1 });
+    if (user.mfaEnabled) {
+      if (!code && !recoveryCode) throw new AuthError('Enter the current code from your authenticator app (or a recovery code).', 400, 'MFA_CODE_REQUIRED');
+      await this.mfaCheck(user, { code, recoveryCode });
+    }
+    const updated = await this.repo.updateUser(user.key, { mfaEnabled: false, mfaSecret: '', mfaPendingSecret: '', mfaRecovery: [], mfaLastStep: -1, mfaOptOut: true, mfaOptOutAt: Date.now() });
     this._invalidate(userId);
     this._event('MFA_DISABLED', updated || user, {});
     return { ok: true };
@@ -1390,6 +1456,8 @@ function adminMfaRequired(req) {
   if (mode === 'strict') return true;
   if (mode !== 'all') return false;
   const s = req.authSession;
+  // v3.64: 2-step turned off by this administrator (mfaOptOut): admin calls need no 2-step session.
+  if (req.dbUser && req.dbUser.mfaOptOut === true && !req.dbUser.mfaEnabled) return false;
   return !!s && s.kind !== 'legacy';
 }
 

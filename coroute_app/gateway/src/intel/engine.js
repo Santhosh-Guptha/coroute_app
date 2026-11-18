@@ -154,6 +154,7 @@ class IntelEngine {
   /** One trimmed point: road counters and stop detection. */
   _commit(a, p) {
     this.stats.committed++;
+    if (this.exporter) this.exporter.samplePosition(a, p); // v3.64 raw export (src/intel_export.js; off by default)
     const q = a.last;
     a.last = p;
     // Stop detection on the committed (already trimmed) track.
@@ -343,6 +344,7 @@ class IntelEngine {
         const docs = [];
         for (const r of batch) {
           if (!(await this.consent.get(r.uid).catch(() => false))) continue;
+          if (this.exporter) this.exporter.fromRaw(r); // v3.64 raw export: consented rows only (off by default)
           const m = M.monthKey(r.t);
           docs.push({ k: r.k, rh: riderHash(this.key, r.uid, m), m, t: r.t, ...(r.te ? { te: r.te } : {}), ...(r.cid ? { cid: r.cid } : {}), p: 0, d: r.d });
         }

@@ -104,6 +104,17 @@ class ConvoyModel {
   /// lead turned it on; the gateway moves the roles and tells the riders to change position.
   final bool autoRoles;
 
+  /// v3.64 ride lifecycle: planned start (epoch ms, 0 = none), actual start (0 = not started), pause bookkeeping and
+  /// round trip (the ride ends where it started).
+  final int scheduledAt;
+  final int startedAtEpochMs;
+  final int pausedAt;
+  final int pausedTotalMs;
+  final bool roundTrip;
+
+  /// v3.64 one ride type: the ride has not started yet (planned or scheduled); the host starts it.
+  bool get notStarted => tripStatus == 'PLANNING';
+
   /// The riding lead (front): the rider with role LEAD, else the creator (older rides).
   String? get ridingLeadId {
     for (final r in riders.values) {
@@ -172,6 +183,11 @@ class ConvoyModel {
     this.capacity = 0,
     this.groupFeatures,
     this.autoRoles = false,
+    this.scheduledAt = 0,
+    this.startedAtEpochMs = 0,
+    this.pausedAt = 0,
+    this.pausedTotalMs = 0,
+    this.roundTrip = false,
   });
 
   ConvoyModel copyWith({
@@ -214,6 +230,11 @@ class ConvoyModel {
     int? capacity,
     Object? groupFeatures = _keep,
     bool? autoRoles,
+    int? scheduledAt,
+    int? startedAtEpochMs,
+    int? pausedAt,
+    int? pausedTotalMs,
+    bool? roundTrip,
   }) {
     return ConvoyModel(
       groupId: groupId ?? this.groupId,
@@ -254,6 +275,11 @@ class ConvoyModel {
       capacity: capacity ?? this.capacity,
       groupFeatures: identical(groupFeatures, _keep) ? this.groupFeatures : groupFeatures as List<String>?,
       autoRoles: autoRoles ?? this.autoRoles,
+      scheduledAt: scheduledAt ?? this.scheduledAt,
+      startedAtEpochMs: startedAtEpochMs ?? this.startedAtEpochMs,
+      pausedAt: pausedAt ?? this.pausedAt,
+      pausedTotalMs: pausedTotalMs ?? this.pausedTotalMs,
+      roundTrip: roundTrip ?? this.roundTrip,
     );
   }
 
@@ -296,6 +322,11 @@ class ConvoyModel {
       if (capacity > 0) 'capacity': capacity,
       if (groupFeatures != null) 'groupFeatures': groupFeatures,
       if (autoRoles) 'autoRoles': true,
+      if (scheduledAt > 0) 'scheduledAt': scheduledAt,
+      if (startedAtEpochMs > 0) 'startedAtEpochMs': startedAtEpochMs,
+      if (pausedAt > 0) 'pausedAt': pausedAt,
+      if (pausedTotalMs > 0) 'pausedTotalMs': pausedTotalMs,
+      if (roundTrip) 'roundTrip': true,
     };
   }
 
@@ -382,6 +413,11 @@ class ConvoyModel {
       featureAnalytics: json['featureAnalytics'] is Map ? Map<String, dynamic>.from(json['featureAnalytics']) : const {},
       capacity: (json['capacity'] as num?)?.toInt() ?? 0,
       groupFeatures: groupFeaturesFromWire(json['groupFeatures']),
+      scheduledAt: (json['scheduledAt'] as num?)?.toInt() ?? 0,
+      startedAtEpochMs: (json['startedAtEpochMs'] as num?)?.toInt() ?? 0,
+      pausedAt: (json['pausedAt'] as num?)?.toInt() ?? 0,
+      pausedTotalMs: (json['pausedTotalMs'] as num?)?.toInt() ?? 0,
+      roundTrip: json['roundTrip'] == true,
     );
   }
 }

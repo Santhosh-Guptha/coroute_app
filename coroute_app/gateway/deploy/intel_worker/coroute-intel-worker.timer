@@ -1,0 +1,11 @@
+# /etc/systemd/system/coroute-intel-worker.timer — nightly at 01:00 IST (19:30 UTC the day before).
+[Unit]
+Description=Nightly CoRoute intelligence worker
+
+[Timer]
+OnCalendar=*-*-* 01:00:00 Asia/Kolkata
+RandomizedDelaySec=10min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

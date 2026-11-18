@@ -24,6 +24,7 @@ class MainActivity : FlutterActivity() {
     private var voiceCodec: VoiceCodecChannel? = null // Round 8 intercom Opus (VoiceCodecChannel.kt)
     private var rescueBeacon: RescueBeaconChannel? = null // Round 10 rescue beacon (RescueBeaconChannel.kt)
     private var meshBle: MeshBleChannel? = null // Round 10 offline link (MeshBleChannel.kt, LongRangeBle.kt)
+    private var focusMode: FocusModeChannel? = null // v3.64 Focus mode (FocusModeChannel.kt)
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -109,6 +110,10 @@ class MainActivity : FlutterActivity() {
         MethodChannel(messenger, "coroute/mesh_ble").setMethodCallHandler(mesh)
         EventChannel(messenger, "coroute/mesh_ble_events").setStreamHandler(mesh)
         // ==== Round 10 offline link END
+        // v3.64 Focus mode: other apps' notifications silent during the ride (manual switch).
+        val focus = FocusModeChannel(this)
+        focusMode = focus
+        MethodChannel(messenger, "coroute/focus_mode").setMethodCallHandler(focus)
     }
 
     // The screen-lock confirmation of the app lock on Android 6-8 (AppSecurityChannel); everything else as before.
@@ -162,6 +167,10 @@ class MainActivity : FlutterActivity() {
         smsChannel?.dispose()
         smsChannel = null
         val messenger = flutterEngine.dartExecutor.binaryMessenger
+        // v3.64: Focus mode never outlives the app (the rider's Do Not Disturb state is put back).
+        focusMode?.dispose()
+        focusMode = null
+        MethodChannel(messenger, "coroute/focus_mode").setMethodCallHandler(null)
         EventChannel(messenger, "coroute/accel").setStreamHandler(null)
         MethodChannel(messenger, "coroute/safety").setMethodCallHandler(null)
         MethodChannel(messenger, "coroute/sms").setMethodCallHandler(null)

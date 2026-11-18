@@ -78,3 +78,32 @@ test('the hand-off logout revokes a web session made for an admin', async () => 
   const me = await t.api('GET', '/me', null, r.json.token, WEB);
   assert.strictEqual(me.status, 401);
 });
+
+// v3.64 (prod scan: each website sign-in of the owner made a web AND an admin session; with 2-step the code was asked
+// on two screens). The server now answers the web sign-in of a MASTER_ADMIN with the admin step itself.
+test('v3.64: website sign-in of an admin = ONE admin session, the code asked once, no web session', async () => {
+  const before = (await t.gw.soda.query('auth_sessions', {}, { limit: 1000 })).length;
+  const r = await t.api('POST', '/auth/login', { identifier: EMAIL, password: PW, client: 'web' }, null, WEB);
+  assert.strictEqual(r.status, 200);
+  assert.strictEqual(r.json.console, '/admin');
+  assert.strictEqual(r.json.mfa, 'verify', 'the admin 2-step step, for the admin console');
+  // the next 30 s step (the current one was spent above; the server accepts one step of clock drift)
+  const v = await t.api('POST', '/auth/mfa/verify', { mfaToken: r.json.mfaToken, code: totp.totp(secret, Date.now() + 30000), client: 'admin' }, null, ADM);
+  assert.strictEqual(v.status, 200, JSON.stringify(v.json));
+  const rows = (await t.gw.soda.query('auth_sessions', {}, { limit: 1000 })).map((x) => x.value);
+  assert.strictEqual(rows.length, before + 1, 'exactly one new session');
+  const mine = rows.filter((s) => s.kind === 'web' && !s.revokedAt && s.createdAt >= Date.now() - 60000);
+  assert.strictEqual(mine.length, 0, 'no website session for the admin');
+  const adm = rows.filter((s) => s.kind === 'admin' && !s.revokedAt);
+  assert.ok(adm.length >= 1);
+  assert.ok((v.headers.get('set-cookie') || '').includes('__Host-cr_adm'), 'admin cookie set');
+});
+
+test('v3.64: a rider signing in on the website still gets a website session (unchanged)', async () => {
+  await t.api('POST', '/auth/register', { name: 'Web Rider', email: 'web.rider364@coroute.test', password: PW, phone: '+919876500031',
+    vehicleNo: 'TS09AB0031', emergencyContact: '+919000000003', emergencyContactName: 'Family' });
+  const r = await t.api('POST', '/auth/login', { identifier: 'web.rider364@coroute.test', password: PW, client: 'web' }, null, WEB);
+  assert.strictEqual(r.status, 200, JSON.stringify(r.json));
+  assert.ok(!r.json.console);
+  assert.ok(r.json.token);
+});

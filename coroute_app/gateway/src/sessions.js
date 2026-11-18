@@ -188,6 +188,10 @@ class SessionStore {
     const key = await this.soda.insert(COLLECTION, s);
     const stored = { ...s, key };
     this._put(stored);
+    // v3.64 (prod: riders had 3 to 23 live phone sessions, made minutes apart and never used again): a new sign-in
+    // from the SAME app install means the phone no longer holds its older sessions. They are closed as REPLACED and
+    // audited with their age, last use and refresh count, so a phone that keeps losing its sign-in shows up at once.
+    if (isPhoneKind(kind) && s.installKey) this._replaceSamePhone(stored).catch((e) => this.log.warn?.(`[sessions] replace failed: ${String(e && e.message).slice(0, 80)}`));
     return { session: stored, refreshToken };
   }
 
@@ -476,6 +480,28 @@ class SessionStore {
 
   _notify(ev) {
     try { if (this.onRevoke) this.onRevoke(ev); } catch (e) { this.log.warn?.(`[sessions] revoke hook failed: ${e.message}`); }
+  }
+
+  async _replaceSamePhone(s) {
+    const rows = await this.soda.query(COLLECTION, { userId: s.userId, installKey: s.installKey, revokedAt: 0 }, { limit: 50 });
+    const t = this.clock();
+    // A replaced session that was riding hands its ride state (the ride lock) to the new session of the SAME phone
+    // FIRST, then is revoked: at every moment one session of this phone holds the lock, so another phone can never
+    // slip in between (v3.64 ride_lock_357).
+    const olds = rows.map((r) => r.value).filter((o) => o && o.sessionId !== s.sessionId && isPhoneKind(o.kind));
+    const riding = olds.filter((o) => o.ride && o.ride.groupId).sort((a, b) => (Number(b.rideSeenAt) || 0) - (Number(a.rideSeenAt) || 0))[0];
+    if (riding) {
+      const fresh = await this._read(s.sessionId, { fresh: true }).catch(() => null);
+      if (fresh && !fresh.revokedAt && !(fresh.ride && fresh.ride.groupId)) {
+        await this._save(fresh, { ride: riding.ride, rideSeenAt: Number(riding.rideSeenAt) || t, rideLockReleased: riding.rideLockReleased || '' });
+      }
+    }
+    for (const o of olds) {
+      await this.revoke(o.sessionId, 'REPLACED');
+      const ageMin = Math.round((t - (Number(o.createdAt) || t)) / 60000);
+      const idleMin = Math.round((t - (Number(o.lastSeenAt) || t)) / 60000);
+      this._audit(`SESSION_REPLACED_SAME_PHONE AGE_MIN=${ageMin} IDLE_MIN=${idleMin} RC=${Number(o.refreshCounter) || 0} BUILD=${Number(o.build) || 0}`, s.userId, o.sessionId);
+    }
   }
 
   _audit(detail, userId, sessionId) {

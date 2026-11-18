@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import '../../core/constants/ride_notification_constants.dart';
+import '../../domain/audio/alert_audio_policy.dart';
 import '../../domain/audio/audio_diag_log.dart';
 import '../../domain/voice/call_alert_queue.dart';
 import 'feature_flags_service.dart';
@@ -15,8 +16,9 @@ import 'voice_service.dart';
 //  * Ordinary lines (P2..P5): transient audio focus that DUCKS other apps (music gets quiet) with
 //    the "navigation guidance" usage (helmet Bluetooth set over A2DP, like map directions). With the
 //    rider's "Pause music during alerts" on, music apps pause instead.
-//  * Critical lines (P0 emergency, P1 safety confirmation): ALWAYS pause other apps
-//    (AUDIOFOCUS_GAIN_TRANSIENT). P0 preempts anything being said. The route picks the usage
+//  * Critical lines (P0 emergency, P1 safety confirmation): loud and clear. v3.64 (AlertAudioPolicy):
+//    other apps are PAUSED only for SOS, crash, rider down and a very-near siren (callers pass
+//    pauseOthers: true); every other critical line DUCKS music like ordinary lines. P0 preempts anything being said. The route picks the usage
 //    (TtsChannel.kt decides, at the moment the line is spoken):
 //      - a headset is connected (Bluetooth / LE audio / hearing aid / wired): "navigation guidance"
 //        media speech, so it plays in the helmet / earbuds over A2DP (noise cancellation does not
@@ -410,7 +412,8 @@ class AudioPriorityManager extends ChangeNotifier {
       dedupeWindow: window,
       createdAtMs: now,
       isRecoverable: isRecoverable,
-      pauseOthers: pauseOthers || priority.isCritical,
+      // v3.64: pause only for an emergency (SOS / crash / rider down / very-near siren); else duck.
+      pauseOthers: AlertAudioPolicy.pausesMusic(level: priority.level, emergencyPause: pauseOthers),
       metadata: metadata,
     );
 
@@ -446,7 +449,7 @@ class AudioPriorityManager extends ChangeNotifier {
         dedupeWindow: window,
         createdAtMs: now,
         isRecoverable: false,
-        pauseOthers: true,
+        pauseOthers: item.pauseOthers,
         metadata: {...?metadata, 'inCall': _phoneCall?.status == PhoneCallStatus.offhook},
       );
       if (_current != null) {
@@ -547,9 +550,10 @@ class AudioPriorityManager extends ChangeNotifier {
         ? item.text.substring(0, NotifConstants.voiceMaxChars)
         : item.text;
 
-    // Critical (P0 / P1): music paused; alarm usage on the speaker, media speech on a headset (native).
+    // Critical (P0 / P1): alarm usage on the speaker, media speech on a headset (native). Music is
+    // paused only when the item says so (v3.64 AlertAudioPolicy), otherwise ducked.
     final isEmergency = item.priority.isCritical;
-    final pauseOthers = item.pauseOthers || isEmergency;
+    final pauseOthers = item.pauseOthers;
     final inCall = item.metadata?['inCall'] == true;
     final afterCall = item.metadata?['afterCall'] == true;
     bool success = false;

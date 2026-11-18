@@ -5,7 +5,7 @@
  *   POST /api/auth/refresh and /api/auth/logout, with the X-CoRoute-CSRF header.
  * - A 401 TOKEN_EXPIRED is refreshed once (one refresh at a time for the whole page), then the call is repeated
  *   once. A refused refresh goes to /signin with "You were signed out". No loops.
- * - 60 minutes without activity signs out (server and this tab; the activity time is kept per tab in sessionStorage);
+ * - 7 days without activity signs out (v3.64; server and this tab; the activity time is kept per tab in sessionStorage);
  *   signing out in one tab tells the others (BroadcastChannel; nothing in localStorage);
  *   the Back button never shows a private page again (pageshow re-check, no-store pages).
  * - Everything from the server is written with textContent (el()); no HTML strings anywhere.
@@ -16,7 +16,7 @@
   var KEY = 'coroute_session';
   var ACTIVE = 'cr.web.lastActive';
   var OUT = 'cr.web.signedOut';
-  var IDLE_MS = 60 * 60 * 1000;
+  var IDLE_MS = 7 * 24 * 60 * 60 * 1000;
   var store = null;
   try { store = window.sessionStorage; store.getItem(KEY); } catch (e) { store = null; }
   // Other tabs of this site hear about a sign-out at once (no storage shared for it; nothing persists).
@@ -112,7 +112,7 @@
     }).then(done, done);
   }
 
-  // ---- idle sign-out (60 minutes), shared by every tab of this site ----
+  // ---- idle sign-out (7 days), shared by every tab of this site ----
   var lastTouch = 0;
   function touch() {
     var n = Date.now();

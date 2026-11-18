@@ -19,7 +19,9 @@ class QuickActionsSheet extends StatelessWidget {
   static const String title = 'Start something';
 
   /// Keys of the rows, in order (tests check them).
-  static const List<String> rowKeys = ['qa_emergency', 'qa_solo', 'qa_group', 'qa_join', 'qa_plan', 'qa_suggest'];
+  /// v3.64 one ride type: no separate solo row (a ride of one rider becomes a group ride when someone joins; without
+  /// internet the same Start offers crash detection and SOS by text).
+  static const List<String> rowKeys = ['qa_emergency', 'qa_group', 'qa_join', 'qa_plan', 'qa_suggest'];
 
   static Future<void> show(BuildContext context, {required VoidCallback onExplore}) async {
     final action = await showAppSheet<String>(
@@ -33,8 +35,6 @@ class QuickActionsSheet extends StatelessWidget {
       case 'emergency':
         final f = context.read<SafetyService?>()?.lastFix;
         await EmergencySosSheet.show(context, lat: f?.lat ?? 0, lng: f?.lng ?? 0);
-      case 'solo':
-        await RideStartView.startOfflineSolo(context);
       case 'group':
         await RideStartView.startRide(context);
       case 'join':
@@ -63,11 +63,10 @@ class QuickActionsSheet extends StatelessWidget {
           onTap: () => pick('emergency'),
         ),
         const SizedBox(height: Space.s12),
-        _ActionRow(key: Key(rowKeys[1]), icon: Icons.signal_cellular_off_rounded, title: 'Start solo ride', subtitle: 'Crash detection and SOS by text. No group or data needed', onTap: () => pick('solo')),
-        _ActionRow(key: Key(rowKeys[2]), icon: Icons.groups_rounded, title: 'Start or plan a group ride', subtitle: 'Route, stops and pace. Share the code', onTap: () => pick('group')),
-        _ActionRow(key: Key(rowKeys[3]), icon: Icons.key_rounded, title: 'Join with a code', subtitle: 'From the rider who started the ride', onTap: () => pick('join')),
-        _ActionRow(key: Key(rowKeys[4]), icon: Icons.explore_rounded, title: 'Plan a trip', subtitle: 'Pick a destination near you', onTap: () => pick('plan')),
-        _ActionRow(key: Key(rowKeys[5]), icon: Icons.add_location_alt_outlined, title: 'Suggest a place or ride', subtitle: 'Tell us a destination riders should know', onTap: () => pick('suggest'), divider: false),
+        _ActionRow(key: Key(rowKeys[1]), icon: Icons.two_wheeler_rounded, title: 'Start or plan a ride', subtitle: 'Alone or with friends. Start now or later; share the code any time', onTap: () => pick('group')),
+        _ActionRow(key: Key(rowKeys[2]), icon: Icons.key_rounded, title: 'Join with a code', subtitle: 'From the rider who started the ride', onTap: () => pick('join')),
+        _ActionRow(key: Key(rowKeys[3]), icon: Icons.explore_rounded, title: 'Plan a trip', subtitle: 'Pick a destination near you', onTap: () => pick('plan')),
+        _ActionRow(key: Key(rowKeys[4]), icon: Icons.add_location_alt_outlined, title: 'Suggest a place or ride', subtitle: 'Tell us a destination riders should know', onTap: () => pick('suggest'), divider: false),
         const SizedBox(height: Space.s8),
       ],
     );

@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
+import '../../domain/auth/signout_record.dart';
 import 'package:flutter/painting.dart' show PaintingBinding;
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -17,6 +18,8 @@ import 'safety_native.dart';
 import 'session_guard.dart';
 import 'feature_flags_service.dart' show FeatureFlagsService;
 import 'friends_service.dart' show FriendsService;
+import '../../domain/auth/email_verify_state.dart';
+import 'device_profile_reporter.dart';
 
 /// Account state. Registration (email + password, or Google) is mandatory;
 /// there is no guest mode. Roles come from the database, not from the app.
@@ -257,6 +260,7 @@ class AuthService extends ChangeNotifier {
       try {
         final me = await _api.get('/me');
         if (me is Map) await _applyUser(Map<String, dynamic>.from(me));
+        DeviceProfileReporter.report(_api).ignore(); // v3.64 support device info (never shown in the app)
       } on ApiException catch (e) {
         if (e.endsSession) {
           // Revoked token, deleted, held or blocked account, as stated by the gateway. 3.57: through the guard
@@ -283,6 +287,39 @@ class AuthService extends ChangeNotifier {
     } catch (_) {}
   }
 
+  // v3.64 mandatory e-mail verification (older accounts): from GET /me; drives the home banner (never on the cockpit).
+  EmailVerifyState _emailVerify = EmailVerifyState.none;
+  EmailVerifyState get emailVerify => _emailVerify;
+
+  /// Asks the gateway to e-mail a confirmation link. Returns the words to show.
+  Future<String> sendEmailVerifyLink() async {
+    try {
+      final res = await _api.post('/me/email/verify-link', const <String, dynamic>{});
+      final reply = res is Map ? res : null;
+      if (EmailVerifyState.clearsBanner(reply)) {
+        _emailVerify = EmailVerifyState.none;
+        notifyListeners();
+      }
+      return EmailVerifyState.sendResultMessage(reply: reply);
+    } on ApiException catch (e) {
+      return EmailVerifyState.sendResultMessage(errorCode: e.code ?? 'ERROR');
+    } catch (_) {
+      return EmailVerifyState.sendResultMessage(errorCode: 'OFFLINE');
+    }
+  }
+
+  /// Re-reads /me (e.g. after the rider says they opened the link).
+  Future<void> refreshEmailVerify() async {
+    if (!_api.hasToken) return;
+    try {
+      final me = await _api.get('/me');
+      if (me is Map) {
+        await _applyUser(Map<String, dynamic>.from(me));
+        notifyListeners();
+      }
+    } catch (_) {}
+  }
+
   Future<void> _applyUser(Map<String, dynamic> u) async {
     // v3.63: a reply without the user id (a partial profile echo, an older or proxied answer) never clears the signed-in
     // user: a null id made isAuthenticated false and the app showed the sign-in screen while the session still worked.
@@ -290,6 +327,7 @@ class AuthService extends ChangeNotifier {
     final id = u['userId']?.toString();
     if (id == null || id.isEmpty) return;
     _userId = id;
+    if (u.containsKey('emailVerify')) _emailVerify = EmailVerifyState.fromJson(u['emailVerify']);
     _email = u['email']?.toString();
     _role = u['role']?.toString() ?? AppConstants.riderRole;
     _name = u['name']?.toString();
@@ -385,6 +423,13 @@ class AuthService extends ChangeNotifier {
     clearSignOutReason();
     _guard.cancel();
     _endedDuringRide = false;
+    // v3.64: the record was sent with this sign-in; an unexpected one also sends the app log once (after sign-in).
+    final rec = await _api.lastSignOut();
+    await _api.clearSignOutRecord();
+    if (rec != null && rec.unexpected) {
+      final hook = onRecoveredFromUnexpectedSignOut;
+      if (hook != null) Future<void>.delayed(const Duration(seconds: 20), () => hook(rec));
+    }
     // 3.57: the short access token and its refresh token (older gateways send only `token`).
     await _api.setSession(res['token'].toString(), refreshToken: res['refreshToken']?.toString());
     await _applyUser(Map<String, dynamic>.from(res['user'] as Map));
@@ -392,6 +437,9 @@ class AuthService extends ChangeNotifier {
     if ((res['user'] as Map)['subscriptionStatus'] is! Map) {
       _noteSubscriptionStatus(res['subscriptionStatus']);
     }
+    // v3.64: the e-mail confirmation state comes from /me; device info for support (never shown in the app).
+    refreshEmailVerify().ignore();
+    DeviceProfileReporter.report(_api).ignore();
     return _ok();
   }
 
@@ -500,7 +548,7 @@ class AuthService extends ChangeNotifier {
     try {
       final res = await _api.post(
         '/auth/login',
-        {'identifier': identifier.trim(), 'password': password, 'device': await _device()},
+        {'identifier': identifier.trim(), 'password': password, 'device': await _device(), 'lastSignOut': ?await _lastSignOutBody()},
         const Duration(seconds: 15),
         false,
       );
@@ -530,7 +578,7 @@ class AuthService extends ChangeNotifier {
       }
       final res = await _api.post(
         '/auth/google',
-        {'idToken': idToken, 'device': await _device()},
+        {'idToken': idToken, 'device': await _device(), 'lastSignOut': ?await _lastSignOutBody()},
         const Duration(seconds: 15),
         false,
       );
@@ -768,8 +816,9 @@ class AuthService extends ChangeNotifier {
   /// Signs out. Never during a ride, an SOS, a crash countdown, a convoy or pending emergency texts: then it waits
   /// and the result says `deferred: true` with the message to show. [everywhere]: every device of the account.
   /// [keepEmergencyInfo]: keep the emergency contact and Medical ID on this phone (default yes).
-  Future<Map<String, dynamic>> signOut({bool everywhere = false, bool keepEmergencyInfo = true}) async {
+  Future<Map<String, dynamic>> signOut({bool everywhere = false, bool keepEmergencyInfo = true, String recordCause = 'user'}) async {
     final cause = everywhere ? SignOutCause.userEverywhere : SignOutCause.user;
+    await _api.recordSignOut(recordCause); // v3.64: the rider asked for it (not a sudden logout)
     if (everywhere) {
       // The gateway must hear it (otherwise nothing changes on the other devices): fail loudly when offline.
       try {
@@ -785,8 +834,18 @@ class AuthService extends ChangeNotifier {
   }
 
   /// Older callers: a sign-out that keeps the emergency info on this phone.
-  Future<void> logout() async {
-    await signOut();
+  Future<void> logout({String recordCause = 'user'}) async {
+    await signOut(recordCause: recordCause);
+  }
+
+  /// v3.64: called after a sign-in that follows an UNEXPECTED sign-out (main.dart sends the app log, so the cause of
+  /// a sudden logout can be found). Never blocks the sign-in.
+  static void Function(SignOutRecord record)? onRecoveredFromUnexpectedSignOut;
+
+  /// The last sign-out record for the sign-in body (codes only), or null.
+  Future<Map<String, Object>?> _lastSignOutBody() async {
+    final r = await _api.lastSignOut();
+    return r?.toJson();
   }
 
   Future<void> _signOutNow({required bool keepEmergencyInfo, required bool revoke}) async {

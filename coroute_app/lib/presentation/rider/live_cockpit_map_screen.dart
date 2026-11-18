@@ -9,6 +9,8 @@ import 'package:coroute_app/data/services/solo_guardian_service.dart';
 import 'dart:async';
 import '../ride/navigate_to.dart';
 import 'package:flutter/material.dart';
+import '../../data/models/sos_alert_model.dart';
+import '../../domain/ride/ride_end_guard.dart';
 import 'package:flutter/scheduler.dart' show SchedulerBinding, SchedulerPhase;
 import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
@@ -61,6 +63,9 @@ import '../../domain/route/route_progress.dart';
 import '../../domain/safety/speed_limit_advisor.dart';
 import '../../domain/safety/sun_helper.dart';
 import '../../domain/tracking/geo_math.dart';
+import '../../domain/tracking/live_trail.dart'; // v3.64 ridden track from my own fixes
+import '../../domain/tracking/track_point.dart';
+import '../../domain/route/provisional_route.dart'; // v3.64 instant dashed guide while the route is computed
 import '../alerts/alert_tiers.dart';
 import '../alerts/alerts_screen.dart';
 import '../map_picker/map_picker_screen.dart';
@@ -167,9 +172,15 @@ import '../../domain/ride/ride_stats_accumulator.dart';
 import '../../domain/road/road_ahead_engine.dart' show RoadAheadView;
 import '../map_places/place_chips.dart' show showPlacesSheet;
 import 'widgets/cockpit_talk_button.dart';
+import 'widgets/cockpit_quick_toggles.dart'; // v3.64 turn-by-turn voice + Focus mode switches
+import '../../data/services/focus_mode_service.dart';
 import '../expenses/expenses_screen.dart'; // v3.63 trip planning lite
 import '../trip_planner/stop_weather_list.dart';
+import '../weather/route_weather_widgets.dart'; // v3.64 route weather (#53)
+import '../../data/services/route_weather_service.dart';
 import 'widgets/gathering_card.dart';
+import 'widgets/ride_not_started_card.dart'; // v3.64 plan / start
+import '../../domain/places/ride_suggestion_picker.dart'; // v3.64 r31 liked place ahead (silent chip)
 import 'widgets/join_requests_card.dart';
 
 /// The active ride: the map first, a compact top bar (next stop or
@@ -379,6 +390,18 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
   // The planned route as map points, rebuilt only when the convoy's route changes.
   List<LatLng> _routePoints = const [];
   Object? _routeKey;
+  // v3.64: destination / start / stops (and my rough position) the route choice was made for; true while
+  // the dashed guide stands in for a route still on its way.
+  Object? _routeChoiceKey;
+  bool _routeProvisional = false;
+  // v3.64 ridden track: my own fixes, drawn behind me (lib/domain/tracking/live_trail.dart).
+  LiveTrail? _trail;
+  String? _trailRide;
+  StreamSubscription<TrackPoint>? _trailSub;
+  RouteWeatherService? _routeWeather; // v3.64 route weather (#53)
+  Timer? _trailTimer;
+  List<List<LatLng>> _trailLines = const [];
+  int _trailDrawnVersion = -1;
   Object? _breadcrumbKey;
 
   // Ride facts, recomputed only when the convoy changes.
@@ -525,6 +548,41 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
 
   int _lineVersion = -1;
   List<LatLng> _lineFull = const [];
+  // v3.64 r31: "Riders liked: <place> ★4.5 · 3 km ahead" (silent, dismissible, once per place, every 20 min at most).
+  final RideSuggestionPicker _likedPicker = RideSuggestionPicker();
+  RideSuggestionPick? _liked;
+  int _likedCheckedMs = 0, _likedShownMs = 0;
+
+  RideSuggestionPick? _likedAhead(ConvoyModel convoy, RiderModel me, int nowMs) {
+    final places = context.read<PlaceReviewService?>();
+    final open = SosHoldScreen.isOpen || convoy.activeAlerts.any((a) => !a.resolved);
+    if (places == null || open || convoy.tripStatus != 'STARTED' || !context.featureOn('placeReviews')) { _liked = null; return null; }
+    if (_liked != null) {
+      if (nowMs - _likedShownMs > const Duration(minutes: 10).inMilliseconds) _liked = null; // passed or ignored: it goes away
+      return _liked;
+    }
+    if (nowMs - _likedCheckedMs < 15000 || _lineFull.length < 2 || me.lat == 0) return null;
+    _likedCheckedMs = nowMs;
+    final pick = _likedPicker.pick(
+      suggestions: places.rideSuggestions,
+      route: [for (final p in _lineFull) (p.latitude, p.longitude)],
+      myLat: me.lat, myLng: me.lng, nowLocal: DateTime.now(), nowMs: nowMs,
+      rideStartMs: convoy.startedAtEpochMs, lastStopEndMs: places.lastStopEndMs, alertOpen: open);
+    if (pick != null) { _likedPicker.markShown(pick.suggestion.placeId, nowMs); _liked = pick; _likedShownMs = nowMs; }
+    return pick;
+  }
+
+  void _addLikedStop(ConvoyService service, RideSuggestionPick pick) {
+    final sug = pick.suggestion;
+    final p = PickedPlace(name: sug.name, lat: sug.lat, lng: sug.lng, category: sug.isStay ? 'REST' : 'FOOD', plannedDwellMin: sug.isStay ? 0 : 30);
+    final lead = service.canEditRoute;
+    final ok = lead ? service.addStop(p) : service.suggestStop(p);
+    setState(() => _liked = null);
+    ScaffoldMessenger.maybeOf(context)?..clearSnackBars()..showSnackBar(SnackBar(content: Text(!ok
+        ? 'Could not send. Reconnect and try again.'
+        : (lead ? '${sug.name} added as a stop.' : 'Suggested ${sug.name} to the trip owner and the Lead.'))));
+  }
+
   RouteMatch? _trimKey;
   List<LatLng> _lineTrimmed = const [];
 
@@ -660,6 +718,16 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
       final s = context.read<ConvoyService>();
       _convoys = s;
       s.addListener(_onConvoyUpdate);
+      _trailSub = s.myFixes.listen(_onMyFix); // v3.64 ridden track drawn from my own fixes at once
+      // v3.64 route weather (#53): live WEATHER_UPDATE badges / changes; spoken at normal priority, never during an SOS.
+      _routeWeather = context.read<RouteWeatherService?>();
+      final voiceForWeather = context.read<VoiceService?>();
+      _routeWeather?.attachRide(
+        widget.convoyId,
+        events: context.read<RealtimeService?>()?.events,
+        speak: (text, key) => voiceForWeather?.speakConvoyAnnouncement(text, dedupeKey: key).ignore(),
+        sosOpen: () => SosHoldScreen.isOpen || (_convoys?.allConvoys[widget.convoyId]?.activeAlerts.any((a) => !a.resolved) ?? false),
+      );
       // 3.55 ride chat: long texts are not spoken and typing is hidden while moving (same gate).
       s.rideMoving = _chatMoving;
       _onConvoyUpdate();
@@ -936,11 +1004,84 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
     return _lineTrimmed;
   }
 
-  List<LatLng> _routeFor(ConvoyModel convoy) {
-    if (!identical(convoy.route, _routeKey) || !identical(convoy.routeBreadcrumbs, _breadcrumbKey)) {
+  /// v3.64 ridden track: each of my fixes goes on the line at once; the map redraws it at most once a
+  /// second (a timer catches the last fix of a burst). One trail per ride, kept when the cockpit reopens.
+  void _onMyFix(TrackPoint fix) {
+    if (!mounted) return;
+    final ride = widget.convoyId;
+    if (_trailRide != ride) {
+      _trailRide = ride;
+      _trail = LiveTrails.of(ride);
+      _trailDrawnVersion = -1;
+    }
+    final trail = _trail!;
+    if (!trail.add(fix.lat, fix.lng, tsMs: fix.ts, accuracyM: fix.accuracyM)) return;
+    _scheduleTrailRedraw();
+  }
+
+  void _scheduleTrailRedraw() {
+    final trail = _trail;
+    if (trail == null || !mounted || _trailTimer != null) return;
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final wait = trail.waitMs(now);
+    if (wait < 0) return;
+    _trailTimer = Timer(Duration(milliseconds: wait), () {
+      _trailTimer = null;
+      if (!mounted) return;
+      // In the background nothing is drawn; the trail keeps growing and is drawn on return.
+      final life = WidgetsBinding.instance.lifecycleState;
+      if (life != null && life != AppLifecycleState.resumed) return;
+      setState(() {});
+    });
+  }
+
+  /// The trail as map lines for this build (rebuilt only when it changed).
+  List<List<LatLng>> _trailFor(String rideId) {
+    if (_trailRide != rideId) {
+      _trailRide = rideId;
+      _trail = LiveTrails.of(rideId);
+      _trailDrawnVersion = -1;
+    }
+    final trail = _trail!;
+    if (trail.version != _trailDrawnVersion) {
+      _trailDrawnVersion = trail.version;
+      _trailLines = [
+        for (final piece in trail.pieces) [for (final (lat, lng) in piece) LatLng(lat, lng)],
+      ];
+    }
+    trail.markDrawn(DateTime.now().millisecondsSinceEpoch);
+    return _trailLines;
+  }
+
+  /// v3.64 (lib/domain/route/provisional_route.dart): the planned route when it ends at the destination;
+  /// else this ride's last good route; else at once a dashed guide start -> stops -> destination while the
+  /// gateway is still working out the new route (it used to show nothing, or the route to the OLD destination).
+  List<LatLng> _routeFor(ConvoyModel convoy, RiderModel me) {
+    final dest = RideFacts.hasDestination(convoy) ? (convoy.destinationLat, convoy.destinationLng) : null;
+    final start = (convoy.startLat != null && convoy.startLng != null) ? (convoy.startLat!, convoy.startLng!) : null;
+    // My position only matters for a guide without a start point; ~100 m steps are plenty for that.
+    final meKey = (start == null && RideFacts.hasPosition(me)) ? ((me.lat * 1000).round(), (me.lng * 1000).round()) : null;
+    final key = (dest, start, meKey, convoy.stopPoints);
+    if (!identical(convoy.route, _routeKey) || !identical(convoy.routeBreadcrumbs, _breadcrumbKey) || key != _routeChoiceKey) {
       _routeKey = convoy.route;
       _breadcrumbKey = convoy.routeBreadcrumbs;
-      _routePoints = [for (final (lat, lng) in convoy.routeLine) LatLng(lat, lng)];
+      _routeChoiceKey = key;
+      final route = convoy.route;
+      final line = convoy.routeLine;
+      if (route != null && !route.approximate && dest != null && ProvisionalRoute.endsAt(line, dest)) {
+        RouteLineCache.put(convoy.groupId, line);
+      }
+      final choice = ProvisionalRoute.choose(
+        routeLine: line,
+        hasRoute: route != null && route.points.length >= 2,
+        dest: dest,
+        start: start,
+        me: RideFacts.hasPosition(me) ? (me.lat, me.lng) : null,
+        stops: [for (final s in convoy.plannedStops) (s.lat, s.lng)],
+        cached: RouteLineCache.of(convoy.groupId),
+      );
+      _routeProvisional = choice.provisional;
+      _routePoints = [for (final (lat, lng) in choice.points) LatLng(lat, lng)];
     }
     return _routePoints;
   }
@@ -971,6 +1112,9 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
     _subscribedRoute = null;
     WidgetsBinding.instance.removeObserver(this);
     _convoys?.removeListener(_onConvoyUpdate);
+    _trailSub?.cancel();
+    _routeWeather?.detachRide(widget.convoyId);
+    _trailTimer?.cancel();
     if (_convoys?.rideMoving == _chatMoving) _convoys?.rideMoving = null;
     widget.focus?.removeListener(_onFocusRequest);
     _rideEssentials?.removeListener(_essentialsChanged);
@@ -1879,6 +2023,16 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
   }
 
   Future<void> _endRide(ConvoyService service) async {
+    // v3.64 safety: never end the ride while a rider's SOS is open (the server refuses too; offline it was queued).
+    final current = service.allConvoys[widget.convoyId] ?? service.activeConvoy;
+    const closed = {EmergencyStatus.resolved, EmergencyStatus.falseAlarm, EmergencyStatus.cancelled, EmergencyStatus.expired};
+    final blocked = RideEndGuard.blockMessage([
+      for (final a in current?.activeAlerts ?? const <SosAlertModel>[]) (a.userName, !a.resolved && !closed.contains(a.effectiveStatus)),
+    ]);
+    if (blocked != null) {
+      await confirmAction(context, title: 'SOS still open', message: blocked, confirmLabel: 'OK');
+      return;
+    }
     final ok = await confirmAction(
       context,
       title: 'End ride?',
@@ -2583,6 +2737,22 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
         child: PlaceReviewPromptBanner(prompt: placePrompt, service: placeReviews),
       ));
     }
+    // v3.64 r31: a place riders liked, a few km ahead on the route (never spoken; buttons only when it is safe to tap).
+    final liked = _likedAhead(convoy, me, nowMs);
+    if (liked != null) {
+      out.add(_Slot(
+        key: 'LIKED_AHEAD:${liked.suggestion.placeId}',
+        tier: AlertTier.normal,
+        priority: AlertPriority.social,
+        title: liked.label,
+        message: canTap ? (liked.suggestion.topChips.isEmpty ? null : liked.suggestion.topChips.take(3).join(' · ')) : null,
+        actionLabel: canTap ? 'Add stop' : null,
+        onAction: canTap ? () => _addLikedStop(service, liked) : null,
+        dismissible: true,
+        onDismiss: () => setState(() => _liked = null),
+        child: canTap ? null : MovingCardChip(text: liked.label, icon: liked.suggestion.isStay ? Icons.hotel_rounded : Icons.restaurant_rounded),
+      ));
+    }
     // 3.55 riding roles: "You are now the sweeper, drop back..." (mine is important, others normal).
     final role = service.roleNotice;
     if (role != null) {
@@ -2931,7 +3101,9 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
     final guideLeft = RideFacts.hasDestination(convoy) ? _guide.remainingM : null;
     final baseSnap = _snapshotFor(convoy, uid);
     final snap = guideLeft == null ? baseSnap : baseSnap.withRemaining(guideLeft, _guide.eta);
-    final routePoints = _activeLine(_routeFor(convoy));
+    final planPoints = _routeFor(convoy, me);
+    // v3.64: the dashed guide is drawn as it is (the guide's matched line belongs to the old route).
+    final routePoints = _routeProvisional ? planPoints : _activeLine(planPoints);
     final colors = MemberColors.assign(convoy.riders.keys);
     final statuses = <String, RiderStatus>{
       for (final r in convoy.riders.values)
@@ -3102,7 +3274,9 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
         // Round 11 HUD: the 56 dp control column (zoom only when the screen is tall enough).
         final groupMap = !convoy.isSolo && convoy.riders.length > 1;
         final showZoom = side ? h >= 640 : h >= 860;
-        final zoomH = HudControlColumn.heightFor(group: groupMap, recenter: !_autoFollow, zoom: showZoom) + (showChat ? RideChatButton.size + 8.0 : 0.0);
+        // v3.64: turn-by-turn voice switch, and the Focus mode switch where the phone supports it.
+        final quickToggles = <Widget>[const TurnVoiceToggleButton(), if (FocusModeService.instance.supported) const FocusModeToggleButton()];
+        final zoomH = HudControlColumn.heightFor(group: groupMap, recenter: !_autoFollow, zoom: showZoom, extras: quickToggles.length) + (showChat ? RideChatButton.size + 8.0 : 0.0);
         _navSide = side;
         _navPanelW = panelW;
         _navTopReserve = topInset + topBarReserve;
@@ -3263,6 +3437,20 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
                           final err = await service.startFromMeetingPoint();
                           if (!mounted) return;
                           _showHudToast(err ?? 'Ride started from the meeting point', err == null ? Icons.flag_rounded : Icons.error_outline_rounded, err == null ? AppTheme.accentText : AppTheme.sos);
+                        },
+                      ),
+                    ),
+                  // v3.64 rider-started rides: planned / scheduled until the host taps Start ride (asks when riding).
+                  if (gather == null && convoy.notStarted)
+                    Padding(
+                      padding: const EdgeInsets.only(top: Space.s8),
+                      child: RideNotStartedCard(
+                        convoy: convoy,
+                        me: me,
+                        canStart: lead,
+                        onStart: () async {
+                          final ok = await service.updateTripStatus('STARTED');
+                          return ok ? null : (service.lastError ?? 'Could not start the ride. Try again.');
                         },
                       ),
                     ),
@@ -3520,6 +3708,7 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
                 listenable: _navCam,
                 builder: (context, _) => HudControlColumn(
                   leading: showChat ? RideChatButton(unread: service.unreadChat(convoy.groupId), onTap: () => _openChat(convoy, me)) : null,
+                  extras: quickToggles,
                   headingUp: _navCam.courseUp,
                   onToggleOrientation: _navCam.toggleOrientation,
                   following: _autoFollow,
@@ -4198,6 +4387,7 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
           onTap: () => _popup<void>('expenses', () => ExpensesScreen.open(context, groupId: convoy.groupId, rideName: convoy.name)),
           divider: false,
         ),
+      const RouteWeatherRideCard(), // v3.64 route weather ahead + gear advice for the group (#53)
       const StopWeatherList(),
       const SizedBox(height: Space.s16),
 
@@ -4206,7 +4396,8 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
         isLead: lead,
         canEnd: service.canEndTrip,
         isPaused: paused,
-        onTogglePause: () => service.updateTripState(paused ? 'STARTED' : 'PAUSED'),
+        notStarted: convoy.notStarted,
+        onTogglePause: () => service.updateTripState(paused || convoy.notStarted ? 'STARTED' : 'PAUSED'),
         onEndRide: () => _endRide(service),
         onLeaveRide: () => _leaveRide(service, uid),
       ),
@@ -4404,12 +4595,20 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
         // Tiles saved on the phone first (3.16 route map prefetch), then the network.
         // Data saver: no extra ring of tiles around the screen.
         appTileLayer(panBuffer: lowData ? 0 : 1),
+        // v3.64 ridden track: where I have been this ride, from my own fixes (thin, under the route).
+        if (_trailFor(convoy.groupId) case final trail when trail.isNotEmpty)
+          PolylineLayer(polylines: [
+            for (final piece in trail)
+              Polyline(points: piece, strokeWidth: 4, color: AppTheme.textSecondary.withOpacity(0.55)),
+          ]),
         if (routePoints.length >= 2)
           PolylineLayer(polylines: [
             Polyline(
               points: routePoints,
-              strokeWidth: 6,
-              color: (!_guide.hasPersonalRoute && (convoy.route?.approximate ?? false))
+              strokeWidth: _routeProvisional ? 4 : 6,
+              // v3.64: a dashed guide while the real route is still on its way.
+              pattern: _routeProvisional ? StrokePattern.dashed(segments: const [14, 10]) : const StrokePattern.solid(),
+              color: _routeProvisional || (!_guide.hasPersonalRoute && (convoy.route?.approximate ?? false))
                   ? AppTheme.brand.withOpacity(0.5)
                   : AppTheme.brand.withOpacity(0.9),
             ),
@@ -4437,6 +4636,8 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
                 : const <Marker>[],
           ),
         ),
+        // v3.64 route weather (#53): small badges (icon + temperature) ahead on the route; hidden during an alert.
+        RouteWeatherBadgeLayer(hidden: convoy.activeAlerts.isNotEmpty),
         if (_essentials != null && convoy.activeAlerts.isEmpty)
           // The next essentials on the route: medium discs with the category icon (3.55; were a small tag).
           MarkerLayer(rotate: true, markers: [for (final p in _essentials!.upcoming.take(3)) Marker(
