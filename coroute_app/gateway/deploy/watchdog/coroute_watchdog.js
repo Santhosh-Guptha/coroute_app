@@ -76,7 +76,10 @@ function check(target, { timeoutMs = 8000 } = {}) {
           if (!/"status"\s*:\s*"HEALTHY"/.test(body)) return finish(false, `not HEALTHY: ${body.slice(0, 80)}`);
           try {
             const j = JSON.parse(body);
-            const alerts = j.intel?.export?.alerts || [];
+            const ex = j.intel?.export || null;
+            const alerts = ex && ex.alert
+              ? [ex.daysUntilExpiry !== null && ex.daysUntilExpiry < 14 ? `upload link expires in ${ex.daysUntilExpiry} days (renew it)` : 'uploads failing (see admin > Road intelligence)']
+              : [];
             return finish(true, `HTTP ${res.statusCode}${alerts.length ? ' (intel alert)' : ''}`, alerts);
           } catch { /* best effort */ }
         }

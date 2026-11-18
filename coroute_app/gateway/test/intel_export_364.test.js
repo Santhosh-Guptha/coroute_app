@@ -328,3 +328,19 @@ test('gateway boot: export off and /api/intel/curated answers enabled:false by d
     assert.equal(r.json.enabled, false);
   } finally { await t.gw.shutdown(); }
 });
+
+// v3.64 ops: upload-link expiry warning (INTEL_RAW_EXPIRES_AT) and failures; the public health shows a flag only.
+test('upload link expiry: no default date, warns under 14 days, public health is a flag only', () => {
+  assert.strictEqual(exportConfig({}).expiresAt, 0, 'no hard-coded expiry');
+  const now = Date.parse('2027-02-10T00:00:00Z');
+  const cfg = cfgOf({ expiresAt: Date.parse('2027-02-16T10:12:12Z') });
+  const ex = new IntelExport({ cfg, logger: quiet, consent: consentOf({}), clock: () => now });
+  const st = ex.status();
+  assert.strictEqual(st.daysUntilExpiry, 6);
+  assert.ok(st.alerts.some((a) => /expires in 6 days/.test(a)));
+  const fresh = new IntelExport({ cfg: cfgOf({ expiresAt: now + 60 * 86400000 }), logger: quiet, consent: consentOf({}), clock: () => now });
+  assert.deepStrictEqual(fresh.status().alerts, []);
+  fresh.stats.uploadFailed = 2;
+  assert.strictEqual(fresh.status().alerts.length, 1);
+  assert.ok(!JSON.stringify(st).includes('upload.example.test'), 'the upload link never appears in status');
+});

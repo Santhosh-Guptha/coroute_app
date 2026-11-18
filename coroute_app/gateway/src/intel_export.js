@@ -56,7 +56,8 @@ function exportConfig(env = process.env) {
     batchEvents: int('INTEL_EXPORT_BATCH_EVENTS', 5000, 10, 100000),
     timeoutMs: int('INTEL_EXPORT_TIMEOUT_MS', 15000, 1000, 120000),
     posSampleS: int('INTEL_EXPORT_POS_SAMPLE_S', 30, 5, 600),
-    expiresAt: env.INTEL_RAW_EXPIRES_AT ? Date.parse(env.INTEL_RAW_EXPIRES_AT) : Date.parse('2027-02-16T10:12:12Z'),
+    // Expiry of the upload link (PAR), e.g. 2027-02-16T10:12:12Z. Unset = no expiry warning. Update it when the link is renewed.
+    expiresAt: env.INTEL_RAW_EXPIRES_AT ? (Date.parse(env.INTEL_RAW_EXPIRES_AT) || 0) : 0,
   };
 }
 
