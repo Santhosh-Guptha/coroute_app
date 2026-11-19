@@ -20,10 +20,10 @@ def main():
     parser = argparse.ArgumentParser(description="Upload and publish AAB to Google Play tracks.")
     parser.add_argument("--key", default="play-service-account.json", help="Path to Google Play API service account JSON")
     parser.add_argument("--package", default="space.devmonks.coroute_app", help="Application package name")
-    parser.add_argument("--aab", default=os.path.join(os.path.dirname(__file__), "..", "coroute_app", "release", "v3.57.0", "coroute-v3.57.0.aab"), help="Path to .aab file")
+    parser.add_argument("--aab", default=os.path.join(os.path.dirname(__file__), "..", "coroute_app", "release", "v3.57.1", "coroute-v3.57.1.aab"), help="Path to .aab file")
     parser.add_argument("--mapping", default=os.path.join(os.path.dirname(__file__), "..", "coroute_app", "build", "app", "outputs", "mapping", "release", "mapping.txt"), help="Path to mapping.txt")
-    parser.add_argument("--version-name", default="3.57.0", help="Release version name")
-    parser.add_argument("--release-notes", default="CoRoute v3.57.0: Planned trips with invites, RSVP and reminders; Profiles everywhere; Push catalogue and quiet hours; enhanced HUD and safety telemetry.", help="Release notes text")
+    parser.add_argument("--version-name", default="3.57.1", help="Release version name")
+    parser.add_argument("--release-notes", default="CoRoute v3.57.1: Trip Chat, Route Editing for plans, Fuel reserve & range enhancements, Performance optimizations, and Hardened Realworld Safety.", help="Release notes text")
     parser.add_argument("--tracks", nargs="+", default=["internal", "alpha", "Groups"], help="Tracks to publish to")
     args = parser.parse_args()
 
