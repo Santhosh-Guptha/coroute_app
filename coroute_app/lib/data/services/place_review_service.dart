@@ -41,10 +41,17 @@ class PlaceReviewItem {
     this.photosPending = 0,
     this.status = 'PUBLISHED',
     this.dwellMin = 0,
+    this.authorUsername = '',
+    this.authorAvatar,
   });
 
   final String reviewId;
   final String firstName;
+
+  /// v3.64 profiles everywhere: the writer's username + picture (empty when they are not discoverable, blocked, or
+  /// an older gateway), so the review can open their profile.
+  final String authorUsername;
+  final String? authorAvatar;
   final int rating;
   final String text;
   final int createdAt;
@@ -76,6 +83,8 @@ class PlaceReviewItem {
       photosPending: (j['photosPending'] as num?)?.toInt() ?? 0,
       status: j['status']?.toString() ?? 'PUBLISHED',
       dwellMin: (j['dwellMin'] as num?)?.toInt() ?? 0,
+      authorUsername: j['author'] is Map ? ((j['author'] as Map)['username']?.toString() ?? '') : '',
+      authorAvatar: j['author'] is Map && ((j['author'] as Map)['avatarUrl']?.toString() ?? '').startsWith('/api/avatars/') ? (j['author'] as Map)['avatarUrl'].toString() : null,
     );
   }
 }

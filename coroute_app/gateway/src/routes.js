@@ -322,6 +322,8 @@ function buildRouter({ auth, convoys, repo, soda, hub, startedAt, tracks, timeli
   require('./crew_ride_invites').registerCrewRideInviteRoutes({ r, repo, hub, convoys, wrap, flagsOf, ensureProfileComplete: (req) => ensureProfileComplete(req) });
   // 3.55 push notifications: POST / DELETE /me/push-tokens (src/push.js).
   if (hub && hub.push) require('./push').registerPushRoutes({ r, push: hub.push, wrap });
+  // v3.64 notification preferences by category + quiet hours (src/notification_prefs.js).
+  if (hub && hub.push && hub.push.prefs) require('./notification_prefs').registerNotificationPrefsRoutes({ r, prefs: hub.push.prefs, wrap });
   // 3.55 diagnostics logs: POST /me/diagnostics (gzip bundle), admin list / view / download / "Ask for logs" (src/diag_logs.js).
   if (diagLogs) diagLogs.register({ r, wrap, requireAdmin });
   // 3.55 marketing studio: coupon / offer image templates (admin only, switch marketingStudio).
@@ -441,6 +443,13 @@ function buildRouter({ auth, convoys, repo, soda, hub, startedAt, tracks, timeli
   r.post('/convoys', wrap(async (req, res) => {
     await ensureProfileComplete(req);
     await requireVerifiedForNewRide(req); // v3.64: after the grace period (a ride in progress / SOS never blocked)
+    // v3.64 planned trips: "plan for later" from new builds is a plan (database only): no room, no ride lock, the
+    // rider's live-ride slot stays free. Older builds keep the planned ride room they understand.
+    if (req.body && req.body.startMode === 'later' && convoys.tripPlans
+      && (parseInt(req.get('X-CoRoute-Build') || '0', 10) || 0) >= config.tripPlansMinBuild) {
+      const trip = await convoys.tripPlans.create(req.user, req.body);
+      return res.status(201).json(convoys.tripPlans.convoyAnswer(trip));
+    }
     // Another device of this account is on a ride: this session (signed in before) cannot start a second one.
     if (rideLock) await rideLock.assertCanRide(req.user.userId, req.sessionSid, { reason: 'start' });
     const snap = await convoys.createConvoy(req.user, req.body || {});
@@ -639,6 +648,10 @@ function buildRouter({ auth, convoys, repo, soda, hub, startedAt, tracks, timeli
     const v = req.body?.scheduledAt;
     res.json(await convoys.scheduleRide(req.params.groupId, req.user, v === null || v === undefined ? null : Number(v)));
   }));
+
+  // v3.64 planned trips (src/trip_plan_routes.js): GET /trips?scope= and GET /trips/TRP-... are plans; the rest falls
+  // through to the ride records below.
+  require('./trip_plan_routes').registerTripPlanRoutes({ r, convoys, wrap, ensureProfileComplete, requireVerifiedForNewRide, rideLock, markRiding });
 
   // Trips (summary records are kept forever; GPS trails are trimmed by retention)
   // ?summary=1: the list without GPS trails (each trail is fetched on demand with GET /trips/:tripId).

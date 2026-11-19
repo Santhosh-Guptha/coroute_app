@@ -451,6 +451,10 @@ const config = {
   weatherUserPerMin: int('WEATHER_USER_PER_MIN', 6),
   // v3.64 route weather (src/route_weather.js): minutes between live checks of a ride's route weather.
   routeWeatherEveryMin: int('ROUTE_WEATHER_EVERY_MIN', 30),
+  // v3.64 planned trips (src/trip_plans.js): app builds from this one get a plan (no live room) for "plan for later";
+  // older builds keep the planned ride room they understand. TRIP_PLANS_TZ: time zone when a rider's phone sent none.
+  tripPlansMinBuild: int('TRIP_PLANS_MIN_BUILD', 10037),
+  tripPlansDefaultTz: String(process.env.TRIP_PLANS_TZ || 'Asia/Kolkata').trim() || 'Asia/Kolkata',
 
   // Free OpenStreetMap services, proxied and cached by the gateway (empty = disabled).
   geoSearchUrl: (process.env.GEO_SEARCH_URL ?? (isTest ? '' : 'https://nominatim.openstreetmap.org')).trim().replace(/\/+$/, ''),

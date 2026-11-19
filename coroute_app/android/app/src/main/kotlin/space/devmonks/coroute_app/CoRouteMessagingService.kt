@@ -52,6 +52,31 @@ class CoRouteMessagingService : FirebaseMessagingService() {
         private const val CHANNEL_SAFETY_TIPS = "coroute_safety_tips"
         private const val CHANNEL_COMMUNITY = "coroute_community"
         private const val CHANNEL_PARTNER_PERKS = "coroute_partner_perks"
+        // v3.64 planned trips (gateway src/trip_plans.js): invitations, reminders, Ride started. Normal importance,
+        // separate from the safety channels; Dart lib/domain/trips/trip_plan.dart TripPush has the same actions.
+        private const val CHANNEL_TRIP_PLANS = "trip_plans"
+        private val TRIP_ACTIONS = mapOf(
+            "going" to "I'm going", "declined" to "Can't go", "heading" to "Heading there", "cant_come" to "Can't come",
+            "message" to "Message riders", "start" to "Start ride", "later10" to "Not yet", "new_time" to "New time",
+            "cancel" to "Cancel trip", "join" to "Join ride", "late" to "Running late",
+        )
+        private val TRIP_ALLOWED = mapOf(
+            "TRIP_INVITE" to setOf("going", "declined"), "TRIP_MAYBE_NUDGE" to setOf("going", "declined"),
+            "TRIP_REMINDER_HOUR" to setOf("heading", "cant_come", "message"), "TRIP_READY" to setOf("start", "later10"),
+            "TRIP_LATE_HOST" to setOf("start", "new_time", "cancel"), "TRIP_STARTED" to setOf("join", "late"),
+        )
+        // v3.64 push notifications for everything (gateway src/push_catalogue.js `cat`, Dart notification_categories.dart):
+        // one channel per category; high importance only for safety (above) and Ride started / ride invites.
+        // A push sent inside the rider's quiet hours carries silent=1 and goes to the quiet channel (no sound).
+        private const val CHANNEL_RIDE_UPDATES = "coroute_ride_updates"
+        private const val CHANNEL_MESSAGES = "coroute_messages"
+        private const val CHANNEL_COMMUNITY_RIDES = "coroute_community_rides"
+        private const val CHANNEL_REVIEWS = "coroute_reviews"
+        private const val CHANNEL_ACCOUNT = "coroute_account"
+        private const val CHANNEL_QUIET = "coroute_quiet"
+        // Accept / decline buttons on friend requests and community invites (the app answers signed in).
+        private val SOCIAL_ACTIONS = mapOf("accept" to "Accept", "decline" to "Not now")
+        private val SOCIAL_ALLOWED = mapOf("FRIEND_REQUEST" to setOf("accept", "decline"), "CREW_INVITE" to setOf("accept", "decline"))
         // v3.62: a group member's SOS while my app is closed (gateway GROUP_SOS). Same ids as the app's
         // AlertService channels ("SOS alerts" on the alarm sound, "Group alerts"), created here if the app
         // has not made them yet.
@@ -65,7 +90,7 @@ class CoRouteMessagingService : FirebaseMessagingService() {
         private const val TAG = "coroute_push"
         private const val MAX_TITLE = 80
         private const val MAX_BODY = 240
-        private val TYPE_RE = Regex("^[A-Z][A-Z_]{2,31}$")
+        private val TYPE_RE = Regex("^[A-Z][A-Z0-9_]{2,31}$") // v3.64: digits too (TRIP_REMINDER_HOUR)
     }
 
     override fun onNewToken(token: String) {
@@ -106,6 +131,8 @@ class CoRouteMessagingService : FirebaseMessagingService() {
         val channelId = when {
             groupSos -> CHANNEL_SOS
             type == "GROUP_SOS_RESOLVED" -> CHANNEL_GROUP_ALERTS
+            // v3.64 quiet hours (never for the SOS above).
+            data["silent"] == "1" -> CHANNEL_QUIET
             rideInvite -> CHANNEL_RIDE_INVITES
             news -> when (kind) {
                 "event" -> CHANNEL_EVENTS
@@ -115,7 +142,17 @@ class CoRouteMessagingService : FirebaseMessagingService() {
                 else -> CHANNEL_NEWS
             }
             type.startsWith("SUBSCRIPTION") -> CHANNEL_PLAN
-            else -> CHANNEL_SOCIAL
+            type.startsWith("TRIP_") -> CHANNEL_TRIP_PLANS
+            else -> when (data["cat"]) {
+                "rides" -> CHANNEL_RIDE_UPDATES
+                "messages" -> CHANNEL_MESSAGES
+                "community" -> CHANNEL_COMMUNITY_RIDES
+                "reviews" -> CHANNEL_REVIEWS
+                "account" -> CHANNEL_ACCOUNT
+                "plan" -> CHANNEL_PLAN
+                "updates" -> CHANNEL_NEWS
+                else -> CHANNEL_SOCIAL
+            }
         }
         ensureChannel(nm, channelId)
 
@@ -169,13 +206,51 @@ class CoRouteMessagingService : FirebaseMessagingService() {
                 when {
                     groupSos -> Notification.CATEGORY_ALARM
                     isSos(type) -> Notification.CATEGORY_STATUS
-                    rideInvite -> Notification.CATEGORY_EVENT
+                    rideInvite || type.startsWith("TRIP_") -> Notification.CATEGORY_EVENT
                     news -> Notification.CATEGORY_RECOMMENDATION
                     else -> Notification.CATEGORY_SOCIAL
                 }
             )
             // An SOS reads on the lock screen (first name and ride name only; never a place or medical info).
             .setVisibility(if (isSos(type)) Notification.VISIBILITY_PUBLIC else Notification.VISIBILITY_PRIVATE)
+        // v3.64 trip buttons (at most 3, only the ones allowed for this type). Each opens the app with the action;
+        // the app does the work signed in (no token on this side).
+        if (type.startsWith("TRIP_")) {
+            val allowed = TRIP_ALLOWED[type] ?: emptySet()
+            val wanted = (data["actions"] ?: "").split(",").map { it.trim() }.filter { it in allowed && TRIP_ACTIONS.containsKey(it) }.distinct().take(3)
+            wanted.forEachIndexed { i, a ->
+                val withAction = JSONObject(payload.toString()).apply { put("action", a) }
+                val intent = Intent(this, MainActivity::class.java).apply {
+                    action = "space.devmonks.coroute_app.PUSH_OPEN.$a"
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                    putExtra(PushChannel.EXTRA_MARK, true)
+                    putExtra(PushChannel.EXTRA_TYPE, type)
+                    putExtra(PushChannel.EXTRA_PAYLOAD, withAction.toString())
+                }
+                val api = PendingIntent.getActivity(this, (id * 31 + i + 1) and 0x7fffffff, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+                builder.addAction(
+                    Notification.Action.Builder(android.graphics.drawable.Icon.createWithResource(this, R.drawable.ic_stat_coroute), TRIP_ACTIONS[a], api).build()
+                )
+            }
+        }
+        // v3.64 Accept / Not now on a friend request or community invite: opens the app with the action.
+        val socialAllowed = SOCIAL_ALLOWED[type]
+        if (socialAllowed != null) {
+            socialAllowed.sorted().forEachIndexed { i, a ->
+                val withAction = JSONObject(payload.toString()).apply { put("action", a) }
+                val intent = Intent(this, MainActivity::class.java).apply {
+                    action = "space.devmonks.coroute_app.PUSH_OPEN.$a"
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                    putExtra(PushChannel.EXTRA_MARK, true)
+                    putExtra(PushChannel.EXTRA_TYPE, type)
+                    putExtra(PushChannel.EXTRA_PAYLOAD, withAction.toString())
+                }
+                val api = PendingIntent.getActivity(this, (id * 31 + i + 1) and 0x7fffffff, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+                builder.addAction(
+                    Notification.Action.Builder(android.graphics.drawable.Icon.createWithResource(this, R.drawable.ic_stat_coroute), SOCIAL_ACTIONS[a], api).build()
+                )
+            }
+        }
         try {
             nm.notify(TAG, id, builder.build())
         } catch (_: SecurityException) {
@@ -252,7 +327,7 @@ class CoRouteMessagingService : FirebaseMessagingService() {
     private fun notificationId(type: String, data: Map<String, String>): Int {
         // v3.62: the SOS and its close share one notification per alert (the close replaces the alarm).
         if (isSos(type)) return ("GROUP_SOS|" + (data["alertId"] ?: data["groupId"] ?: "")).hashCode() and 0x7fffffff
-        val ref = data["requestId"] ?: data["inviteId"] ?: data["pollId"] ?: data["crewId"] ?: data["groupId"] ?: data["campaignId"] ?: ""
+        val ref = data["tripId"] ?: data["requestId"] ?: data["inviteId"] ?: data["pollId"] ?: data["crewId"] ?: data["groupId"] ?: data["campaignId"] ?: ""
         return (type + "|" + ref).hashCode() and 0x7fffffff
     }
 
@@ -277,6 +352,29 @@ class CoRouteMessagingService : FirebaseMessagingService() {
             }
             CHANNEL_RIDE_INVITES -> NotificationChannel(id, "Ride invites", NotificationManager.IMPORTANCE_HIGH).apply {
                 description = "A friend or crew invites you to a ride."
+            }
+            CHANNEL_TRIP_PLANS -> NotificationChannel(id, "Trip plans", NotificationManager.IMPORTANCE_DEFAULT).apply {
+                description = "Trip invitations, reminders and Ride started. SOS and crash alerts use other channels."
+            }
+            CHANNEL_RIDE_UPDATES -> NotificationChannel(id, "Ride updates", NotificationManager.IMPORTANCE_DEFAULT).apply {
+                description = "Join requests, regroup, route and weather changes during a ride. SOS alerts use another channel."
+            }
+            CHANNEL_MESSAGES -> NotificationChannel(id, "Messages", NotificationManager.IMPORTANCE_DEFAULT).apply {
+                description = "Chats with friends and your communities."
+            }
+            CHANNEL_COMMUNITY_RIDES -> NotificationChannel(id, "Community rides", NotificationManager.IMPORTANCE_DEFAULT).apply {
+                description = "New community rides, polls and who is interested in your rides."
+            }
+            CHANNEL_REVIEWS -> NotificationChannel(id, "Reviews and points", NotificationManager.IMPORTANCE_LOW).apply {
+                description = "When a review of yours is hidden or shown again."
+            }
+            CHANNEL_ACCOUNT -> NotificationChannel(id, "Account and security", NotificationManager.IMPORTANCE_DEFAULT).apply {
+                description = "New sign-ins, password and 2-step changes, e-mail reminders."
+            }
+            CHANNEL_QUIET -> NotificationChannel(id, "Quiet hours", NotificationManager.IMPORTANCE_LOW).apply {
+                description = "Notifications that arrive during your quiet hours, without sound. Safety alerts are never quiet."
+                setSound(null, null)
+                enableVibration(false)
             }
             CHANNEL_PLAN -> NotificationChannel(id, "Plan reminders", NotificationManager.IMPORTANCE_DEFAULT).apply {
                 description = "Tells you a few days before your CoRoute plan ends."

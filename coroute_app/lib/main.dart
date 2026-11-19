@@ -1,3 +1,5 @@
+import 'data/services/trip_plans_service.dart'; // v3.64 planned trips
+import 'data/services/notification_prefs_service.dart'; // v3.64 notification categories and quiet hours
 import 'data/services/ride_essentials_coordinator.dart';
 import 'data/services/route_essentials_service.dart';
 import 'data/services/fuel_sharing_binding.dart';
@@ -392,6 +394,10 @@ class CoRouteApp extends StatelessWidget {
             return convoys;
           },
         ),
+        // v3.64 planned trips: My trips, invitations, RSVP, Start ride / Join ride (a plan is never the live ride).
+        ChangeNotifierProvider<TripPlansService>(create: (ctx) => TripPlansService(ctx.read<ApiClient>(), ctx.read<ConvoyService>(), realtime: ctx.read<RealtimeService>())),
+        // v3.64 push notifications for everything: categories and quiet hours (GET/PUT /api/me/notification-prefs).
+        ChangeNotifierProvider<NotificationPrefsService>(create: (ctx) => NotificationPrefsService(ctx.read<ApiClient>())),
         ChangeNotifierProvider<PhoneCallService>(
           create: (_) => PhoneCallService(),
         ),

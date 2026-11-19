@@ -120,7 +120,9 @@ test('payload: data-only, no sensitive fields, priority / TTL / collapse by type
   });
   assert.equal(m.message.notification, undefined, 'data-only');
   const d = m.message.data;
-  assert.deepEqual(Object.keys(d).sort(), ['body', 'requestId', 'title', 'type']);
+  // v3.64: `cat` = the notification category (src/push_catalogue.js) for the app's channel and settings.
+  assert.deepEqual(Object.keys(d).sort(), ['body', 'cat', 'requestId', 'title', 'type']);
+  assert.equal(d.cat, 'social');
   for (const v of Object.values(d)) assert.equal(typeof v, 'string');
   assert.ok(!/98765|@/.test(d.body), d.body);
   assert.match(d.body, /SwiftFalcon482/);

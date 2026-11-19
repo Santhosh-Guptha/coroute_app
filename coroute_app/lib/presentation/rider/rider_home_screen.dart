@@ -1,3 +1,6 @@
+import '../../data/services/trip_plans_service.dart'; // v3.64 planned trips
+import '../../domain/trips/trip_plan.dart';
+import '../trips/trip_invitation_screen.dart';
 import '../../data/services/ride_essentials_coordinator.dart';
 import '../ride/essentials_sheet.dart';
 import '../../data/services/geo_service.dart';
@@ -303,7 +306,23 @@ class _RiderHomeScreenState extends State<RiderHomeScreen> {
     _joinOpen = true;
     s.setPendingJoinCode(null);
     _select(HomeTab.ride);
-    showJoinRideSheet(context, initialCode: code).whenComplete(() => _joinOpen = false);
+    // v3.64 planned trips: a link to a trip that has not started opens its invitation (I'm going / Maybe / Can't go).
+    final trips = context.read<TripPlansService?>();
+    if (trips == null) {
+      showJoinRideSheet(context, initialCode: code).whenComplete(() => _joinOpen = false);
+      return;
+    }
+    trips.previewByCode(code).then((d) {
+      if (!mounted) {
+        _joinOpen = false;
+        return;
+      }
+      if (d != null && d.summary.status == TripStatus.planned) {
+        TripInvitationScreen.open(context, tripId: d.summary.tripId.isEmpty ? null : d.summary.tripId, code: code).whenComplete(() => _joinOpen = false);
+      } else {
+        showJoinRideSheet(context, initialCode: code).whenComplete(() => _joinOpen = false);
+      }
+    });
   }
 
   Widget _rideTab(String? groupId) {

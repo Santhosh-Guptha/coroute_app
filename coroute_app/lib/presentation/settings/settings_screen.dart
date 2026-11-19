@@ -23,7 +23,8 @@ import '../ride/fuel_sheet.dart';
 import '../ride/messages_sheet.dart' show QuickActionOrderView, showQuickActionOrderSheet;
 import '../safety/safety_settings_sheet.dart';
 import 'features_guide_screen.dart';
-import 'push_notifications_tile.dart';
+import 'notification_settings_screen.dart';
+import '../../data/services/notification_prefs_service.dart';
 import 'road_safety_screen.dart';
 
 /// The one Settings screen, minimal by design (3.55, docs/SETTINGS_MINIMAL_v3.55.md; round 9,
@@ -303,14 +304,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         ),
                       // v3.60: push notifications are always on (no master switch). The opt-out for admin news stays;
                       // safety and ride alerts are never in it.
+                      // v3.64 one Notifications screen: categories (Safety locked on), quiet hours, Android permission.
+                      // The "News and updates" switch lives there as the Updates category.
                       if (push != null && push.available)
                         _Row(
-                          key: const ValueKey('settings_push_news'),
-                          icon: Icons.campaign_rounded,
-                          title: PushNotificationsTile.newsTitle,
-                          subtitle: PushNotificationsTile.newsSubtitle,
-                          value: push.newsEnabled,
-                          onChanged: (on) => push.setNewsEnabled(on),
+                          key: const ValueKey('settings_notifications'),
+                          icon: Icons.notifications_active_rounded,
+                          title: NotificationSettingsScreen.title,
+                          subtitle: context.watch<NotificationPrefsService?>()?.prefs.summary ?? 'Safety alerts always on',
+                          onTap: () => NotificationSettingsScreen.open(context),
                         ),
                       if (friends != null && profile != null)
                         _Row(

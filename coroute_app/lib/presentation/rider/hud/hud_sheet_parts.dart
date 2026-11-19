@@ -575,10 +575,14 @@ class HudRiderRow extends StatelessWidget {
     this.warn = false,
     this.onTap,
     this.onCall,
+    this.leading,
   });
 
   final String name;
   final Color color;
+
+  /// v3.64 profiles everywhere: the rider's picture (GroupRiderAvatar); null = the coloured initial.
+  final Widget? leading;
 
   /// "Lead", "Sweep", "You".
   final String? role;
@@ -605,7 +609,7 @@ class HudRiderRow extends StatelessWidget {
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: kHudGlove),
         child: Row(children: [
-          CircleAvatar(radius: 18, backgroundColor: color, child: Text(initial, style: AppText.label.copyWith(color: Colors.white, fontWeight: FontWeight.w700))),
+          leading ?? CircleAvatar(radius: 18, backgroundColor: color, child: Text(initial, style: AppText.label.copyWith(color: Colors.white, fontWeight: FontWeight.w700))),
           const SizedBox(width: Space.s12),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [

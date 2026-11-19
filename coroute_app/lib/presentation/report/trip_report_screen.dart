@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
+import '../widgets/person.dart'; // v3.64 profiles everywhere
 import '../../data/services/rider_score_service.dart';
 import '../../domain/share/ride_card.dart';
 import '../../domain/privacy/private_places.dart';
@@ -664,7 +665,7 @@ class _TripReportScreenState extends State<TripReportScreen> with SingleTickerPr
               const SizedBox(height: 20),
               Semantics(header: true, child: DsSectionHeader('Rode with')),
               const SizedBox(height: 10),
-              _RodeWithCard(members: others, colors: _colors, allArrived: r.arrived >= r.memberCount, arrived: r.arrived, total: r.memberCount),
+              _RodeWithCard(groupId: widget.trip.groupId, members: others, colors: _colors, allArrived: r.arrived >= r.memberCount, arrived: r.arrived, total: r.memberCount),
             ],
             // 3.55 ride chat: the ride's messages stay visible after the ride (kept on this phone).
             if (!widget.adminView && t.groupId.isNotEmpty) RideChatHistory(groupId: t.groupId, myUserId: myId ?? ''),
@@ -1074,7 +1075,10 @@ class _RodeWithCard extends StatelessWidget {
   final int arrived;
   final int total;
 
-  const _RodeWithCard({required this.members, required this.colors, required this.allArrived, required this.arrived, required this.total});
+  /// v3.64 profiles everywhere: the ride's id (riders' pictures; a tap opens their profile).
+  final String groupId;
+
+  const _RodeWithCard({this.groupId = '', required this.members, required this.colors, required this.allArrived, required this.arrived, required this.total});
 
   static const int maxAvatars = 4;
 
@@ -1106,7 +1110,9 @@ class _RodeWithCard extends StatelessWidget {
                 for (var i = 0; i < shown.length; i++)
                   Positioned(
                     left: i * 30.0,
-                    child: DsAvatar(initialsOf(shown[i].name), size: 40, ringColor: colors[shown[i].userId]),
+                    child: groupId.isEmpty
+                        ? DsAvatar(initialsOf(shown[i].name), size: 40, ringColor: colors[shown[i].userId])
+                        : GroupRiderAvatar(groupId: groupId, userId: shown[i].userId, name: shown[i].name, size: 29, ringColor: colors[shown[i].userId], overLiveRide: false, tappable: false),
                   ),
                 if (more > 0)
                   Positioned(

@@ -31,6 +31,7 @@ const rateLimit = require('express-rate-limit');
 const config = require('./config');
 const U = require('./usernames');
 const F = require('./friends');
+const P = require('./people');
 const A = require('./avatars');
 const CV = require('./covers'); // v3.58 profile cover photo
 const { stampEvent } = require('./push');
@@ -170,6 +171,9 @@ function attachSocial({ app, repo, auth, hub = null, lease = null, featureFlags 
       await F.forgetFriends(soda, uid).catch(() => {});
       await A.forgetAvatars(soda, uid).catch(() => {});
       await CV.forgetCovers(soda, uid).catch(() => {});
+      // v3.64 rider reports made by or about the erased account.
+      await soda.removeWhere('user_reports', { reporterId: uid }).catch(() => {});
+      await soda.removeWhere('user_reports', { targetId: uid }).catch(() => {});
       statsCache.delete(uid);
     }
     return out;
@@ -270,6 +274,7 @@ function registerSocialRoutes({ r, repo, auth, hub = null, wrap, requireAdmin, f
         coverUrl: coverOf(u, flagsOf), coverAdjustable: !!(u.coverId && CV.isOriginalId(u.coverOriginalId)), coverCrop: (u.coverId && u.coverCrop) || null,
         publicLeaderboard: u.publicLeaderboard !== false,
         discoverable: u.discoverable !== false,
+        publicStats: u.publicStats !== false, // v3.64 trips / km on my public profile
         usernameChangedAt: last, nextUsernameChangeAt: last ? last + U.CHANGE_MS : 0,
         memberSince: Number(u.createdAt) || 0,
         inviteCode: code, inviteLink: code ? inviteLinkOf(code) : null, shareText: code ? shareTextOf(u.username, code) : null,
@@ -445,25 +450,143 @@ function registerSocialRoutes({ r, repo, auth, hub = null, wrap, requireAdmin, f
     return t;
   };
 
+  /**
+   * v3.64 profiles everywhere (src/people.js): the public profile of `t` as the viewer sees it. Everyone signed in
+   * and not blocked: username, first name, picture, cover, member since, crews in common, mutual friends, trips and
+   * km (unless publicStats is off); friends and self: riding hours and score too. Blocked by me: a bare card.
+   */
+  const publicProfile = async (req, t) => {
+    const uid = req.user.userId;
+    const self = t.userId === uid;
+    const blockedByMe = !self && await F.hasBlocked(soda, uid, t.userId);
+    const relation = self ? 'SELF' : blockedByMe ? 'BLOCKED' : await F.relationOf(soda, uid, t.userId);
+    const fl = flagsOf();
+    const photosOn = !fl || fl.isOn('profilePhotos');
+    const profile = { ...cardOf(t, flagsOf), relation, actions: P.actionsFor(relation, { friendsOn: isOn('friends'), chatOn: isOn('friendChat') }) };
+    if (blockedByMe) return { ...profile, avatarUrl: null };
+    const friendsView = self || (relation === 'FRIENDS' && isOn('friends'));
+    Object.assign(profile, {
+      displayName: firstNameOf(t.name),
+      coverUrl: P.coverUrlOf(t, photosOn),
+      memberSince: P.monthOf(t.createdAt),
+      publicStats: t.publicStats !== false,
+    });
+    // Crews in common (names only, at most 3) and mutual friends (count), never for myself.
+    if (!self) {
+      try {
+        const CR = require('./crews');
+        const [a, b] = await Promise.all([CR.membershipsOf(soda, uid), CR.membershipsOf(soda, t.userId)]);
+        const theirs = new Set(b.map((m) => m.crewId));
+        const common = [...new Set(a.map((m) => m.crewId).filter((c) => theirs.has(c)))];
+        const names = [];
+        for (const c of common.slice(0, 3)) {
+          const crew = await CR.getCrew(soda, c).catch(() => null);
+          if (crew && crew.name) names.push({ crewId: crew.crewId, name: String(crew.name).slice(0, 40) });
+        }
+        profile.crewsInCommon = { count: common.length, crews: names };
+      } catch { profile.crewsInCommon = { count: 0, crews: [] }; }
+      if (isOn('friends')) {
+        try {
+          const [mine, theirs] = await Promise.all([F.listFor(soda, uid), F.listFor(soda, t.userId)]);
+          const other = (e, me) => (e.a === me ? e.b : e.a);
+          const theirSet = new Set(theirs.friends.map((e) => other(e, t.userId)));
+          profile.mutualFriends = mine.friends.map((e) => other(e, uid)).filter((x) => theirSet.has(x)).length;
+        } catch { profile.mutualFriends = 0; }
+      }
+    }
+    if (friendsView || t.publicStats !== false) {
+      const s = await rideStatsOf(repo, t.userId);
+      profile.stats = { trips: s.trips, totalKm: s.totalKm };
+      if (friendsView) {
+        const score = await storedScoreOf(repo, t.userId);
+        Object.assign(profile.stats, { ridingHours: s.ridingHours, score: score ? score.score : null, level: score ? score.level : null });
+      }
+    }
+    return profile;
+  };
+
   r.get('/users/:username/profile', profileLimiter, wrap(async (req, res) => {
     const t = await visibleTarget(req, String(req.params.username || ''));
     if (!t) return res.status(404).set('Cache-Control', 'no-store').json({ error: 'Rider not found.', code: 'NOT_FOUND' });
-    const self = t.userId === req.user.userId;
-    const blockedByMe = !self && await F.hasBlocked(soda, req.user.userId, t.userId);
-    const relation = self ? 'SELF' : blockedByMe ? 'BLOCKED' : await F.relationOf(soda, req.user.userId, t.userId);
-    const profile = { ...cardOf(t, flagsOf), relation };
-    if (blockedByMe) profile.avatarUrl = null;
-    if (self || (relation === 'FRIENDS' && isOn('friends'))) {
-      const s = await rideStatsOf(repo, t.userId);
-      const score = await storedScoreOf(repo, t.userId);
-      Object.assign(profile, {
-        // v3.58: the cover photo, like the stats, only for the rider and their friends (non-friends see a card).
-        coverUrl: coverOf(t, flagsOf),
-        displayName: firstNameOf(t.name),
-        stats: { trips: s.trips, totalKm: s.totalKm, ridingHours: s.ridingHours, score: score ? score.score : null, level: score ? score.level : null },
-      });
+    res.set('Cache-Control', 'private, no-store').json({ ok: true, profile: await publicProfile(req, t) });
+  }));
+
+  /**
+   * v3.64: the same profile by user id, for screens that know riders by id (ride roster, trip plan, crew, chat).
+   * Ids are readable, so a shared context is required: friends / a request between us, or ?group= / ?trip= / ?crew=
+   * that both riders belong to. Anything else (and blocks either way) is 404.
+   */
+  r.get('/users/id/:userId/profile', profileLimiter, wrap(async (req, res) => {
+    const nf = () => res.status(404).set('Cache-Control', 'no-store').json({ error: 'Rider not found.', code: 'NOT_FOUND' });
+    const id = String(req.params.userId || '');
+    const uid = req.user.userId;
+    if (!P.USER_ID_RE.test(id)) return nf();
+    const raw = await repo.findUserById(id);
+    if (!raw || raw.status === 'BLOCKED') return nf();
+    if (id !== uid && await F.hasBlocked(soda, id, uid)) return nf();
+    let shared = id === uid || req.user.role === 'MASTER_ADMIN' || await F.relationOf(soda, uid, id) !== 'NONE' || await F.hasBlocked(soda, uid, id);
+    const q = req.query || {};
+    if (!shared && typeof q.group === 'string' && q.group) {
+      const meta = await repo.getConvoyMeta(q.group).catch(() => null);
+      shared = !!(meta && meta.members && meta.members[uid] && meta.members[id]);
     }
-    res.set('Cache-Control', 'private, no-store').json({ ok: true, profile });
+    if (!shared && typeof q.trip === 'string' && /^TRP-[A-Z0-9]{4,16}$/.test(q.trip)) {
+      const [a, b] = await Promise.all([
+        soda.findOne('trip_plan_members', { tripId: q.trip, userId: uid }).catch(() => null),
+        soda.findOne('trip_plan_members', { tripId: q.trip, userId: id }).catch(() => null),
+      ]);
+      shared = !!(a && b);
+    }
+    if (!shared && typeof q.crew === 'string' && q.crew) {
+      const CR = require('./crews');
+      const [a, b] = await Promise.all([CR.memberOf(soda, q.crew, uid).catch(() => null), CR.memberOf(soda, q.crew, id).catch(() => null)]);
+      shared = !!(a && b);
+    }
+    if (!shared) return nf();
+    const t = raw.username ? raw : await U.ensureUsername(repo, raw).catch(() => raw);
+    res.set('Cache-Control', 'private, no-store').json({ ok: true, profile: await publicProfile(req, t) });
+  }));
+
+  // v3.64: report a rider (abuse, fake profile, unsafe riding, spam, other). Stored for admin review; the rider is not told.
+  const reportLimiter = limiter(DAY, 10, 'You can send up to 10 reports a day.');
+  let reportStoreReady = false;
+  const ensureReportStore = async () => {
+    if (reportStoreReady) return;
+    await soda.ensureCollection('user_reports');
+    await soda.ensureIndex('user_reports', { name: 'user_reports_key_ix', unique: false, fields: [{ path: 'reportKey' }] }).catch(() => {});
+    await soda.ensureIndex('user_reports', { name: 'user_reports_status_ix', unique: false, fields: [{ path: 'status' }] }).catch(() => {});
+    reportStoreReady = true;
+  };
+  const REPORT_REASONS = ['abuse', 'fake_profile', 'unsafe_riding', 'spam', 'inappropriate_photo', 'other'];
+  r.post('/users/:username/report', reportLimiter, wrap(async (req, res) => {
+    const t = await visibleTarget(req, String(req.params.username || ''));
+    if (!t || t.userId === req.user.userId) return res.status(404).json({ error: 'Rider not found.', code: 'NOT_FOUND' });
+    const reason = String((req.body && req.body.reason) || '');
+    if (!REPORT_REASONS.includes(reason)) return res.status(400).json({ error: 'Pick a reason.', code: 'BAD_REASON', reasons: REPORT_REASONS });
+    const note = String((req.body && req.body.note) || '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 300);
+    const now = Date.now();
+    await ensureReportStore();
+    const reportKey = `${req.user.userId}|${t.userId}|${reason}`;
+    const prev = await soda.findOne('user_reports', { reportKey }).catch(() => null);
+    if (prev && now - (Number(prev.value.createdAt) || 0) < DAY) return res.json({ ok: true, duplicate: true });
+    await soda.insert('user_reports', { reportKey, reporterId: req.user.userId, targetId: t.userId, reason, note, status: 'OPEN', createdAt: now });
+    res.status(201).json({ ok: true });
+  }));
+  r.get('/admin/user-reports', requireAdmin, wrap(async (req, res) => {
+    await ensureReportStore();
+    const rows = await soda.query('user_reports', req.query.status === 'all' ? {} : { status: 'OPEN' }, { limit: 200 }).catch(() => []);
+    const list = rows.map((x) => x.value).filter((x) => req.query.status === 'all' || x.status === 'OPEN')
+      .sort((a, b) => b.createdAt - a.createdAt).map(({ reportKey, ...v }) => v);
+    res.set('Cache-Control', 'no-store').json({ ok: true, reports: list });
+  }));
+
+  // v3.64: "Show my ride totals to everyone" (trips and km on my public profile; friends always see them).
+  r.patch('/me/privacy/public-stats', friendWriteLimiter, wrap(async (req, res) => {
+    if (typeof (req.body && req.body.publicStats) !== 'boolean') return res.status(400).json({ error: 'publicStats must be on or off.', code: 'BAD_REQUEST' });
+    const u = await me(req);
+    await repo.updateUser(u.key, { publicStats: req.body.publicStats });
+    auth.gate?.invalidate?.(u.userId);
+    res.json({ ok: true, publicStats: req.body.publicStats });
   }));
 
   // v3.60: rides two friends were on together (same group ride), newest first. Friends only (and myself = none).
@@ -577,15 +700,12 @@ function registerSocialRoutes({ r, repo, auth, hub = null, wrap, requireAdmin, f
     const meta = await repo.getConvoyMeta(String(req.params.groupId || ''));
     const mine = meta && meta.members && meta.members[req.user.userId];
     if (!mine && req.user.role !== 'MASTER_ADMIN') return res.status(403).json({ error: 'Not a member of this convoy.', code: 'NOT_MEMBER' });
+    if (!meta) return res.status(404).json({ error: 'Ride not found.', code: 'CONVOY_GONE' });
     const ids = Object.keys(meta.members || {}).slice(0, 500);
+    // v3.64 (src/people.js): username + first name + picture per rider; a block either way hides that rider's card.
+    const cards = await P.peopleByIds(repo, ids, { viewerId: req.user.userId, flagsOf, withId: false });
     const out = {};
-    for (let i = 0; i < ids.length; i += 100) {
-      const rows = await soda.query('users', { userId: { $in: ids.slice(i, i + 100) } }, { limit: 100 });
-      for (const row of rows) {
-        const u = row.value.username ? row.value : await U.ensureUsername(repo, { ...row.value, key: row.key }).catch(() => row.value);
-        if (u.username) out[u.userId] = cardOf(u, flagsOf);
-      }
-    }
+    for (const [id, c] of cards) if (c.username) out[id] = c;
     res.set('Cache-Control', 'private, max-age=60').json({ ok: true, riders: out });
   }));
 

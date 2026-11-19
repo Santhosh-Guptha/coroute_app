@@ -46,6 +46,7 @@
  * location or user id field, no value that looks like an e-mail or phone number), short strings.
  */
 const fs = require('fs');
+const catalogue = require('./push_catalogue');
 const rateLimit = require('express-rate-limit');
 
 const COLLECTION = 'push_tokens';
@@ -173,6 +174,12 @@ const SOCKET_EVENTS = Object.freeze({
   RIDE_INVITE: (p) => ({ title: 'Ride invitation', body: `${p.username || 'A rider'} invited you to a ride${p.rideName ? `: ${p.rideName}` : ''}`, data: { inviteId: p.inviteId, groupId: p.groupId }, collapse: `ride_${p.inviteId || ''}`, always: true }),
   // Plan notices: the app re-reads the plan on them (socket or push) and the push text is neutral.
   // Always pushed: the socket message itself shows nothing in the app.
+  // v3.64 crews: role changes, removal and deletion reach a rider whose app is closed (no socket got them).
+  CREW_UPDATED: (p) => (p.event === 'YOU_ARE_ADMIN' || p.event === 'ROLE'
+    ? { type: 'CREW_ROLE_CHANGED', title: p.crewName || 'Your community', body: p.event === 'YOU_ARE_ADMIN' ? 'You are now an admin of this community' : 'Your role in this community changed', data: { crewId: p.crewId }, collapse: `crewrole_${p.crewId || ''}` }
+    : null),
+  CREW_REMOVED: (p) => ({ title: p.crewName || 'Community', body: 'You are no longer a member of this community', data: { crewId: p.crewId }, collapse: `crew_${p.crewId || ''}` }),
+  CREW_DELETED: (p) => ({ title: p.crewName || 'Community', body: 'This community was closed by its admin', data: { crewId: p.crewId }, collapse: `crew_${p.crewId || ''}` }),
   SUBSCRIPTION_ACTIVATED: planEvent,
   SUBSCRIPTION_EXPIRING: planEvent,
   SUBSCRIPTION_EXPIRED: planEvent,
@@ -252,7 +259,8 @@ function safeText(v, n) {
 
 /** The FCM HTTP v1 message for one token. */
 function buildMessage(token, { type, title, body, data, ttlSec, priority, collapseKey, imageUrl, target }) {
-  const d = DEFAULTS[type] || FALLBACK;
+  const info = catalogue.infoOf(type);
+  const d = DEFAULTS[type] || (info ? { ttlSec: info.ttl, priority: info.prio } : FALLBACK);
   const ttl = Math.max(0, Math.min(28 * 24 * 3600, Math.round(Number(ttlSec) || d.ttlSec)));
   const prio = (priority || d.priority) === 'high' ? 'HIGH' : 'NORMAL';
   const clean = safeData(data);
@@ -265,6 +273,8 @@ function buildMessage(token, { type, title, body, data, ttlSec, priority, collap
       token,
       data: {
         ...clean, type, title: safeText(title || 'CoRoute', 80) || 'CoRoute', body: safeText(body || '', 240),
+        // v3.64: the notification category (app channel + settings), from src/push_catalogue.js.
+        cat: catalogue.categoryOf(type),
         // 3.56 admin pushes: a big picture (https, our own /media/push/) and a fixed deep-link target.
         ...(typeof imageUrl === 'string' && IMAGE_URL_RE.test(imageUrl) ? { imageUrl } : {}),
         ...(typeof target === 'string' && NEWS_TARGETS.includes(target) ? { target } : {}),
@@ -333,6 +343,10 @@ class PushService {
     this.sleep = sleep || ((ms) => new Promise((r) => { const t = setTimeout(r, ms); t.unref?.(); }));
     this.perUserLimit = perUserLimit; this.perUserWindowMs = perUserWindowMs; this.retries = retries;
     this.sentAt = new Map(); // userId -> [timestamps] (per-user throttle, memory only)
+    // v3.64 (src/notification_prefs.js): per-category preferences, quiet hours and blocks; set by attachPush.
+    this.prefs = null;
+    this.seen = new Map();     // `${userId}|${eventId}` -> at (de-dup, 10 min, memory per node)
+    this.digests = new Map();  // `${userId}|${key}` -> { until, count, last, timer } (noisy kinds)
     this.ready = null;
     this.warned = false;
     if (transport !== undefined) this.transport = transport;
@@ -469,13 +483,22 @@ class PushService {
         out.skipped = ids.length; out.disabled = 'unconfigured';
         return out;
       }
+      const eventId = opts.data && typeof opts.data.eventId === 'string' ? opts.data.eventId : '';
       for (const uid of ids) {
         if (opts.skipConnected && this._connected(uid)) { out.skipped++; continue; }
+        if (eventId && this._seenBefore(uid, eventId)) { out.skipped++; out.duplicate = (out.duplicate || 0) + 1; continue; }
+        // v3.64 preferences (category off, blocked sender, quiet hours = silent). Safety pushes skip it entirely.
+        let msgOpts = opts;
+        if (!urgent && this.prefs && typeof this.prefs.decide === 'function') {
+          const d = await this.prefs.decide(uid, type, { fromUserId: opts.fromUserId || null });
+          if (!d.send) { out.skipped++; out.muted = (out.muted || 0) + 1; continue; }
+          if (d.silent) msgOpts = { ...opts, priority: 'normal', data: { ...(opts.data || {}), silent: '1' } };
+        }
         const tokens = await this.tokensOf(uid);
         if (!tokens.length) { out.skipped++; continue; }
         if (!urgent && !this._allow(uid)) { out.skipped++; continue; }
         for (const t of tokens) {
-          const r = await this._sendOne(buildMessage(t.token, { ...opts, type }));
+          const r = await this._sendOne(buildMessage(t.token, { ...msgOpts, type }));
           if (r === 'sent') out.sent++; else { out.failed++; if (r === 'pruned') out.pruned = (out.pruned || 0) + 1; }
         }
       }
@@ -485,6 +508,51 @@ class PushService {
     return out;
   }
 
+  /** v3.64 de-dup: the same eventId reaches one rider once in 10 minutes (socket replays, retries, two nodes' callers). */
+  _seenBefore(userId, eventId) {
+    const now = this.clock();
+    const k = `${userId}|${eventId}`;
+    const at = this.seen.get(k);
+    if (at && now - at < 10 * 60000) return true;
+    this.seen.set(k, now);
+    if (this.seen.size > 50000) { for (const [kk, v] of this.seen) { if (now - v >= 10 * 60000) this.seen.delete(kk); if (this.seen.size <= 40000) break; } }
+    return false;
+  }
+
+  /**
+   * v3.64 digest for noisy kinds (src/push_catalogue.js digestMs): the first push of a window goes at once; later
+   * ones within the window are counted and sent as ONE summary when the window closes (summary(count, lastOpts)
+   * -> {title, body}). key groups what is summed (e.g. `points` or `crewride_<rideId>`). Never throws.
+   */
+  notifyDigest(userId, opts, { key, windowMs, summary }) {
+    try {
+      const info = catalogue.infoOf(opts && opts.type);
+      const win = Math.max(10, Number(windowMs) || (info && info.digestMs) || 10 * 60000);
+      const k = `${userId}|${opts.type}|${key || ''}`;
+      const now = this.clock();
+      const cur = this.digests.get(k);
+      if (cur && now < cur.until) { cur.count++; cur.last = opts; if (typeof summary === 'function') cur.summary = summary; return Promise.resolve({ queued: true }); }
+      const entry = { until: now + win, count: 0, last: opts, timer: null, summary };
+      this.digests.set(k, entry);
+      entry.timer = setTimeout(() => {
+        this.digests.delete(k);
+        if (entry.count > 0 && typeof entry.summary === 'function') {
+          const sm = entry.summary(entry.count, entry.last) || {};
+          this.notifyUsers([userId], { ...entry.last, title: sm.title || entry.last.title, body: sm.body || entry.last.body, data: { ...(entry.last.data || {}), eventId: undefined, digest: String(entry.count) } }).catch(() => {});
+        }
+      }, win);
+      entry.timer.unref?.();
+      if (this.digests.size > 20000) { const first = this.digests.keys().next().value; const e = this.digests.get(first); if (e && e.timer) clearTimeout(e.timer); this.digests.delete(first); }
+      return this.notifyUsers([userId], opts);
+    } catch (e) {
+      this.logger.warn?.(`[push] digest failed: ${e.message}`);
+      return Promise.resolve({ sent: 0, skipped: 1, failed: 0 });
+    }
+  }
+
+  /** Clears digest timers (shutdown, tests). */
+  stopDigests() { for (const e of this.digests.values()) if (e.timer) clearTimeout(e.timer); this.digests.clear(); }
+
   /**
    * Hook after hub.sendToUser(userId, payload): pushes the known social events. `delivered` = how many
    * live sockets got it; such events are not pushed again (RIDE_INVITE always is). Fire and forget.
@@ -493,10 +561,11 @@ class PushService {
     const make = payload && SOCKET_EVENTS[payload.type];
     if (!make || !userId) return Promise.resolve(null);
     const m = make(payload);
+    if (!m) return Promise.resolve(null); // v3.64: an event kind that is not pushed (e.g. CREW_UPDATED other than a role change)
     // Shown by a socket here, or by one on the peer node (the hub forwarded it there): no push.
     if (!m.always && (delivered > 0 || this._onPeer(userId))) return Promise.resolve(null);
     const eventId = stampEvent(payload).eventId;
-    return this.notifyUsers([userId], { type: payload.type, title: m.title, body: m.body, data: { ...m.data, eventId }, collapseKey: m.collapse, skipConnected: false });
+    return this.notifyUsers([userId], { type: m.type || payload.type, title: m.title, body: m.body, data: { ...m.data, eventId }, collapseKey: m.collapse, skipConnected: false });
   }
 }
 

@@ -1,7 +1,8 @@
 # 1-Click Google Play Store Automated Publisher
 param (
     [string]$Key = "C:\Users\santhosh\Downloads\corout-uat-f02d3c1751f4.json",
-    [string[]]$Tracks = @("internal", "alpha", "Groups")
+    [string[]]$Tracks = @("internal", "alpha", "Groups"),
+    [string]$Aab = ""
 )
 
 Write-Host "==========================================================" -ForegroundColor Cyan
@@ -16,4 +17,9 @@ if (-not (Test-Path $Key)) {
 $venvPython = "$PSScriptRoot\..\.venv\Scripts\python.exe"
 $scriptPath = "$PSScriptRoot\publish_play_console.py"
 
-& "$venvPython" "$scriptPath" --key "$Key" --tracks $Tracks
+$extraArgs = @()
+if ($Aab -ne "") {
+    $extraArgs += @("--aab", $Aab)
+}
+
+& "$venvPython" "$scriptPath" --key "$Key" --tracks $Tracks @extraArgs

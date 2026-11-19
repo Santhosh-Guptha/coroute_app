@@ -76,6 +76,8 @@ function registerAppUpdateRoutes({ r, repo, auth, wrap, requireAdmin }) {
     const by = req.user.email || req.user.userId;
     const before = await au.get();
     await au.save({ minBuild, latestBuild, message: b.message || '' }, by);
+    // v3.64 push (src/push_events.js): a newer latest build is announced once to phones on an older build.
+    if (latestBuild > (Number(before.latestBuild) || 0)) { try { require('./push_events').bus.emit('appUpdate', { latestBuild }); } catch { /* never in the way */ } }
     if (typeof repo.addAuditEntry === 'function') {
       await repo.addAuditEntry({ by, byUserId: req.user.userId, action: 'app.update.rule', target: 'app_update', details: { from: { minBuild: before.minBuild, latestBuild: before.latestBuild }, to: { minBuild, latestBuild } }, at: Date.now() }).catch(() => {});
     }

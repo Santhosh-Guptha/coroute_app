@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+
+import '../../widgets/person.dart';
 import 'package:flutter/services.dart';
 
 import '../../../core/theme/app_theme.dart';
@@ -471,18 +473,8 @@ class CompactConvoyRoster extends StatelessWidget {
                         Stack(
                           clipBehavior: Clip.none,
                           children: [
-                            CircleAvatar(
-                              radius: 16,
-                              backgroundColor: riderColor.withOpacity(0.2),
-                              child: Text(
-                                initials,
-                                style: TextStyle(
-                                  color: riderColor,
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 11,
-                                ),
-                              ),
-                            ),
+                            // v3.64 profiles everywhere: the rider's picture in their map colour (the tile opens the rider).
+                            GroupRiderAvatar(groupId: convoy.groupId, userId: r.userId, name: r.name.isEmpty ? initials : r.name, size: 32, ringColor: riderColor, tappable: false),
                             if (roleTag.isNotEmpty)
                               Positioned(
                                 bottom: -4,

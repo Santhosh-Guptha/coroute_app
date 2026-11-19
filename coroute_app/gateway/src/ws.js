@@ -1140,6 +1140,16 @@ class Hub {
         return this.send(ws, { type: 'PONG', ts: Date.now() });
       }
 
+      // v3.64 planned trips: a going rider "heading to the meeting point" shares a position with the trip's going riders
+      // (src/trip_plans.js headingPosition: window, heading on, one per 4 s). No room is needed; nothing is stored.
+      case 'TRIP_POS': {
+        const plans = this.convoys && this.convoys.tripPlans;
+        if (!plans) return this.sendError(ws, 400, `Unknown message type ${msg.type}`);
+        const out = await plans.headingPosition(u, msg);
+        if (out) for (const uid of out.to) this.sendToUser(uid, out.payload);
+        return;
+      }
+
       case 'JOIN': {
         const groupId = String(msg.groupId || '');
         if (groupId.length > 64) { this._joinRefused(ws); throw new ConvoyError('You are not a member of this convoy.', 403, 'NOT_MEMBER'); }

@@ -228,10 +228,13 @@ test('friend request lifecycle, profile privacy and notifications', async () => 
   const bWs = await t.connect(b.token);
   const aWs = await t.connect(a.token);
 
-  // Non-friend view: username + picture only.
+  // Non-friend view (v3.64 profiles everywhere): card + first name, cover, member since, crews in common, mutual
+  // friends and trips/km (riders can hide the totals); never the score, hours or anything sensitive.
   const stranger = await t.api('GET', `/users/${b.user.username}/profile`, null, a.token);
   assert.equal(stranger.status, 200);
-  assert.deepEqual(Object.keys(stranger.json.profile).sort(), ['avatarUrl', 'relation', 'username']);
+  assert.deepEqual(Object.keys(stranger.json.profile).sort(),
+    ['actions', 'avatarUrl', 'coverUrl', 'crewsInCommon', 'displayName', 'memberSince', 'mutualFriends', 'publicStats', 'relation', 'stats', 'username']);
+  assert.deepEqual(Object.keys(stranger.json.profile.stats).sort(), ['totalKm', 'trips']);
   assert.equal(stranger.json.profile.relation, 'NONE');
   assertNoSensitive(stranger.json, b.user);
 

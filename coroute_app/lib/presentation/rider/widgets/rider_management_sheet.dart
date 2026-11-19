@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../widgets/person.dart';
+
 import '../../../core/theme/app_theme.dart';
 import '../../../core/ui/ui.dart';
 import '../../../data/models/convoy_model.dart';
@@ -272,18 +274,8 @@ class RiderManagementSheet extends StatelessWidget {
             ),
             child: Row(
               children: [
-                CircleAvatar(
-                  radius: 18,
-                  backgroundColor: AppTheme.brand.withOpacity(0.2),
-                  child: Text(
-                    initials,
-                    style: TextStyle(
-                      color: AppTheme.brand,
-                      fontWeight: FontWeight.bold,
-                      fontSize: 12,
-                    ),
-                  ),
-                ),
+                // v3.64 profiles everywhere: the rider's picture (initials until it loads); tap opens their profile.
+                GroupRiderAvatar(groupId: convoy.groupId, userId: r.userId, name: r.name.isEmpty ? initials : r.name, size: 36),
                 const SizedBox(width: Space.s12),
                 Expanded(
                   child: Column(

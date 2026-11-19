@@ -5,6 +5,8 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
+import '../../domain/trips/trip_plan.dart'; // v3.64 planned trips
+import '../trips/trip_planned_screen.dart';
 import '../../core/constants/app_constants.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/map_tiles.dart';
@@ -344,7 +346,7 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
         startLng: _start?.lng,
         destinationLat: _destination?.lat,
         destinationLng: _destination?.lng,
-        confirmLabel: _startNow ? 'Create and start the ride' : 'Create the ride',
+        confirmLabel: _startNow ? 'Create and start the ride' : 'Save plan',
       );
 
       if (limit == null || !mounted) return;
@@ -364,14 +366,15 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
 
   Future<void> _launch(String name) async {
     if (_launching) return;
-    if (!await PermissionsScreen.ensure(context)) return;
+    // v3.64 planned trips: a plan for later needs no location permission or pre-ride checklist yet (asked at Start).
+    if (_startNow && !await PermissionsScreen.ensure(context)) return;
     if (!mounted) return;
     // 3.55 mandatory bike details: the trip owner rides too, so a rider needs a complete bike
     // (a pillion account goes on). Closing the sheet only cancels this launch.
     final gate = await BikeGate.ensureReady(context, pillionAccount: context.read<AuthService>().isPillion, allowPillion: false);
     if (gate == BikeGateResult.cancelled || !mounted) return;
-    // Pre-ride checklist (never blocks; closing it without starting cancels the launch).
-    if (!await PreRideChecklistSheet.show(context)) return;
+    // Pre-ride checklist (never blocks; closing it without starting cancels the launch). Not for a plan for later.
+    if (_startNow && !await PreRideChecklistSheet.show(context)) return;
     if (!mounted) return;
     await _create(name);
   }
@@ -407,6 +410,8 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
         startMode: _startNow ? 'now' : 'later',
         scheduledAt: _startNow ? null : RideLifecycle.cleanSchedule(_scheduledAt, DateTime.now()),
         roundTrip: _roundTrip,
+        polyline: _route?.polyline ?? '',
+        durationS: _route?.durationS ?? 0,
       );
     } catch (e) {
       if (mounted) {
@@ -451,6 +456,29 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
     } catch (_) {}
 
     HapticFeedback.mediumImpact();
+    // v3.64 planned trips: a plan for later shows "Trip planned" (invite riders); the cockpit does not open.
+    if (ConvoyService.isPlannedTrip(convoy.tripStatus) && convoys.activeGroupId != convoy.groupId) {
+      setState(() {
+        _launching = false;
+        _loadingMessage = null;
+      });
+      await TripPlannedScreen.replace(
+        context,
+        convoy.groupId,
+        initial: TripSummary(
+          tripId: convoy.groupId,
+          name: name,
+          scheduledAt: convoy.scheduledAt > 0 ? convoy.scheduledAt : null,
+          startName: _start?.name ?? '',
+          destinationName: _destination?.name ?? '',
+          roundTrip: _roundTrip,
+          myRole: TripRole.host,
+          myRsvp: TripRsvp.going,
+          joinCode: convoy.joinCode,
+        ),
+      );
+      return;
+    }
     // Back to the home shell; it switches to the Ride tab when the active ride appears.
     Navigator.of(context).popUntil((r) => r.isFirst);
   }
@@ -1326,7 +1354,7 @@ class _StartWhenRow extends StatelessWidget {
             children: [
               ChoiceChip(
                 key: const ValueKey('planner_start_later'),
-                label: const Text('Plan, start later'),
+                label: const Text('Plan for later'),
                 selected: !startNow,
                 onSelected: (_) => onStartNow(false),
               ),
@@ -1345,8 +1373,8 @@ class _StartWhenRow extends StatelessWidget {
                 Expanded(
                   child: Text(
                     at == null
-                        ? 'You start the ride from the map when you set off.'
-                        : 'Planned for ${RideLifecycle.whenLabel(at, DateTime.now())}. You still tap Start ride.',
+                        ? 'Optional. Without a date it is saved as a draft. Nothing starts until you tap Start ride.'
+                        : 'Planned for ${RideLifecycle.whenLabel(at, DateTime.now())}. Nothing starts until you tap Start ride.',
                     style: AppText.caption.copyWith(color: AppTheme.text2),
                   ),
                 ),

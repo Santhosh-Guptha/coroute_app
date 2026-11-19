@@ -4,7 +4,8 @@ import 'package:provider/provider.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/ui/ui.dart';
 import '../../data/services/friends_service.dart';
-import 'rider_profile_screen.dart';
+import '../../domain/social/person_ref.dart';
+import '../widgets/person.dart';
 
 /// 3.55: "@SwiftFalcon482" under a rider's name in the ride (rider card). Tapping opens their
 /// profile (what they allow me to see). Nothing is shown while unknown, offline, or on an older
@@ -33,7 +34,8 @@ class RiderUsernameLine extends StatelessWidget {
           label: 'Username $name. Open profile',
           excludeSemantics: true,
           child: InkWell(
-            onTap: () => RiderProfileScreen.open(context, name),
+            // v3.64: over the live ride the profile opens as a sheet (the ride is never left).
+            onTap: () => openPersonProfile(context, PersonRef(userId: userId, username: name), groupId: groupId, overLiveRide: true),
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 2),
               child: Text('@$name', maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.caption.copyWith(color: AppTheme.accentText, fontWeight: FontWeight.w700)),

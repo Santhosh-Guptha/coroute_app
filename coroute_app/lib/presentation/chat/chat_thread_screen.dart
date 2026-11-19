@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../../domain/social/person_ref.dart';
+import '../widgets/person.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/ui/ui.dart';
 import '../../data/services/api_client.dart';
@@ -195,7 +197,11 @@ class _ChatThreadScreenState extends State<ChatThreadScreen> {
       appBar: AppBar(
         titleSpacing: 0,
         title: Row(children: [
-          UserAvatar(label: widget.title, avatarUrl: widget.avatarUrl, size: 36),
+          // v3.64: in a direct chat the friend's picture opens their profile.
+          if (meta?.kind == 'dm' && (meta?.username ?? '').isNotEmpty)
+            PersonAvatar(person: PersonRef(username: meta!.username!, displayName: widget.title, avatarUrl: widget.avatarUrl), size: 36)
+          else
+            UserAvatar(label: widget.title, avatarUrl: widget.avatarUrl, size: 36),
           const SizedBox(width: 10),
           Expanded(child: Text(meta?.title.isNotEmpty == true ? meta!.title : widget.title, maxLines: 1, overflow: TextOverflow.ellipsis)),
         ]),
@@ -224,7 +230,19 @@ class _ChatThreadScreenState extends State<ChatThreadScreen> {
                                 final m = reversed[i];
                                 final older = i + 1 < reversed.length ? reversed[i + 1] : null;
                                 final showName = community && !m.mine && (older == null || older.fromUsername != m.fromUsername);
-                                return _Bubble(message: m, showName: showName, onLongPress: () => _onLongPress(m), onRetry: m.failed ? () => _send(m) : null);
+                                final bubble = _Bubble(message: m, showName: showName, onLongPress: () => _onLongPress(m), onRetry: m.failed ? () => _send(m) : null);
+                                if (!community || m.mine) return bubble;
+                                // v3.64 profiles everywhere: the writer's picture beside the first bubble of a run; a tap
+                                // opens their profile (crew members share the crew).
+                                return Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                                  SizedBox(
+                                    width: 44,
+                                    child: showName
+                                        ? PersonAvatar(person: PersonRef(username: m.fromUsername, displayName: m.fromName, avatarUrl: m.fromAvatar), size: 30, crewId: meta?.crewId)
+                                        : null,
+                                  ),
+                                  Expanded(child: bubble),
+                                ]);
                               },
                             ),
             ),

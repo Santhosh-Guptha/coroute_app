@@ -13,6 +13,9 @@ import '../../data/services/crews_service.dart';
 import '../../data/services/friends_service.dart';
 import '../../data/services/membership_service.dart';
 import '../../data/services/push_service.dart';
+import '../../data/services/convoy_service.dart';
+import '../../data/services/trip_plans_service.dart';
+import '../trips/trip_push_actions.dart';
 import '../../domain/notify/notice_dedupe.dart';
 import '../../domain/notify/push_routing.dart';
 import '../../domain/notify/push_kinds.dart';
@@ -20,6 +23,9 @@ import '../social/crew_detail_screen.dart';
 import '../social/crews_screen.dart';
 import '../rider/trip_history_screen.dart';
 import '../settings/settings_screen.dart';
+import '../account/account_screen.dart';
+import '../social/profile_screen.dart';
+import '../../data/services/engagement_service.dart';
 import '../social/friends_screen.dart';
 
 /// 3.55 push notifications: opens the right screen for a tapped push, and shows a push that
@@ -114,11 +120,23 @@ class _PushRouterHostState extends State<PushRouterHost> {
     if (navContext == null) return;
     switch (route.destination) {
       case PushDestination.friends:
-        context.read<FriendsService?>()?.refreshFriends().ignore();
-        await FriendsScreen.open(navContext);
+        // v3.64 Accept / Not now on a friend request notification: answered signed in, then the Friends screen.
+        final friends = context.read<FriendsService?>();
+        if (route.action != null && route.requestId != null && friends != null) {
+          final err = await friends.respond(route.requestId!, route.action == 'accept');
+          _say(err ?? (route.action == 'accept' ? 'Friend request accepted' : 'Friend request declined'));
+        }
+        friends?.refreshFriends().ignore();
+        if (navContext.mounted) await FriendsScreen.open(navContext);
       case PushDestination.crewInvites:
-        context.read<CrewsService?>()?.refresh().ignore();
-        await CrewsScreen.open(navContext);
+        // v3.64 Join / Not now on a community invite notification.
+        final crews = context.read<CrewsService?>();
+        if (route.action != null && route.inviteId != null && crews != null) {
+          final err = await crews.respondInvite(route.inviteId!, route.action == 'accept');
+          _say(err ?? (route.action == 'accept' ? 'You joined the community' : 'Invite declined'));
+        }
+        crews?.refresh().ignore();
+        if (navContext.mounted) await CrewsScreen.open(navContext);
       case PushDestination.crewPoll:
         final crewId = route.crewId;
         if (crewId == null) return;
@@ -147,9 +165,30 @@ class _PushRouterHostState extends State<PushRouterHost> {
         if (chatId == null) return;
         context.read<ChatService?>()?.refresh().ignore();
         await ChatThreadScreen.open(navContext, chatId: chatId, title: title.isNotEmpty ? title : 'Chat');
+      case PushDestination.trip:
+        final id = route.tripId;
+        if (id == null) return;
+        await openTripFromPush(navContext, route.type ?? '', id, route.action);
+      // v3.64 (gateway src/push_events.js)
+      case PushDestination.liveRide:
+        // The first screen restores the live ride (and the cockpit); a fresh state comes with the re-join.
+        context.read<RealtimeService?>()?.retryNow();
+        Navigator.of(navContext).popUntil((r) => r.isFirst);
+      case PushDestination.security:
+        await Navigator.of(navContext).push(MaterialPageRoute<void>(builder: (_) => const AccountScreen()));
+      case PushDestination.profile:
+        await MyProfileScreen.open(navContext);
+      case PushDestination.appUpdate:
+        await EngagementService.openStoreListing();
       case PushDestination.none:
         return;
     }
+  }
+
+  void _say(String text) {
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    if (messenger == null || text.isEmpty) return;
+    messenger.showSnackBar(SnackBar(content: Text(text), behavior: SnackBarBehavior.floating));
   }
 
   /// A push while CoRoute is in front (its socket was not connected): refresh and offer "View".
@@ -175,10 +214,20 @@ class _PushRouterHostState extends State<PushRouterHost> {
         chats?.refresh().ignore();
         // v3.60: no chat notice for the chat already open, and none while riding.
         if (chats != null && (chats.openChatId == route.chatId || chats.quiet)) return;
+      case PushDestination.trip:
+        // v3.64 planned trips: refresh My trips; no banner while an SOS is open (never on top of an emergency).
+        context.read<TripPlansService?>()?.onPush(m.type, m.payload);
+        if (context.read<ConvoyService?>()?.activeConvoy?.activeAlerts.any((a) => !a.resolved) ?? false) return;
+      // v3.64 a ride update by push means this phone's live link was down: reconnect (the re-join brings the state).
+      case PushDestination.liveRide:
+        context.read<RealtimeService?>()?.retryNow();
       case PushDestination.rideInvite:
       case PushDestination.home:
       case PushDestination.rideHistory:
       case PushDestination.settings:
+      case PushDestination.security:
+      case PushDestination.profile:
+      case PushDestination.appUpdate:
       case PushDestination.none:
         break;
     }

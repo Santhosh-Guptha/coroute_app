@@ -70,11 +70,11 @@ test('new cover with a private original; public cover served without EXIF; origi
   // Someone else's original cannot be used.
   assert.equal((await raw('POST', `/me/cover?original=${o.json.originalId}`, jpeg(), b.token)).status, 409);
 
-  // The rider's own profile card carries the cover; a non-friend gets only the small card (no cover).
+  // The rider's own profile card carries the cover; v3.64 profiles everywhere: other riders see it too.
   const own = await t.api('GET', `/users/${encodeURIComponent(p.username)}/profile`, null, a.token);
   assert.equal(own.json.profile.coverUrl, c.json.coverUrl);
   const viewed = await t.api('GET', `/users/${encodeURIComponent(p.username)}/profile`, null, b.token);
-  assert.equal(viewed.json.profile.coverUrl, undefined, 'non-friends do not see the cover');
+  assert.equal(viewed.json.profile.coverUrl, c.json.coverUrl, 'other signed-in riders see the cover (v3.64)');
 });
 
 test('replacing removes the old cover; caps; blocked riders get 404; rider and admin removal; erase', async () => {

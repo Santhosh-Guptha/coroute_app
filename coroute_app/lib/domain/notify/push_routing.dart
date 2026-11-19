@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import '../trips/trip_plan.dart';
+
 /// 3.55 push notifications: where a tapped push (or a push received with the app open) leads.
 /// Pure Dart (no Flutter), so the map is unit-tested (test/push_routing_355_test.dart).
 ///
@@ -32,6 +34,21 @@ enum PushDestination {
   /// v3.60 a friend or community chat; needs [PushRoute.chatId].
   chat,
 
+  /// v3.64 a planned trip (TRIP_* pushes); needs [PushRoute.tripId]; [PushRoute.action] = a tapped button.
+  trip,
+
+  /// v3.64 the live ride (RIDE_* updates): back to the first screen, which restores the live ride.
+  liveRide,
+
+  /// v3.64 Security (sessions, password, 2-step): SECURITY_* pushes.
+  security,
+
+  /// v3.64 my profile (review points and my reviews): REVIEW_* pushes.
+  profile,
+
+  /// v3.64 app update available (opens the store page through the update service).
+  appUpdate,
+
   /// Unknown type or bad ids: nothing happens.
   none,
 }
@@ -43,8 +60,11 @@ class PushRoute {
   final String? inviteId;
   final String? requestId;
   final String? chatId;
+  final String? tripId;
+  final String? action;
+  final String? type;
 
-  const PushRoute(this.destination, {this.crewId, this.pollId, this.inviteId, this.requestId, this.chatId});
+  const PushRoute(this.destination, {this.crewId, this.pollId, this.inviteId, this.requestId, this.chatId, this.tripId, this.action, this.type});
 
   static const PushRoute nowhere = PushRoute(PushDestination.none);
 
@@ -72,7 +92,36 @@ class PushRouting {
     // v3.62 a group member's SOS (and its close) while this phone had no live connection
     'GROUP_SOS',
     'GROUP_SOS_RESOLVED',
+    // v3.64 planned trips (gateway src/trip_plans.js)
+    ...TripPush.types,
+    // v3.64 push notifications for everything (gateway src/push_events.js, docs/push_catalogue_v364.md)
+    ...moreTypes,
   };
+
+  /// v3.64 the rest of the catalogue (ride updates, crews, reviews, security, account, updates).
+  static const Set<String> moreTypes = {
+    'RIDE_JOIN_REQUEST', 'RIDE_REGROUP', 'RIDE_LEAD_CHANGED', 'RIDE_ROLE_CHANGED', 'RIDE_ROUTE_CHANGED',
+    'RIDE_PAUSED', 'RIDE_RESUMED', 'RIDE_WEATHER', 'RIDE_ENDED',
+    'CREW_ROLE_CHANGED', 'CREW_REMOVED', 'CREW_DELETED', 'CREW_RIDE_ANSWER', 'CREW_RIDE_CANCELLED',
+    'REVIEW_MODERATED',
+    'SECURITY_NEW_DEVICE', 'SECURITY_PASSWORD_CHANGED', 'SECURITY_EMAIL_CHANGED', 'SECURITY_MFA_CHANGED',
+    'SECURITY_RECOVERY_USED', 'SECURITY_ACCOUNT_LOCKED',
+    'EMAIL_CONFIRM_REMINDER', 'DIAG_LOG_REQUEST', 'APP_UPDATE',
+  };
+
+  /// Notification buttons the app acts on for a type (same lists as CoRouteMessagingService.kt). Trip buttons
+  /// are in TripPush.
+  static const Map<String, Set<String>> actionsByType = {
+    'FRIEND_REQUEST': {'accept', 'decline'},
+    'CREW_INVITE': {'accept', 'decline'},
+  };
+
+  /// A tapped button of a non-trip push, or null when it is not allowed for that type.
+  static String? actionOf(String type, Map<String, String> payload) {
+    final a = payload['action'];
+    if (a == null) return null;
+    return (actionsByType[type] ?? const <String>{}).contains(a) ? a : null;
+  }
 
   /// Screens an admin push (NEWS) may open: the `target` data field. Anything else opens Home.
   static const Map<String, PushDestination> newsTargets = {
@@ -84,7 +133,7 @@ class PushRouting {
   };
 
   static final RegExp _id = RegExp(r'^[A-Za-z0-9_\-:.]{1,80}$');
-  static final RegExp _type = RegExp(r'^[A-Z][A-Z_]{2,31}$');
+  static final RegExp _type = RegExp(r'^[A-Z][A-Z0-9_]{2,31}$'); // v3.64: digits too (TRIP_REMINDER_HOUR)
 
   /// A safe id or null.
   static String? idOf(Object? v) {
@@ -118,9 +167,9 @@ class PushRouting {
     switch (type) {
       case 'FRIEND_REQUEST':
       case 'FRIEND_ACCEPTED':
-        return PushRoute(PushDestination.friends, requestId: idOf(payload['requestId']));
+        return PushRoute(PushDestination.friends, requestId: idOf(payload['requestId']), action: actionOf(type, payload), type: type);
       case 'CREW_INVITE':
-        return PushRoute(PushDestination.crewInvites, crewId: idOf(payload['crewId']), inviteId: idOf(payload['inviteId']));
+        return PushRoute(PushDestination.crewInvites, crewId: idOf(payload['crewId']), inviteId: idOf(payload['inviteId']), action: actionOf(type, payload), type: type);
       case 'POLL_CREATED':
         final crewId = idOf(payload['crewId']);
         if (crewId == null) return const PushRoute(PushDestination.crewInvites);
@@ -137,15 +186,49 @@ class PushRouting {
       case 'CREW_JOIN_REQUEST':
       case 'CREW_JOIN_APPROVED':
       case 'CREW_RIDE_NEW':
+      case 'CREW_ROLE_CHANGED':
+      case 'CREW_RIDE_ANSWER':
+      case 'CREW_RIDE_CANCELLED':
         final crewId = idOf(payload['crewId']);
         return crewId == null ? const PushRoute(PushDestination.crewInvites) : PushRoute(PushDestination.crewPoll, crewId: crewId);
       case 'NEWS':
         return PushRoute(newsTargets[payload['target']] ?? PushDestination.home);
+      // v3.64 (gateway src/push_events.js)
+      case 'CREW_REMOVED':
+      case 'CREW_DELETED':
+        return const PushRoute(PushDestination.crewInvites);
+      case 'RIDE_JOIN_REQUEST':
+      case 'RIDE_REGROUP':
+      case 'RIDE_LEAD_CHANGED':
+      case 'RIDE_ROLE_CHANGED':
+      case 'RIDE_ROUTE_CHANGED':
+      case 'RIDE_PAUSED':
+      case 'RIDE_RESUMED':
+      case 'RIDE_WEATHER':
+        return PushRoute(PushDestination.liveRide, type: type);
+      case 'RIDE_ENDED':
+        return const PushRoute(PushDestination.rideHistory);
+      case 'REVIEW_MODERATED':
+        return const PushRoute(PushDestination.profile);
+      case 'SECURITY_NEW_DEVICE':
+      case 'SECURITY_PASSWORD_CHANGED':
+      case 'SECURITY_EMAIL_CHANGED':
+      case 'SECURITY_MFA_CHANGED':
+      case 'SECURITY_RECOVERY_USED':
+      case 'SECURITY_ACCOUNT_LOCKED':
+        return PushRoute(PushDestination.security, type: type);
+      case 'EMAIL_CONFIRM_REMINDER':
+      case 'DIAG_LOG_REQUEST':
+        return const PushRoute(PushDestination.home);
+      case 'APP_UPDATE':
+        return const PushRoute(PushDestination.appUpdate);
       // v3.62: back to the ride (the first screen restores the live ride; its re-join brings the SOS card).
       case 'GROUP_SOS':
       case 'GROUP_SOS_RESOLVED':
         return const PushRoute(PushDestination.home);
     }
+    final trip = TripPush.parse(type, payload);
+    if (trip != null) return PushRoute(PushDestination.trip, tripId: trip.tripId, action: trip.action, type: trip.type);
     if (type.startsWith('SUBSCRIPTION')) return const PushRoute(PushDestination.membership);
     return PushRoute.nowhere;
   }

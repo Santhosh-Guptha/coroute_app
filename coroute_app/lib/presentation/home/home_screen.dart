@@ -41,6 +41,7 @@ import '../subscription/membership_status_chip.dart';
 import '../trip/trip_feedback_sheet.dart';
 import '../widgets/admin_warning_card.dart';
 import '../widgets/emergency_sos_sheet.dart';
+import '../trips/home_trips_section.dart';
 import '../widgets/feature_switch.dart';
 import 'device_safety_facts.dart';
 import 'ride_start_view.dart';
@@ -209,6 +210,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   _NudgeStrip(nudge: nudge, onAct: () => _actOnNudge(nudge), onDismiss: () => _dismissNudge(nudge, setup)),
                 ],
                 const OfflineSoloCard(showEntry: false),
+                const HomeTripsSection(), // v3.64 planned trips: next trip, invitations, Ready to start, Ride started
                 const SizedBox(height: Space.s24),
                 const RoadSectionHeader('Your next ride'),
                 const SizedBox(height: Space.s12),

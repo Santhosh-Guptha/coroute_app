@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../domain/social/person_ref.dart';
+import '../widgets/person.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/ui/ui.dart';
 import '../../data/services/api_client.dart';
@@ -66,11 +68,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
               children: [
                 Padding(
                   padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
-                  child: DsScreenHeader(
-                    title: LeaderboardScreen.title,
-                    subtitle: 'All time · usernames only',
-                    onBack: () => Navigator.maybePop(context),
-                  ),
+                  child: DsScreenHeader(title: LeaderboardScreen.title, subtitle: 'All time · usernames only', onBack: () => Navigator.maybePop(context)),
                 ),
                 SizedBox(
                   height: 48,
@@ -81,12 +79,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                       for (final b in LeaderboardBoard.values)
                         Padding(
                           padding: const EdgeInsets.only(right: Space.s8),
-                          child: ChoiceChip(
-                            key: Key('leaderboard_tab_${b.key}'),
-                            label: Text(b.title),
-                            selected: _board == b,
-                            onSelected: (_) => setState(() => _board = b),
-                          ),
+                          child: ChoiceChip(key: Key('leaderboard_tab_${b.key}'), label: Text(b.title), selected: _board == b, onSelected: (_) => setState(() => _board = b)),
                         ),
                     ],
                   ),
@@ -95,11 +88,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                 Expanded(
                   child: ListenableBuilder(
                     listenable: _svc,
-                    builder: (context, _) => RefreshIndicator(
-                      color: AppTheme.accentText,
-                      onRefresh: _svc.loadLeaderboard,
-                      child: _body(),
-                    ),
+                    builder: (context, _) => RefreshIndicator(color: AppTheme.accentText, onRefresh: _svc.loadLeaderboard, child: _body()),
                   ),
                 ),
               ],
@@ -146,25 +135,12 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
           ),
         const SizedBox(height: Space.s12),
         if (rows.isEmpty)
-          const EmptyState(
-            icon: Icons.emoji_events_rounded,
-            title: 'No riders here yet',
-            message: 'Riders appear after 3 rides of 10 km or more, with a username and the leaderboard on.',
-          )
+          const EmptyState(icon: Icons.emoji_events_rounded, title: 'No riders here yet', message: 'Riders appear after 3 rides of 10 km or more, with a username and the leaderboard on.')
         else
           DsCard(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
             child: Column(
-              children: [
-                for (var i = 0; i < rows.length; i++)
-                  _Row(
-                    place: i + 1,
-                    row: rows[i],
-                    board: _board,
-                    mine: me != null && rows[i].username == me,
-                    divider: i < rows.length - 1,
-                  ),
-              ],
+              children: [for (var i = 0; i < rows.length; i++) _Row(place: i + 1, row: rows[i], board: _board, mine: me != null && rows[i].username == me, divider: i < rows.length - 1)],
             ),
           ),
         const SizedBox(height: Space.s16),
@@ -189,29 +165,37 @@ class _Row extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // v3.64 profiles everywhere: a row opens that rider's profile (what they let others see).
     return Semantics(
-      label: '${mine ? 'You, ' : ''}place $place, ${row.username}, ${board.format(row.value)}',
+      label: '${mine ? 'You, ' : ''}place $place, ${row.username}, ${board.format(row.value)}${mine ? '' : '. Open profile'}',
+      button: !mine,
       excludeSemantics: true,
-      child: Container(
-        constraints: const BoxConstraints(minHeight: 56),
-        decoration: BoxDecoration(
-          color: mine ? AppTheme.tint : null,
-          border: divider ? Border(bottom: BorderSide(color: AppTheme.border)) : null,
-        ),
-        padding: const EdgeInsets.symmetric(horizontal: 4),
-        child: Row(
-          children: [
-            SizedBox(width: 36, child: Text('#$place', style: AppText.title.copyWith(color: place <= 3 ? AppTheme.accentText : AppTheme.text2))),
-            Expanded(
-              child: Text(
-                mine ? '${row.username} (you)' : row.username,
-                style: AppText.body.copyWith(fontWeight: mine ? FontWeight.w700 : FontWeight.w600),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+      child: InkWell(
+        onTap: mine || row.username.isEmpty ? null : () => openPersonProfile(context, PersonRef(username: row.username)),
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 56),
+          decoration: BoxDecoration(
+            color: mine ? AppTheme.tint : null,
+            border: divider ? Border(bottom: BorderSide(color: AppTheme.border)) : null,
+          ),
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          child: Row(
+            children: [
+              SizedBox(
+                width: 36,
+                child: Text('#$place', style: AppText.title.copyWith(color: place <= 3 ? AppTheme.accentText : AppTheme.text2)),
               ),
-            ),
-            Text(board.format(row.value), style: AppText.title),
-          ],
+              Expanded(
+                child: Text(
+                  mine ? '${row.username} (you)' : row.username,
+                  style: AppText.body.copyWith(fontWeight: mine ? FontWeight.w700 : FontWeight.w600),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              Text(board.format(row.value), style: AppText.title),
+            ],
+          ),
         ),
       ),
     );

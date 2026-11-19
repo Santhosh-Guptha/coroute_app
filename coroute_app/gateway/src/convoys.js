@@ -517,7 +517,14 @@ class ConvoyManager extends EventEmitter {
     const riderInput = { ...clientRiderInput(p.rider), ...profileOf(await this.repo.findUserById(user.userId)) };
 
     let joinCode;
-    do { joinCode = newJoinCode(); } while (await this.repo.joinCodeInUse(joinCode));
+    // v3.64 planned trips (src/trip_plans.js): a plan keeps its code when it starts (opts.joinCode, if still free);
+    // a new ride never takes a code that a waiting plan holds.
+    const planHolds = async (c) => !!(this.tripPlans && await this.tripPlans.codeHeld(c).catch(() => false));
+    if (opts.joinCode && /^[A-Z0-9]{4,10}$/.test(String(opts.joinCode)) && !(await this.repo.joinCodeInUse(String(opts.joinCode)))) {
+      joinCode = String(opts.joinCode);
+    } else {
+      do { joinCode = newJoinCode(); } while (await this.repo.joinCodeInUse(joinCode) || await planHolds(joinCode));
+    }
 
     const t = now();
     const groupId = `GRP-${shortId(4)}`;
@@ -696,7 +703,13 @@ class ConvoyManager extends EventEmitter {
     const clean = String(code || '').trim().toUpperCase();
     if (!/^[A-Z0-9]{4,10}$/.test(clean)) throw new ConvoyError('Invalid join code.');
     const meta = await this.repo.getActiveConvoyByJoinCode(clean);
-    if (!meta) throw new ConvoyError('No active convoy found for that code.', 404);
+    if (!meta) {
+      // v3.64 planned trips: the code of a plan that has not started (older builds join with the code once it starts).
+      if (this.tripPlans && await this.tripPlans.codeHeld(clean).catch(() => false)) {
+        throw new ConvoyError('This ride has not started yet. Join when the host starts it.', 409, 'PLAN_NOT_STARTED');
+      }
+      throw new ConvoyError('No active convoy found for that code.', 404);
+    }
 
     const room = await this.getRoom(meta.groupId);
     if (!room.riders.has(user.userId) && room.meta.joinBlocked && room.meta.joinBlocked[user.userId]) {
@@ -3387,5 +3400,7 @@ module.exports = {
   ConvoyManager, ConvoyError, publicRider, publicAlert, sanitizeTelemetry, TELEMETRY_FIELDS, WAIT_MESSAGE, LIVE_STATUSES,
   statusOf, sourceOf, severityOf, falseAlarmCount, ownerInfo, EMERGENCY_OPEN, EMERGENCY_TERMINAL, EMERGENCY_SOURCES,
   townLimit, sha256, riderVehicleInput, VEHICLE_RATE_MS,
+  // v3.64 planned trips (src/trip_plans.js) use the same rules for places, stops, times, codes and limits.
+  newJoinCode, sanitizePlace, cleanScheduledAt, speedLimit, firstNameOfUser, SCHEDULE_MAX_MS,
   VEHICLE_KINDS, PILLION_DECLINE_MS, PILLION_RATE_MAX, PILLION_RATE_WINDOW_MS,
 };

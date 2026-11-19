@@ -182,6 +182,9 @@ import 'widgets/gathering_card.dart';
 import 'widgets/ride_not_started_card.dart'; // v3.64 plan / start
 import '../../domain/places/ride_suggestion_picker.dart'; // v3.64 r31 liked place ahead (silent chip)
 import 'widgets/join_requests_card.dart';
+import '../widgets/person.dart'; // v3.64 profiles everywhere
+import '../social/user_avatar.dart'; // v3.64 rider pictures in map pills
+import '../../data/services/friends_service.dart';
 
 /// The active ride: the map first, a compact top bar (next stop or
 /// destination, connection and GPS in words), one alert slot, the SOS
@@ -324,6 +327,31 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
   RouteObserver<ModalRoute<void>>? _subscribedObserver;
   ModalRoute<void>? _subscribedRoute;
   String? _selectedRiderId;
+
+  /// v3.64 profiles everywhere: other riders' pictures for the map name pills (loaded once per ride, cached by
+  /// FriendsService; initials-free: no picture = just the name, as before).
+  final Map<String, String> _riderPhotos = {};
+  String _riderPhotosFor = '';
+
+  void _ensureRiderPhotos(String groupId) {
+    if (groupId.isEmpty || _riderPhotosFor == groupId) return;
+    _riderPhotosFor = groupId;
+    FriendsService? svc;
+    try {
+      svc = context.read<FriendsService?>();
+    } catch (_) {
+      svc = null;
+    }
+    if (svc == null) return;
+    svc.usernamesOfGroup(groupId).then((cards) {
+      if (!mounted || _riderPhotosFor != groupId) return;
+      final next = <String, String>{for (final e in cards.entries) if (e.value.avatarUrl != null) e.key: e.value.avatarUrl!};
+      if (next.isEmpty) return;
+      setState(() => _riderPhotos
+        ..clear()
+        ..addAll(next));
+    }).catchError((_) {});
+  }
 
   /// v3.60 "map only": one tap on the map hides every control and card (the map is never covered); one more tap
   /// brings them back. The SOS button never hides, and an important alert or a rider waiting to join brings the
@@ -4334,6 +4362,13 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
               key: ValueKey<String>('hud_rider_${rung.rider.userId}'),
               name: rung.rider.name,
               color: colors[rung.rider.userId] ?? AppTheme.primary,
+              // v3.64 profiles everywhere: the rider's picture inside their map colour (red ring on an SOS); the row
+              // still opens the rider card (call, talk, profile), so the picture itself is not a second tap target.
+              leading: rung.rider.isGuest
+                  ? null
+                  : GroupRiderAvatar(
+                      groupId: convoy.groupId, userId: rung.rider.userId, name: rung.rider.name, size: 32, tappable: false,
+                      ringColor: statuses[rung.rider.userId] == RiderStatus.emergency ? AppTheme.sos : (colors[rung.rider.userId] ?? AppTheme.primary)),
               // v3.63: a rider in a browser (no app) shows a "Browser" badge.
               role: RideFacts.findLead(convoy)?.userId == rung.rider.userId ? 'Lead' : (rung.rider.isSweeper ? 'Sweep' : (rung.rider.isGuest ? 'Browser' : null)),
               distanceText: HudGroupPill.riderGap(rung.fromMeM,
@@ -4757,6 +4792,7 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
 
   SmoothMarker _riderMarker(RiderModel r, String uid, Map<String, Color> colors, Map<String, RiderStatus> statuses, int now, {BikeMarkerEntry? bike}) {
     final isMe = isMeRider(r, uid);
+    if (!isMe) _ensureRiderPhotos(widget.convoyId);
     // The bike's look comes from its rider (on the pillion's own phone the pair sits at my position).
     final bikeRider = bike?.bikeRider ?? r;
     final pillion = bike?.pillion;
@@ -4793,6 +4829,7 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
               bikeRider: bikeRider,
               pillion: pillion,
               onTap: () => _openRider(bikeRider),
+              photoUrl: isMe ? null : _riderPhotos[bikeRider.userId],
             ),
       compactSize: 36,
       compact: (isMe || ghost)
@@ -4943,6 +4980,10 @@ class RiderMapMarker extends StatelessWidget {
   final RiderModel? bikeRider;
   final RiderModel? pillion;
 
+  /// v3.64 profiles everywhere: the bike rider's picture, a small circle in the name pill (never over the bike, so
+  /// the SOS / stale / stopped cues on the bike stay visible). Null = name only.
+  final String? photoUrl;
+
   const RiderMapMarker({
     super.key,
     required this.rider,
@@ -4954,6 +4995,7 @@ class RiderMapMarker extends StatelessWidget {
     required this.onTap,
     this.bikeRider,
     this.pillion,
+    this.photoUrl,
   });
 
   @override
@@ -5040,13 +5082,21 @@ class RiderMapMarker extends StatelessWidget {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text(
-                        label,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        textScaler: TextScaler.noScaling,
-                        style: TextStyle(color: pillText, fontSize: 11, fontWeight: FontWeight.w600, letterSpacing: 0.5, height: 1.2),
-                      ),
+                      Row(mainAxisSize: MainAxisSize.min, children: [
+                        if (photoUrl != null) ...[
+                          ExcludeSemantics(child: UserAvatar(label: first, avatarUrl: photoUrl, size: 16)),
+                          const SizedBox(width: 4),
+                        ],
+                        Flexible(
+                          child: Text(
+                            label,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            textScaler: TextScaler.noScaling,
+                            style: TextStyle(color: pillText, fontSize: 11, fontWeight: FontWeight.w600, letterSpacing: 0.5, height: 1.2),
+                          ),
+                        ),
+                      ]),
                       Text(
                         speedBadge,
                         maxLines: 1,

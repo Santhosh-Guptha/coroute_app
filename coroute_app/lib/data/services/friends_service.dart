@@ -8,6 +8,7 @@ import '../../domain/media/avatar_crop.dart';
 import '../../domain/notify/notice_dedupe.dart';
 import '../../domain/social/friends_models.dart';
 import '../../domain/social/people_models.dart';
+import '../../domain/social/person_ref.dart';
 import '../../domain/social/username_rules.dart';
 import '../../domain/diag/diag_log.dart'; // 3.55 diagnostics log (no personal data)
 import 'alarm_notifier.dart';
@@ -75,6 +76,9 @@ class MyProfile {
 
   /// "Let riders find me": found by username prefix and suggested to riders I rode with (default on).
   final bool discoverable;
+
+  /// v3.64: trips and km on my public profile for every rider (friends always see them).
+  final bool publicStats;
   final int usernameChangedAt;
   final int memberSince;
   final String? inviteCode;
@@ -91,6 +95,7 @@ class MyProfile {
     this.coverAdjustable = false,
     this.publicLeaderboard = true,
     this.discoverable = true,
+    this.publicStats = true,
     this.usernameChangedAt = 0,
     this.memberSince = 0,
     this.inviteCode,
@@ -109,6 +114,7 @@ class MyProfile {
         coverAdjustable: raw['coverAdjustable'] == true,
         publicLeaderboard: raw['publicLeaderboard'] != false,
         discoverable: raw['discoverable'] != false,
+        publicStats: raw['publicStats'] != false,
         usernameChangedAt: raw['usernameChangedAt'] is num ? (raw['usernameChangedAt'] as num).toInt() : 0,
         memberSince: raw['memberSince'] is num ? (raw['memberSince'] as num).toInt() : 0,
         inviteCode: raw['inviteCode']?.toString(),
@@ -136,6 +142,16 @@ class RiderProfile {
   final double? ridingHours;
   final int? score;
   final String? level;
+
+  /// v3.64 profiles everywhere: cover photo, member since ("Nov 2025"), crews in common, mutual friends and the
+  /// actions the gateway allows. Older gateways send none of these (empty / null).
+  final String? coverUrl;
+  final String memberSince;
+  final int crewsInCommonCount;
+  final List<String> crewsInCommon;
+  final int mutualFriends;
+  final List<String> actions;
+  final bool publicStats;
   const RiderProfile({
     required this.username,
     this.avatarUrl,
@@ -146,6 +162,13 @@ class RiderProfile {
     this.ridingHours,
     this.score,
     this.level,
+    this.coverUrl,
+    this.memberSince = '',
+    this.crewsInCommonCount = 0,
+    this.crewsInCommon = const [],
+    this.mutualFriends = 0,
+    this.actions = const [],
+    this.publicStats = true,
   });
   factory RiderProfile.fromJson(Map raw) {
     final s = raw['stats'] is Map ? raw['stats'] as Map : null;
@@ -159,9 +182,21 @@ class RiderProfile {
       ridingHours: s?['ridingHours'] is num ? (s!['ridingHours'] as num).toDouble() : null,
       score: s?['score'] is num ? (s!['score'] as num).round() : null,
       level: s?['level']?.toString(),
+      coverUrl: coverImageOf(raw['coverUrl']),
+      memberSince: raw['memberSince']?.toString() ?? '',
+      crewsInCommonCount: raw['crewsInCommon'] is Map && (raw['crewsInCommon'] as Map)['count'] is num ? ((raw['crewsInCommon'] as Map)['count'] as num).toInt() : 0,
+      crewsInCommon: raw['crewsInCommon'] is Map && (raw['crewsInCommon'] as Map)['crews'] is List
+          ? [for (final c in (raw['crewsInCommon'] as Map)['crews'] as List) if (c is Map && (c['name']?.toString() ?? '').isNotEmpty) c['name'].toString()]
+          : const [],
+      mutualFriends: raw['mutualFriends'] is num ? (raw['mutualFriends'] as num).toInt() : 0,
+      actions: profileActionsOf(raw['actions']),
+      publicStats: raw['publicStats'] != false,
     );
   }
   bool get hasStats => trips != null;
+
+  /// Riding hours and score are friends-only (non-friends may see trips and km).
+  bool get hasFriendStats => ridingHours != null;
 }
 
 /// 3.55 profile, usernames, friends and profile pictures (docs/features_355/usernames_friends_profiles.md).
@@ -623,6 +658,42 @@ class FriendsService extends ChangeNotifier {
       return null;
     } on ApiException catch (e) {
       return e.message;
+    }
+  }
+
+  /// v3.64: a profile from its gateway path (PersonRef.profilePath: by username, or by id with a shared ride /
+  /// trip / crew). Null when not found (unknown, blocked, or no shared context: same answer).
+  Future<RiderProfile?> profileAt(String path) async {
+    try {
+      final res = await _api.get(path);
+      return res is Map && res['profile'] is Map ? RiderProfile.fromJson(res['profile'] as Map) : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// v3.64: report a rider (reason from kReportReasons). Null on success, else the message to show.
+  Future<String?> reportRider(String username, String reason, {String note = ''}) async {
+    try {
+      await _api.post('/users/${Uri.encodeComponent(username)}/report', {'reason': reason, if (note.trim().isNotEmpty) 'note': note.trim()});
+      return null;
+    } on ApiException catch (e) {
+      return e.message;
+    } catch (_) {
+      return 'Could not send the report. Check your connection.';
+    }
+  }
+
+  /// v3.64: "Show my ride totals to everyone" (friends always see them). Null on success, else the message.
+  Future<String?> setPublicStats(bool on) async {
+    try {
+      await _api.patch('/me/privacy/public-stats', {'publicStats': on});
+      await refreshProfile();
+      return null;
+    } on ApiException catch (e) {
+      return e.message;
+    } catch (_) {
+      return 'Could not save. Check your connection.';
     }
   }
 

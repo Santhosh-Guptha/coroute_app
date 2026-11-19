@@ -696,6 +696,8 @@ class ConvoyService extends ChangeNotifier {
       await _flushPendingLeaves();
       final res = await _api.get('/convoys/active');
       final c = (res is Map) ? res['convoy'] : null;
+      // A ride room that is still PLANNING (made by an older build / gateway) is restored as before (its cockpit shows
+      // Start ride). v3.64 plans have no room, so the gateway never answers one here.
       if (c is Map) {
         final convoy = ConvoyModel.fromJson(Map<String, dynamic>.from(c));
         _unconfirmedRideGid = null;
@@ -1729,6 +1731,9 @@ class ConvoyService extends ChangeNotifier {
     String startMode = 'now',
     int? scheduledAt,
     bool roundTrip = false,
+    // v3.64 planned trips: the planner's route, kept with the plan (weather along the route on the trip page).
+    String polyline = '',
+    int durationS = 0,
   }) async {
     // 3.56 audit L-01: a second tap on "Start ride" while the first request is on its way gets the
     // same ride (two requests could create two rides and leave the rider in both).
@@ -1745,6 +1750,7 @@ class ConvoyService extends ChangeNotifier {
         stopThresholdSeconds: stopThresholdSeconds, voiceGuidanceEnabled: voiceGuidanceEnabled,
         speedLimitKmh: speedLimitKmh, start: start, stops: stops, gatherAtStart: gatherAtStart,
         startMode: startMode, scheduledAt: scheduledAt, roundTrip: roundTrip,
+        polyline: polyline, durationS: durationS,
       );
       done.complete(convoy);
       return convoy;
@@ -1791,6 +1797,8 @@ class ConvoyService extends ChangeNotifier {
     String startMode = 'now',
     int? scheduledAt,
     bool roundTrip = false,
+    String polyline = '',
+    int durationS = 0,
   }) async {
     final pos = await _getCurrentPosition();
     await _refreshBatteryLevel();
@@ -1810,6 +1818,8 @@ class ConvoyService extends ChangeNotifier {
       'startMode': startMode == 'later' ? 'later' : 'now',
       if (scheduledAt != null && scheduledAt > 0) 'scheduledAt': scheduledAt,
       if (roundTrip) 'roundTrip': true,
+      if (startMode == 'later' && polyline.isNotEmpty && polyline.length < 20000) 'polyline': polyline,
+      if (startMode == 'later' && durationS > 0) 'durationS': durationS,
       'destination': destination,
       'destLat': destLat,
       'destLng': destLng,
@@ -1832,8 +1842,20 @@ class ConvoyService extends ChangeNotifier {
         if (vehicleKind.isNotEmpty) 'bikeComplete': bikeComplete,
       },
     });
-    final convoy = ConvoyModel.fromJson(Map<String, dynamic>.from(res as Map));
+    final raw = Map<String, dynamic>.from(res as Map);
+    // v3.64 a planned trip's answer has no live room: riders is an empty list ({plan:true, tripStatus:'PLANNING'}).
+    final plan = raw['plan'] == true;
+    if (raw['riders'] is! Map) raw['riders'] = <String, dynamic>{};
+    if (plan) raw['tripStatus'] = 'PLANNING';
+    final convoy = ConvoyModel.fromJson(raw);
     _myUserId ??= creatorId;
+    // v3.64 planned trips: a trip planned for later is not the live ride (no cockpit, no tracking, no crash
+    // detection, no ride lock). It lives in My trips (TripPlansService) until the host taps Start ride.
+    // (An older gateway answers a PLANNING ride room instead: that one is activated as before.)
+    if (plan) {
+      onPlanSaved?.call(convoy.groupId);
+      return convoy;
+    }
     _activate(convoy);
     return convoy;
   }
@@ -1864,6 +1886,33 @@ class ConvoyService extends ChangeNotifier {
   String? _lastErrorCode;
   String? get lastErrorCode => _lastErrorCode;
 
+  /// v3.64 planned trips: tripStatus PLANNING = a plan, not a live ride.
+  static bool isPlannedTrip(String? tripStatus) => tripStatus == 'PLANNING';
+
+  /// v3.64: [lastErrorCode] when a join code belongs to a trip that has not started ([plannedTripId] is set).
+  static const String tripPlannedCode = 'TRIP_PLANNED';
+  String? _plannedTripId;
+
+  /// The planned trip a join code led to (taken once by the join sheet, which opens the invitation).
+  String? takePlannedTripId() {
+    final id = _plannedTripId;
+    _plannedTripId = null;
+    return id;
+  }
+
+  /// v3.64: told when a trip was saved for later (TripPlansService refreshes My trips).
+  void Function(String tripId)? onPlanSaved;
+
+  /// v3.64: a planned trip became live for me (the host started it, or I joined it with Join ride).
+  /// A trip that is still planned is never adopted.
+  void adoptLiveConvoy(ConvoyModel convoy, {String? myUserId}) {
+    if (isPlannedTrip(convoy.tripStatus)) return;
+    _pendingJoin = null;
+    if (myUserId != null) _myUserId ??= myUserId;
+    _activate(convoy);
+    notifyListeners();
+  }
+
   Future<ConvoyModel?> _joinNow(RiderModel rider, Future<dynamic> Function(Map<String, dynamic> body) send) async {
     _lastError = null;
     _lastErrorCode = null;
@@ -1893,12 +1942,25 @@ class ConvoyService extends ChangeNotifier {
         return null;
       }
       _pendingJoin = null;
+      // v3.64 planned trips: a plan's code answers {plan:true, tripId} (or 409 PLAN_NOT_STARTED below): its
+      // invitation opens, never the cockpit.
+      if (res is Map && res['plan'] == true) {
+        _plannedTripId = (res['tripId'] ?? res['groupId'])?.toString();
+        _lastErrorCode = tripPlannedCode;
+        notifyListeners();
+        return null;
+      }
       final convoy = ConvoyModel.fromJson(Map<String, dynamic>.from(res as Map));
       _myUserId ??= rider.userId;
       _activate(convoy);
       return convoy;
     } on ApiException catch (e) {
-      _lastErrorCode = e.code; // v3.64: e.g. EMAIL_VERIFY_REQUIRED -> the join sheet offers "Send link"
+      _lastErrorCode = e.code;
+      // v3.64 a planned trip's code before Start (gateway 409 PLAN_NOT_STARTED): the sheet opens the invitation.
+      if (e.code == tripPlannedCode || e.code == 'PLAN_NOT_STARTED') {
+        _lastErrorCode = tripPlannedCode;
+        _plannedTripId = e.body?['tripId']?.toString() ?? '';
+      } // v3.64: e.g. EMAIL_VERIFY_REQUIRED -> the join sheet offers "Send link"
       if (e.code == 'JOIN_DECLINED') _pendingJoin = null;
       if (e.isServerBusy) {
         // HTTP 503 SERVER_BUSY: plain words, the sheet offers "Try again". Nothing else changes.

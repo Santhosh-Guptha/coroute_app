@@ -22,6 +22,7 @@ import '../widgets/feature_switch.dart';
 import '../../domain/ride/pillion_seat.dart'; // 3.55 pillion seat
 import 'pillion_seat_sheet.dart';
 import '../social/rider_username_line.dart'; // 3.55 usernames
+import '../widgets/person.dart'; // v3.64 profiles everywhere
 import '../security/locked_cockpit_gate.dart';
 
 bool _isRiderCardShowing = false;
@@ -203,7 +204,8 @@ class RiderCard extends StatelessWidget {
       children: [
         Row(
           children: [
-            DsAvatar(initialsOf(r.name), size: 56, filled: isMe, ringColor: ring),
+            // v3.64 profiles everywhere: the rider's picture (status ring kept); a tap opens their profile over the ride.
+            isMe ? DsAvatar(initialsOf(r.name), size: 56, filled: true, ringColor: ring) : GroupRiderAvatar(groupId: convoy.groupId, userId: r.userId, name: r.name, size: 50, ringColor: ring),
             const SizedBox(width: 14),
             Expanded(
               child: Column(

@@ -14,6 +14,7 @@ import '../../data/services/safety_service.dart';
 import '../../data/services/settings_service.dart';
 import '../account/edit_profile_screen.dart';
 import '../onboarding/permissions_screen.dart';
+import '../trips/trip_invitation_screen.dart'; // v3.64 planned trips
 import 'join_waiting_screen.dart';
 import '../rider/rider_home_screen.dart';
 import '../trip_planner/trip_planner_screen.dart';
@@ -841,6 +842,14 @@ class _JoinRideSheetState extends State<JoinRideSheet> {
       if (gate == BikeGateResult.pillion) convoyService.requestPillionPick(); // 3.55 pillion seat
       Navigator.pop(context, true);
     } else {
+      // v3.64 planned trips: the code belongs to a trip that has not started: its invitation opens (never the cockpit).
+      if (convoyService.lastErrorCode == ConvoyService.tripPlannedCode) {
+        final id = convoyService.takePlannedTripId();
+        final nav = Navigator.of(context);
+        nav.pop(false);
+        nav.push(TripInvitationScreen.route(tripId: id == null || id.isEmpty ? null : id, code: code));
+        return;
+      }
       if (EmailVerifyPrompt.handles(convoyService.lastErrorCode)) {
         // v3.64: after the 7 days an older account confirms its e-mail before joining a NEW ride.
         setState(() => _busy = false);

@@ -330,8 +330,11 @@ function registerCommunityRoutes({ r, repo, hub = null, wrap, flagsOf = () => nu
     const found = await rideOf(req);
     if (!found || !found.me) return res.status(404).json({ error: 'Ride not found.', code: 'RIDE_NOT_FOUND' });
     if (found.ride.hostId !== req.user.userId && !CR.canManage(found.me)) return res.status(403).json(NOT_MANAGER);
+    const interested = (await CR.rsvpsOf(soda, found.ride.rideId).catch(() => [])).filter((x) => x.answer === 'INTERESTED').map((x) => x.userId);
     await CR.cancelRide(soda, found.ride);
     await toMembers(found.crew.crewId, { type: 'CREW_UPDATED', crewId: found.crew.crewId, event: 'RIDES' }, req.user.userId);
+    // v3.64 push (src/push_events.js): riders who said they were interested hear that it is cancelled.
+    try { require('./push_events').bus.emit('crewRideCancelled', { userIds: interested, crewId: found.crew.crewId, crewName: found.crew.name, rideId: found.ride.rideId, title: found.ride.title, byUserId: req.user.userId }); } catch { /* never in the way */ }
     res.json({ ok: true, status: 'CANCELLED' });
   }));
 
@@ -340,6 +343,8 @@ function registerCommunityRoutes({ r, repo, hub = null, wrap, flagsOf = () => nu
     if (!found || !found.me) return res.status(404).json({ error: 'Ride not found.', code: 'RIDE_NOT_FOUND' });
     try {
       const a = await CR.answerRide(soda, found.ride, req.user.userId, String(req.body?.answer || ''));
+      // v3.64 push (src/push_events.js): the organiser hears who is interested (one summary per ride per 30 min).
+      try { require('./push_events').bus.emit('crewRideAnswer', { hostId: found.ride.hostId, crewId: found.crew.crewId, rideId: found.ride.rideId, title: found.ride.title, fromUserId: req.user.userId, fromName: req.user.name || '', answer: a.answer }); } catch { /* never in the way */ }
       const answers = await CR.rsvpsOf(soda, found.ride.rideId);
       res.json({ ok: true, myAnswer: a.answer, interestedCount: answers.filter((x) => x.answer === 'INTERESTED').length });
     } catch (e) { sendErr(res, e); }

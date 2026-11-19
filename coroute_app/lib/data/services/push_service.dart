@@ -171,7 +171,8 @@ class PushService extends ChangeNotifier {
       await _api.post('/me/push-tokens', {
         'token': token,
         'platform': 'android',
-        'appVersion': appVersionOf(MetaService.currentVersion),
+        // v3.64: version + build ("3.57.0+10037"): the gateway tells phones on an older build about an update.
+        'appVersion': appVersionOf(MetaService.currentBuild > 0 ? '${MetaService.currentVersion}+${MetaService.currentBuild}' : MetaService.currentVersion),
       });
       _registeredToken = token;
       DiagLog.info(DiagCat.push, 'token_registered');

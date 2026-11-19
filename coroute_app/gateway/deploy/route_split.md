@@ -59,6 +59,9 @@ Path syntax: `:param` = one segment, trailing `/*` = the path itself and everyth
 | LIVE | DELETE | /api/convoys/:groupId/riders/:targetUserId | routes.js | `convoys.removeRider` |
 | LIVE | POST | /api/convoys/:groupId/status | routes.js | `convoys.getRoom` + `setTripStatus` |
 | LIVE | POST | /api/convoys/:groupId/schedule | routes.js | v3.64 `convoys.scheduleRide` (planned start; ride room in memory) |
+| LIVE | POST | /api/trips/:tripId/start | trip_plan_routes.js | v3.64 planned trips: Start creates the live ride (`convoys.createConvoy`, room) |
+| LIVE | POST | /api/trips/:tripId/join-live | trip_plan_routes.js | v3.64 planned trips: a rider enters the started ride (`convoys.joinByCode`, room) |
+| LIVE | POST | /api/trips/:tripId/heading | trip_plan_routes.js | v3.64 planned trips: heading to the meeting point; its positions go over the live socket (TRIP_POS) and its cache is on the live node |
 | LIVE | POST | /api/convoys/:groupId/tracks | routes.js | track upload reads `convoys.rooms` meta and schedules `timeline.scheduleRebuild` (in-memory timer); on VM2 a second report rebuild would race VM1's |
 | LIVE | DELETE | /api/v1/sos/live-links | routes.js | `emergencyGateway.revokeLinksFor` (in-memory link table) |
 | LIVE | POST | /api/v1/sos/dispatch-external | routes.js | `emergencyGateway.dispatchExternal`; in-memory dedupe and live links |
@@ -113,6 +116,7 @@ Path syntax: `:param` = one segment, trailing `/*` = the path itself and everyth
 | WEB | GET | /api/me/capabilities | access_mode.js | plan capabilities from the access mode (one cached copy per node, re-read every 30 s and on a mirror poke) |
 | WEB | GET,PUT | /api/me/push-prefs | push_campaigns.js | "News and updates" switch (database) |
 | WEB | POST,DELETE | /api/me/push-tokens | push.js | FCM tokens (database) |
+| WEB | GET,PUT | /api/me/notification-prefs | notification_prefs.js | v3.64 notification categories and quiet hours (database) |
 | WEB | GET | /api/me/coupons | admin_riders.js | the rider's own coupons (database) |
 | WEB | GET | /api/me/score | leaderboard.js | rider score (database) |
 | WEB | GET | /api/me/leaderboard | leaderboard.js | leaderboard position (database) |
@@ -136,6 +140,9 @@ Path syntax: `:param` = one segment, trailing `/*` = the path itself and everyth
 | WEB | GET | /api/covers/:coverId | social_routes.js | v3.58 cover photo bytes |
 | WEB | GET | /api/users/* | social_routes.js | username check, search, public profile (database) |
 | WEB | GET | /api/users/:username/rides-together | social_routes.js | v3.60 rides two friends shared (database) |
+| WEB | POST | /api/users/:username/report | social_routes.js | v3.64 report a rider (database) |
+| WEB | GET | /api/admin/user-reports | social_routes.js | v3.64 rider reports for admins (database) |
+| WEB | PATCH | /api/me/privacy/public-stats | social_routes.js | v3.64 show my ride totals to everyone (database) |
 | WEB | * | /api/friends/* | social_routes.js | friends, requests, suggestions (database; `hub.sendToUser` notices are relayed to VM1 by the mirror) |
 | WEB | * | /api/blocks/* | social_routes.js | blocks (database) |
 | WEB | GET | /api/join/friend/:code | social_routes.js | friend invite lookup (database) |
@@ -182,6 +189,16 @@ Path syntax: `:param` = one segment, trailing `/*` = the path itself and everyth
 | WEB | GET,DELETE | /api/trips/:tripId | routes.js | trip records (database) |
 | WEB | GET | /api/trips/:tripId/report | routes.js | stored report (database) |
 | WEB | * | /api/trips/:tripId/feedback/* | membership_routes.js | reviews and review photos (database / object storage); eligibility reads the database only |
+| WEB | GET | /api/trips/by-code/:code | trip_plan_routes.js | v3.64 planned trips: invite-link preview (database) |
+| WEB | PATCH | /api/trips/:tripId | trip_plan_routes.js | v3.64 planned trips: edit a plan (database; pushes) |
+| WEB | POST | /api/trips/:tripId/invite | trip_plan_routes.js | v3.64 planned trips: invite friends / a crew (database; pushes) |
+| WEB | POST | /api/trips/:tripId/rsvp | trip_plan_routes.js | v3.64 planned trips: going / maybe / declined (database; pushes) |
+| WEB | POST | /api/trips/:tripId/leave | trip_plan_routes.js | v3.64 planned trips: leave a plan (database) |
+| WEB | POST | /api/trips/:tripId/cohost | trip_plan_routes.js | v3.64 planned trips: make a rider co-host (database) |
+| WEB | POST | /api/trips/:tripId/cancel | trip_plan_routes.js | v3.64 planned trips: cancel a plan (database; pushes) |
+| WEB | POST | /api/trips/:tripId/late | trip_plan_routes.js | v3.64 planned trips: running late (database; pushes) |
+| WEB | POST | /api/trips/:tripId/message | trip_plan_routes.js | v3.64 planned trips: host message to riders (database; pushes) |
+| WEB | PUT | /api/trips/:tripId/prefs | trip_plan_routes.js | v3.64 planned trips: mute / reminder switches (database) |
 | WEB | GET | /api/convoys/:groupId/timeline | routes.js | `repo.listEvents` (rooms persist every RIDER_PERSIST_INTERVAL_MS) |
 | WEB | GET | /api/convoys/:groupId/tracks | routes.js | `tracks.load` (database) |
 | WEB | GET | /api/convoys/:groupId/summary | routes.js | database |

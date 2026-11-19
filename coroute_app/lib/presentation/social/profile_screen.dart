@@ -275,12 +275,24 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
                               label: 'Let riders find me',
                               subtitle: 'Search by username and "People you rode with". Off: only your exact username finds you.',
                               value: p.discoverable,
-                              divider: leaderboardOn,
+                              divider: true,
                               onChanged: (v) async {
                                 final err = await svc.setDiscoverable(v);
                                 if (err != null && mounted) _say(err);
                               },
                             ),
+                          // v3.64 profiles everywhere: other riders see my picture and cover; the totals are my choice.
+                          DsSwitchRow(
+                            key: const Key('profile_public_stats'),
+                            label: 'Show my ride totals to everyone',
+                            subtitle: 'Trips and kilometres on your profile. Friends always see them; score and hours stay with friends.',
+                            value: p.publicStats,
+                            divider: leaderboardOn,
+                            onChanged: (v) async {
+                              final err = await svc.setPublicStats(v);
+                              if (err != null && mounted) _say(err);
+                            },
+                          ),
                           if (leaderboardOn)
                             DsListRow(
                               key: const Key('profile_leaderboard'),

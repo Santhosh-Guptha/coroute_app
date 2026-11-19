@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../domain/social/person_ref.dart';
+import '../widgets/person.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/ui/ui.dart';
 import '../../data/services/map_places_service.dart';
@@ -239,6 +241,11 @@ class _PlaceRiderReviewsState extends State<PlaceRiderReviews> {
             padding: const EdgeInsets.only(bottom: Space.s8),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
+                // v3.64 profiles everywhere: the writer's picture opens their profile (when they can be found).
+                if (r.authorUsername.isNotEmpty) ...[
+                  PersonAvatar(person: PersonRef(username: r.authorUsername, displayName: r.firstName, avatarUrl: r.authorAvatar), size: 28),
+                  const SizedBox(width: Space.s4),
+                ],
                 Flexible(child: Text(r.firstName, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.body.copyWith(fontWeight: FontWeight.w700))),
                 const SizedBox(width: Space.s8),
                 _stars(r.rating),

@@ -302,6 +302,32 @@ async function createApp({ soda = createSoda(), intelSoda = null, logger = conso
   // 3.55 push notifications (src/push.js): FCM HTTP v1, off unless FCM_SERVICE_ACCOUNT_JSON / _FILE is set.
   // One service per gateway: hub.push, convoys.push, app.locals.push (push.notifyUsers(...), never throws).
   const push = require('./push').attachPush({ app, repo, hub, convoys, featureFlags, logger, ...(pushTransport !== undefined ? { transport: pushTransport } : {}) });
+  // v3.64 notification preferences by category + quiet hours + blocks (src/notification_prefs.js): every push goes through it.
+  const notificationPrefs = new (require('./notification_prefs').NotificationPrefs)({ soda: repo.soda, logger });
+  push.prefs = notificationPrefs;
+  if (!repo.__notifPrefsCascade) {
+    repo.__notifPrefsCascade = true;
+    const cascadePrefs = repo.deleteUserCascade.bind(repo);
+    repo.deleteUserCascade = async (user, opts) => {
+      const out = await cascadePrefs(user, opts);
+      if (user && user.userId) await notificationPrefs.forgetUser(user.userId).catch(() => {});
+      return out;
+    };
+  }
+  // v3.64 planned trips (src/trip_plans.js): plans live in the database (no room until Start). Routes, the socket
+  // (TRIP_POS) and convoys (join codes) reach it as convoys.tripPlans.
+  const tripPlans = new (require('./trip_plans').TripPlans)({ repo, convoys, pushOf: () => convoys.push || push, logger });
+  tripPlans.flagsOf = () => featureFlags; // v3.64 profiles everywhere: pictures follow the profilePhotos switch
+  convoys.tripPlans = tripPlans;
+  if (!repo.__tripPlansCascade) {
+    repo.__tripPlansCascade = true;
+    const cascadePlans = repo.deleteUserCascade.bind(repo);
+    repo.deleteUserCascade = async (user, opts) => {
+      const out = await cascadePlans(user, opts);
+      if (user && user.userId) await tripPlans.forgetUser(user.userId).catch(() => {});
+      return out;
+    };
+  }
   // Two-node live mirror (src/mirror.js): off unless MIRROR_LISTEN_HOST / MIRROR_PEER_URL are set (opts: tests).
   const mirror = new Mirror({ convoys, logger, node: nodeName, ...(mirrorOpts || {}) });
   mirror.attach(hub);
@@ -616,6 +642,9 @@ async function createApp({ soda = createSoda(), intelSoda = null, logger = conso
   // 3.57 sessions & security endpoints (refresh, sign out, sign out everywhere, sessions list, password reset, re-auth,
   // e-mail change, 2-step verification). Before the main router (its requireAuth catch-all would answer first).
   const security = require('./security_routes').attachSecurityRoutes({ app, auth, gate, sessions, rideLock, logger, mailerOf: () => notifications.mailer });
+  // v3.64 push notifications for everything (src/push_events.js, docs/push_catalogue_v364.md): ride room events, security
+  // events (chained after the e-mail notice set just above), moderation, community rides, app updates, e-mail reminders.
+  const pushEvents = new (require('./push_events').PushEvents)({ convoys, auth, repo, pushOf: () => convoys.push || push, logger }).attach();
   // ROUND 8 realtime: shard lookup for stage 4 group placement (src/shards.js; SHARDS=1 default = one pair, off).
   app.use('/api', require('./shards').shardRouter({ repo, gate, requireAuth, config }));
   // ---------------------------------------------------------------------------------------------------------
@@ -680,6 +709,10 @@ async function createApp({ soda = createSoda(), intelSoda = null, logger = conso
     // v3.64 route weather of live rides (reads rooms: the live node). Checks are spaced per ride by ROUTE_WEATHER_EVERY_MIN.
     lease.run('route-weather-live', 5 * min, () => routeWeather.tick(), { prefer: 'live', firstDelayMs: 2 * min });
     lease.run('db-keepalive', config.keepAliveEveryMinutes * min, () => retention.keepAlive());
+    // v3.64 planned trips: reminders, host prompts, NOT_STARTED, RSVP digests and pushes held by quiet hours (database only).
+    lease.run('trip-plans', min, () => tripPlans.tick(), { firstDelayMs: 2 * min });
+    // v3.64 e-mail confirmation reminders (push_events.js; database only, once per rider and step).
+    lease.run('push-reminders', 60 * min, () => pushEvents.tick(), { firstDelayMs: 5 * min });
     lease.run('subscriptions', subscriptions.everyMs, () => subscriptions.runOnce(), { firstDelayMs: 90000 });
     lease.run('rider-score-daily', 24 * 60 * min, ({ signal } = {}) => riderScore.recomputeAll({ signal }), { firstDelayMs: 10 * min });
     // 3.57: ended session records are removed 30 days after their last activity.
@@ -747,6 +780,7 @@ async function createApp({ soda = createSoda(), intelSoda = null, logger = conso
     subscriptions.stop();
     timeline.stop();
     routeWeather.stop();
+    try { pushEvents.detach(); push.stopDigests?.(); } catch { /* best effort */ }
     network.stop();
     discovery.stop();
     publicRides.stop();
@@ -765,7 +799,7 @@ async function createApp({ soda = createSoda(), intelSoda = null, logger = conso
     await new Promise((resolve) => server.close(resolve));
   }
 
-  return { intelDb, business, metrics, shedder, intel, roadCells, rideLock, sessions, fieldCrypto, rawSoda, notifications, riderAdmin, diagLogs, push, riderScore, leaderboard, publicStats, featureFlags, accessMode, app, server, hub, mirror, repo, soda, auth, gate, convoys, retention, subscriptions, lease, tracks, timeline, geo, network, discovery, publicRides, audit, routes, emergencyGateway, shutdown };
+  return { notificationPrefs, pushEvents, tripPlans, intelDb, business, metrics, shedder, intel, roadCells, rideLock, sessions, fieldCrypto, rawSoda, notifications, riderAdmin, diagLogs, push, riderScore, leaderboard, publicStats, featureFlags, accessMode, app, server, hub, mirror, repo, soda, auth, gate, convoys, retention, subscriptions, lease, tracks, timeline, geo, network, discovery, publicRides, audit, routes, emergencyGateway, shutdown };
 }
 
 /**

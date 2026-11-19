@@ -261,8 +261,20 @@ function registerRoadAndPlaceRoutes({ r, repo, convoys, wrap, requireAdmin, trac
     if (!PLACE_ID.test(placeId)) return res.status(400).json({ error: 'Unknown place.', code: 'BAD_REQUEST' });
     const list = await repo.placeReviewsFor(placeId, { limit: 50 });
     const mine = await repo.findPlaceReviewBy(req.user.userId, placeId);
+    // v3.64 profiles everywhere: the writer's username + picture (no user id; blocks either way and riders who are not
+    // discoverable show the first name only), so the app can open the writer's profile.
+    const shown = list.slice(0, 20);
+    let authors = new Map();
+    try {
+      authors = await require('./people').peopleByIds(repo, shown.map((x) => x.userId), { viewerId: req.user.userId, withId: false, publicList: true, flagsOf: () => (convoys && convoys.featureFlags) || null });
+    } catch { /* reviews still show first names */ }
     res.set('Cache-Control', 'private, max-age=30').json({
-      ok: true, summary: summaryOf(list), reviews: list.slice(0, 20).map((x) => reviewView(x)),
+      ok: true, summary: summaryOf(list),
+      reviews: shown.map((x) => {
+        const v = reviewView(x);
+        const a = authors.get(x.userId);
+        return a && a.username && x.userId !== req.user.userId ? { ...v, author: { username: a.username, avatarUrl: a.avatarUrl } } : v;
+      }),
       mine: mine ? reviewView(mine, { mine: true }) : null,
     });
   }));
@@ -333,8 +345,13 @@ function registerRoadAndPlaceRoutes({ r, repo, convoys, wrap, requireAdmin, trac
     } else return res.status(400).json({ error: 'action must be hide, publish, approvePhoto or rejectPhoto', code: 'BAD_ACTION' });
     await repo.savePlaceReview(next);
     // v3.64: hiding a review takes its review points back; showing it again returns them.
-    if (action === 'hide' && rev.status !== 'HIDDEN') await intel.reverseFor(rev.reviewId).catch(() => 0);
-    if (action === 'publish' && rev.status === 'HIDDEN') await intel.restoreFor(rev.reviewId).catch(() => 0);
+    let pointsChanged = 0;
+    if (action === 'hide' && rev.status !== 'HIDDEN') pointsChanged = await intel.reverseFor(rev.reviewId).catch(() => 0);
+    if (action === 'publish' && rev.status === 'HIDDEN') pointsChanged = await intel.restoreFor(rev.reviewId).catch(() => 0);
+    // v3.64 push (src/push_events.js): the writer hears when a review is hidden or shown again (status changes only).
+    if ((action === 'hide' && rev.status !== 'HIDDEN') || (action === 'publish' && rev.status === 'HIDDEN')) {
+      try { require('./push_events').bus.emit('reviewModerated', { userId: rev.userId, reviewId: rev.reviewId, placeName: rev.placeName || '', action, pointsChanged: !!pointsChanged }); } catch { /* never in the way */ }
+    }
     // v3.64: moderation is audited (codes only; the review id, never its text or the writer).
     if (audit && (action === 'hide' || action === 'publish')) {
       try { audit.add({ kind: 'MODERATION', actorId: req.user.userId, subjectId: rev.reviewId, detail: `PLACE_REVIEW_${action.toUpperCase()}` }); } catch { /* never in the way */ }
