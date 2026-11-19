@@ -68,6 +68,7 @@ import 'ride_chat_store.dart';
 import '../../domain/diag/diag_log.dart'; // 3.55 diagnostics log (no personal data)
 import 'diag_log_service.dart';
 import '../../domain/privacy/private_places.dart'; // v3.63 privacy zones
+import '../../domain/trips/legacy_plan.dart'; // v3.64 older plans (PLANNING rooms of build 10036)
 import 'private_places_store.dart';
 
 /// Convoy state for the signed-in rider.
@@ -696,14 +697,23 @@ class ConvoyService extends ChangeNotifier {
       await _flushPendingLeaves();
       final res = await _api.get('/convoys/active');
       final c = (res is Map) ? res['convoy'] : null;
-      // A ride room that is still PLANNING (made by an older build / gateway) is restored as before (its cockpit shows
-      // Start ride). v3.64 plans have no room, so the gateway never answers one here.
+      // v3.64 "Older plan": a ride room still PLANNING (made by build 10036 or an older gateway) is NOT a live ride
+      // here: no cockpit, no tracking, no crash detection until it starts. It shows in My trips with Start / Cancel
+      // (host) or Open ride / Leave (rider) (LegacyPlanRules). The room itself is left as it is (old builds keep
+      // their behaviour; no data is converted). v3.64 plans have no room, so the gateway never answers one here.
       if (c is Map) {
         final convoy = ConvoyModel.fromJson(Map<String, dynamic>.from(c));
         _unconfirmedRideGid = null;
+        if (LegacyPlanRules.keepOutOfCockpit(convoy.tripStatus, alreadyActive: _activeGroupId == convoy.groupId)) {
+          _legacyPlan = convoy;
+          if (!_disposed) notifyListeners();
+          return;
+        }
+        _legacyPlan = null;
         _activate(convoy);
         return;
       }
+      _legacyPlan = null;
       // The server says there is no active convoy: an SOS still waiting on the phone has no
       // convoy to go to any more (an offline answer never gets here, so it is kept then).
       if (res is Map) {
@@ -2121,13 +2131,83 @@ class ConvoyService extends ChangeNotifier {
   }
 
   /// Update trip status ('PAUSED', 'STARTED', 'ENDED')
+  // ---------------------------------------------------------- v3.64 older plans (PLANNING rooms of build 10036)
+  ConvoyModel? _legacyPlan;
+
+  /// A PLANNING ride room made by an older build, kept out of the cockpit (shown in My trips as "Older plan").
+  ConvoyModel? get legacyPlannedRoom => _legacyPlan;
+
+  /// True when I host the older plan (Start / Cancel), else I am a rider in it (Open ride / Leave).
+  bool get legacyPlanIsMine {
+    final c = _legacyPlan;
+    final me = _myUserId;
+    if (c == null || me == null) return false;
+    return c.tripOwnerUserId == me || c.createdByUserId == me || c.tripHeadUserId == me;
+  }
+
+  /// Host: starts the older plan, then it becomes the live ride (cockpit). Null = done, else the error text.
+  Future<String?> startLegacyPlan() async {
+    final c = _legacyPlan;
+    if (c == null) return 'This plan is no longer there.';
+    try {
+      await _api.post('/convoys/${c.groupId}/status', {'status': 'STARTED'});
+    } on ApiException catch (e) {
+      return e.message;
+    } catch (_) {
+      return 'Could not start the ride. Check your connection.';
+    }
+    return openLegacyPlan();
+  }
+
+  /// Rider (or host after Start): opens the older plan's ride as before (cockpit).
+  Future<String?> openLegacyPlan() async {
+    final c = _legacyPlan;
+    if (c == null) return 'This plan is no longer there.';
+    _legacyPlan = null;
+    _activate(c);
+    return null;
+  }
+
+  /// Host: cancels (ends) the older plan; rider: leaves it. Null = done, else the error text.
+  Future<String?> cancelLegacyPlan() async {
+    final c = _legacyPlan;
+    if (c == null) return null;
+    try {
+      if (legacyPlanIsMine) {
+        await _api.post('/convoys/${c.groupId}/status', {'status': 'ENDED'});
+      } else {
+        await _api.post('/convoys/${c.groupId}/leave', {});
+      }
+    } on ApiException catch (e) {
+      return e.message;
+    } catch (_) {
+      return 'Could not reach CoRoute. Try again.';
+    }
+    _legacyPlan = null;
+    if (!_disposed) notifyListeners();
+    return null;
+  }
+
   Future<bool> updateTripStatus(String status) async {
     final gid = _activeGroupId;
     if (gid == null) return false;
+    // v3.64 B5: Pause / Resume show at once and roll back if the server refuses. Start from a plan and End are never
+    // optimistic (End can be refused by an open SOS; the cockpit must not look ended while help is on the way).
+    final before = _allConvoys[gid];
+    final optimistic = before != null && (status == 'PAUSED' || status == 'STARTED') &&
+        (before.tripStatus == 'STARTED' || before.tripStatus == 'PAUSED') && before.tripStatus != status;
+    if (optimistic) {
+      _allConvoys[gid] = before.copyWith(tripStatus: status);
+      notifyListeners();
+    }
     try {
       await _api.post('/convoys/$gid/status', {'status': status});
       return true;
     } catch (e) {
+      if (optimistic) {
+        final now = _allConvoys[gid];
+        if (now != null && now.tripStatus == status) _allConvoys[gid] = now.copyWith(tripStatus: before.tripStatus);
+      }
       debugPrint('[convoy_service] updateTripStatus error: $e');
       if (e is ApiException) _lastError = e.message;
       // v3.64: an open SOS blocks the end; the server's message names the rider.
@@ -2790,7 +2870,9 @@ class ConvoyService extends ChangeNotifier {
       headingDeg: fusedHeading,
       moving: isMoving,
       parked: _gpsIdleProfile,
-      lowData: (settings?.lowData ?? false) || _power.conserving || isLowBattery ||
+      // v3.64 B6: a slow link (smoothed socket round trip > 1.2 s) uses the data-saver rate too; never for SOS or
+      // a group alert (adaptive_position_rate.dart ignores lowData then).
+      lowData: (settings?.lowData ?? false) || _power.conserving || isLowBattery || _rt.slowLinkActive ||
           BatterySaverProfile.slowTelemetry(batterySaver, critical: critical),
       critical: critical,
       ownSos: convoy.activeAlerts.any((a) => a.userId == userId && !a.resolved),

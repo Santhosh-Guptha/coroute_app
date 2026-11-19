@@ -288,7 +288,8 @@ class TripPlans {
       plan = await this._settle(plan);
       if (scope === 'past' && !['ENDED', 'CANCELLED', 'NOT_STARTED'].includes(plan.status)) continue;
       if (scope !== 'past' && !['PLANNED', 'LIVE'].includes(plan.status)) continue;
-      out.push(this.summary(plan, userId, await this.members(plan.tripId)));
+      const ms = await this.members(plan.tripId);
+      out.push(await this._withChat(this.summary(plan, userId, ms), plan, userId, ms));
     }
     if (scope === 'past') out.sort((a, b) => (b.scheduledAt || b.updatedAt) - (a.scheduledAt || a.updatedAt));
     else out.sort((a, b) => (a.status === 'LIVE' ? -1 : 0) - (b.status === 'LIVE' ? -1 : 0) || (a.scheduledAt || Infinity) - (b.scheduledAt || Infinity) || b.updatedAt - a.updatedAt);
@@ -302,7 +303,24 @@ class TripPlans {
   async _view(plan, me) {
     plan = await this._settle(plan);
     const members = await this.members(plan.tripId);
-    return this._withPeople(this.detail(plan, me, members), me);
+    return this._withChat(await this._withPeople(this.detail(plan, me, members), me), plan, me, members);
+  }
+  /**
+   * v3.64 trip chat (src/chat.js): chatId, unread count and whether I may write. Riders who declined have no chat.
+   * Never throws (the trip page works without it).
+   */
+  async _withChat(view, plan, me, members) {
+    try {
+      const mine = members.find((m) => m.userId === me) || null;
+      const manager = this.isManager(plan, me);
+      if (!manager && (!mine || mine.rsvp === 'declined')) return view;
+      const Ch = require('./chat');
+      const chatId = Ch.tripChatIdOf(plan.tripId);
+      view.chatId = chatId;
+      view.chatUnread = await Ch.unreadIn(this.soda, chatId, me, this.clock()).catch(() => 0);
+      view.chatCanSend = ['PLANNED', 'LIVE'].includes(plan.status) && (manager || (mine && (mine.rsvp === 'going' || mine.rsvp === 'maybe')));
+    } catch (e) { this.log.warn?.(`[trip-plans] chat info: ${e.message}`); }
+    return view;
   }
   /**
    * v3.64 profiles everywhere (src/people.js): each rider of the trip page gets username + picture (blocks either way
@@ -436,12 +454,29 @@ class TripPlans {
       if (p.scheduledAt !== null && p.scheduledAt !== 0 && !v) throw err('Pick a time from now up to 60 days ahead.', 422, 'BAD_TIME');
       if (v !== (plan.scheduledAt || 0)) { patch.scheduledAt = v; patch.sent = {}; changed.push('time'); }
     }
-    if (p.meetingPoint !== undefined) { patch.meetingPoint = placeFrom(p.meetingPoint); changed.push('meeting point'); }
+    if (p.meetingPoint !== undefined) {
+      const mp = p.meetingPoint;
+      if (mp && typeof mp === 'object' && (Math.abs(Number(mp.lat)) > 90 || Math.abs(Number(mp.lng)) > 180)) throw err('Pick a meeting point.', 422, 'BAD_MEETING_POINT');
+      patch.meetingPoint = placeFrom(mp); changed.push('meeting point');
+    }
     if (p.start !== undefined) { patch.start = placeFrom(p.start); changed.push('route'); }
     if (p.destination !== undefined) { patch.destination = placeFrom(p.destination); changed.push('route'); }
     if (p.stops !== undefined) { patch.stops = cleanStops(p.stops); changed.push('route'); }
     if (p.roundTrip !== undefined) { patch.roundTrip = p.roundTrip === true; changed.push('route'); }
     if (p.speedLimitKmh !== undefined) patch.speedLimitKmh = speedLimit(p.speedLimitKmh);
+    // v3.64 route editing: validation like create (a stop list is cleaned the same way; a destination is needed unless
+    // it is a round trip with a start), and the planner's new line / duration replace the old ones (a route change
+    // without a new line clears the old line, so the weather card never shows weather along the old road).
+    if (changed.includes('route')) {
+      const next = { ...plan, ...patch };
+      const off = (v) => v && typeof v === 'object' && (!Number.isFinite(Number(v.lat)) || !Number.isFinite(Number(v.lng)) || Math.abs(Number(v.lat)) > 90 || Math.abs(Number(v.lng)) > 180);
+      if (p.start !== undefined && p.start !== null && (!patch.start || off(p.start))) throw err('Pick a start point.', 422, 'BAD_START');
+      if (p.destination !== undefined && p.destination !== null && (!patch.destination || off(p.destination))) throw err('Pick a destination.', 422, 'BAD_DESTINATION');
+      if (!next.destination && !(next.roundTrip && next.start)) throw err('Pick a destination, or make it a round trip from the start.', 422, 'DESTINATION_REQUIRED');
+      const line = typeof p.polyline === 'string' && p.polyline.length <= 20000 && /^[\x21-\x7e]*$/.test(p.polyline) ? p.polyline : '';
+      patch.polyline = line;
+      patch.durationS = line ? Math.max(0, Math.min(7 * 86400, Math.round(Number(p.durationS) || 0))) : 0;
+    }
     plan = await this._savePlan(plan, patch);
     if (changed.includes('route')) plan = await this._savePlan(plan, { distanceKm: distanceKmOf(plan) });
     const members = await this.members(plan.tripId);
@@ -453,7 +488,8 @@ class TripPlans {
       const to = members.filter((m) => m.userId !== user.userId && ['going', 'maybe', 'invited'].includes(m.rsvp));
       const body = what.includes('time') && plan.scheduledAt
         ? `Now ${timeLabel(plan.scheduledAt)}.` : `${firstName(user.name)} changed the ${what.join(' and ')}.`;
-      await this._push(to, plan, 'TRIP_CHANGED', { title: `${plan.name}: ${what.includes('time') ? 'time changed' : `${what[0]} changed`}`, body });
+      const main = what.includes('time') ? 'time' : what.includes('route') ? 'route' : what[0];
+      await this._push(to, plan, 'TRIP_CHANGED', { title: `${plan.name}: ${main} changed`, body });
     }
     return this._view(plan, user.userId);
   }
@@ -708,6 +744,8 @@ class TripPlans {
     if (!c.ok || !c.text) throw err('Write a short message without links or phone numbers.', 422, 'BAD_MESSAGE');
     const to = (await this.members(tripId)).filter((x) => x.userId !== user.userId && (x.rsvp === 'going' || x.rsvp === 'maybe'));
     await this._push(to, plan, 'TRIP_MESSAGE', { title: `${firstName(user.name)} · ${plan.name}`, body: c.text });
+    // v3.64 trip chat: the announcement is also kept in the trip's chat thread (marked as an announcement).
+    await require('./chat').postTripAnnouncement(this.soda, plan.tripId, user.userId, c.text, this.clock());
     return { ok: true };
   }
   async setPrefs(tripId, user, p = {}) {

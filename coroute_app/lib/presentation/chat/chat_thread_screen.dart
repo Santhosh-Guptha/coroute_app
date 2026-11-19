@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../../domain/chat/chat_rules.dart';
 import '../../domain/social/person_ref.dart';
 import '../widgets/person.dart';
 import '../../core/theme/app_theme.dart';
@@ -162,16 +163,25 @@ class _ChatThreadScreenState extends State<ChatThreadScreen> {
   }
 
   Future<void> _onLongPress(ChatMessage m) async {
-    final canDelete = m.mine && !m.pending && !m.failed;
+    final acts = ChatRules.actionsFor(mine: m.mine, kind: _meta?.kind ?? 'dm', canModerate: _meta?.canModerate ?? false, pending: m.pending, failed: m.failed);
+    if (acts.isEmpty) return;
+    final canDelete = acts.contains(ChatMsgAction.delete);
+    final canReport = acts.contains(ChatMsgAction.report);
     final choice = await showAppSheet<String>(
       context,
       title: 'Message',
       builder: (ctx) => Column(mainAxisSize: MainAxisSize.min, children: [
-        DsListRow(icon: Icons.copy_rounded, label: 'Copy text', divider: canDelete, onTap: () => Navigator.pop(ctx, 'copy')),
-        if (canDelete) DsListRow(icon: Icons.delete_outline_rounded, label: 'Delete for everyone', divider: false, onTap: () => Navigator.pop(ctx, 'delete')),
+        DsListRow(icon: Icons.copy_rounded, label: 'Copy text', divider: canDelete || canReport, onTap: () => Navigator.pop(ctx, 'copy')),
+        if (canDelete)
+          DsListRow(icon: Icons.delete_outline_rounded, label: m.mine ? 'Delete for everyone' : 'Remove from the trip chat', divider: canReport, onTap: () => Navigator.pop(ctx, 'delete')),
+        if (canReport) DsListRow(icon: Icons.flag_outlined, label: 'Report message', divider: false, onTap: () => Navigator.pop(ctx, 'report')),
       ]),
     );
     if (!mounted || choice == null) return;
+    if (choice == 'report') {
+      await _report(m);
+      return;
+    }
     if (choice == 'copy') {
       await Clipboard.setData(ClipboardData(text: m.text));
       if (mounted) showAppToast(context, 'Copied');
@@ -186,10 +196,27 @@ class _ChatThreadScreenState extends State<ChatThreadScreen> {
     }
   }
 
+  /// v3.64 report someone else's message (group chats): pick a reason, the team reviews it.
+  Future<void> _report(ChatMessage m) async {
+    final reason = await showAppSheet<String>(
+      context,
+      title: 'Report message',
+      builder: (ctx) => Column(mainAxisSize: MainAxisSize.min, children: [
+        for (final e in chatReportReasons.entries)
+          DsListRow(icon: Icons.flag_outlined, label: e.value, divider: e.key != chatReportReasons.keys.last, onTap: () => Navigator.pop(ctx, e.key)),
+      ]),
+    );
+    if (reason == null || !mounted) return;
+    final err = await _svc?.reportMessage(widget.chatId, m.messageId, reason);
+    if (!mounted) return;
+    showAppToast(context, err ?? 'Thanks. Our team will look at it.', error: err != null);
+  }
+
   @override
   Widget build(BuildContext context) {
     final meta = _meta;
-    final community = meta?.kind == 'crew';
+    // Group chats (communities and v3.64 trips) show the writer's name and picture.
+    final community = ChatRules.isGroup(meta?.kind ?? '');
     final closed = meta?.closedLine;
     final reversed = _messages.reversed.toList();
     return Scaffold(
@@ -217,7 +244,7 @@ class _ChatThreadScreenState extends State<ChatThreadScreen> {
                       : _messages.isEmpty
                           ? EmptyState(
                               icon: Icons.chat_bubble_outline_rounded,
-                              title: 'Say hello',
+                              title: meta?.kind == 'trip' ? 'Plan the ride together' : 'Say hello',
                               message: 'Text only. Messages are deleted after ${ChatService.keepDays} days.',
                             )
                           : ListView.builder(
@@ -238,7 +265,7 @@ class _ChatThreadScreenState extends State<ChatThreadScreen> {
                                   SizedBox(
                                     width: 44,
                                     child: showName
-                                        ? PersonAvatar(person: PersonRef(username: m.fromUsername, displayName: m.fromName, avatarUrl: m.fromAvatar), size: 30, crewId: meta?.crewId)
+                                        ? PersonAvatar(person: PersonRef(username: m.fromUsername, displayName: m.fromName, avatarUrl: m.fromAvatar), size: 30, crewId: meta?.crewId, tripId: meta?.tripId)
                                         : null,
                                   ),
                                   Expanded(child: bubble),
@@ -365,6 +392,15 @@ class _Bubble extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                if (m.announcement)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 2),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      Icon(Icons.campaign_rounded, size: 14, color: mine ? Colors.white70 : AppTheme.accentText),
+                      const SizedBox(width: 4),
+                      Text('Announcement', style: AppText.caption.copyWith(color: mine ? Colors.white70 : AppTheme.accentText, fontWeight: FontWeight.w700)),
+                    ]),
+                  ),
                 if (showName)
                   Text(m.fromUsername.isNotEmpty ? m.fromUsername : m.fromName, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.caption.copyWith(color: AppTheme.accentText, fontWeight: FontWeight.w700)),
                 Text(m.text, style: AppText.body.copyWith(color: fg)),

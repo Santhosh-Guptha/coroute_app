@@ -1,3 +1,6 @@
+import 'domain/perf/perf_stats.dart';
+import 'data/services/perf_diag_flusher.dart';
+import 'data/services/ride_heartbeat_service.dart';
 import 'data/services/trip_plans_service.dart'; // v3.64 planned trips
 import 'data/services/notification_prefs_service.dart'; // v3.64 notification categories and quiet hours
 import 'data/services/ride_essentials_coordinator.dart';
@@ -14,7 +17,6 @@ import 'package:flutter/material.dart';
 import 'core/native_licenses.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
-import 'package:timezone/data/latest_all.dart' as tz_data;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'core/constants/app_constants.dart';
@@ -155,11 +157,13 @@ void _installErrorCapture() {
 }
 
 Future<void> _main() async {
+  final coldStart = Stopwatch()..start(); // v3.64 B18: main() -> first frame on screen
   WidgetsFlutterBinding.ensureInitialized();
   _installErrorCapture();
   // 3.55: a tapped RIDE_INVITE push opens the invitation screen (set before any push can arrive).
   PushRouterHost.openRideInvite = RideInviteScreen.open;
-  tz_data.initializeTimeZones();
+  // v3.64 perf (B1): the time zone database is no longer decoded before the first frame; AlarmNotifier (its only user)
+  // initialises it itself when it schedules a reminder.
   BackgroundService.initCommunicationPort();
   // ==== Round 7 start-up (UX/perf) BEGIN: the independent reads below used to run one after the other;
   // they now run side by side and ALL still finish before runApp, so everything that was ready at the
@@ -192,7 +196,9 @@ Future<void> _main() async {
   final tilesOpened = () async {
     try {
       final dir = await SafetyNative.cacheDir();
-      if (dir != null) TileCache.instance = await TileCache.open('$dir/tiles');
+      // v3.64 perf (B1): the folder is indexed in the background. Before, start-up waited for a stat of every saved tile
+      // (thousands of files with a full cache: seconds on a slow phone). lookup() checks the file itself until indexed.
+      if (dir != null) TileCache.instance = await TileCache.open('$dir/tiles', syncScan: false);
     } catch (_) {
       TileCache.instance = null;
     }
@@ -210,6 +216,11 @@ Future<void> _main() async {
   ReviewPromptStore.markFirstSeen().ignore();
   SystemChrome.setSystemUIOverlayStyle(AppTheme.overlayStyle);
   runApp(CoRouteApp(theme: theme, settings: settings));
+  WidgetsBinding.instance.waitUntilFirstFrameRasterized.then((_) {
+    PerfStats.instance.add('cold_start', coldStart.elapsedMilliseconds);
+    DiagLog.info(DiagCat.lifecycle, 'first_frame', {'ms': coldStart.elapsedMilliseconds});
+  });
+  PerfDiagFlusher.start();
 }
 
 class CoRouteApp extends StatelessWidget {
@@ -394,6 +405,11 @@ class CoRouteApp extends StatelessWidget {
             return convoys;
           },
         ),
+        // v3.64 B9: heartbeat while a ride is live; finds out on the next start whether the phone closed CoRoute mid-ride.
+        ChangeNotifierProvider<RideHeartbeatService>(lazy: false, create: (ctx) {
+          final convoys = ctx.read<ConvoyService>();
+          return RideHeartbeatService(liveRideId: () => convoys.activeGroupId)..start();
+        }),
         // v3.64 planned trips: My trips, invitations, RSVP, Start ride / Join ride (a plan is never the live ride).
         ChangeNotifierProvider<TripPlansService>(create: (ctx) => TripPlansService(ctx.read<ApiClient>(), ctx.read<ConvoyService>(), realtime: ctx.read<RealtimeService>())),
         // v3.64 push notifications for everything: categories and quiet hours (GET/PUT /api/me/notification-prefs).
@@ -508,6 +524,10 @@ class CoRouteApp extends StatelessWidget {
           lazy: false,
           create: (ctx) {
             SosBatteryReserve.shared.featureOn = FeatureFlagsService.on; // switch 'sosBatteryReserve'
+            // v3.64 C9: at 5 % in a ride, one "battery almost empty" text with the last position to the emergency contacts.
+            final safetyForBattery = ctx.read<SafetyService>();
+            SosBatteryReserve.shared.onLastWords =
+                (key, lat, lng, pct) => safetyForBattery.sendBatteryLastWords(rideKey: key, lat: lat, lng: lng, percent: pct);
             return SosBatteryReserveBinding(ctx.read<ConvoyService>(),
                 realtime: ctx.read<RealtimeService>(), tiles: ctx.read<TilePrefetcher>(), intercom: ctx.read<IntercomService>());
           },

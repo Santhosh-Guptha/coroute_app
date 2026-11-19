@@ -3,6 +3,9 @@ import '../../data/services/route_essentials_service.dart';
 import 'package:coroute_app/presentation/ride/essentials_sheet.dart';
 import '../widgets/feature_switch.dart';
 import 'package:coroute_app/presentation/ride/fuel_sheet.dart';
+import 'package:coroute_app/presentation/ride/fuel_level_sheets.dart';
+import 'package:coroute_app/domain/fuel/fuel_level.dart';
+import 'package:coroute_app/domain/places/fuel_match.dart' show BikeFuelType;
 import 'package:coroute_app/presentation/ride/guardian_sheet.dart';
 import 'package:coroute_app/presentation/ride/roll_call_card.dart';
 import 'package:coroute_app/data/services/solo_guardian_service.dart';
@@ -10,6 +13,7 @@ import 'dart:async';
 import '../ride/navigate_to.dart';
 import 'package:flutter/material.dart';
 import '../../data/models/sos_alert_model.dart';
+import '../../domain/perf/perf_stats.dart'; // v3.64 B18
 import '../../domain/ride/ride_end_guard.dart';
 import 'package:flutter/scheduler.dart' show SchedulerBinding, SchedulerPhase;
 import 'package:flutter/services.dart';
@@ -723,6 +727,8 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
   @override
   void initState() {
     super.initState();
+    final openTimer = Stopwatch()..start(); // v3.64 B18: cockpit created -> first frame
+    WidgetsBinding.instance.addPostFrameCallback((_) => PerfStats.instance.add('cockpit_open', openTimer.elapsedMilliseconds));
     _loadDismissed();
     RiderStopsLivePref.load().ignore(); // 3.56: the saved "Where riders stop" choice (off by default)
     WidgetsBinding.instance.addObserver(this);
@@ -747,6 +753,14 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
       _convoys = s;
       s.addListener(_onConvoyUpdate);
       _trailSub = s.myFixes.listen(_onMyFix); // v3.64 ridden track drawn from my own fixes at once
+      // v3.64 fuel (A1): the fuel level is unknown or stale -> one-tap gauge, after the cockpit is up.
+      Future<void>.delayed(const Duration(seconds: 2), () {
+        if (!mounted) return;
+        final fuelSafety = context.read<SafetyService?>();
+        if (fuelSafety == null) return;
+        _popup<void>('fuel-gauge', () => FuelGaugeSheet.maybeAskAtRideStart(context, fuelSafety,
+            ev: fuelSafety.fuelAhead?.type == BikeFuelType.ev)).ignore();
+      });
       // v3.64 route weather (#53): live WEATHER_UPDATE badges / changes; spoken at normal priority, never during an SOS.
       _routeWeather = context.read<RouteWeatherService?>();
       final voiceForWeather = context.read<VoiceService?>();
@@ -1648,12 +1662,27 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
           detourKm: s.detourDistanceM.isFinite ? s.detourDistanceM / 1000 : 0, brand: s.operatorName,
           openNow: s.openingHours?.replaceAll(' ', '') == '24/7' ? true : null));
     }
-    for (final s in e.nearbyFuelStations) {
-      if (s.category != 'FUEL' || !ids.add(s.placeId)) continue;
+    // v3.64 (A13): without route stations ahead, nearby pumps in the direction of travel (±40°) count as ahead;
+    // the rest stay "behind" (named only when nothing ahead is reachable).
+    final noRouteAhead = out.isEmpty;
+    final uid = _convoys?.myUserId;
+    final me = uid == null ? null : _convoys?.allConvoys[widget.convoyId]?.riders[uid];
+    final moving = me != null && me.speedKmh >= 8 && me.heading.isFinite;
+    final nearby = e.nearbyFuelStations.where((s) => s.category == 'FUEL').toList();
+    final inCone = noRouteAhead && moving
+        ? pumpsByHeading(lat: lat, lng: lng, headingDeg: me.heading, maxKm: 120,
+                pumps: [for (final s in nearby) PumpNear(id: s.placeId, name: s.name, lat: s.lat, lng: s.lng,
+                    open24h: s.openingHours?.replaceAll(' ', '') == '24/7')])
+            .map((p) => p.pump.id).toSet()
+        : const <String>{};
+    for (final s in nearby) {
+      if (!ids.add(s.placeId)) continue;
       final d = GeoMath.haversine(lat, lng, s.lat, s.lng);
       if (!d.isFinite) continue;
+      final ahead = inCone.contains(s.placeId);
       out.add(FuelCandidate(id: s.placeId, name: s.name, lat: s.lat, lng: s.lng, reachKm: d * 1.3 / 1000,
-          detourKm: d * 2 / 1000, brand: s.operatorName, behind: true));
+          detourKm: ahead ? 0.5 : d * 2 / 1000, brand: s.operatorName, behind: !ahead,
+          openNow: s.openingHours?.replaceAll(' ', '') == '24/7' ? true : null));
     }
     return out;
   }
@@ -1721,6 +1750,16 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
     }
   }
 
+
+  /// v3.64 (A3): "Filled up?" -> "Some": the amount in ₹ or litres; without a known level the gauge is asked.
+  Future<void> _refuelSome(SafetyService safety) async {
+    final settings = context.read<SettingsService?>();
+    final litres = await RefuelAmountSheet.show(context, tankL: settings?.fuelProfile.capacityL ?? 0);
+    if (!mounted || litres == null) return;
+    if (!safety.answerRefuelPartial(litres)) {
+      await FuelGaugeSheet.show(context, safety, title: 'How much fuel is in the tank now?');
+    }
+  }
   void _openNearbyFuelSheet(ConvoyService service, RiderModel me) {
     final safety = context.read<SafetyService?>();
     final usableKm = safety?.estimatedUsableKm;
@@ -3664,6 +3703,7 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
                           title: 'Filled up?',
                           message: 'You stopped at ${ask.name}.',
                           onAnswer: (filled) => safety.answerPrompt(SafetyConstants.promptRefuelCheck, primary: filled),
+                          onSome: () => _refuelSome(safety),
                         ),
                       );
                     }
@@ -4312,8 +4352,12 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
             onOpenStops: () => _openStops(convoy),
             onTellWhy: () => _popup<void>('status', () => RiderStatusSheet.show(context, userId: me.userId)),
             stopReasonText: riderReasonText(me),
-            onOpenFuel: () => _openNearbyFuelSheet(service, me),
+            // v3.64 (A1/A5/A6): unknown level -> the one-tap gauge; otherwise the nearby fuel sheet.
+            onOpenFuel: () => safety != null && safety.needsFuelGaugeAvailable && safety.fuelEstimateConfidence == FuelConfidence.unknown
+                ? _popup<void>('fuel-gauge', () => FuelGaugeSheet.show(context, safety, ev: safety.fuelAhead?.type == BikeFuelType.ev))
+                : _openNearbyFuelSheet(service, me),
             estimatedUsableKm: estimate,
+            fuelLabel: fuelTileLabel(safety, ev: safety?.fuelAhead?.type == BikeFuelType.ev),
             nearestFuelName: matchedFuel?.poi.displayName ?? nearestFuel?.name,
             nearestFuelAheadM: matchedFuel != null ? matchedFuel.distanceKm * 1000 : fuelAheadM,
             onOpenMessages: () => _openChat(convoy, me),

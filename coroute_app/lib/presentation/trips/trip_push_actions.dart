@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../chat/chat_thread_screen.dart';
+
 import '../../data/services/trip_plans_service.dart';
 import '../../domain/trips/trip_plan.dart';
 import 'trip_invitation_screen.dart';
@@ -69,6 +71,13 @@ Future<void> openTripFromPush(BuildContext context, String type, String tripId, 
   }
   // No button: the invitation (not answered yet) or the trip page.
   final t = svc.summary(tripId);
+  // v3.64 trip chat: the trip page with its chat open on top (back returns to the trip page).
+  if (type == 'TRIP_CHAT') {
+    final chatId = (t != null && t.chatId.isNotEmpty) ? t.chatId : TripPlanRules.chatIdOf(tripId);
+    nav.push(TripPageScreen.route(tripId)).ignore();
+    if (chatId.isNotEmpty && context.mounted) await ChatThreadScreen.open(context, chatId: chatId, title: t?.name ?? 'Trip chat');
+    return;
+  }
   if ((type == 'TRIP_INVITE' || type == 'TRIP_MAYBE_NUDGE') && (t == null || t.isPendingInvite)) {
     await nav.push(TripInvitationScreen.route(tripId: tripId));
     return;

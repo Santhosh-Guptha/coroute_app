@@ -212,6 +212,8 @@ class SafetyConstants {
 
   /// Distance ridden since the last fill, for the current ride (survives a restart).
   static const String keyFuelState = 'coroute_fuel_state_v1';
+  /// v3.64: the fuel count per rider and bike profile, across rides.
+  static const String keyFuelStateV2 = 'coroute_fuel_state_v2';
 
   // ---------------------------------------------------------------- hard stops (3.16)
   /// A bucket peak between this and [crashImpactG] with a speed drop of at least

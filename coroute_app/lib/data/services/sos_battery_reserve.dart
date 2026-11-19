@@ -65,6 +65,10 @@ class SosBatteryReserve extends ChangeNotifier {
   /// Stops heavy work (tile prefetch, hands-free talk). Called with true on entry, false on exit.
   void Function(bool on)? onHeavyWorkPause;
 
+  /// v3.64 C9: called once per ride at 5 % or less (not charging) with the ride key and last position
+  /// (main.dart: SafetyService.sendBatteryLastWords, a text to the emergency contacts).
+  void Function(String rideKey, double lat, double lng, int percent)? onLastWords;
+
   bool _cardDismissed = false;
   bool _beaconSent = false;
 
@@ -107,6 +111,13 @@ class SosBatteryReserve extends ChangeNotifier {
       } catch (_) {}
     }
     if (active && !_beaconSent) _trySendBeacon(i);
+    final key = i.rideKey;
+    if (key != null && (i.lat != 0 || i.lng != 0) && onLastWords != null &&
+        _policy.claimLastWords(key, percent: i.batteryPercent, charging: i.charging, rideActive: i.rideActive && on)) {
+      try {
+        onLastWords!(key, i.lat, i.lng, i.batteryPercent);
+      } catch (_) {}
+    }
     if (change != SosReserveChange.none) notifyListeners();
     return change;
   }

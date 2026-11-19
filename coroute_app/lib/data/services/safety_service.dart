@@ -15,10 +15,12 @@ import '../../domain/safety/riding_motion.dart';
 import '../../domain/safety/fatigue_tracker.dart';
 import '../../domain/places/fuel_advisor.dart';
 import '../../domain/fuel/fuel_reroute_advisor.dart';
+import '../../domain/fuel/fuel_level.dart';
 import '../../domain/ride/bike_markers.dart';
 import '../../domain/places/fuel_match.dart';
 import '../../domain/places/fuel_ahead.dart';
 import '../../domain/safety/fuel_range.dart';
+import '../../domain/safety/fuel_profile.dart';
 import '../../domain/safety/hard_brake_counter.dart';
 import '../../domain/safety/emergency_texts.dart';
 import '../../domain/safety/sms_plan.dart';
@@ -765,10 +767,15 @@ class SafetyService extends ChangeNotifier {
   int _darkAt = 0;
   int _darkChecks = 0;
   TrackPoint? _darkFix;
-  String? _fuelLoadedFor;
   double _fuelSavedM = 0;
   int _fuelMutation = 0;
   String? _fuelUserId;
+  // v3.64 fuel (A1/A2/A18): the tracker lives across rides; saved per signed-in rider and per bike profile.
+  String? _fuelRestoredFor;
+  final Map<String, Object?> _fuelBikes = {};
+  String? _fuelCurKey;
+  int _fuelGaugeAskedAt = 0;
+  final PassedPumpWatch _passedPump = PassedPumpWatch();
   bool _fuelSavedUncertain = false;
   Future<void> _fuelWrites = Future.value();
   bool fuelSaveFailed = false;
@@ -956,11 +963,83 @@ class SafetyService extends ChangeNotifier {
     final p = _settings.fuelProfile;
     final explicit = _fuel.usableKm(p);
     if (explicit != null) return fuelEconomy.adjust(p, baselineKm: _fuel.baselineKm!, riddenKm: _fuel.riddenM / 1000) ?? explicit;
-    if (p.valid) return fuelEconomy.adjust(p, baselineKm: p.rangeKm, riddenKm: _fuel.riddenM / 1000) ?? p.usableKm(p.rangeKm, _fuel.riddenM);
-    if (_settings.fuelRangeKm > 0) {
-      return math.max(0.0, _settings.fuelRangeKm - (_fuel.riddenM / 1000.0));
-    }
+    // v3.64 (A1): never confirmed on this bike (no fill, no gauge answer): no number. Assuming a full tank
+    // was the "405 km" report; the ride start asks the gauge instead (needsFuelGauge).
     return null;
+  }
+
+  /// v3.64 fuel round (A1, A6): how sure the estimate is, and its band.
+  FuelConfidence get fuelEstimateConfidence => fuelConfidence(confirmedAtMs: _fuel.lastFillAt,
+      hasBaseline: _fuel.confirmedFor(_settings.fuelProfile), gapRides: _fuel.gapRides, gpsUncertain: _fuel.uncertain, nowMs: _now());
+
+  FuelBand? get fuelRangeBand {
+    final p = _settings.fuelProfile;
+    if (!p.valid) return null;
+    return fuelBand(usableKm: estimatedUsableKm, confidence: fuelEstimateConfidence, kmSinceConfirm: _fuel.riddenM / 1000,
+        gapRides: _fuel.gapRides, gpsUncertain: _fuel.uncertain, fullRangeKm: p.rangeKm);
+  }
+
+  /// Ask the one-tap gauge at ride start (A1): a fuel setup exists and the level is unknown or stale.
+  bool get needsFuelGauge => _settings.fuelProfile.valid && !_fuelPillion() &&
+      needsGaugeAsk(confirmedAtMs: _fuel.lastFillAt, hasBaseline: _fuel.confirmedFor(_settings.fuelProfile),
+          gapRides: _fuel.gapRides, nowMs: _now(), askedAtMs: _fuelGaugeAskedAt);
+
+  /// On reserve (or below): the range before the reserve is used up.
+  bool get fuelOnReserve {
+    final u = estimatedUsableKm;
+    return u != null && u <= 0;
+  }
+
+  /// The next reliable station ahead on the route (km), for the cockpit chip; null when none is loaded.
+  double? get nextFuelStationAheadKm {
+    final stops = _fuelAhead?.stops ?? const <FuelStop>[];
+    for (final s in stops) {
+      if (s.confirmed && !_fuel.isStationClosed(s.poi.id)) return s.distanceKm;
+    }
+    return stops.isEmpty ? null : stops.first.distanceKm;
+  }
+
+  /// The rider answered the gauge (A1) or tapped "On reserve" (A5). Not a fill: mileage learning is untouched.
+  bool setFuelGauge(GaugeLevel level) {
+    final p = _settings.fuelProfile;
+    if (!p.valid) return false;
+    final ok = p.litresMode
+        ? _fuel.refuel(p, _now(), currentL: level == GaugeLevel.reserve ? p.reserveL : (p.capacityL * level.fraction))
+        : _fuel.refuel(p, _now(), currentKm: kmAtGauge(level, fullRangeKm: p.rangeKm, reserveKm: p.marginKm));
+    _fuelGaugeAskedAt = _now();
+    if (!ok) return false;
+    _fuelMutation++;
+    _fuelFlow.withdraw();
+    _removePrompt(SafetyConstants.promptFuel, notify: false);
+    _saveFuel(force: true);
+    notifyListeners();
+    return true;
+  }
+
+  /// A fuel setup exists on this phone for this rider (the gauge can be set from the cockpit any time).
+  bool get needsFuelGaugeAvailable => _settings.fuelProfile.valid && !_fuelPillion();
+
+  /// "Filled up?" answered with an amount (A3): adds [litres] to a known level, else asks the gauge (false).
+  bool answerRefuelPartial(double litres) {
+    _refuelAsk = null;
+    _removePrompt(SafetyConstants.promptRefuelCheck, notify: false);
+    final ok = refuel(addedL: litres);
+    if (!ok) notifyListeners();
+    return ok;
+  }
+
+  /// "Not now" on the gauge sheet: not asked again for 6 h; no number is shown meanwhile.
+  void skipFuelGauge() {
+    _fuelGaugeAskedAt = _now();
+    _saveFuel(force: true);
+    notifyListeners();
+  }
+
+  bool _fuelPillion() {
+    final uid = _port.myUserId;
+    final riders = _port.activeConvoy?.riders;
+    final me = uid == null ? null : riders?[uid];
+    return me != null && riders != null && BikeMarkerPlan.riderOf(me, riders) != null;
   }
   bool get fuelEstimateUncertain => _fuel.uncertain;
   int get fuelConfirmedAt => _fuel.lastFillAt;
@@ -1245,9 +1324,19 @@ class SafetyService extends ChangeNotifier {
     final gid = convoy?.groupId;
     final active = _port.rideActive;
     if (gid != _groupId || active != _rideActive || _fuelUserId != _port.myUserId) {
+      final fuelUserChanged = _fuelUserId != _port.myUserId;
+      if (fuelUserChanged) {
+        // Another rider on this phone: never carry their fuel count.
+        _fuel = FuelRangeTracker();
+        _fuelRestoredFor = null;
+        _fuelBikes.clear();
+        _fuelCurKey = null;
+        _fuelGaugeAskedAt = 0;
+      } else {
+        _saveFuel(force: true); // the ride that just ended keeps its km for the next one (A2)
+      }
       _fuelUserId = _port.myUserId;
       _fuelMutation++;
-      _fuelLoadedFor = null;
       _endRideStats();
       // The ride ended or changed: a route map still being saved is for the old route (no data after the ride).
       if (_rideActive) _tiles?.cancel();
@@ -1302,6 +1391,7 @@ class SafetyService extends ChangeNotifier {
   bool? _crashDetectionWas;
 
   void _onSettings() {
+    _onFuelProfileChanged(); // v3.64 (A18): a bike switch brings back that bike's own fuel count
     if (_disposed) return;
     _recheckSpeedLimit();
     // 3.55 fix: Data saver switched off during a started ride: the route weather check and the
@@ -1644,14 +1734,15 @@ class SafetyService extends ChangeNotifier {
     _lastCheckInEval = 0;
     _lastAwayM = null;
     _lastFix = null;
-    _fuel = FuelRangeTracker();
+    // v3.64 (A2): no new tracker per ride (it showed a full tank at every ride start, the "405 km" report).
+    _fuel.newRide(_now());
+    _passedPump.clear();
     _hudStats = RideStatsAccumulator(); // round 11 HUD
     _hudLoadedFor = null;
     _hudSavedAt = 0;
     hudStatsRevision.value = hudStatsRevision.value + 1;
     fuelEconomy.startRide();
     _fuelAhead = null;
-    _fuelLoadedFor = null;
     _fuelSavedM = 0;
     _brakes.reset();
     _brakesSaved = 0;
@@ -1776,6 +1867,14 @@ class SafetyService extends ChangeNotifier {
     });
     DiagLogService.instance.noteSafetyMoment(_alarmRiderDown ? 'rider_down' : 'crash_alarm');
     _haptic();
+    // v3.64 C3: say it too (a rider in a helmet with a headset may not see the screen). Emergency
+    // priority: music pauses. Nothing changes in what is sent or when.
+    _voice?.speakEmergency(
+      _alarmRiderDown
+          ? 'Bike down? If you are fine, tap I am OK. Otherwise help is called in $seconds seconds.'
+          : 'Possible crash. If you are fine, tap I am OK. Otherwise help is called in $seconds seconds.',
+      dedupeKey: 'crash_alarm_open:${e.impactAtMs}',
+    );
     notifyListeners();
   }
 
@@ -1890,14 +1989,26 @@ class SafetyService extends ChangeNotifier {
   /// Manually triggers an Emergency SOS. Offline delivery is the pending-SOS store's job
   /// (ConvoyService: persisted, resent on reconnect with its clientId; 3.55 retired the unused
   /// incident queue, see docs/features_355/platform.md).
-  Future<void> triggerManualSos({String type = SosTypes.emergency}) async {
+  Future<void> triggerManualSos({String type = SosTypes.emergency, double? fallbackLat, double? fallbackLng}) async {
     if (_rideActive) _rideSos = true;
     final now = _now();
     final f = _lastFix;
     final uid = _port.myUserId;
     final me = uid == null ? null : _port.activeConvoy?.riders[uid];
-    final lat = f?.lat ?? me?.lat ?? 0.0;
-    final lng = f?.lng ?? me?.lng ?? 0.0;
+    final lat = f?.lat ?? me?.lat ?? fallbackLat ?? 0.0;
+    final lng = f?.lng ?? me?.lng ?? fallbackLng ?? 0.0;
+
+    // v3.64 C12: no ride at all (Home, a planned trip that has not started, after a ride): there is no
+    // group to send to, so the SOS goes to the emergency contacts from this phone (texts with the
+    // 10 s press grace, retried until they go; the messages app when texts are not allowed), exactly
+    // like the offline solo ride. Closed with "False alarm" / "Help reached me" on the SOS sheet.
+    if (!_port.rideActive && !_soloOnly) {
+      // A ride restored in a dead zone (not confirmed yet) still queues the SOS for that ride, as before.
+      final queued = _port.raiseSos(type: type, lat: lat, lng: lng, auto: false, occurredAtMs: now);
+      if (queued != SosDelivery.notInConvoy) return;
+      _raiseSoloSos(type: type, lat: lat, lng: lng, source: EmergencySource.manual, occurredAtMs: now, auto: false, manual: true);
+      return;
+    }
 
     if (_soloOnly) {
       // Offline solo ride: no convoy to send to. The messages app opens for the emergency contact.
@@ -2211,7 +2322,7 @@ class SafetyService extends ChangeNotifier {
     final skip = <String>{..._fuelFlow.declinedIds};
     var d = decideFuelReroute(usableKm: usableKm, marginKm: marginKm, fullRangeKm: fullRangeKm,
         remainingRouteKm: remaining, candidates: candidates, skipIds: skip, stationWord: type.stationWord,
-        coverageKm: ahead?.coverageKm ?? 0);
+        coverageKm: ahead?.coverageKm ?? 0, localHour: DateTime.fromMillisecondsSinceEpoch(now).hour);
     // "Fill up here" before a long stretch without fuel becomes an offer for that station.
     if (warning.kind == FuelWarningKind.longGap && warning.stationId != null && !skip.contains(warning.stationId)) {
       final c = candidates.where((c) => c.id == warning.stationId).firstOrNull;
@@ -2227,7 +2338,8 @@ class SafetyService extends ChangeNotifier {
     if (!groupCovers && _fuelFlow.shouldShow(d, now, emergency: emergency)) {
       _fuelFlow.show(d, now);
       d.need == FuelNeed.critical ? HapticFeedback.vibrate() : HapticFeedback.heavyImpact();
-      _voice?.speak(d.voice);
+      // v3.64 (A17): spoken only from urgent (low and "plan" offers are shown, not spoken).
+      if (d.need.index >= FuelNeed.urgent.index) _voice?.speak(d.voice);
       _showPrompt(
         SafetyPrompt(
           key: SafetyConstants.promptFuel,
@@ -2244,7 +2356,7 @@ class SafetyService extends ChangeNotifier {
     }
     if (!groupCovers && _fuelFlow.claimNoneReachable(d, now, emergency: emergency)) {
       HapticFeedback.heavyImpact();
-      _voice?.speak(d.voice);
+      if (d.need.index >= FuelNeed.urgent.index) _voice?.speak(d.voice);
       _showPrompt(
         SafetyPrompt(
           key: SafetyConstants.promptFuel,
@@ -2259,47 +2371,119 @@ class SafetyService extends ChangeNotifier {
       return;
     }
     // Group stop covers it, but the tier still rose: one quiet line (no prompt, no reroute).
-    if (groupCovers && newTier && !emergency) _voice?.speak(warning.voice);
+    if (groupCovers && newTier && !emergency && warning.kind != FuelWarningKind.low) _voice?.speak(warning.voice);
+    // v3.64 (A20): the station the rider chose ("Go there") was passed while the range keeps falling.
+    final routedId = _fuelFlow.routingStationId;
+    final routed = routedId == null ? null : _fuelSpots[routedId];
+    if (routed != null) {
+      _passedPump.watch(id: routed.id, name: routed.name, lat: routed.lat, lng: routed.lng);
+    } else if (_passedPump.watchedId != null && (usableKm == null || usableKm > 50)) {
+      _passedPump.clear();
+    }
+    final u = usableKm;
+    if (!emergency && u != null && _passedPump.watchedId != null) {
+      final otherAhead = candidates.any((c) => c.id != _passedPump.watchedId && !c.behind && c.reachKm <= u + marginKm);
+      final turnBack = _passedPump.onFix(lat: p.lat, lng: p.lng, usableKm: u, marginKm: marginKm, otherReachableAhead: otherAhead);
+      if (turnBack != null) {
+        HapticFeedback.heavyImpact();
+        _voice?.speak(turnBack);
+        _showPrompt(SafetyPrompt(key: SafetyConstants.promptFuel, kind: SafetyPromptKind.fuel, title: 'Fuel stop passed',
+            message: turnBack, primaryLabel: L10n.t('prompt.ok')), notifyAlways: true);
+      }
+    }
     _saveFuel(force: newTier);
   }
 
-  /// Written when the count moved by 500 m, on a fill or a reminder (cheap JSON, no timer).
+  /// Written when the count moved by 500 m, on a fill, a gauge answer, a reminder or a ride change (cheap JSON,
+  /// no timer). v3.64 (A2/A18): one record per signed-in rider, with one tracker per bike profile, so the km of
+  /// every ride carry over to the next ride and switching bikes keeps each bike's own count.
   void _saveFuel({bool force = false}) {
-    final gid = _groupId;
-    if (gid == null || !_rideActive) return;
+    final uid = _port.myUserId ?? _fuelUserId;
+    if (uid == null) return;
     if (!force && !fuelSaveFailed && _fuel.uncertain == _fuelSavedUncertain && (_fuel.riddenM - _fuelSavedM).abs() < 500) return;
     _fuelSavedM = _fuel.riddenM;
     _fuelSavedUncertain = _fuel.uncertain;
-    final json = jsonEncode({'g': gid, 'u': _port.myUserId, 's': _fuel.toJson()});
+    final stamp = _fuelCurKey ??= _fuelBikeKey(_settings.fuelProfile);
+    _fuelBikes[stamp] = _fuel.toJson();
+    while (_fuelBikes.length > 5) {
+      _fuelBikes.remove(_fuelBikes.keys.firstWhere((k) => k != stamp));
+    }
+    final json = jsonEncode({'v': 2, 'u': uid, 'cur': stamp, 'asked': _fuelGaugeAskedAt, 'bikes': _fuelBikes});
     _fuelWrites = _fuelWrites.then((_) async {
       try {
         final prefs = await SharedPreferences.getInstance();
-        fuelSaveFailed = !await prefs.setString(SafetyConstants.keyFuelState, json);
+        fuelSaveFailed = !await prefs.setString(SafetyConstants.keyFuelStateV2, json);
       } catch (_) { fuelSaveFailed = true; }
       if (!_disposed) notifyListeners();
     });
   }
 
+  /// A short stable key for the bike's fuel profile (tank, reserve, mileage or simple range).
+  static String _fuelBikeKey(FuelProfile p) {
+    if (!p.valid) return 'none';
+    final j = p.toJson();
+    return '${j['capacityL']}|${j['mileageKmL']}|${j['fullRangeKm']}|${j['reserveL']}|${j['reserveKm']}';
+  }
+
+  /// Loads the rider's saved fuel count once per sign-in (v2), or an older per-ride record (v1) of the same
+  /// rider. [gid] is kept for the call sites; the count no longer belongs to one ride.
   Future<void> _restoreFuel(String gid) async {
-    if (_fuelLoadedFor == gid) return;
-    _fuelLoadedFor = gid;
-    final mutation = _fuelMutation;
     final uid = _port.myUserId;
+    if (uid == null || _fuelRestoredFor == uid) return;
+    _fuelRestoredFor = uid;
+    final mutation = _fuelMutation;
     try {
       final prefs = await SharedPreferences.getInstance();
-      final raw = prefs.getString(SafetyConstants.keyFuelState);
-      if (_disposed || raw == null || raw.isEmpty || _groupId != gid || _port.myUserId != uid || mutation != _fuelMutation) return;
-      final j = jsonDecode(raw);
-      if (j is! Map || j['g'] != gid || j['u'] != uid) return;
-      final saved = FuelRangeTracker.fromJson(j['s'] is Map ? j['s'] as Map : null);
-      if (saved == null) return;
-      // Fixes that came in while loading are few; the saved count is the larger one.
-      if (saved.riddenM >= _fuel.riddenM) {
-        _fuel = saved;
-        _fuelSavedM = saved.riddenM;
-        notifyListeners();
+      FuelRangeTracker? saved;
+      final raw2 = prefs.getString(SafetyConstants.keyFuelStateV2);
+      if (raw2 != null && raw2.isNotEmpty) {
+        final j = jsonDecode(raw2);
+        if (j is Map && j['u'] == uid && j['bikes'] is Map) {
+          _fuelBikes
+            ..clear()
+            ..addAll((j['bikes'] as Map).map((k, v) => MapEntry('$k', v)));
+          _fuelGaugeAskedAt = j['asked'] is num ? (j['asked'] as num).toInt() : 0;
+          _fuelCurKey = _fuelBikeKey(_settings.fuelProfile);
+          final cur = _fuelBikes[_fuelCurKey];
+          saved = FuelRangeTracker.fromJson(cur is Map ? cur : null);
+        }
+      } else {
+        final raw = prefs.getString(SafetyConstants.keyFuelState);
+        final j = raw == null || raw.isEmpty ? null : jsonDecode(raw);
+        if (j is Map && j['u'] == uid) saved = FuelRangeTracker.fromJson(j['s'] is Map ? j['s'] as Map : null);
       }
+      if (_disposed || _port.myUserId != uid || mutation != _fuelMutation || saved == null) return;
+      // km counted while loading (a few fixes) are added on top of the saved count.
+      final extra = _fuel.lastFillAt == 0 ? _fuel.riddenM : 0.0;
+      saved.newRide(_now());
+      if (extra > 0) saved.addRiddenM(extra);
+      _fuel = saved;
+      _fuelSavedM = saved.riddenM;
+      notifyListeners();
     } catch (_) {}
+  }
+
+  /// Loads the saved fuel count now (the ride start's gauge question needs it before asking).
+  Future<void> ensureFuelLoaded() => _restoreFuel(_groupId ?? '');
+
+  /// Settings changed (bike switched in the Garage, A18): the matching bike's own count comes back, or a new one.
+  void _onFuelProfileChanged() {
+    if (_disposed || _fuelRestoredFor == null) return;
+    final key = _fuelBikeKey(_settings.fuelProfile);
+    final was = _fuelCurKey;
+    if (was == null || was == key) {
+      _fuelCurKey ??= key;
+      return;
+    }
+    _fuelBikes[was] = _fuel.toJson(); // the bike left keeps its count
+    final saved = _fuelBikes[key];
+    final t = FuelRangeTracker.fromJson(saved is Map ? saved : null) ?? FuelRangeTracker();
+    t.newRide(_now());
+    _fuel = t;
+    _fuelCurKey = key;
+    _fuelSavedM = t.riddenM;
+    _passedPump.clear();
+    _saveFuel(force: true);
   }
 
   // ------------------------------------------------------------------ hard stops (item 14)
@@ -2818,6 +3002,37 @@ class SafetyService extends ChangeNotifier {
       'parts': jobs.first.parts,
     });
     await _refreshTextStatus(texts);
+  }
+
+  /// v3.64 C9: the battery is at 5 % or less during a ride (SosBatteryReserve decides, once per ride):
+  /// the emergency contacts get one "battery almost empty, last position" text from the SIM (not an
+  /// SOS; no follow-up). Nothing when texts are not allowed, there is no contact, or an SOS is open
+  /// (its own texts already carry the position).
+  void sendBatteryLastWords({required String rideKey, required double lat, required double lng, int percent = 5}) {
+    final texts = _texts;
+    if (texts == null || _disposed || _hasOpenSos) return;
+    _serialText(() async {
+      final contacts = _emergencyContacts;
+      if (contacts.isEmpty) return;
+      final cap = await _sms.capability();
+      if (_disposed || !cap.hasTelephony || !cap.permission) {
+        DiagLog.info(DiagCat.sos, 'battery_text_skip', {'why': 'not_allowed'});
+        return;
+      }
+      final ledger = await _loadLedger();
+      final now = _now();
+      final jobs = ledger.planBattery(
+        rideKey: rideKey,
+        contacts: contacts,
+        body: EmergencyTexts.batteryLow(name: _port.myName, lat: lat, lng: lng, at: DateTime.fromMillisecondsSinceEpoch(now), percent: percent),
+        nowMs: now,
+        selfPhone: _port.myPhone,
+      );
+      await EmergencyTextStore.save(ledger);
+      if (jobs.isEmpty) return;
+      await texts.enqueue(jobs, retryDelaysMs: EmergencyTextPolicy.retryDelaysMs);
+      DiagLog.warn(DiagCat.sos, 'battery_text_queued', {'count': jobs.length, 'pct': percent});
+    }).ignore();
   }
 
   /// The rider's SOS was cancelled or resolved (ConvoyService.onMySosClosed, the solo ride's

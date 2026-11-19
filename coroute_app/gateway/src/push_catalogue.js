@@ -68,6 +68,8 @@ const CATALOGUE = Object.freeze({
 
   // ---- messages
   CHAT_MESSAGE: t('messages', 'high', DAY),
+  // v3.64 trip chat: one summary push per trip per 10 minutes; skipped for a muted trip or while riding (src/chat.js).
+  TRIP_CHAT: t('messages', 'normal', DAY, { digestMs: 10 * MIN }),
 
   // ---- friends and crews
   FRIEND_REQUEST: t('social', 'normal', 3 * DAY),

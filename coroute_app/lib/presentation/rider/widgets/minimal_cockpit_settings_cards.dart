@@ -193,6 +193,10 @@ class GloveQuickActionGrid extends StatelessWidget {
   final double? estimatedUsableKm;
   final String? nearestFuelName;
   final double? nearestFuelAheadM;
+
+  /// v3.64 (A6): the fuel tile's title from the range band ("About 60-80 km range", "On reserve",
+  /// "Set fuel level"); null keeps "N km range".
+  final String? fuelLabel;
   final VoidCallback onOpenMessages;
   final int chatQueued;
   final VoidCallback onOpenSafetyStatus;
@@ -214,6 +218,7 @@ class GloveQuickActionGrid extends StatelessWidget {
     this.estimatedUsableKm,
     this.nearestFuelName,
     this.nearestFuelAheadM,
+    this.fuelLabel,
     required this.onOpenMessages,
     this.chatQueued = 0,
     required this.onOpenSafetyStatus,
@@ -232,7 +237,7 @@ class GloveQuickActionGrid extends StatelessWidget {
     final reasonColor = reason.isEmpty ? AppTheme.muted : AppTheme.warnText;
 
     final estimate = estimatedUsableKm;
-    final fuelTitle = estimate != null ? '${estimate.floor()} km range' : 'Fuel range';
+    final fuelTitle = fuelLabel ?? (estimate != null ? '${estimate.floor()} km range' : 'Fuel range');
     final fuelSubtitle = nearestFuelAheadM != null
         ? '${nearestFuelName ?? "Station"} in ${formatDistanceRounded(nearestFuelAheadM!)}'
         : 'Tap for nearby';

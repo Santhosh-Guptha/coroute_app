@@ -4,7 +4,7 @@ Every user-relevant event and how it reaches a phone whose app is closed. Source
 `gateway/src/push_catalogue.js` (category, priority, TTL, quiet / lock rules), texts in the sending module,
 app routing in `lib/domain/notify/push_routing.dart`, channels in `CoRouteMessagingService.kt`.
 
-54 push types: 31 existed before this round (incl. the planned-trip pushes), 23 added now.
+55 push types: 31 existed before this round (incl. the planned-trip pushes), 23 added in round 2, 1 (TRIP_CHAT) in round 3.
 
 ## Rules for every push
 - One send path: `PushService.notifyUsers` (FCM data-only). Text = first names / usernames, ride and community
@@ -38,6 +38,7 @@ Legend: E = existed, N = new now. Q = quiet-exempt, L = sent even when the categ
 | RIDE_ENDED | riders | ride ended | Ride history (summary, rate the ride) | - | Ride updates | | N |
 | TRIP_INVITE ... TRIP_MESSAGE (14) | see docs/trip_plans_api_v364.md | planned trips | Trip page | per type | Trip plans | own quiet queue; STARTED / CANCELLED L | E |
 | CHAT_MESSAGE | the other chat member(s) | message (not while riding) | Chat | - | Messages | | E |
+| TRIP_CHAT | trip chat writers (host, co-hosts, going, maybe), not the writer | trip chat message (not while riding; not when the trip is muted; never across a block) | Trip page + trip chat | - | Trip plans | digest 10 min per trip | N |
 | FRIEND_REQUEST | the rider asked | request | Friends | Accept / Not now | Friends | | E (buttons N) |
 | FRIEND_ACCEPTED | the requester | accepted | Friends | - | Friends | | E |
 | CREW_INVITE | invitee | community invite | Communities | Accept / Not now | Friends | | E (buttons N) |

@@ -133,10 +133,13 @@ class FuelApprovalCard extends StatelessWidget {
 
 /// "Filled up at (station)?" after a stop at a fuel station. Yes = a full tank; No = nothing changes.
 class RefuelQuestionCard extends StatelessWidget {
-  const RefuelQuestionCard({super.key, required this.title, required this.message, required this.onAnswer});
+  const RefuelQuestionCard({super.key, required this.title, required this.message, required this.onAnswer, this.onSome});
 
   final String title, message;
   final void Function(bool filled) onAnswer;
+
+  /// v3.64 (A3): "Some" (not a full tank): the cockpit asks the amount in ₹ or litres.
+  final VoidCallback? onSome;
 
   @override
   Widget build(BuildContext context) {
@@ -169,6 +172,15 @@ class RefuelQuestionCard extends StatelessWidget {
               onPressed: () => onAnswer(false),
               child: const Text('No'),
             ),
+            if (onSome != null) ...[
+              const SizedBox(width: Space.s8),
+              OutlinedButton(
+                key: const ValueKey('refuel-some'),
+                style: OutlinedButton.styleFrom(minimumSize: const Size(64, 52)),
+                onPressed: onSome,
+                child: const Text('Some'),
+              ),
+            ],
             const SizedBox(width: Space.s8),
             ElevatedButton(
               key: const ValueKey('refuel-yes'),

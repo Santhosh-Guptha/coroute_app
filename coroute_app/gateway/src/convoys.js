@@ -706,7 +706,12 @@ class ConvoyManager extends EventEmitter {
     if (!meta) {
       // v3.64 planned trips: the code of a plan that has not started (older builds join with the code once it starts).
       if (this.tripPlans && await this.tripPlans.codeHeld(clean).catch(() => false)) {
-        throw new ConvoyError('This ride has not started yet. Join when the host starts it.', 409, 'PLAN_NOT_STARTED');
+        // v3.64: the plan's id, so the app opens the invitation directly (the id alone grants nothing:
+        // GET /trips/:id answers members and invited riders only; the code holder answers with the code).
+        const plan = typeof this.tripPlans.byCode === 'function' ? await this.tripPlans.byCode(clean).catch(() => null) : null;
+        const e = new ConvoyError('This ride has not started yet. Join when the host starts it.', 409, 'PLAN_NOT_STARTED');
+        if (plan && plan.tripId) e.extra = { tripId: plan.tripId };
+        throw e;
       }
       throw new ConvoyError('No active convoy found for that code.', 404);
     }

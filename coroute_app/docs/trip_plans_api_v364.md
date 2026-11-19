@@ -51,7 +51,7 @@ Approved design: Design canvas "CoRoute Planned Trips" (13 screens). A plan is N
 | GET | /api/trips | ?scope=upcoming\|drafts\|past | {trips:[TripSummary]} |
 | GET | /api/trips/:tripId | | {trip: TripDetail} (members, host or invited only; else 404) |
 | POST | /api/convoys | existing + startMode:'later', scheduledAt?, roundTrip? | existing convoy answer + {trip: TripSummary}; for 'later' the app goes to Trip planned, not the cockpit |
-| PATCH | /api/trips/:tripId | {name?, scheduledAt? (null = draft), meetingPoint?, start?, destination?, stops?, roundTrip?, speedLimitKmh?} host/co-host | {trip}; push TRIP_CHANGED (time/route/meeting point) to going+maybe+invited |
+| PATCH | /api/trips/:tripId | {name?, scheduledAt? (null = draft), meetingPoint?, start?, destination?, stops?, roundTrip?, speedLimitKmh?, polyline?, durationS?} host/co-host | {trip}; push TRIP_CHANGED (time/route/meeting point) to going+maybe+invited. Route edit (round 3): places must have real coordinates (422 BAD_START / BAD_DESTINATION / BAD_MEETING_POINT), a one-way trip needs a destination (422 DESTINATION_REQUIRED); a route change takes the planner's new polyline/durationS, or clears the old line when none is sent |
 | POST | /api/trips/:tripId/invite | {usernames?:[..], crewId?} host/co-host (going riders may share link/code only) | {results:[{username,status:INVITED\|ALREADY_INVITED\|ALREADY_IN\|NOT_A_FRIEND\|FULL}]}; push TRIP_INVITE |
 | GET | /api/trips/by-code/:code | | {trip: TripPreview} (for invite links; no rider names beyond first names, no positions) |
 | POST | /api/trips/:tripId/rsvp | {rsvp:'going'\|'maybe'\|'declined', code?} (code lets a link/code holder answer) | {trip}; push TRIP_RSVP to host (grouped) |
@@ -62,12 +62,13 @@ Approved design: Design canvas "CoRoute Planned Trips" (13 screens). A plan is N
 | POST | /api/trips/:tripId/join-live | going/maybe rider, trip LIVE | {convoy} (enters the live room like /convoys/join) |
 | POST | /api/trips/:tripId/heading | {on:boolean} | {ok, until}; push TRIP_HEADING to host (once) |
 | POST | /api/trips/:tripId/late | {etaMin 5..180} | {ok}; push TRIP_RUNNING_LATE to host + going |
-| POST | /api/trips/:tripId/message | {text<=200} host/co-host, filtered | {ok}; push TRIP_MESSAGE to going+maybe |
+| POST | /api/trips/:tripId/message | {text<=200} host/co-host, filtered | {ok}; push TRIP_MESSAGE to going+maybe; also posted in the trip chat as an announcement |
 | PUT | /api/trips/:tripId/prefs | {muted?, remindEve?, remind1h?} per rider | {prefs} |
 
 TripSummary: {tripId, name, status, scheduledAt (ms|null), startName, destinationName, distanceKm, roundTrip,
 hostId, hostFirstName, myRole:'host'|'cohost'|'rider'|'invited', myRsvp:'going'|'maybe'|'invited'|'declined'|null,
-counts:{going,maybe,invited,declined}, riderLimit, joinCode (host/going only), updatedAt}
+counts:{going,maybe,invited,declined}, riderLimit, joinCode (host/going only), updatedAt,
+chatId (tc_..., absent for riders who declined), chatUnread, chatCanSend}
 TripDetail: TripSummary + {meetingPoint, start, destination, stops, routeLine?, speedLimitKmh, note?,
 riders:[{userId, firstName, rsvp, role, heading:boolean, lateEtaMin?}], prefs:{muted, remindEve, remind1h}}
 (riders' positions are never in these answers; heading riders' positions flow over the live socket only.)
@@ -89,8 +90,26 @@ TRIP_STARTED | going + maybe | host started | join, late
 TRIP_HEADING | host | a rider is heading to the meeting point (once per rider) |
 TRIP_RUNNING_LATE | host + going | rider sent late ETA |
 TRIP_MESSAGE | going + maybe | host message |
+TRIP_CHAT | going + maybe + host/co-hosts (not the writer) | a trip chat message; 10-minute digest per trip; skipped for a muted trip, while riding, or across a block | (tap opens the trip chat)
 
 Rules: each (trip, kind, user) sent at most once (reminders) and stored; quiet hours 22:00-05:00 local except
 TRIP_REMINDER_HOUR and TRIP_STARTED; per-trip mute (except TRIP_STARTED and TRIP_CANCELLED); riders who declined get
 nothing but TRIP_CANCELLED-free silence; respect the user's push opt-out; notification text never contains
 positions, phone numbers or e-mails. Time zone: the rider's device profile tz, default Asia/Kolkata.
+
+## Trip chat (round 3)
+One chat thread per planned trip, kept through the live ride and after it (src/chat.js, kind `trip`, chatId
+`tc_` + the trip id in lower case; the existing /api/chats routes):
+- Write: host, co-hosts, riders going or maybe, while the trip is PLANNED or LIVE. Read only: invited riders
+  (closedReason NOT_GOING) and everyone after CANCELLED / NOT_STARTED / ENDED (TRIP_OVER). Riders who declined or left,
+  and strangers: 404.
+- Text filter: the chat cleaner plus no links, e-mails, @handles or bad words (numbers are fine). 30 messages a minute.
+- Blocks either way: neither rider sees the other's messages, socket and push skip them.
+- Host / co-hosts delete any message (`chat.canModerate`); anyone may report someone else's message:
+  POST /api/chats/:chatId/messages/:messageId/report {reason: SPAM|ABUSE|UNSAFE|OTHER} (one per rider per message,
+  20 a day; admins: GET /api/admin/chat-reports).
+- The host's "Message riders" text is stored in the thread with `announcement: true`.
+- GET /api/chats lists trip chats (kind 'trip', tripId) of planned / live trips and of trips over within 7 days; the
+  unread count joins the Messages badge.
+- Push TRIP_CHAT (category messages, normal priority): data {tripId, chatId, open:'chat'}; digest per trip per
+  10 minutes ("N new messages in the trip chat"); quiet hours = silent (push preferences), per-trip mute skips it.

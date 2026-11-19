@@ -7,6 +7,7 @@
 // reports sent / delivered per job and keeps the queue on disk across an app kill.
 // Tested in test/emergency_texts_357_test.dart.
 
+import '../../core/constants/app_constants.dart';
 import '../../data/models/emergency_roster.dart';
 import 'sms_plan.dart';
 
@@ -14,7 +15,9 @@ import 'sms_plan.dart';
 enum EmergencyTextKind {
   alert('A'),
   safe('S'),
-  test('T');
+  test('T'),
+  // v3.64 C9: the phone is about to die during a ride: last position to the emergency contact.
+  battery('B');
 
   const EmergencyTextKind(this.letter);
   final String letter;
@@ -148,12 +151,19 @@ class EmergencyTextPolicy {
   /// Texts per rolling 24 h (alert and test texts; "safe now" only follows texts already sent).
   static const int dailyCap = 30;
 
-  /// Waits before the 2nd, 3rd, 4th and 5th try of a text that failed with a retryable code.
+  /// Waits before each further try of a text that failed with a retryable code (no signal, radio
+  /// off, generic failure, no report). v3.64 C4: the schedule now covers a long dead zone (ghats,
+  /// forests): about 2 h in all, the same as [maxIncidentAge]. The native queue also retries at once
+  /// when the network comes back, so a text goes out the moment there is signal again.
   static const List<Duration> retryDelays = [
     Duration(seconds: 30),
     Duration(minutes: 2),
     Duration(minutes: 5),
     Duration(minutes: 10),
+    Duration(minutes: 15),
+    Duration(minutes: 20),
+    Duration(minutes: 30),
+    Duration(minutes: 30),
   ];
 
   /// A deliberate SOS press (SOS hold screen, ride notification) waits this long, so a press
@@ -209,6 +219,14 @@ class EmergencyTexts {
   static String safeNow({required String name, required DateTime at}) {
     final who = name.trim().isEmpty ? 'The rider' : name.trim();
     return 'CoRoute: $who is safe now. The SOS was closed at ${_two(at.hour)}:${_two(at.minute)}. No action is needed.';
+  }
+
+  /// v3.64 C9: the battery is almost empty during a ride (once per ride, at 5 % or less).
+  static String batteryLow({required String name, required double lat, required double lng, required DateTime at, int percent = 5}) {
+    final who = name.trim().isEmpty ? 'The rider' : name.trim();
+    final where = (lat == 0 && lng == 0) ? '' : ' Last position: ${AppConstants.mapsLink(lat, lng, digits: 5)}';
+    return 'CoRoute: $who is on a ride and their phone battery is at $percent% (${_two(at.hour)}:${_two(at.minute)}). '
+        'They may go quiet soon. This is not an SOS.$where';
   }
 
   /// The Safety health test text (only after the rider confirms).
@@ -470,6 +488,51 @@ class EmergencyTextLedger {
         notBeforeMs: nowMs,
       ),
     );
+  }
+
+  /// v3.64 C9: the low-battery text for [rideKey] (once per ride), to every contact (at most
+  /// [EmergencyTextPolicy.maxContacts], never [selfPhone]) within the daily cap. It is its own incident
+  /// (`batt-<ride>`): it never closes or follows up an SOS incident, and a later SOS still texts as usual.
+  List<EmergencyTextJob> planBattery({
+    required String rideKey,
+    required List<RosterContact> contacts,
+    required String body,
+    required int nowMs,
+    String? selfPhone,
+  }) {
+    final incident = 'batt-$rideKey';
+    if (rideKey.isEmpty || hasIncident(incident)) return const [];
+    final seen = <String>{};
+    final self = selfPhone == null ? '' : SmsPlanner.phoneKey(selfPhone);
+    if (self.isNotEmpty) seen.add(self);
+    final chosen = <String>[];
+    for (final c in contacts) {
+      final dial = SmsPlanner.dialable(c.phone);
+      final key = SmsPlanner.phoneKey(dial);
+      if (key.isEmpty || !seen.add(key)) continue;
+      chosen.add(dial);
+    }
+    var limit = EmergencyTextPolicy.maxContacts;
+    final left = remainingToday(nowMs);
+    if (left < limit) limit = left;
+    final picked = chosen.length <= limit ? chosen : chosen.sublist(0, limit);
+    // Recorded as closed (no "safe now" follow-up) and without touching other incidents.
+    _incidents.add(_Incident(id: incident, at: nowMs, hashes: const [], closed: true));
+    for (var i = 0; i < picked.length; i++) {
+      _sends.add(nowMs);
+    }
+    _prune(nowMs);
+    return [
+      for (final to in picked)
+        EmergencyTextJob(
+          id: EmergencyTexts.jobId(incident, EmergencyTextKind.battery, to),
+          incident: incident,
+          kind: EmergencyTextKind.battery,
+          to: to,
+          body: body,
+          notBeforeMs: nowMs,
+        ),
+    ];
   }
 
   void _prune(int nowMs) {

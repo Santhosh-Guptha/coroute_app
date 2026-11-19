@@ -1,5 +1,7 @@
 import 'dart:math' as math;
 
+import 'fuel_level.dart';
+
 /// Fuel reroute with approval (3.55, round 25). Pure Dart: no Flutter, no I/O, clock passed in.
 ///
 /// [decideFuelReroute] answers "should the rider be offered a fuel stop now, and which one?".
@@ -97,13 +99,15 @@ String fuelKm(double km) {
   return '${km.round()} km';
 }
 
-/// The low line used by the fuel warnings (kept identical to decideFuelWarning).
-double fuelLowAtKm(double fullRangeKm) => math.max(50.0, fullRangeKm.isFinite && fullRangeKm > 0 ? fullRangeKm * 0.2 : 0);
+/// The fixed low line used by the fuel warnings (kept identical to decideFuelWarning).
+/// v3.64 (A9, owner-approved): 50 km, no longer a fifth of a full tank (a 405 km tank warned at 81 km even with
+/// a pump 2 km ahead). The need-based part is [fuelLowByNeed]: under 1.5 x the next reliable pump ahead.
+double fuelLowAtKm(double fullRangeKm) => 50.0;
 
-FuelNeed fuelNeedFor({required double usableKm, required double fullRangeKm, double? remainingRouteKm}) {
+FuelNeed fuelNeedFor({required double usableKm, required double fullRangeKm, double? remainingRouteKm, double? nextReliablePumpKm}) {
   if (usableKm <= 10) return FuelNeed.critical;
   if (usableKm <= 20) return FuelNeed.urgent;
-  if (usableKm <= fuelLowAtKm(fullRangeKm)) return FuelNeed.low;
+  if (fuelLowByNeed(usableKm: usableKm, nextReliablePumpKm: nextReliablePumpKm, lowKm: fuelLowAtKm(fullRangeKm))) return FuelNeed.low;
   // usableKm already keeps the reserve aside: not reaching the end with it means a stop is needed.
   if (remainingRouteKm != null && remainingRouteKm.isFinite && remainingRouteKm > usableKm) return FuelNeed.plan;
   return FuelNeed.none;
@@ -126,13 +130,21 @@ FuelRerouteDecision decideFuelReroute({
   double planMaxDetourKm = 2,
   double lowMaxDetourKm = 5,
   double coverageKm = 0,
+  // v3.64 (A12): local hour of day (0-23). Between 21:00 and 06:00 pumps open 24 h (or known open) win, and an
+  // offer for one with unknown hours says it may be closed.
+  int? localHour,
 }) {
   if (usableKm == null || usableKm.isNaN) return FuelRerouteDecision.none;
+  final night = localHour != null && (localHour >= 21 || localHour < 6);
   final noun = stationWord.contains('charging') ? 'Battery' : 'Fuel'; // EV: "Battery low", "charging point"
   final usable = usableKm.isFinite ? math.max(0.0, usableKm) : double.infinity;
   if (!usable.isFinite) return FuelRerouteDecision.none;
   final margin = marginKm.isFinite && marginKm > 0 ? marginKm : 0.0;
-  final need = fuelNeedFor(usableKm: usable, fullRangeKm: fullRangeKm, remainingRouteKm: remainingRouteKm);
+  // A9: the next reliable (fuel type known, not closed) pump ahead, only when pumps are loaded that far.
+  final reliableAhead = candidates.where((c) => !c.behind && c.confirmed && c.openNow != false && !skipIds.contains(c.id)
+      && c.reachKm.isFinite && c.reachKm >= 0).map((c) => c.reachKm).toList()..sort();
+  final nextReliable = reliableAhead.isNotEmpty && (coverageKm <= 0 || reliableAhead.first <= coverageKm) ? reliableAhead.first : null;
+  final need = fuelNeedFor(usableKm: usable, fullRangeKm: fullRangeKm, remainingRouteKm: remainingRouteKm, nextReliablePumpKm: nextReliable);
   if (need == FuelNeed.none) return FuelRerouteDecision.none;
 
   bool usableStation(FuelCandidate c) =>
@@ -180,6 +192,7 @@ FuelRerouteDecision decideFuelReroute({
     var s = c.detourKm * 3 + c.reachKm * (hurry ? 1.0 : 0.15);
     if (!c.confirmed) s += hurry ? 2 : 4;
     if (c.openNow == null) s += 1;
+    if (night && c.openNow != true) s += hurry ? 2 : 5;
     if (brand != null && brand.isNotEmpty) {
       final b = '${c.brand ?? ''} ${c.name}'.toLowerCase();
       if (b.contains(brand)) s -= 2;
@@ -202,7 +215,8 @@ FuelRerouteDecision decideFuelReroute({
       station: pick,
       usableKm: usable,
       title: lead.replaceAll('.', ''),
-      message: '${pick.displayName} ${fuelKm(pick.reachKm)} ahead, $detour. About ${fuelKm(usable)} left. Go there?',
+      message: '${pick.displayName} ${fuelKm(pick.reachKm)} ahead, $detour. About ${fuelKm(usable)} left.'
+          '${night && pick.openNow != true ? ' It is late: it may be closed.' : ''} Go there?',
       voice: '$lead ${pick.displayName} ${fuelKm(pick.reachKm)} ahead, $detour. Go there?');
 }
 

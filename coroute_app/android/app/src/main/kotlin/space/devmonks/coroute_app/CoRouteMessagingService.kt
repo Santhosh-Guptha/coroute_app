@@ -76,6 +76,9 @@ class CoRouteMessagingService : FirebaseMessagingService() {
         private const val CHANNEL_QUIET = "coroute_quiet"
         // Accept / decline buttons on friend requests and community invites (the app answers signed in).
         private val SOCIAL_ACTIONS = mapOf("accept" to "Accept", "decline" to "Not now")
+        // v3.64 invitations that need an answer stay in the shade even when the app is in front (silently, on the
+        // quiet channel): the app shows its in-app banner with the same buttons (Dart foreground_notice.dart).
+        private val KEEP_IN_SHADE = setOf("TRIP_INVITE", "TRIP_MAYBE_NUDGE", "FRIEND_REQUEST", "CREW_INVITE")
         private val SOCIAL_ALLOWED = mapOf("FRIEND_REQUEST" to setOf("accept", "decline"), "CREW_INVITE" to setOf("accept", "decline"))
         // v3.62: a group member's SOS while my app is closed (gateway GROUP_SOS). Same ids as the app's
         // AlertService channels ("SOS alerts" on the alarm sound, "Group alerts"), created here if the app
@@ -112,7 +115,10 @@ class CoRouteMessagingService : FirebaseMessagingService() {
         val live = PushChannel.active
         if (PushChannel.foreground && live != null) {
             live.deliverForeground(data)
-            if (!sos) return
+            if (!sos) {
+                if (type in KEEP_IN_SHADE) showNotification(type, data + ("silent" to "1"))
+                return
+            }
         }
         showNotification(type, data)
     }

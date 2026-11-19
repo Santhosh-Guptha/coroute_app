@@ -49,8 +49,21 @@ class SosBatteryReservePolicy {
     if (_beaconFor == rideKey) _beaconFor = null;
   }
 
+  /// v3.64 C9: the phone is about to die (at [lastWordsAt] % or less, not charging, in a ride): true
+  /// once per ride, so the emergency contacts get one "battery almost empty" text with the last position.
+  static const int lastWordsAt = 5;
+  String? _lastWordsFor;
+
+  bool claimLastWords(String rideKey, {required int percent, required bool charging, required bool rideActive}) {
+    final valid = percent >= 0 && percent <= 100;
+    if (!rideActive || charging || !valid || percent > lastWordsAt || rideKey.isEmpty || _lastWordsFor == rideKey) return false;
+    _lastWordsFor = rideKey;
+    return true;
+  }
+
   void reset() {
     _active = false;
     _beaconFor = null;
+    _lastWordsFor = null;
   }
 }

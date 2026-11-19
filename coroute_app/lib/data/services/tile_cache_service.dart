@@ -120,9 +120,12 @@ class TileCache {
       if (e is! File) continue;
       final name = e.path.split(Platform.pathSeparator).last;
       if (!_validName(name)) continue;
+      // v3.64 perf: the scan runs in the background after start-up; a tile stored meanwhile is already indexed.
+      if (_index.containsKey(name)) continue;
       try {
         final st = await e.stat();
         final at = st.modified.millisecondsSinceEpoch;
+        if (_index.containsKey(name)) continue; // stored while this stat was waiting
         _index[name] = _TileEntry(size: st.size, storedAt: at, usedAt: at);
         _bytes += st.size;
       } catch (_) {}
@@ -196,8 +199,10 @@ class TileCache {
         if (now - e.storedAt > maxAgeDays * 86400000) doomed.add(name);
       });
       if (_bytes - _sizeOf(doomed) > effectiveMaxBytes) {
+        // v3.64 perf: a Set for the membership test (with ~20k tiles a List.contains made this quadratic).
+        final doomedSet = doomed.toSet();
         final rest = _index.keys
-            .where((n) => !_kept(n) && !doomed.contains(n))
+            .where((n) => !_kept(n) && !doomedSet.contains(n))
             .toList()
           ..sort((a, b) => _index[a]!.usedAt.compareTo(_index[b]!.usedAt));
         var bytes = _bytes - _sizeOf(doomed);

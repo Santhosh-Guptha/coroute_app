@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:provider/provider.dart';
 
+import '../safety/closed_during_ride_card.dart'; // v3.64 B9
 import '../../core/theme/app_palette.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/theme_controller.dart';
@@ -201,6 +202,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 const SizedBox(height: Space.s12),
                 if (alert != null) ...[alert, const SizedBox(height: Space.s12)],
                 const EmailVerifyBanner(), // v3.64: older accounts confirm their e-mail (hidden while riding)
+                const ClosedDuringRideCard(), // v3.64 B9: the phone closed CoRoute mid-ride: battery steps
                 const AdminWarningCard(),
                 // v3.59: safety first. CoRoute's home opens with the rider's safety panel (Emergency one tap away),
                 // then the ride ideas.

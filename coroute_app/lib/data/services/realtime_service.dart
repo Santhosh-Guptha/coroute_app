@@ -9,6 +9,8 @@ import '../../core/constants/network_constants.dart';
 import '../models/safety_wire.dart';
 import '../../domain/net/inbound_frame_sequencer.dart';
 import '../../domain/net/link_keepalive.dart'; // v3.64 app-level PING keep-alive
+import '../../domain/net/slow_link.dart'; // v3.64 B6 slow-link mode
+import '../../domain/perf/perf_stats.dart'; // v3.64 B18 speed timers
 import '../../domain/sync/reconnect_policy.dart';
 import '../../domain/diag/diag_log.dart'; // 3.55 diagnostics log (no personal data)
 import 'pos2_codec.dart'; // round 8 compact position frames ('pos2')
@@ -85,6 +87,19 @@ class RealtimeService extends ChangeNotifier {
   RealtimeState _state = RealtimeState.disconnected;
   DateTime _lastMessageAt = DateTime.now();
   DateTime _lastKeepAlivePingAt = DateTime.fromMillisecondsSinceEpoch(0);
+
+  /// v3.64 B6/B18: round trip of the live socket (PING -> PONG), the slow-link state it drives, and outage time.
+  final SlowLinkDetector slowLink = SlowLinkDetector();
+  bool get slowLinkActive => slowLink.slow;
+  int _pingSentAt = 0;
+  int _lostAt = 0;
+  DateTime _lastRttProbeAt = DateTime.fromMillisecondsSinceEpoch(0);
+  static const Duration _rttProbeEvery = Duration(seconds: 60);
+
+  void _sendPing() {
+    _pingSentAt = DateTime.now().millisecondsSinceEpoch;
+    _send({'type': 'PING'});
+  }
 
   final _events = StreamController<Map<String, dynamic>>.broadcast();
   final _voice = StreamController<VoicePacket>.broadcast();
@@ -474,6 +489,11 @@ class RealtimeService extends ChangeNotifier {
         // v3.64 (lib/domain/net/link_keepalive.dart): the gateway's heartbeat is a protocol ping the app never
         // sees, so a quiet link is asked for a PONG; a silent one is given up after 50 s in a ride (was 100 s).
         final now = DateTime.now();
+        // v3.64 B6: a PING unanswered for 20 s counts as a 20 s round trip and frees the next probe.
+        if (_pingSentAt > 0 && now.millisecondsSinceEpoch - _pingSentAt > 20000) {
+          slowLink.addTimeout(now.millisecondsSinceEpoch - _pingSentAt);
+          _pingSentAt = 0;
+        }
         final silentMs = now.difference(_lastMessageAt).inMilliseconds;
         final step = LinkKeepAlive.decide(
           connected: isConnected,
@@ -483,8 +503,14 @@ class RealtimeService extends ChangeNotifier {
         );
         if (step == KeepAliveStep.ping) {
           _lastKeepAlivePingAt = now;
-          _send({'type': 'PING'});
+          _sendPing();
+        } else if (step == KeepAliveStep.none && isConnected && _groupId != null && _pingSentAt == 0 &&
+            now.difference(_lastRttProbeAt) >= _rttProbeEvery) {
+          // v3.64 B6: one tiny PING a minute in a ride measures the round trip (about 60 bytes a minute).
+          _lastRttProbeAt = now;
+          _sendPing();
         } else if (step == KeepAliveStep.reconnect) {
+          if (_pingSentAt > 0) slowLink.addTimeout(now.millisecondsSinceEpoch - _pingSentAt);
           DiagLog.warn(DiagCat.realtime, 'stale_link', {'silentS': silentMs ~/ 1000, 'inRide': _groupId != null});
           _scheduleReconnect();
         }
@@ -540,6 +566,11 @@ class RealtimeService extends ChangeNotifier {
         if (_groupId == null) _policy.reset();
         _helloOnChannel = true;
         _connectedAt = DateTime.now().millisecondsSinceEpoch;
+        // v3.64 B18: how long the group could not see this phone; a new link starts a new RTT history.
+        if (_lostAt > 0) PerfStats.instance.add('reconnect', _connectedAt - _lostAt);
+        _lostAt = 0;
+        _pingSentAt = 0;
+        slowLink.reset();
         DiagLog.info(DiagCat.realtime, 'connected', {'ms': _openedAt == 0 ? -1 : _connectedAt - _openedAt, 'inRide': _groupId != null});
         final f = msg['features'];
         _features = f is List ? <String>{for (final x in f) x.toString()} : const <String>{};
@@ -553,7 +584,15 @@ class RealtimeService extends ChangeNotifier {
         if (_adminMode) _send({'type': 'ADMIN_SUBSCRIBE'});
         return;
       }
-      if (type == 'PONG') return;
+      if (type == 'PONG') {
+        if (_pingSentAt > 0) {
+          final rtt = DateTime.now().millisecondsSinceEpoch - _pingSentAt;
+          _pingSentAt = 0;
+          PerfStats.instance.add('link_rtt', rtt);
+          if (slowLink.addRtt(rtt)) DiagLog.info(DiagCat.realtime, 'slow_link', {'on': slowLink.slow, 'rttMs': slowLink.smoothedMs});
+        }
+        return;
+      }
       if (type == 'RECONNECT') {
         final d = msg['delayMs'];
         _onServerMove(d is num ? d.toInt() : int.tryParse('${d ?? ''}'));
@@ -676,6 +715,7 @@ class RealtimeService extends ChangeNotifier {
   void _scheduleReconnect() {
     if (!_wantConnection || _refused) return;
     if (_reconnectTimer?.isActive == true) return;
+    if (_lostAt == 0 && _helloOnChannel && _groupId != null) _lostAt = DateTime.now().millisecondsSinceEpoch; // v3.64 B18
     _closeChannel();
     _setState(RealtimeState.disconnected);
     final wait = _policy.nextAfterFailure();

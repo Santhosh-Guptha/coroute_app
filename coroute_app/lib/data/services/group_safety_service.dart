@@ -27,6 +27,7 @@ import '../../domain/ride/group_safety_rider.dart';
 import '../../domain/ride/group_stretch.dart';
 import '../../domain/ride/missing_rider_check.dart';
 import '../../domain/ride/regroup_point.dart';
+import '../../domain/ride/silent_rider_watch.dart';
 import '../../domain/route/route_plan.dart';
 import '../../domain/safety/risky_stretch.dart';
 import '../../domain/tracking/geo_math.dart';
@@ -138,6 +139,10 @@ class GroupSafetyService extends ChangeNotifier {
   final RiskyStretchAnnouncer _risk = RiskyStretchAnnouncer();
   final FallingBehindPredictor _behind = FallingBehindPredictor();
   GroupSafetyNotice? _behindNotice;
+  // v3.64 C8: a rider whose phone went quiet while the group rides (lead / sweep only).
+  final SilentRiderWatch _silent = SilentRiderWatch();
+  GroupSafetyNotice? _silentNotice;
+  int _silentUntil = 0;
   int _behindUntil = 0;
 
   /// The regroup suggestion of the card showing now (the lead's group break nudge names it).
@@ -194,6 +199,7 @@ class GroupSafetyService extends ChangeNotifier {
       ?_buddyNotice,
       if (_buddyOkNotice != null && now < _buddyOkUntil) _buddyOkNotice!,
       ?_stretchNotice,
+      if (_silentNotice != null && now < _silentUntil) _silentNotice!,
       if (_behindNotice != null && now < _behindUntil) _behindNotice!,
       ?_breakNotice,
       if (_riskNotice != null && now < _riskUntil) _riskNotice!,
@@ -239,6 +245,8 @@ class GroupSafetyService extends ChangeNotifier {
     _risk.reset();
     _behind.reset();
     _behindNotice = null;
+    _silent.reset();
+    _silentNotice = null;
     _brakesSeen = hardStops?.call() ?? 0;
     _riskFetchedAt = 0;
     _missingNotice = _askedNotice = _buddyNotice = _buddyOkNotice = _stretchNotice = _breakNotice = _riskNotice = null;
@@ -449,7 +457,11 @@ class GroupSafetyService extends ChangeNotifier {
       case GroupSafetyKind.riskyStretch:
         _riskNotice = null;
       case GroupSafetyKind.fallingBehind:
-        _behindNotice = null;
+        if (n.key.startsWith('SILENT:')) {
+          _silentNotice = null; // the watch itself decides when to say it again (escalation / 30 min)
+        } else {
+          _behindNotice = null;
+        }
     }
     notifyListeners();
   }
@@ -505,6 +517,7 @@ class GroupSafetyService extends ChangeNotifier {
       }
       changed |= _checkStretch(c, now, lead, spread, route);
       changed |= _checkBehind(c, now, lead || c.sweeperId == uid, everyone, route, emergency);
+      changed |= _checkSilent(c, now, lead || c.sweeperId == uid, me, others, emergency);
       changed |= _checkBreak(c, now, lead, everyone, spread, me, route);
       changed |= _checkBuddy(c, now, me, route, emergency);
       changed |= _checkBrakesAndRisk(c, now, meModel, route);
@@ -513,6 +526,7 @@ class GroupSafetyService extends ChangeNotifier {
       if (_buddyOkNotice != null && now >= _buddyOkUntil) { _buddyOkNotice = null; changed = true; }
       if (_riskNotice != null && now >= _riskUntil) { _riskNotice = null; changed = true; }
       if (_behindNotice != null && now >= _behindUntil) { _behindNotice = null; changed = true; }
+      if (_silentNotice != null && now >= _silentUntil) { _silentNotice = null; changed = true; }
       if (changed) notifyListeners();
     } finally {
       _busyTick = false;
@@ -709,6 +723,38 @@ class GroupSafetyService extends ChangeNotifier {
     );
     _behindUntil = now + 60000;
     if (advisoryGate?.call('BEHIND:${hit.userId}', hit.speech) ?? true) _say(hit.speech, 'BEHIND:${hit.userId}');
+    return true;
+  }
+
+  /// v3.64 C8: the lead and the sweep hear about a rider whose phone went quiet while the group rides
+  /// (dead battery, crushed phone, no signal). Switch 'silentRider' (on unless switched off).
+  bool _checkSilent(ConvoyModel c, int now, bool leadOrSweep, GroupSafetyRider me, List<GroupSafetyRider> others, bool emergency) {
+    if (!leadOrSweep || !_on('silentRider') || !c.hasGroupFeatures) {
+      if (_silentNotice == null) return false;
+      _silentNotice = null;
+      _silent.reset();
+      return true;
+    }
+    final hit = _silent.update(nowMs: now, me: me, others: others, emergencyOpen: emergency);
+    if (hit == null) {
+      // The rider was heard again: drop a card about them.
+      final shown = _silentNotice;
+      if (shown != null && others.any((r) => r.userId == shown.userId && r.isFresh(now))) {
+        _silentNotice = null;
+        return true;
+      }
+      return false;
+    }
+    _silentNotice = GroupSafetyNotice(
+      key: 'SILENT:${hit.userId}:$now',
+      kind: GroupSafetyKind.fallingBehind,
+      title: hit.title,
+      message: hit.message(),
+      important: true,
+      userId: hit.userId,
+    );
+    _silentUntil = now + (hit.step == SilentStep.escalate ? 5 * 60000 : 3 * 60000);
+    if (advisoryGate?.call('SILENT:${hit.userId}', hit.speech) ?? true) _say(hit.speech, 'SILENT:${hit.userId}:${hit.step.name}');
     return true;
   }
 

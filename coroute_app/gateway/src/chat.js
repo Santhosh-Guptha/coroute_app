@@ -7,6 +7,14 @@
  *     or a block closes the chat for new messages (history stays until it expires or the account is deleted).
  *   - Community chat (kind 'crew'): the members of a community of up to `chatMembersMax` members (the community
  *     admin's plan limit, default 50). A bigger community has no chat (members still have polls and rides).
+ *   - v3.64 trip chat (kind 'trip', chatId `tc_` + the planned trip's id): one thread per planned trip
+ *     (src/trip_plans.js), before, during and after the ride. Host, co-hosts and riders who are going or maybe
+ *     write; invited riders read only (they answer first); riders who declined or left lose access. Cancelled /
+ *     not-started / ended trips stay readable (read only) until the messages expire. Messages pass the text filter
+ *     (no links, e-mails, @handles or bad words; numbers are fine for meeting times). Blocks either way: neither rider
+ *     sees the other's messages nor gets them pushed. Host and co-hosts may delete any message; anyone may report a
+ *     message (chat_reports). Push TRIP_CHAT (category messages, 10-minute digest per trip, skipped for a muted trip,
+ *     never while the receiver is riding). The host's "Message riders" announcement also lands in the thread.
  *
  * Collections (created on first use):
  *   chats          { chatId, kind, members:[a,b] + a, b (dm, sorted; a/b are the indexed lookups), crewId (crew), createdAt, lastAt, lastPreview, lastBy }
@@ -31,9 +39,10 @@ const { firstNameOf } = require('./social_routes');
 const { stampEvent } = require('./push');
 
 const DAY = 86400000;
-const C = Object.freeze({ chats: 'chats', messages: 'chat_messages', reads: 'chat_reads' });
+const C = Object.freeze({ chats: 'chats', messages: 'chat_messages', reads: 'chat_reads', reports: 'chat_reports' });
 const LIMITS = Object.freeze({ TEXT_MAX: 1000, KEEP_MS: 90 * DAY, PAGE: 50, LIST_MAX: 200, PREVIEW: 80 });
-const CHAT_RE = /^(dm_[a-f0-9]{24}|cc_[a-f0-9]{16})$/;
+const CHAT_RE = /^(dm_[a-f0-9]{24}|cc_[a-f0-9]{16}|tc_[a-z0-9]{8})$/;
+const REPORT_REASONS = Object.freeze(['SPAM', 'ABUSE', 'UNSAFE', 'OTHER']);
 const MSG_RE = /^cm_[a-f0-9]{16}$/;
 const RIDING = ['PLANNING', 'STARTED', 'PAUSED', 'ACTIVE'];
 
@@ -56,6 +65,8 @@ async function ensureChatStore(soda) {
   await idx(C.messages, 'chat_msgs_exp_ix', ['expiresAt']);
   await idx(C.reads, 'chat_reads_ux', ['readKey'], true);
   await idx(C.reads, 'chat_reads_user_ix', ['userId']);
+  await idx(C.reports, 'chat_reports_ux', ['reportKey'], true);
+  await idx(C.reports, 'chat_reports_at_ix', ['at']);
   migrated.add(soda);
 }
 
@@ -63,6 +74,22 @@ const withKey = (r) => (r ? { ...r.value, key: r.key } : null);
 const dmIdOf = (a, b) => `dm_${crypto.createHash('sha256').update([a, b].sort().join('|')).digest('hex').slice(0, 24)}`;
 const crewChatIdOf = (crewId) => `cc_${String(crewId).slice(3)}`;
 const crewIdOfChat = (chatId) => `cr_${chatId.slice(3)}`;
+// v3.64 trip chat: TRP-ABCD2345 <-> tc_abcd2345 (trip ids use A-Z and 2-9 only).
+const tripChatIdOf = (tripId) => `tc_${String(tripId).slice(4).toLowerCase()}`;
+const tripIdOfChat = (chatId) => `TRP-${chatId.slice(3).toUpperCase()}`;
+
+/**
+ * Trip chat text: the chat cleaner plus the public text filter (no links, e-mails, @handles or bad words). Numbers
+ * are allowed (meeting times, kilometres): only the public filter's phone-number rule is skipped here.
+ */
+function cleanTripMessage(raw) {
+  const v = cleanMessage(raw);
+  const { cleanText } = require('./public_ride');
+  const c = cleanText(v.replace(/\n/g, ' '), LIMITS.TEXT_MAX + 50);
+  if (!c.ok && c.reason === 'LINK') throw new ChatError('Links, e-mails and @handles are not allowed in trip chat.', 'LINK', 422);
+  if (!c.ok && c.reason === 'LANGUAGE') throw new ChatError('Please keep the trip chat friendly.', 'LANGUAGE', 422);
+  return v;
+}
 
 /** Text: control / bidi characters out, whitespace kept tidy, 1..1000 characters. */
 function cleanMessage(raw) {
@@ -101,6 +128,35 @@ async function ensureCrewChat(soda, crewId, now = Date.now()) {
   const doc = { chatId, kind: 'crew', crewId, createdAt: now, lastAt: 0, lastPreview: '', lastBy: null };
   try { doc.key = await soda.insert(C.chats, doc); } catch { return getChat(soda, chatId); }
   return doc;
+}
+
+async function ensureTripChat(soda, tripId, now = Date.now()) {
+  await ensureChatStore(soda);
+  const chatId = tripChatIdOf(tripId);
+  const found = await getChat(soda, chatId);
+  if (found) return found;
+  const doc = { chatId, kind: 'trip', tripId, createdAt: now, lastAt: 0, lastPreview: '', lastBy: null };
+  try { doc.key = await soda.insert(C.chats, doc); } catch { return getChat(soda, chatId); }
+  return doc;
+}
+
+/** Inserts one message (the trip announcement path; the route path is below). Returns the stored message. */
+async function insertMessage(soda, chatId, senderId, text, { announcement = false, now = Date.now(), clientId = null } = {}) {
+  await ensureChatStore(soda);
+  const msg = { messageId: `cm_${crypto.randomBytes(8).toString('hex')}`, chatId, senderId, text, clientId, at: now, expiresAt: now + LIMITS.KEEP_MS, ...(announcement ? { announcement: true } : {}) };
+  await soda.insert(C.messages, msg);
+  const chat = await getChat(soda, chatId);
+  if (chat) { const { key, ...v } = chat; await soda.replace(C.chats, key, { ...v, lastAt: now, lastPreview: previewOf(text), lastBy: senderId }); }
+  await markRead(soda, chatId, senderId, now);
+  return msg;
+}
+
+/** v3.64: the host's "Message riders" announcement, posted into the trip's chat thread. Never throws. */
+async function postTripAnnouncement(soda, tripId, senderId, text, now = Date.now()) {
+  try {
+    await ensureTripChat(soda, tripId, now);
+    return await insertMessage(soda, tripChatIdOf(tripId), senderId, text, { announcement: true, now });
+  } catch { return null; }
 }
 
 /** Deletes messages older than 90 days (all chats). Returns how many. */
@@ -169,7 +225,7 @@ async function deleteCrewChat(soda, crewId) {
   await soda.removeWhere(C.chats, { chatId });
 }
 
-function registerChatRoutes({ r, repo, hub = null, wrap, flagsOf = () => null }) {
+function registerChatRoutes({ r, repo, hub = null, wrap, flagsOf = () => null, tripPlansOf = () => null, requireAdmin = null }) {
   const soda = repo.soda;
   const plans = PL.forRepo(repo);
   const perUser = (req) => req.user?.userId || req.ip;
@@ -238,6 +294,7 @@ function registerChatRoutes({ r, repo, hub = null, wrap, flagsOf = () => null })
       else if (await F.blockedEither(soda, uid, other)) closedReason = 'BLOCKED';
       return { chat, kind: 'dm', others: [other], canSend: !closedReason, closedReason };
     }
+    if (chatId.startsWith('tc_')) return tripAccess(chatId, uid);
     const crewId = crewIdOfChat(chatId);
     const crew = await CR.getCrew(soda, crewId);
     if (!crew || !(await CR.memberOf(soda, crewId, uid))) return null;
@@ -247,14 +304,94 @@ function registerChatRoutes({ r, repo, hub = null, wrap, flagsOf = () => null })
     return { chat, kind: 'crew', crew, others: members.filter((m) => m !== uid), canSend: allowed.ok, closedReason: allowed.ok ? null : allowed.reason, max: allowed.max };
   };
 
+  /**
+   * v3.64 trip chat access. Writers: host, co-hosts, going and maybe riders of a trip that is planned or live.
+   * Readers only: invited riders (NOT_GOING), and everyone once the trip is over (TRIP_OVER). Declined / left / not a
+   * member: null (404). `others` = the writers except `uid` (who get the message by socket and push).
+   */
+  const tripAccess = async (chatId, uid) => {
+    const svc = tripPlansOf();
+    if (!svc) return null;
+    const tripId = tripIdOfChat(chatId);
+    const plan = await svc.plan(tripId).catch(() => null);
+    if (!plan) return null;
+    const members = await svc.members(tripId);
+    const mine = members.find((m) => m.userId === uid) || null;
+    const manager = svc.isManager(plan, uid);
+    if (!manager && (!mine || mine.rsvp === 'declined')) return null;
+    const writerOf = (m) => svc.isManager(plan, m.userId) || m.rsvp === 'going' || m.rsvp === 'maybe';
+    const open = ['PLANNED', 'LIVE'].includes(plan.status);
+    let closedReason = null;
+    if (!open) closedReason = 'TRIP_OVER';
+    else if (!manager && !writerOf(mine)) closedReason = 'NOT_GOING';
+    const chat = await ensureTripChat(soda, tripId);
+    const others = members.filter((m) => m.userId !== uid && m.rsvp !== 'declined' && writerOf(m)).map((m) => m.userId);
+    return { chat, kind: 'trip', plan, member: mine, manager, others, canSend: !closedReason, closedReason, members };
+  };
+
+  /** Senders whose messages `uid` must not see (a block either way). */
+  const hiddenSenders = async (uid, senderIds) => {
+    const out = new Set();
+    for (const s of [...new Set(senderIds)]) if (s !== uid && await F.blockedEither(soda, uid, s).catch(() => false)) out.add(s);
+    return out;
+  };
+
   const messageView = (m, users, uid) => ({
     messageId: m.messageId, chatId: m.chatId, text: m.text, at: m.at, expiresAt: m.expiresAt, clientId: m.clientId || null,
     mine: m.senderId === uid, from: users.get(m.senderId) ? cardOf(users.get(m.senderId)) : { username: '', displayName: 'Former rider', avatarUrl: null },
+    ...(m.announcement ? { announcement: true } : {}),
   });
 
   const riding = async (userId) => {
     const t = await repo.getActiveTrip(userId).catch(() => null);
     return !!(t && RIDING.includes(String(t.status || 'ACTIVE').toUpperCase()));
+  };
+
+  /**
+   * v3.64 trip chat fan-out: socket CHAT_MESSAGE to every writer (blocks either way skipped); push TRIP_CHAT
+   * (10-minute digest per trip) to writers who are not riding and have not muted the trip.
+   */
+  const fanOutTrip = async (a, uid, sender, msg, view) => {
+    const push = hub && hub.push;
+    const fromName = firstNameOf(sender && sender.name) || 'A rider';
+    for (const other of a.others) {
+      if (await F.blockedEither(soda, uid, other).catch(() => false)) continue;
+      const payload = stampEvent({ type: 'CHAT_MESSAGE', chatId: a.chat.chatId, messageId: msg.messageId, kind: 'trip', tripId: a.plan.tripId,
+        username: sender ? sender.username : '', tripName: a.plan.name, preview: previewOf(msg.text), message: { ...view, mine: false } });
+      let delivered = 0;
+      try { if (hub) delivered = hub.sendToUser(other, payload) || 0; } catch { /* best effort */ }
+      if (!push || delivered) continue;
+      const m = (a.members || []).find((x) => x.userId === other);
+      if (m && m.prefs && m.prefs.muted) continue;
+      if (await riding(other)) continue;
+      const opts = {
+        type: 'TRIP_CHAT', title: a.plan.name, body: `${fromName}: ${previewOf(msg.text)}`, fromUserId: uid,
+        collapseKey: `TRIP_CHAT_${a.plan.tripId}`,
+        data: { tripId: a.plan.tripId, chatId: a.chat.chatId, open: 'chat', eventId: `TRIP_CHAT:${msg.messageId}` },
+      };
+      const tripName = a.plan.name;
+      if (typeof push.notifyDigest === 'function') {
+        await push.notifyDigest(other, opts, { key: a.plan.tripId, summary: (count) => ({ title: tripName, body: `${count + 1} new messages in the trip chat.` }) });
+      } else if (typeof push.notifyUsers === 'function') await push.notifyUsers([other], opts);
+    }
+  };
+
+  /** Trip chats `uid` can read (planned / live, or over within 7 days), for the chat list and the unread badge. */
+  const tripChatsOf = async (uid, now = Date.now()) => {
+    const svc = tripPlansOf();
+    if (!svc) return [];
+    await svc.ensureStore();
+    const rows = (await soda.query('trip_plan_members', { userId: uid }, { limit: 300 })).map(withKey);
+    const out = [];
+    for (const m of rows) {
+      if (m.rsvp === 'declined') continue;
+      const plan = await svc.plan(m.tripId).catch(() => null);
+      if (!plan) continue;
+      const over = !['PLANNED', 'LIVE'].includes(plan.status);
+      if (over && now - (plan.endedAt || plan.updatedAt || 0) > 7 * DAY) continue;
+      out.push({ plan, member: m });
+    }
+    return out;
   };
 
   // ---- list ----
@@ -284,6 +421,14 @@ function registerChatRoutes({ r, repo, hub = null, wrap, flagsOf = () => null })
         avatarUrl: crew.photoId ? A.avatarUrlOf(crew.photoId) : null, lastAt: fresh ? chat.lastAt : 0, lastPreview: fresh ? chat.lastPreview : '',
         lastMine: fresh && chat.lastBy === uid, unread: fresh ? await unreadIn(soda, chat.chatId, uid, now) : 0 });
     }
+    // v3.64 trip chats of my planned trips.
+    for (const { plan } of await tripChatsOf(uid, now)) {
+      const chat = await getChat(soda, tripChatIdOf(plan.tripId));
+      const fresh = chat && chat.lastAt > now - LIMITS.KEEP_MS;
+      out.push({ chatId: tripChatIdOf(plan.tripId), kind: 'trip', tripId: plan.tripId, title: plan.name, subtitle: 'Trip chat', avatarUrl: null,
+        lastAt: fresh ? chat.lastAt : 0, lastPreview: fresh ? chat.lastPreview : '', lastMine: !!(fresh && chat.lastBy === uid),
+        unread: fresh ? await unreadIn(soda, chat.chatId, uid, now) : 0 });
+    }
     out.sort((a, b) => b.lastAt - a.lastAt || a.title.localeCompare(b.title));
     noStore(res).json({ ok: true, chats: out, unread: out.reduce((n, c) => n + c.unread, 0), keepDays: 90 });
   }));
@@ -297,6 +442,10 @@ function registerChatRoutes({ r, repo, hub = null, wrap, flagsOf = () => null })
     for (const c of dms) n += await unreadIn(soda, c.chatId, uid, now);
     for (const m of await CR.membershipsOf(soda, uid)) {
       const chat = await getChat(soda, crewChatIdOf(m.crewId));
+      if (chat && chat.lastAt > now - LIMITS.KEEP_MS) n += await unreadIn(soda, chat.chatId, uid, now);
+    }
+    for (const { plan } of await tripChatsOf(uid, now)) {
+      const chat = await getChat(soda, tripChatIdOf(plan.tripId));
       if (chat && chat.lastAt > now - LIMITS.KEEP_MS) n += await unreadIn(soda, chat.chatId, uid, now);
     }
     noStore(res).json({ ok: true, messages: n });
@@ -321,15 +470,20 @@ function registerChatRoutes({ r, repo, hub = null, wrap, flagsOf = () => null })
     const a = await access(String(req.params.chatId), uid);
     if (!a) return noStore(res).status(404).json({ error: 'Chat not found.', code: 'CHAT_NOT_FOUND' });
     const before = Number(req.query.before) || 0;
-    const list = await messagesOf(soda, a.chat.chatId, { before, limit: Number(req.query.limit) || LIMITS.PAGE });
+    const raw = await messagesOf(soda, a.chat.chatId, { before, limit: Number(req.query.limit) || LIMITS.PAGE });
+    const hidden = a.kind === 'trip' ? await hiddenSenders(uid, raw.map((m) => m.senderId)) : new Set();
+    const list = raw.filter((m) => !hidden.has(m.senderId));
     const users = await usersByIds(list.map((m) => m.senderId));
     const meta = { chatId: a.chat.chatId, kind: a.kind, canSend: a.canSend, closedReason: a.closedReason, keepDays: 90 };
-    if (a.kind === 'crew') Object.assign(meta, { crewId: a.crew.crewId, title: a.crew.name, memberCount: a.crew.memberCount || 0, chatMembersMax: a.max || null });
+    if (a.kind === 'trip') {
+      Object.assign(meta, { tripId: a.plan.tripId, title: a.plan.name, tripStatus: a.plan.status, canModerate: a.manager,
+        memberCount: (a.members || []).filter((m) => m.rsvp === 'going' || m.rsvp === 'maybe').length });
+    } else if (a.kind === 'crew') Object.assign(meta, { crewId: a.crew.crewId, title: a.crew.name, memberCount: a.crew.memberCount || 0, chatMembersMax: a.max || null });
     else {
       const ou = (await usersByIds(a.others)).get(a.others[0]);
       Object.assign(meta, { title: ou ? ou.username : 'Rider', username: ou ? ou.username : '' });
     }
-    noStore(res).json({ ok: true, chat: meta, messages: list.map((m) => messageView(m, users, uid)), more: list.length >= LIMITS.PAGE });
+    noStore(res).json({ ok: true, chat: meta, messages: list.map((m) => messageView(m, users, uid)), more: raw.length >= LIMITS.PAGE });
   }));
 
   r.post('/chats/:chatId/messages', sendLimiter, wrap(async (req, res) => {
@@ -337,7 +491,8 @@ function registerChatRoutes({ r, repo, hub = null, wrap, flagsOf = () => null })
     const a = await access(String(req.params.chatId), uid);
     if (!a) return res.status(404).json({ error: 'Chat not found.', code: 'CHAT_NOT_FOUND' });
     if (!a.canSend) {
-      const why = { OFF: 'Chat is turned off for now.', NOT_FRIENDS: 'You can chat with your friends only.', BLOCKED: 'You cannot message this rider.', PLAN: 'Chat is not included in this plan.', TOO_BIG: `Community chat is for communities of up to ${a.max} members.` };
+      const why = { OFF: 'Chat is turned off for now.', NOT_FRIENDS: 'You can chat with your friends only.', BLOCKED: 'You cannot message this rider.', PLAN: 'Chat is not included in this plan.', TOO_BIG: `Community chat is for communities of up to ${a.max} members.`,
+        NOT_GOING: 'Say you are going (or maybe) to write in the trip chat.', TRIP_OVER: 'This trip is over. The chat is read only.' };
       return res.status(403).json({ error: why[a.closedReason] || 'You cannot send messages here.', code: `CHAT_${a.closedReason || 'CLOSED'}` });
     }
     if (a.kind === 'dm' && !(await plans.featureFor(uid, 'friendChat'))) return res.status(403).json(PL.PLAN_OFF('Chat with friends'));
@@ -347,7 +502,7 @@ function registerChatRoutes({ r, repo, hub = null, wrap, flagsOf = () => null })
       return res.status(415).json({ error: 'Chat is text only.', code: 'TEXT_ONLY' });
     }
     let text;
-    try { text = cleanMessage(b.text); } catch (e) { return fail(res, e); }
+    try { text = a.kind === 'trip' ? cleanTripMessage(b.text) : cleanMessage(b.text); } catch (e) { return fail(res, e); }
     const clientId = typeof b.clientId === 'string' && /^[A-Za-z0-9_-]{6,40}$/.test(b.clientId) ? b.clientId : null;
     const now = Date.now();
     if (clientId) {
@@ -357,15 +512,12 @@ function registerChatRoutes({ r, repo, hub = null, wrap, flagsOf = () => null })
         return res.json({ ok: true, message: messageView(dup, users, uid), duplicate: true });
       }
     }
-    const msg = { messageId: `cm_${crypto.randomBytes(8).toString('hex')}`, chatId: a.chat.chatId, senderId: uid, text, clientId, at: now, expiresAt: now + LIMITS.KEEP_MS };
-    await soda.insert(C.messages, msg);
-    const chat = await getChat(soda, a.chat.chatId);
-    if (chat) { const { key, ...v } = chat; await soda.replace(C.chats, key, { ...v, lastAt: now, lastPreview: previewOf(text), lastBy: uid }); }
-    await markRead(soda, a.chat.chatId, uid, now);
+    const msg = await insertMessage(soda, a.chat.chatId, uid, text, { now, clientId });
     const users = await usersByIds([uid]);
     const sender = users.get(uid);
     const view = messageView(msg, users, uid);
     res.status(201).json({ ok: true, message: view });
+    if (a.kind === 'trip') { fanOutTrip(a, uid, sender, msg, view).catch(() => {}); return; }
     // Fan-out after answering: socket to everyone, push only to riders who are not on a ride.
     for (const other of a.others) {
       const payload = stampEvent({ type: 'CHAT_MESSAGE', chatId: a.chat.chatId, messageId: msg.messageId, kind: a.kind,
@@ -398,15 +550,43 @@ function registerChatRoutes({ r, repo, hub = null, wrap, flagsOf = () => null })
     if (!m || m.chatId !== a.chat.chatId) return res.status(404).json({ error: 'Message not found.', code: 'NOT_FOUND' });
     let may = m.senderId === uid;
     if (!may && a.kind === 'crew') may = CR.canManage(await CR.memberOf(soda, a.crew.crewId, uid));
+    if (!may && a.kind === 'trip') may = !!a.manager;
     if (!may) return res.status(403).json({ error: 'You can delete your own messages.', code: 'NOT_ALLOWED' });
     await soda.remove(C.messages, m.key);
     for (const other of a.others) { try { if (hub) hub.sendToUser(other, { type: 'CHAT_DELETED', chatId: a.chat.chatId, messageId: id }); } catch { /* best effort */ } }
     res.json({ ok: true, deleted: true });
   }));
+
+  // ---- v3.64 report a message (any chat the rider can read): one report per rider per message, 20 a day.
+  const reportLimiter = rateLimit({ windowMs: DAY, limit: 20, standardHeaders: 'draft-7', legacyHeaders: false, keyGenerator: perUser, message: { error: 'You sent several reports today. Our team is looking at them.', code: 'RATE_LIMITED' } });
+  r.post('/chats/:chatId/messages/:messageId/report', reportLimiter, wrap(async (req, res) => {
+    const uid = req.user.userId;
+    const a = await access(String(req.params.chatId), uid);
+    const id = String(req.params.messageId || '');
+    if (!a || !MSG_RE.test(id)) return res.status(404).json({ error: 'Message not found.', code: 'NOT_FOUND' });
+    const m = withKey(await soda.findOne(C.messages, { messageId: id }));
+    if (!m || m.chatId !== a.chat.chatId) return res.status(404).json({ error: 'Message not found.', code: 'NOT_FOUND' });
+    if (m.senderId === uid) return res.status(422).json({ error: 'You cannot report your own message.', code: 'OWN_MESSAGE' });
+    const reason = REPORT_REASONS.includes(String(req.body?.reason || '').toUpperCase()) ? String(req.body.reason).toUpperCase() : 'OTHER';
+    const doc = { reportKey: `${id}|${uid}`, messageId: id, chatId: m.chatId, kind: a.kind, senderId: m.senderId, reporterId: uid, reason,
+      text: m.text.slice(0, 1000), at: Date.now(), status: 'OPEN' };
+    try { await soda.insert(C.reports, doc); } catch { /* already reported: same answer */ }
+    res.json({ ok: true, reported: true });
+  }));
+  if (requireAdmin) {
+    r.get('/admin/chat-reports', requireAdmin, readLimiter, wrap(async (req, res) => {
+      await ensureChatStore(soda);
+      const rows = (await soda.query(C.reports, {}, { limit: 200, orderBy: [{ path: 'at', datatype: 'number', order: 'desc' }] })).map(withKey);
+      const users = await usersByIds(rows.flatMap((x) => [x.senderId, x.reporterId]));
+      noStore(res).json({ ok: true, reports: rows.map((x) => ({ messageId: x.messageId, chatId: x.chatId, kind: x.kind, reason: x.reason, text: x.text, at: x.at, status: x.status,
+        sender: cardOf(users.get(x.senderId)), reporter: cardOf(users.get(x.reporterId)) })) });
+    }));
+  }
 }
 
 module.exports = {
-  COLLECTIONS: C, LIMITS, ChatError, ensureChatStore, dmIdOf, crewChatIdOf, cleanMessage, previewOf, ensureDm, ensureCrewChat,
+  COLLECTIONS: C, LIMITS, ChatError, ensureChatStore, dmIdOf, crewChatIdOf, tripChatIdOf, tripIdOfChat, cleanMessage, cleanTripMessage, previewOf, ensureDm, ensureCrewChat,
+  ensureTripChat, insertMessage, postTripAnnouncement,
   dmsOf, messagesOf, markRead, unreadIn, sweepExpired, forgetChatUser, deleteCrewChat, registerChatRoutes,
   _resetForTests: () => { migrated = new WeakSet(); },
 };

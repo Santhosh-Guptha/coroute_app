@@ -131,8 +131,13 @@ void main() {
       expect(EmergencyTextPolicy.retryAfter(2, code), const Duration(minutes: 2));
       expect(EmergencyTextPolicy.retryAfter(3, code), const Duration(minutes: 5));
       expect(EmergencyTextPolicy.retryAfter(4, code), const Duration(minutes: 10));
-      expect(EmergencyTextPolicy.retryAfter(5, code), isNull);
-      expect(EmergencyTextPolicy.retryDelaysMs, [30000, 120000, 300000, 600000]);
+      // v3.64 C4: the schedule covers a long dead zone (about 2 h in all).
+      expect(EmergencyTextPolicy.retryAfter(5, code), const Duration(minutes: 15));
+      expect(EmergencyTextPolicy.retryAfter(8, code), const Duration(minutes: 30));
+      expect(EmergencyTextPolicy.retryAfter(9, code), isNull);
+      expect(EmergencyTextPolicy.retryDelaysMs, [30000, 120000, 300000, 600000, 900000, 1200000, 1800000, 1800000]);
+      final total = EmergencyTextPolicy.retryDelays.fold<Duration>(Duration.zero, (a, b) => a + b);
+      expect(total <= EmergencyTextPolicy.maxIncidentAge, isTrue);
     });
 
     test('only no service, radio off, generic failure and a missing report are retried', () {

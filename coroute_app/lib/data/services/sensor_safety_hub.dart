@@ -24,10 +24,12 @@ import '../../domain/safety/crash_incident.dart';
 import '../../domain/safety/crash_learning.dart';
 import '../../domain/safety/fatigue_score.dart';
 import '../../domain/safety/mount_classifier.dart';
+import '../../domain/safety/phone_placement.dart';
 import '../../domain/safety/ride_safety_summary.dart';
 import '../../domain/safety/rider_down_detector.dart';
 import '../../domain/tracking/track_point.dart';
 import 'garage_service.dart';
+import 'phone_placement_store.dart';
 
 /// A short informational card for the cockpit (never interactive while moving).
 class SensorSafetyNotice {
@@ -279,6 +281,24 @@ class SensorSafetyHub extends ChangeNotifier {
     _noticeClear?.cancel();
     _notice = null;
     loadLearning(d).ignore();
+    _loadPlacement(d).ignore();
+  }
+
+  // ---------------------------------------------------------------- v3.64 C1 phone placement
+  MountKind? _lastRideMount;
+
+  /// The rider's placement choice (or Automatic with the last ride's mount check) for this ride.
+  Future<void> _loadPlacement(CrashDetector d) async {
+    if (_persist) {
+      await PhonePlacementStore.load();
+      _lastRideMount = (await MountCheckStore.load())?.$1;
+    }
+    _applyPlacement(d, null);
+  }
+
+  void _applyPlacement(CrashDetector d, MountKind? thisRide) {
+    final p = PhonePlacementPolicy.effective(PhonePlacementStore.current.value, thisRide: thisRide, lastRide: _lastRideMount);
+    d.setPlacementScale(PhonePlacementPolicy.crashScale(p));
   }
 
   /// End of a ride: the decay progress is kept.
@@ -353,6 +373,8 @@ class SensorSafetyHub extends ChangeNotifier {
       final k = mount.onBucket(b, speedKmh: f.speedKmh);
       if (k != null) {
         summary.mount = k.wire;
+        final d = _detector;
+        if (d != null) _applyPlacement(d, k); // v3.64 C1: this ride's mount check decides Automatic
         if (_persist) MountCheckStore.save(k, b.tMs).ignore();
         if (k.weak) _pendingMountCard = k;
       }

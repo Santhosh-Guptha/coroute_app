@@ -68,6 +68,9 @@ class PushRoute {
 
   static const PushRoute nowhere = PushRoute(PushDestination.none);
 
+  /// The same route with a notification button's action (v3.64 in-app banner buttons).
+  PushRoute withAction(String a) => PushRoute(destination, crewId: crewId, pollId: pollId, inviteId: inviteId, requestId: requestId, chatId: chatId, tripId: tripId, action: a, type: type);
+
   @override
   String toString() => 'PushRoute($destination, crew: $crewId, poll: $pollId, invite: $inviteId, request: $requestId)';
 }

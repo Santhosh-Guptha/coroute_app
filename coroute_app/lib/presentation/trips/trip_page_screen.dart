@@ -10,7 +10,9 @@ import '../../core/ui/ui.dart';
 import '../../data/services/auth_service.dart';
 import '../../data/services/trip_plans_service.dart';
 import '../../domain/trips/trip_plan.dart';
+import '../chat/chat_thread_screen.dart';
 import '../checklist/pre_ride_checklist_screen.dart';
+import '../trip_planner/trip_planner_screen.dart';
 import '../weather/route_weather_widgets.dart';
 import '../widgets/person.dart';
 import 'trip_invite_sheet.dart';
@@ -95,6 +97,44 @@ class _TripPageScreenState extends State<TripPageScreen> {
     );
     if (v == null || v == current || !mounted) return;
     await _run((s) => s.edit(t.tripId, {'meetingPoint': v}), ok: 'Meeting point saved. Riders were told.');
+  }
+
+  /// v3.64 trip chat: opens the trip's thread; the unread count refreshes when I come back.
+  Future<void> _openChat(TripSummary s) async {
+    await ChatThreadScreen.open(context, chatId: s.chatId, title: s.name);
+    if (mounted) await _load();
+  }
+
+  Widget _chatRow(TripSummary s) {
+    final badge = TripPlanRules.chatBadge(s.chatUnread);
+    final sub = s.chatAccess == TripChatAccess.write
+        ? 'Plan the ride with everyone who is going'
+        : (s.status == TripStatus.planned || s.status == TripStatus.live ? 'Read only until you say you are going' : 'Read only: the trip is over');
+    return DsCard(
+      key: const Key('trip_chat'),
+      onTap: () => _openChat(s),
+      semanticsLabel: 'Trip chat${badge.isEmpty ? '' : ', ${s.chatUnread} new messages'}. $sub',
+      padding: const EdgeInsets.all(14),
+      child: Row(children: [
+        Icon(Icons.forum_rounded, color: AppTheme.primary),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('Trip chat', style: AppText.body.copyWith(fontWeight: FontWeight.w600)),
+            const SizedBox(height: 2),
+            Text(sub, style: AppText.label),
+          ]),
+        ),
+        if (badge.isNotEmpty) ...[TripChatBadge(label: badge), const SizedBox(width: 6)],
+        Icon(Icons.chevron_right_rounded, color: AppTheme.muted),
+      ]),
+    );
+  }
+
+  /// v3.64 route editing: the trip planner in edit mode, prefilled with this plan's route. Riders are told.
+  Future<void> _editRoute(TripDetail d) async {
+    final saved = await Navigator.of(context).push<bool>(TripPlannerScreen.editRoute(d));
+    if (saved == true && mounted) await _load();
   }
 
   Future<void> _cancel(TripSummary t) async {
@@ -221,6 +261,8 @@ class _TripPageScreenState extends State<TripPageScreen> {
                 ],
                 const SizedBox(height: 12),
                 _ridersCard(s, d),
+                // v3.64 trip chat: one thread for the trip, before, during and after the ride.
+                if (s.chatAccess != TripChatAccess.none) ...[const SizedBox(height: 12), _chatRow(s)],
                 if (d != null && d.polyline.isNotEmpty && s.scheduledAt != null && s.status == TripStatus.planned)
                   DsCard(
                     padding: const EdgeInsets.fromLTRB(14, 4, 14, 12),
@@ -278,6 +320,8 @@ class _TripPageScreenState extends State<TripPageScreen> {
               _rename(s);
             case 'meet':
               _meetingPoint(s, d?.meetingPoint ?? '');
+            case 'route':
+              if (d != null) _editRoute(d);
             case 'message':
               _message(s);
             case 'cohost':
@@ -295,6 +339,7 @@ class _TripPageScreenState extends State<TripPageScreen> {
         itemBuilder: (_) => [
           const PopupMenuItem(value: 'rename', child: Text('Rename')),
           const PopupMenuItem(value: 'meet', child: Text('Meeting point')),
+          if (d != null && s.status == TripStatus.planned) const PopupMenuItem(value: 'route', child: Text('Edit route')),
           const PopupMenuItem(value: 'message', child: Text('Message riders')),
           if (s.myRole == TripRole.host) const PopupMenuItem(value: 'cohost', child: Text('Make co-host')),
           if (s.joinCode.isNotEmpty) const PopupMenuItem(value: 'share', child: Text('Share invite link')),

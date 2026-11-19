@@ -142,6 +142,7 @@ Path syntax: `:param` = one segment, trailing `/*` = the path itself and everyth
 | WEB | GET | /api/users/:username/rides-together | social_routes.js | v3.60 rides two friends shared (database) |
 | WEB | POST | /api/users/:username/report | social_routes.js | v3.64 report a rider (database) |
 | WEB | GET | /api/admin/user-reports | social_routes.js | v3.64 rider reports for admins (database) |
+| WEB | GET | /api/admin/chat-reports | chat.js | v3.64 reported chat messages for admins (database) |
 | WEB | PATCH | /api/me/privacy/public-stats | social_routes.js | v3.64 show my ride totals to everyone (database) |
 | WEB | * | /api/friends/* | social_routes.js | friends, requests, suggestions (database; `hub.sendToUser` notices are relayed to VM1 by the mirror) |
 | WEB | * | /api/blocks/* | social_routes.js | blocks (database) |
@@ -164,7 +165,7 @@ Path syntax: `:param` = one segment, trailing `/*` = the path itself and everyth
 | WEB | * | /api/crews/:crewId/rides/* | community_routes.js | v3.60 hosted community rides and interest answers (database) |
 | WEB | GET,POST | /api/crews/:crewId/rides | community_routes.js | database |
 | WEB | * | /api/communities/* | community_routes.js | v3.60 find / view / join communities (database) |
-| WEB | * | /api/chats/* | chat.js | v3.60 friend and community chat, text only, 90 days (database; CHAT_MESSAGE relayed by the mirror) |
+| WEB | * | /api/chats/* | chat.js | v3.60 friend and community chat, v3.64 trip chat and message reports; text only, 90 days (database; CHAT_MESSAGE relayed by the mirror) |
 | WEB | GET | /api/chats | chat.js | database |
 | WEB | GET | /api/me/plan-features | plans.js | v3.60 the rider's features and limits by plan (database, 30 s cache) |
 | WEB | GET | /api/operators/application | operator_routes.js | the rider's operator application (database) |

@@ -95,6 +95,10 @@ void main() {
     expect(find.text('Start solo ride'), findsNothing, reason: 'v3.64 one ride type');
     expect(find.text('Start or plan a ride'), findsOneWidget);
     expect(find.text('Join with a code'), findsOneWidget);
+    expect(find.text('My trips'), findsOneWidget, reason: 'v3.64 planned trips');
+    expect(find.text('Plan a trip'), findsNothing, reason: 'v3.64: planning starts from Start or plan a ride');
+    expect(QuickActionsSheet.tripsSubtitle(0), 'Planned rides and invitations');
+    expect(QuickActionsSheet.tripsSubtitle(2), contains('2 invitations'));
     expect(tester.getSize(find.byKey(const Key('qa_emergency'))).height, greaterThanOrEqualTo(56));
   });
 }

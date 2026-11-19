@@ -33,6 +33,12 @@ class FuelRangeTracker {
   bool uncertain = false;
   int? _pristineMotionStartTs;
 
+  /// v3.64 (A2): rides started after a long break since the last fix, while the count was confirmed. The app
+  /// may have missed riding in between (riding without CoRoute), so the estimate widens and the gauge is asked
+  /// again (lib/domain/fuel/fuel_level.dart). Cleared by a fill or a gauge answer.
+  int gapRides = 0;
+  int _boundaryTs = 0;
+
   FuelAlertTier _lastAlertTier = FuelAlertTier.none;
   final Set<String> _closedStationIds = <String>{};
 
@@ -96,6 +102,7 @@ class FuelRangeTracker {
     }
     if (next == null) return false;
     filledUp(atMs);
+    gapRides = 0;
     baselineKm = next;
     profileStamp = p.toJson().toString();
     uncertain = false;
@@ -105,6 +112,29 @@ class FuelRangeTracker {
     _lastTs = atMs;
     return true;
   }
+
+  /// v3.64 (A2): the tracker now lives across rides (it was new for every ride, so the range showed a full
+  /// tank again at each ride start). A new ride re-anchors (the way between rides is never counted as a jump
+  /// or a GPS gap) and notes a possibly missed ride after a break of [breakMs] (default 2 h).
+  void newRide(int atMs, {int breakMs = 2 * 3600000}) {
+    final last = math.max(_lastTs, _boundaryTs);
+    if (last > 0 && atMs - last > breakMs && _lastFillAt > 0) gapRides++;
+    if (atMs > _boundaryTs) _boundaryTs = atMs;
+    _lastLat = null;
+    _lastLng = null;
+    _pristineMotionStartTs = null;
+    _warned = false;
+    _lastAlertTier = FuelAlertTier.none;
+    _closedStationIds.clear();
+  }
+
+  /// Adds metres counted elsewhere (fixes counted while the saved count was loading).
+  void addRiddenM(double m) {
+    if (m.isFinite && m > 0) _riddenM += m;
+  }
+
+  /// A fill, a gauge answer or "On reserve" was confirmed and a baseline exists for the current profile.
+  bool confirmedFor(FuelProfile p) => _lastFillAt > 0 && usableKm(p) != null;
 
   /// Metres ridden since the last fill (or since the tracker started).
   double get riddenM => _riddenM;
@@ -185,6 +215,7 @@ class FuelRangeTracker {
     _warned = false;
     _lastAlertTier = FuelAlertTier.none;
     _pristineMotionStartTs = null;
+    gapRides = 0;
     if (atMs > _lastFillAt) _lastFillAt = atMs;
   }
 
@@ -221,6 +252,7 @@ class FuelRangeTracker {
     _lastAlertTier = FuelAlertTier.none;
     _closedStationIds.clear();
     _pristineMotionStartTs = null;
+    gapRides = 0;
   }
 
   Map<String, Object?> toJson() => {
@@ -233,6 +265,8 @@ class FuelRangeTracker {
         'ts': _lastTs,
         'fill': _lastFillAt,
         'w': _warned,
+        'gap': gapRides,
+        'b': _boundaryTs,
       };
 
   /// Null for anything that is not a saved tracker.
@@ -254,6 +288,8 @@ class FuelRangeTracker {
     t._lastFillAt = (j['fill'] as num?)?.toInt() ?? 0;
     if ((t._lastLat?.abs() ?? 0) > 90 || (t._lastLng?.abs() ?? 0) > 180 || t._lastTs < 0 || t._lastFillAt < 0) return null;
     t._warned = j['w'] == true;
+    t._boundaryTs = j['b'] is num && (j['b'] as num).isFinite && (j['b'] as num) >= 0 ? (j['b'] as num).toInt() : 0;
+    t.gapRides = j['gap'] is num && (j['gap'] as num).isFinite ? (j['gap'] as num).toInt().clamp(0, 50) : 0;
     if (t._riddenM < 0) t._riddenM = 0;
     return t;
   }

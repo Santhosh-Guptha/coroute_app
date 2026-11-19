@@ -15,12 +15,14 @@ FuelRerouteDecision decide(double? usable, List<FuelCandidate> c,
 
 void main() {
   group('need levels', () {
-    test('thresholds: critical 10, urgent 20, low max(50, 20%), plan when the end is out of range', () {
+    test('thresholds: critical 10, urgent 20, low 50 or under 1.5 x the next reliable pump (A9), plan when the end is out of range', () {
       expect(fuelNeedFor(usableKm: 0, fullRangeKm: 200), FuelNeed.critical);
       expect(fuelNeedFor(usableKm: 10, fullRangeKm: 200), FuelNeed.critical);
       expect(fuelNeedFor(usableKm: 18, fullRangeKm: 200), FuelNeed.urgent);
       expect(fuelNeedFor(usableKm: 49, fullRangeKm: 200), FuelNeed.low);
-      expect(fuelNeedFor(usableKm: 70, fullRangeKm: 400), FuelNeed.low); // 20 % of 400 = 80
+      expect(fuelNeedFor(usableKm: 70, fullRangeKm: 400), FuelNeed.none); // v3.64: no "fifth of the tank" line any more
+      expect(fuelNeedFor(usableKm: 70, fullRangeKm: 400, nextReliablePumpKm: 50), FuelNeed.low); // 70 < 1.5 x 50
+      expect(fuelNeedFor(usableKm: 400, fullRangeKm: 405, nextReliablePumpKm: 1.8), FuelNeed.none); // the reported case
       expect(fuelNeedFor(usableKm: 120, fullRangeKm: 200, remainingRouteKm: 150), FuelNeed.plan);
       expect(fuelNeedFor(usableKm: 120, fullRangeKm: 200, remainingRouteKm: 100), FuelNeed.none);
       expect(fuelNeedFor(usableKm: 120, fullRangeKm: 200), FuelNeed.none);

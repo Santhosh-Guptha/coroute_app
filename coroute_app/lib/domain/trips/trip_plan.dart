@@ -58,6 +58,28 @@ String _str(Object? v, [int max = 120]) {
   return s.length > max ? s.substring(0, max) : s;
 }
 
+/// v3.64 a place of a planned trip with its position (start, destination, a stop, the meeting point). Route editing
+/// prefills the planner from these. [valid] = real coordinates (a place given by name only has none).
+class TripPlace {
+  final double lat;
+  final double lng;
+  final String name;
+  final String category;
+  const TripPlace({required this.lat, required this.lng, this.name = '', this.category = 'REST'});
+  bool get valid => lat.isFinite && lng.isFinite && lat.abs() <= 90 && lng.abs() <= 180 && !(lat == 0 && lng == 0);
+  static TripPlace? fromJson(Object? raw) {
+    if (raw is! Map) return null;
+    final lat = raw['lat'], lng = raw['lng'];
+    if (lat is! num || lng is! num) return null;
+    final p = TripPlace(lat: lat.toDouble(), lng: lng.toDouble(), name: _str(raw['name']), category: _str(raw['category'], 16).isEmpty ? 'REST' : _str(raw['category'], 16).toUpperCase());
+    return p.valid ? p : null;
+  }
+  Map<String, Object?> toJson({bool withCategory = false}) => {'lat': lat, 'lng': lng, 'name': name, if (withCategory) 'category': category};
+}
+
+/// Who may read / write a trip's chat (the gateway decides; this mirrors it for the screens).
+enum TripChatAccess { none, read, write }
+
 class TripCounts {
   final int going;
   final int maybe;
@@ -92,6 +114,11 @@ class TripSummary {
   /// The live ride's id while [status] is LIVE (gateway `groupId`), else ''.
   final String groupId;
 
+  /// v3.64 trip chat (gateway `chatId` tc_..., unread count, whether I may write). '' = no chat for me.
+  final String chatId;
+  final int chatUnread;
+  final bool chatCanSend;
+
   const TripSummary({
     required this.tripId,
     this.name = 'Trip',
@@ -110,6 +137,9 @@ class TripSummary {
     this.joinCode = '',
     this.updatedAt = 0,
     this.groupId = '',
+    this.chatId = '',
+    this.chatUnread = 0,
+    this.chatCanSend = false,
   });
 
   factory TripSummary.fromJson(Map raw) => TripSummary(
@@ -130,6 +160,9 @@ class TripSummary {
         joinCode: _str(raw['joinCode'], 24),
         updatedAt: _int(raw['updatedAt']),
         groupId: raw['groupId'] == null || raw['groupId'] == raw['tripId'] ? '' : _str(raw['groupId'], 80),
+        chatId: RegExp(r'^tc_[a-z0-9]{8}$').hasMatch('${raw['chatId'] ?? ''}') ? '${raw['chatId']}' : '',
+        chatUnread: _int(raw['chatUnread']).clamp(0, 9999),
+        chatCanSend: raw['chatCanSend'] == true,
       );
 
   Map<String, Object?> toJson() => {
@@ -156,6 +189,9 @@ class TripSummary {
         'joinCode': joinCode,
         'updatedAt': updatedAt,
         if (groupId.isNotEmpty) 'groupId': groupId,
+        if (chatId.isNotEmpty) 'chatId': chatId,
+        if (chatId.isNotEmpty) 'chatUnread': chatUnread,
+        if (chatId.isNotEmpty) 'chatCanSend': chatCanSend,
       };
 
   bool get isHostish => myRole == TripRole.host || myRole == TripRole.cohost;
@@ -168,7 +204,7 @@ class TripSummary {
   /// I am going (or maybe): reminders and Ride started reach me.
   bool get imIn => isHostish || myRsvp == TripRsvp.going || myRsvp == TripRsvp.maybe;
 
-  TripSummary copyWith({TripRsvp? myRsvp, TripStatus? status, int? scheduledAt, bool clearSchedule = false, TripCounts? counts}) => TripSummary(
+  TripSummary copyWith({TripRsvp? myRsvp, TripStatus? status, int? scheduledAt, bool clearSchedule = false, TripCounts? counts, int? chatUnread}) => TripSummary(
         tripId: tripId,
         name: name,
         status: status ?? this.status,
@@ -186,7 +222,13 @@ class TripSummary {
         joinCode: joinCode,
         updatedAt: updatedAt,
         groupId: groupId,
+        chatId: chatId,
+        chatUnread: chatUnread ?? this.chatUnread,
+        chatCanSend: chatCanSend,
       );
+
+  /// v3.64 trip chat access for this trip.
+  TripChatAccess get chatAccess => chatId.isEmpty ? TripChatAccess.none : (chatCanSend ? TripChatAccess.write : TripChatAccess.read);
 }
 
 class TripRider {
@@ -256,6 +298,12 @@ class TripDetail {
   /// v3.64 profiles everywhere: the host as a person (picture, username), null for older gateways.
   final PersonRef? host;
 
+  /// v3.64 route editing: the places with positions (null / empty when the gateway sent names only).
+  final TripPlace? startPlace;
+  final TripPlace? destinationPlace;
+  final List<TripPlace> stopPlaces;
+  final TripPlace? meetingPlace;
+
   const TripDetail({
     required this.summary,
     this.meetingPoint = '',
@@ -270,6 +318,10 @@ class TripDetail {
     this.goingFirstNames = const [],
     this.full = false,
     this.host,
+    this.startPlace,
+    this.destinationPlace,
+    this.stopPlaces = const [],
+    this.meetingPlace,
   });
 
   factory TripDetail.fromJson(Map raw) {
@@ -290,6 +342,10 @@ class TripDetail {
       goingFirstNames: raw['goingFirstNames'] is List ? [for (final n in (raw['goingFirstNames'] as List).take(5)) _str(n, 40)].where((n) => n.isNotEmpty).toList() : const [],
       full: raw['full'] == true,
       host: raw['host'] is Map ? PersonRef.fromJson(raw['host'] as Map) : null,
+      startPlace: TripPlace.fromJson(raw['start']),
+      destinationPlace: TripPlace.fromJson(raw['destination']),
+      stopPlaces: stops is List ? [for (final s in stops.take(25)) TripPlace.fromJson(s)].whereType<TripPlace>().toList() : const [],
+      meetingPlace: TripPlace.fromJson(raw['meetingPoint']),
     );
   }
 
@@ -399,6 +455,45 @@ class TripPlanRules {
     return now.difference(DateTime.fromMillisecondsSinceEpoch(at)) >= timePassedAfter;
   }
 
+  /// v3.64 route editing: what blocks saving an edited route (null = fine). Mirrors the gateway's PATCH checks.
+  static String? routeEditError({TripPlace? start, TripPlace? destination, required bool roundTrip, List<TripPlace> stops = const []}) {
+    if (start != null && !start.valid) return 'Pick a start point.';
+    if (destination != null && !destination.valid) return 'Pick a destination.';
+    if (destination == null && !(roundTrip && start != null)) return 'Pick a destination, or make it a round trip from the start.';
+    if (stops.length > 20) return 'A trip has up to 20 stops.';
+    if (stops.any((s) => !s.valid)) return 'One of the stops has no position. Pick it again.';
+    return null;
+  }
+
+  /// The PATCH body for an edited route (start, destination, stops, round trip, the planner's line and duration).
+  /// A line that is not printable ASCII, or too long, is left out (the gateway would clear it anyway).
+  static Map<String, Object?> routeEditPatch({
+    TripPlace? start,
+    TripPlace? destination,
+    List<TripPlace> stops = const [],
+    required bool roundTrip,
+    String polyline = '',
+    int durationS = 0,
+    String? name,
+  }) {
+    final okLine = polyline.isNotEmpty && polyline.length <= 20000 && RegExp(r'^[\x21-\x7e]+$').hasMatch(polyline);
+    return {
+      if (name != null && name.trim().length >= 2) 'name': name.trim(),
+      'start': start?.toJson(),
+      'destination': destination?.toJson(),
+      'stops': [for (final s in stops.take(20)) s.toJson(withCategory: true)],
+      'roundTrip': roundTrip,
+      if (okLine) 'polyline': polyline,
+      if (okLine && durationS > 0) 'durationS': durationS,
+    };
+  }
+
+  /// The trip chat id of a trip id (TRP-ABCD2345 -> tc_abcd2345), '' for anything else (gateway src/chat.js).
+  static String chatIdOf(String tripId) => RegExp(r'^TRP-[A-Z0-9]{8}$').hasMatch(tripId) ? 'tc_${tripId.substring(4).toLowerCase()}' : '';
+
+  /// The small unread badge on a trip card / the Chat button: '' (none), '1'..'9', '9+'.
+  static String chatBadge(int unread) => unread <= 0 ? '' : (unread > 9 ? '9+' : '$unread');
+
   /// My trips tabs.
   static List<TripSummary> upcoming(Iterable<TripSummary> all) {
     final l = [for (final t in all) if ((t.status == TripStatus.planned && t.scheduledAt != null) || t.status == TripStatus.live) if (t.myRsvp != TripRsvp.declined || t.isHostish) t];
@@ -469,6 +564,7 @@ class TripPush {
   static const Set<String> types = {
     'TRIP_INVITE', 'TRIP_RSVP', 'TRIP_CHANGED', 'TRIP_CANCELLED', 'TRIP_REMINDER_EVE', 'TRIP_REMINDER_HOUR', 'TRIP_MAYBE_NUDGE',
     'TRIP_READY', 'TRIP_LATE_HOST', 'TRIP_NOT_STARTED', 'TRIP_STARTED', 'TRIP_HEADING', 'TRIP_RUNNING_LATE', 'TRIP_MESSAGE',
+    'TRIP_CHAT', // v3.64 a trip chat message (or a digest of several): opens the trip's chat
   };
 
   /// Action ids a notification button may carry, and their labels (the native side shows the same words).

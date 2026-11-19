@@ -3,6 +3,7 @@ import 'dart:math';
 
 import 'package:flutter/widgets.dart';
 
+import '../../domain/chat/chat_rules.dart';
 import '../../domain/notify/notice_dedupe.dart';
 import 'api_client.dart';
 import 'feature_flags_service.dart';
@@ -15,11 +16,11 @@ String? _avatar(Object? v) {
 
 int _i(Object? v) => v is num ? v.toInt() : 0;
 
-/// One chat in the list (GET /chats): a friend or a community.
+/// One chat in the list (GET /chats): a friend, a community or (v3.64) a planned trip.
 @immutable
 class ChatSummary {
   final String chatId;
-  final String kind; // 'dm' | 'crew'
+  final String kind; // 'dm' | 'crew' | 'trip'
   final String title;
   final String subtitle;
   final String? avatarUrl;
@@ -28,6 +29,9 @@ class ChatSummary {
   final bool lastMine;
   final int unread;
   final String? crewId;
+
+  /// v3.64 the planned trip of a trip chat (kind 'trip').
+  final String? tripId;
   const ChatSummary({
     required this.chatId,
     required this.kind,
@@ -39,8 +43,10 @@ class ChatSummary {
     this.lastMine = false,
     this.unread = 0,
     this.crewId,
+    this.tripId,
   });
   bool get isCommunity => kind == 'crew';
+  bool get isTrip => kind == 'trip';
   factory ChatSummary.fromJson(Map m) => ChatSummary(
         chatId: m['chatId']?.toString() ?? '',
         kind: m['kind']?.toString() ?? 'dm',
@@ -52,6 +58,7 @@ class ChatSummary {
         lastMine: m['lastMine'] == true,
         unread: _i(m['unread']),
         crewId: m['crewId']?.toString(),
+        tripId: m['tripId']?.toString(),
       );
 }
 
@@ -69,6 +76,9 @@ class ChatMessage {
   final String? clientId;
   final bool pending;
   final bool failed;
+
+  /// v3.64 the trip host's "Message riders" announcement, kept in the trip chat.
+  final bool announcement;
   const ChatMessage({
     required this.messageId,
     required this.chatId,
@@ -81,6 +91,7 @@ class ChatMessage {
     this.clientId,
     this.pending = false,
     this.failed = false,
+    this.announcement = false,
   });
   factory ChatMessage.fromJson(Map m) {
     final from = m['from'] is Map ? m['from'] as Map : const {};
@@ -94,6 +105,7 @@ class ChatMessage {
       fromName: from['displayName']?.toString() ?? '',
       fromAvatar: _avatar(from['avatarUrl']),
       clientId: m['clientId']?.toString(),
+      announcement: m['announcement'] == true,
     );
   }
   ChatMessage copyWith({String? messageId, int? at, bool? pending, bool? failed}) => ChatMessage(
@@ -108,6 +120,7 @@ class ChatMessage {
         clientId: clientId,
         pending: pending ?? this.pending,
         failed: failed ?? this.failed,
+        announcement: announcement,
       );
 }
 
@@ -122,7 +135,12 @@ class ChatMeta {
   final int? chatMembersMax;
   final String? crewId;
   final String? username;
-  const ChatMeta({required this.chatId, required this.kind, required this.title, this.canSend = true, this.closedReason, this.chatMembersMax, this.crewId, this.username});
+
+  /// v3.64 trip chat: the planned trip, and whether I am its host / co-host (may delete any message).
+  final String? tripId;
+  final bool canModerate;
+  const ChatMeta({required this.chatId, required this.kind, required this.title, this.canSend = true, this.closedReason, this.chatMembersMax, this.crewId, this.username,
+      this.tripId, this.canModerate = false});
   factory ChatMeta.fromJson(Map m) => ChatMeta(
         chatId: m['chatId']?.toString() ?? '',
         kind: m['kind']?.toString() ?? 'dm',
@@ -132,18 +150,12 @@ class ChatMeta {
         chatMembersMax: m['chatMembersMax'] is num ? (m['chatMembersMax'] as num).toInt() : null,
         crewId: m['crewId']?.toString(),
         username: m['username']?.toString(),
+        tripId: m['tripId']?.toString(),
+        canModerate: m['canModerate'] == true,
       );
 
   /// Why I cannot write here, in plain words (null when I can).
-  String? get closedLine => canSend
-      ? null
-      : switch (closedReason) {
-          'NOT_FRIENDS' => 'You can chat with friends only.',
-          'BLOCKED' => 'You cannot message this rider.',
-          'TOO_BIG' => 'Community chat is for communities of up to ${chatMembersMax ?? 50} members.',
-          'PLAN' => 'Chat is not included in this plan.',
-          _ => 'Chat is turned off for now.',
-        };
+  String? get closedLine => ChatRules.closedLine(canSend: canSend, reason: closedReason, membersMax: chatMembersMax);
 }
 
 /// v3.60 chat with friends and communities (gateway/src/chat.js): text only, kept 90 days.
@@ -317,7 +329,7 @@ class ChatService extends ChangeNotifier {
     if (i >= 0 && _chats[i].unread > 0) {
       _unread = max(0, _unread - _chats[i].unread);
       final c = _chats[i];
-      _chats = [..._chats]..[i] = ChatSummary(chatId: c.chatId, kind: c.kind, title: c.title, subtitle: c.subtitle, avatarUrl: c.avatarUrl, lastAt: c.lastAt, lastPreview: c.lastPreview, lastMine: c.lastMine, crewId: c.crewId);
+      _chats = [..._chats]..[i] = ChatSummary(chatId: c.chatId, kind: c.kind, title: c.title, subtitle: c.subtitle, avatarUrl: c.avatarUrl, lastAt: c.lastAt, lastPreview: c.lastPreview, lastMine: c.lastMine, crewId: c.crewId, tripId: c.tripId);
       _notify();
     }
     try {
@@ -328,6 +340,18 @@ class ChatService extends ChangeNotifier {
   Future<String?> deleteMessage(String chatId, String messageId) async {
     try {
       await _api.delete('/chats/${Uri.encodeComponent(chatId)}/messages/${Uri.encodeComponent(messageId)}');
+      return null;
+    } on ApiException catch (e) {
+      return e.message;
+    } catch (_) {
+      return 'Could not reach CoRoute. Try again.';
+    }
+  }
+
+  /// v3.64 reports someone else's message (reason: a [chatReportReasons] id). Null = sent, else the error text.
+  Future<String?> reportMessage(String chatId, String messageId, String reason) async {
+    try {
+      await _api.post('/chats/${Uri.encodeComponent(chatId)}/messages/${Uri.encodeComponent(messageId)}/report', {'reason': reason});
       return null;
     } on ApiException catch (e) {
       return e.message;

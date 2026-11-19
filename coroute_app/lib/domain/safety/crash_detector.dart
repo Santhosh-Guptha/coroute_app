@@ -275,6 +275,14 @@ class CrashDetector {
 
   void setBrainImpactScale(double v) => _brainScale = v.isFinite ? v.clamp(minBrainScale, maxBrainScale).toDouble() : 1.0;
 
+  /// v3.64 C1 phone placement (lib/domain/safety/phone_placement.dart): a multiplier of the high-impact
+  /// and slide thresholds for a phone in a pocket or backpack, where the body cushions the impact.
+  /// Clamped to 0.8..1.0: it only ever makes detection more sensitive; the post-impact evidence
+  /// rules are unchanged. 1.0 (default, and on any error) is exactly the rule above.
+  double _placementScale = 1.0;
+  double get placementScale => _placementScale;
+  void setPlacementScale(double v) => _placementScale = v.isFinite ? v.clamp(0.8, 1.0).toDouble() : 1.0;
+
   /// When true, operates purely on device accelerometer and gyroscope streams
   /// without requiring prior GPS fixes (ISSUE-6C).
   bool standaloneOfflineMode;
@@ -460,10 +468,10 @@ class CrashDetector {
           (b.effectiveDynG >= 2.5 || b.peakG >= 3.0);
 
       // 2. High impact collision (gravity compensated dynamic peak or total peak)
-      final isHighImpact = isArmed && (b.effectiveDynG >= t.dynamicImpactG * _brainScale || b.peakG >= t.impactG * _brainScale);
+      final isHighImpact = isArmed && (b.effectiveDynG >= t.dynamicImpactG * _brainScale * _placementScale || b.peakG >= t.impactG * _brainScale * _placementScale);
 
       // 3. Lowside / motorcycle slide (moderate dynamic impact + rotation/tilt)
-      final slideG = t.slideImpactG * _slideScale; // learned (1.0 unless false alarms on this bike)
+      final slideG = t.slideImpactG * _slideScale * _placementScale; // learned (1.0 unless false alarms on this bike); v3.64 placement <= 1.0
       final isSlideFall = isArmed &&
           (b.effectiveDynG >= slideG || b.peakG >= slideG) &&
           hasRotationOrTilt;

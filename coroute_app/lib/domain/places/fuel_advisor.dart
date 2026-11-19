@@ -1,5 +1,4 @@
-import 'dart:math' as math;
-
+import '../fuel/fuel_level.dart';
 import 'fuel_ahead.dart';
 import 'fuel_match.dart';
 
@@ -83,8 +82,9 @@ FuelWarning decideFuelWarning({required double? usableKm, required double margin
           voice: '$gap. Fill up here.', stationId: next.poi.id, nextKm: next.distanceKm);
     }
   }
-  final lowAt = math.max(50.0, fullRangeKm.isFinite ? fullRangeKm * 0.2 : 0);
-  if (usableKm <= lowAt) {
+  // v3.64 (A9): low only under 50 km, or under 1.5 x the next reliable station ahead (kept identical to fuelNeedFor).
+  final reliableNext = confirmed.isNotEmpty && confirmed.first.distanceKm <= (ahead?.coverageKm ?? 0) + 1 ? confirmed.first.distanceKm : null;
+  if (fuelLowByNeed(usableKm: usableKm, nextReliablePumpKm: reliableNext)) {
     return FuelWarning(FuelWarningKind.low, title: 'Fuel low',
         message: 'Fuel low — ${nextText()}. About $left left.',
         voice: 'Fuel low. ${nextText()}.', stationId: next?.poi.id, nextKm: next?.distanceKm);

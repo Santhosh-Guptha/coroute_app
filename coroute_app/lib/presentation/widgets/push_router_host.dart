@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../data/services/realtime_service.dart';
@@ -16,7 +17,9 @@ import '../../data/services/push_service.dart';
 import '../../data/services/convoy_service.dart';
 import '../../data/services/trip_plans_service.dart';
 import '../trips/trip_push_actions.dart';
+import '../../domain/notify/foreground_notice.dart';
 import '../../domain/notify/notice_dedupe.dart';
+import '../../data/services/safety_service.dart';
 import '../../domain/notify/push_routing.dart';
 import '../../domain/notify/push_kinds.dart';
 import '../social/crew_detail_screen.dart';
@@ -93,6 +96,7 @@ class _PushRouterHostState extends State<PushRouterHost> {
 
   @override
   void dispose() {
+    _bannerTimer?.cancel();
     _openSub?.cancel();
     _msgSub?.cancel();
     super.dispose();
@@ -244,6 +248,20 @@ class _PushRouterHostState extends State<PushRouterHost> {
     if (!NoticeDedupe.shared.firstTime(m.payload['eventId'])) return;
     final messenger = ScaffoldMessenger.maybeOf(context);
     if (messenger == null) return;
+    // v3.64 in front: the same buttons as the notification, in an in-app banner (lib/domain/notify/foreground_notice.dart).
+    final convoy = context.read<ConvoyService?>()?.activeConvoy;
+    final decision = ForegroundNotice.decide(
+      type: m.type,
+      actionsCsv: m.payload['actions']?.toString() ?? '',
+      sosOpen: (convoy?.activeAlerts.any((a) => !a.resolved) ?? false) || (SafetyService.hasInstance && SafetyService.instance.emergencyOpen),
+      inLiveRide: convoy != null,
+      quiet: m.payload['silent']?.toString() == '1',
+    );
+    if (decision.show == ForegroundShow.none) return;
+    if (decision.show == ForegroundShow.banner) {
+      _showActionBanner(messenger, text, route, m.title, decision);
+      return;
+    }
     messenger.showSnackBar(SnackBar(
       content: Text(text),
       behavior: SnackBarBehavior.floating,
@@ -251,6 +269,44 @@ class _PushRouterHostState extends State<PushRouterHost> {
           ? null
           : SnackBarAction(label: 'View', onPressed: () => _go(route, title: m.title).ignore()),
     ));
+  }
+
+  Timer? _bannerTimer;
+
+  /// An in-app banner with the notification's buttons; a button runs the same handler as the shade's button.
+  void _showActionBanner(ScaffoldMessengerState messenger, String text, PushRoute route, String title, ForegroundDecision d) {
+    _bannerTimer?.cancel();
+    messenger.hideCurrentMaterialBanner();
+    if (d.vibrate) HapticFeedback.lightImpact();
+    void close() {
+      _bannerTimer?.cancel();
+      messenger.hideCurrentMaterialBanner();
+    }
+    messenger.showMaterialBanner(MaterialBanner(
+      content: Semantics(liveRegion: true, child: Text(text, maxLines: 3, overflow: TextOverflow.ellipsis)),
+      leading: const Icon(Icons.notifications_active_outlined),
+      actions: [
+        for (final b in d.buttons)
+          TextButton(
+            onPressed: () {
+              close();
+              _go(route.withAction(b.id), title: title).ignore();
+            },
+            child: Text(b.label),
+          ),
+        TextButton(
+          onPressed: () {
+            close();
+            _go(route, title: title).ignore();
+          },
+          child: const Text('View'),
+        ),
+        IconButton(tooltip: 'Dismiss', onPressed: close, icon: const Icon(Icons.close_rounded)),
+      ],
+    ));
+    _bannerTimer = Timer(const Duration(seconds: 15), () {
+      if (mounted) messenger.hideCurrentMaterialBanner();
+    });
   }
 
   @override

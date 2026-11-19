@@ -315,7 +315,8 @@ function buildRouter({ auth, convoys, repo, soda, hub, startedAt, tracks, timeli
   // v3.60 communities: public/private, join requests, picture, hosted rides with interest answers.
   require('./community_routes').registerCommunityRoutes({ r, repo, hub, wrap, flagsOf, plans: require('./plans').forRepo(repo) });
   // v3.60 chat: friends and communities (<= plan limit, default 50 members), text only, 90 days (src/chat.js).
-  require('./chat').registerChatRoutes({ r, repo, hub, wrap, flagsOf });
+  // v3.64: trip chat threads follow the planned trip's members (convoys.tripPlans); admins list reported messages.
+  require('./chat').registerChatRoutes({ r, repo, hub, wrap, flagsOf, tripPlansOf: () => convoys.tripPlans || null, requireAdmin });
   // v3.63 trip planning lite: expense split per ride, records only (src/expenses.js).
   require('./expenses').registerExpenseRoutes({ r, repo, convoys, wrap });
   // 3.55 "Start a ride with this crew": ride invites to chosen crew members (src/crew_ride_invites.js; switch crewRides).
@@ -1350,7 +1351,11 @@ function buildRouter({ auth, convoys, repo, soda, hub, startedAt, tracks, timeli
     if (err.statusCode && err.statusCode >= 400 && err.statusCode < 500) return res.status(err.statusCode).json({ error: err.message });
     if (err instanceof AuthError) return res.status(err.status).json({ error: err.message, ...(err.code ? { code: err.code } : {}), ...(err.extra && typeof err.extra === 'object' ? err.extra : {}) });
     if (err instanceof ValidationError) return res.status(err.status).json({ error: err.message, code: err.code, fields: err.fields });
-    if (err instanceof ConvoyError) return res.status(err.status).json({ error: err.message, ...(err.reason ? { code: err.reason, reason: err.reason } : {}) });
+    if (err instanceof ConvoyError) {
+      // v3.64: a few machine-readable extras (e.g. tripId on PLAN_NOT_STARTED); only whitelisted keys, never free data.
+      const extra = err.extra && typeof err.extra === 'object' && typeof err.extra.tripId === 'string' ? { tripId: err.extra.tripId } : {};
+      return res.status(err.status).json({ error: err.message, ...(err.reason ? { code: err.reason, reason: err.reason } : {}), ...extra });
+    }
     if (err.type === 'entity.parse.failed') return res.status(400).json({ error: 'Malformed JSON' });
     console.error('[api]', err);
     res.status(500).json({ error: 'Internal error' });

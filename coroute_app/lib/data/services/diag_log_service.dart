@@ -12,6 +12,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../domain/diag/diag_log.dart';
 import '../../domain/diag/diag_policy.dart';
 import '../../domain/diag/diag_redact.dart';
+import '../../domain/perf/background_job_gate.dart';
+import 'perf_diag_flusher.dart';
+import 'session_guard.dart';
 import 'api_client.dart';
 import 'permissions_service.dart';
 import 'push_service.dart';
@@ -558,6 +561,17 @@ class DiagLogService extends ChangeNotifier {
     final api = _api;
     if (api == null || !api.hasToken) return 'Sign in to send logs.';
     if (busy) return 'Already sending.';
+    // v3.64 B17: an automatic upload never runs during a ride / SOS, and on mobile data only with enough battery;
+    // it is tried again later. A rider-asked upload ('Send log') always goes at once.
+    if (auto) {
+      final net = await SafetyNative.networkKind();
+      final ok = BackgroundJobGate.allowed(safetyBusy: SessionGuard.instance.busy, network: net, batteryPct: -1, charging: false);
+      if (!ok) {
+        Timer(BackgroundJobGate.retryAfter, () => upload(reason, fromMs: fromMs, toMs: toMs, rideId: rideId, requestId: requestId, auto: true).ignore());
+        return 'Later.';
+      }
+    }
+    PerfDiagFlusher.flushNow(); // v3.64 B18: the upload carries the latest speed timers
     busy = true;
     notifyListeners();
     try {

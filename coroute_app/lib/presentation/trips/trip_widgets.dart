@@ -195,10 +195,11 @@ class TripCard extends StatelessWidget {
       if (trip.distanceKm > 0) '${trip.distanceKm.round()} km',
       if (trip.roundTrip) 'round trip',
     ].join(' · ');
+    final badge = TripPlanRules.chatBadge(trip.chatUnread);
     return DsCard(
       key: Key('trip_card_${trip.tripId}'),
       onTap: onTap,
-      semanticsLabel: '${trip.name}, ${TripPlanRules.whenLabel(trip.scheduledAt)}, $chip. ${_who()}',
+      semanticsLabel: '${trip.name}, ${TripPlanRules.whenLabel(trip.scheduledAt)}, $chip. ${_who()}${badge.isEmpty ? '' : '. ${trip.chatUnread} new chat messages'}',
       padding: const EdgeInsets.all(14),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         TripDateBlock(scheduledAt: trip.scheduledAt, accent: trip.isHostish),
@@ -212,12 +213,35 @@ class TripCard extends StatelessWidget {
             ]),
             if (route.isNotEmpty) ...[const SizedBox(height: 4), Text(route, style: AppText.label)],
             const SizedBox(height: 4),
-            Text(_who(), style: AppText.label.copyWith(color: trip.isPendingInvite ? AppTheme.accentText : null, fontWeight: trip.isPendingInvite ? FontWeight.w600 : null)),
+            Row(children: [
+              Expanded(child: Text(_who(), style: AppText.label.copyWith(color: trip.isPendingInvite ? AppTheme.accentText : null, fontWeight: trip.isPendingInvite ? FontWeight.w600 : null))),
+              // v3.64 trip chat: unread messages.
+              if (badge.isNotEmpty) TripChatBadge(label: badge),
+            ]),
           ]),
         ),
       ]),
     );
   }
+}
+
+/// v3.64 the small unread count of a trip's chat (trip card, Chat row). Decorative: the parent says the count.
+class TripChatBadge extends StatelessWidget {
+  final String label;
+  const TripChatBadge({super.key, required this.label});
+
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+          decoration: BoxDecoration(color: AppTheme.brand, borderRadius: BorderRadius.circular(10)),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            const Icon(Icons.chat_bubble_rounded, size: 11, color: Colors.white),
+            const SizedBox(width: 3),
+            Text(label, style: AppText.caption.copyWith(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 11)),
+          ]),
+        ),
+      );
 }
 
 /// Going / Maybe / Can't go (an invitee's answer, or a change of mind).

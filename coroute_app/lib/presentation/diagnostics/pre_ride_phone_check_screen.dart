@@ -20,6 +20,8 @@ import '../../data/services/settings_service.dart';
 import '../safety/oem_battery_guide.dart';
 import '../safety/emergency_texts_disclosure.dart';
 import '../safety/mount_check_line.dart';
+import '../safety/phone_placement_tile.dart';
+import '../safety/safety_drill_screen.dart';
 
 /// Pre-ride phone check: a short checklist (pass / warn / fail) with a one-tap fix for each
 /// problem and one plain verdict ("Ready to ride"). Nothing is ever blocked: before a ride
@@ -464,6 +466,8 @@ class _PreRidePhoneCheckScreenState extends State<PreRidePhoneCheckScreen> with 
               if (_showPassed) ...passed.map(_passRow),
               const SizedBox(height: 8),
               const MountCheckLine(), // 3.55 phone-mount check: where the phone was last ride
+              const PhonePlacementTile(), // v3.64 C1: placement-aware crash detection
+              const SafetyDrillTile(), // v3.64 C22: monthly practice, nothing is sent
               if (!kIsWeb && Platform.isAndroid) _buildTestText(),
               _buildSubmissionTile(report),
             ],

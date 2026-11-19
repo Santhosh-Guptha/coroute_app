@@ -3,7 +3,9 @@ import 'package:provider/provider.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../../core/ui/ui.dart';
+import '../../data/services/convoy_service.dart';
 import '../../data/services/trip_plans_service.dart';
+import '../../domain/trips/legacy_plan.dart';
 import '../../domain/trips/trip_plan.dart';
 import '../trip_planner/trip_planner_screen.dart';
 import 'trip_invitation_screen.dart';
@@ -46,6 +48,9 @@ class _MyTripsScreenState extends State<MyTripsScreen> {
     final now = DateTime.now();
     final up = svc.upcoming, dr = svc.drafts, pa = svc.past;
     final list = switch (_tab) { _Tab.upcoming => up, _Tab.drafts => dr, _Tab.past => pa };
+    // v3.64 "Older plan" (a PLANNING ride room of build 10036; LegacyPlanRules): shown first in Upcoming.
+    final convoys = context.watch<ConvoyService?>();
+    final legacy = _tab == _Tab.upcoming ? convoys?.legacyPlannedRoom : null;
     final week = _tab == _Tab.upcoming ? [for (final t in list) if (TripPlanRules.thisWeek(t, now)) t] : list;
     final later = _tab == _Tab.upcoming ? [for (final t in list) if (!TripPlanRules.thisWeek(t, now)) t] : const <TripSummary>[];
     return Scaffold(
@@ -74,7 +79,7 @@ class _MyTripsScreenState extends State<MyTripsScreen> {
           Expanded(
             child: RefreshIndicator(
               onRefresh: () => svc.refresh(force: true),
-              child: list.isEmpty
+              child: list.isEmpty && legacy == null
                   ? ListView(children: [
                       const SizedBox(height: 48),
                       if (svc.loading && !svc.loadedOnce)
@@ -87,6 +92,7 @@ class _MyTripsScreenState extends State<MyTripsScreen> {
                         ),
                     ])
                   : ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 16), children: [
+                      if (legacy != null && convoys != null) Padding(padding: const EdgeInsets.only(bottom: 10), child: _LegacyPlanCard(convoys: convoys)),
                       if (_tab == _Tab.upcoming && week.isNotEmpty) ...[const DsSectionHeader('This week'), const SizedBox(height: 8)],
                       for (final t in week) Padding(padding: const EdgeInsets.only(bottom: 10), child: TripCard(trip: t, onTap: () => _openTrip(t))),
                       if (later.isNotEmpty) ...[const SizedBox(height: 6), const DsSectionHeader('Later'), const SizedBox(height: 8)],
@@ -105,6 +111,89 @@ class _MyTripsScreenState extends State<MyTripsScreen> {
           ),
         ]),
       ),
+    );
+  }
+}
+
+/// v3.64 an older plan (PLANNING ride room of build 10036): Start ride / Cancel plan for its host, Open ride / Leave
+/// for a rider. Not a live ride until it starts (no cockpit, tracking or crash detection before).
+class _LegacyPlanCard extends StatefulWidget {
+  final ConvoyService convoys;
+  const _LegacyPlanCard({required this.convoys});
+
+  @override
+  State<_LegacyPlanCard> createState() => _LegacyPlanCardState();
+}
+
+class _LegacyPlanCardState extends State<_LegacyPlanCard> {
+  bool _busy = false;
+
+  Future<void> _run(Future<String?> Function() f) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    final err = await f();
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (err != null) {
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(err), behavior: SnackBarBehavior.floating));
+      return;
+    }
+    // Started / opened: back to the shell, which shows the live ride.
+    if (widget.convoys.legacyPlannedRoom == null && widget.convoys.activeConvoy != null) {
+      Navigator.of(context).popUntil((r) => r.isFirst);
+    }
+  }
+
+  Future<void> _cancel(bool mine) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(mine ? 'Cancel this plan?' : 'Leave this plan?'),
+        content: Text(mine ? 'Riders who joined it will see the ride ended.' : 'You can join again with the code.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Keep it')),
+          TextButton(onPressed: () => Navigator.of(ctx).pop(true), child: Text(mine ? 'Cancel plan' : 'Leave')),
+        ],
+      ),
+    );
+    if (ok == true) await _run(widget.convoys.cancelLegacyPlan);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = widget.convoys.legacyPlannedRoom;
+    if (c == null) return const SizedBox.shrink();
+    final mine = widget.convoys.legacyPlanIsMine;
+    final (primary, secondary) = LegacyPlanRules.actions(mine: mine);
+    return DsCard(
+      semanticsLabel: '${LegacyPlanRules.label}: ${c.name}',
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(LegacyPlanRules.label.toUpperCase(), style: AppText.caption.copyWith(fontWeight: FontWeight.w700, color: AppTheme.text2)),
+        const SizedBox(height: 4),
+        Text(c.name.isEmpty ? 'Planned ride' : c.name, style: AppText.title),
+        const SizedBox(height: 2),
+        Text(LegacyPlanRules.subtitle(mine: mine, scheduledAtMs: c.scheduledAt), style: AppText.caption.copyWith(color: AppTheme.text2)),
+        const SizedBox(height: 12),
+        Row(children: [
+          Expanded(
+            child: DsButton(
+              key: const Key('legacy_plan_primary'),
+              label: primary,
+              loading: _busy,
+              onPressed: _busy ? null : () => _run(mine ? widget.convoys.startLegacyPlan : widget.convoys.openLegacyPlan),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: DsButton(
+              key: const Key('legacy_plan_secondary'),
+              label: secondary,
+              tone: DsButtonTone.outline,
+              onPressed: _busy ? null : () => _cancel(mine),
+            ),
+          ),
+        ]),
+      ]),
     );
   }
 }

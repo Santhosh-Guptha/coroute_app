@@ -277,6 +277,10 @@ class EmergencySosSheet extends StatelessWidget {
     final smsLine = [contactLine, smsStatus?.text ?? ''].where((t) => t.isNotEmpty).join(' ');
     // 3.54: an offline solo ride's SOS has no group; the button opens the text to the emergency contact.
     final soloSos = context.select<SafetyService?, bool>((s) => s?.offlineSoloSos != null);
+    // v3.64 C12: no ride (Home, a planned trip not started yet): one tap texts the emergency contact(s)
+    // from this phone (10 s grace, retried until sent). Inside a ride the SOS goes to the group as before.
+    final inRide = context.select<ConvoyService?, bool>((s) => s?.activeConvoy != null || s?.pendingSos != null);
+    final canSendNoRide = !inRide && !soloSos && hasEmergencyContact;
     final showSmsButton = (smsOn && pending && status != SosSheetStatus.delivered) || soloSos;
     final (netLine, netPositive) = context.select<ConvoyService?, (String?, bool)>(networkLineOf);
     // 3.16: the nearest hospital of my open alert, and the live link for it (3.16 gateway only).
@@ -364,6 +368,31 @@ class EmergencySosSheet extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 12),
+            if (canSendNoRide) ...[
+              SizedBox(
+                height: 64,
+                child: FilledButton.icon(
+                  key: const Key('sos_send_contact_no_ride'),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: AppTheme.sos,
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                    textStyle: TextStyle(fontFamily: AppTheme.fontFamily, fontWeight: FontWeight.w800, fontSize: 17),
+                  ),
+                  onPressed: () {
+                    HapticFeedback.heavyImpact();
+                    Provider.of<SafetyService?>(context, listen: false)?.triggerManualSos(fallbackLat: lat, fallbackLng: lng);
+                  },
+                  icon: const Icon(Icons.sms_rounded),
+                  label: Text(emergencyName.isNotEmpty ? 'Send SOS to $emergencyName' : 'Send SOS to my emergency contact',
+                      maxLines: 1, overflow: TextOverflow.ellipsis),
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text('Texts your location from this phone in 10 seconds. Tap False alarm below to stop it.',
+                  style: AppText.label.copyWith(color: AppTheme.text2)),
+              const SizedBox(height: Space.s12),
+            ],
             if (netLine != null) ...[
               if (netPositive)
                 PositiveLine(text: netLine)

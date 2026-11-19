@@ -252,9 +252,11 @@ void main() {
     });
 
     test('low with plenty of margin names the next matching station', () {
-      final w = decideFuelWarning(usableKm: 60, marginKm: 20, fullRangeKm: 300, ahead: ahead([stop('a', 18)]));
+      // v3.64 (A9): 60 km with the next station 45 km away (60 < 1.5 x 45) is low; with one 18 km away it is not.
+      expect(decideFuelWarning(usableKm: 60, marginKm: 20, fullRangeKm: 300, ahead: ahead([stop('a', 18)])).kind, FuelWarningKind.none);
+      final w = decideFuelWarning(usableKm: 60, marginKm: 20, fullRangeKm: 300, ahead: ahead([stop('a', 45)]));
       expect(w.kind, FuelWarningKind.low);
-      expect(w.message, contains('Fuel low — next petrol station in 18 km'));
+      expect(w.message, contains('Fuel low — next petrol station in 45 km'));
       expect(w.stationId, 'a');
       final unknown = decideFuelWarning(usableKm: 40, marginKm: 20, fullRangeKm: 300, ahead: ahead([stop('u', 8, match: FuelMatch.unknown)]));
       expect(unknown.message, contains('type unknown'));

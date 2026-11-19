@@ -7,6 +7,8 @@ import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
 import '../../domain/trips/trip_plan.dart'; // v3.64 planned trips
 import '../trips/trip_planned_screen.dart';
+import '../trips/trip_widgets.dart' show handleTripResult;
+import '../../data/services/trip_plans_service.dart';
 import '../../core/constants/app_constants.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/map_tiles.dart';
@@ -53,7 +55,14 @@ class TripPlannerScreen extends StatefulWidget {
   /// picker opens with it in the search box.
   final String? sharedText;
 
-  const TripPlannerScreen({super.key, this.sharedText});
+  /// v3.64 route editing: a saved plan to edit (prefilled; "Save route" sends PATCH /trips/:id). Null = a new trip.
+  final TripDetail? editPlan;
+
+  const TripPlannerScreen({super.key, this.sharedText, this.editPlan});
+
+  /// The planner in edit mode for [plan]; pops true when the route was saved.
+  static Route<bool> editRoute(TripDetail plan) =>
+      MaterialPageRoute<bool>(builder: (_) => TripPlannerScreen(editPlan: plan), settings: RouteSettings(name: '/trip/${plan.summary.tripId}/route'));
 
   @override
   State<TripPlannerScreen> createState() => _TripPlannerScreenState();
@@ -93,9 +102,76 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
   int _routeRequest = 0;
   String? _loadingMessage;
 
+  bool get _editing => widget.editPlan != null;
+
+  static PickedPlace _picked(TripPlace p) => PickedPlace(lat: p.lat, lng: p.lng, name: p.name, category: p.category);
+  static TripPlace _place(PickedPlace p) => TripPlace(lat: p.lat, lng: p.lng, name: p.name, category: p.category);
+
+  /// v3.64 route editing: the saved plan's route, name, round trip and time (the time is edited on the trip page).
+  void _prefillFromPlan(TripDetail d) {
+    _name.text = d.summary.name;
+    _start = d.startPlace == null ? null : _picked(d.startPlace!);
+    _destination = d.destinationPlace == null ? null : _picked(d.destinationPlace!);
+    _stops
+      ..clear()
+      ..addAll(d.stopPlaces.map(_picked));
+    _roundTrip = d.summary.roundTrip;
+    _speedLimit = d.speedLimitKmh;
+    final at = d.summary.scheduledAt;
+    _scheduledAt = at == null ? null : DateTime.fromMillisecondsSinceEpoch(at);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _refreshRoute();
+    });
+  }
+
+  /// v3.64 route editing: checks, then PATCH with the new route and the planner's line; riders get TRIP_CHANGED.
+  Future<void> _saveEdit() async {
+    final plan = widget.editPlan;
+    if (plan == null || _launching) return;
+    final start = _start == null ? null : _place(_start!);
+    final destination = _destination == null ? null : _place(_destination!);
+    final stops = _stops.map(_place).toList();
+    final problem = TripPlanRules.routeEditError(start: start, destination: destination, roundTrip: _roundTrip, stops: stops);
+    if (problem != null) {
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(problem), behavior: SnackBarBehavior.floating));
+      return;
+    }
+    final name = _name.text.trim();
+    setState(() {
+      _launching = true;
+      _loadingMessage = 'Saving the route...';
+    });
+    final r = await context.read<TripPlansService>().edit(
+          plan.summary.tripId,
+          TripPlanRules.routeEditPatch(
+            start: start,
+            destination: destination,
+            stops: stops,
+            roundTrip: _roundTrip,
+            polyline: _route?.polyline ?? '',
+            durationS: _route?.durationS ?? 0,
+            name: name != plan.summary.name ? name : null,
+          ),
+        );
+    if (!mounted) return;
+    setState(() {
+      _launching = false;
+      _loadingMessage = null;
+    });
+    if (await handleTripResult(context, r, okMessage: 'Route saved. Riders were told.') && mounted) Navigator.of(context).pop(true);
+  }
+
   @override
   void initState() {
     super.initState();
+    final edit = widget.editPlan;
+    if (edit != null) {
+      _prefillFromPlan(edit);
+      RecentPlaces.load().then((r) {
+        if (mounted) setState(() => _recent = r);
+      });
+      return;
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) => _useCurrentLocationAsStart());
     final shared = widget.sharedText;
     if (shared != null && shared.trim().isNotEmpty) {
@@ -809,14 +885,15 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
                       label: 'Add stop',
                       onPressed: _stops.length >= _maxStops || _launching || _isReviewing ? null : _addStop,
                     ), DsButton(
-                      icon: (_launching || _isReviewing) ? Icons.hourglass_top_rounded : Icons.fact_check_rounded,
+                      key: _editing ? const ValueKey('planner_save_route') : null,
+                      icon: (_launching || _isReviewing) ? Icons.hourglass_top_rounded : (_editing ? Icons.save_rounded : Icons.fact_check_rounded),
                       fontSize: 15,
                       label: _launching
                           ? (_loadingMessage ?? 'Creating your trip...')
                           : (_isReviewing
                               ? (_loadingMessage ?? 'Checking trip details...')
-                              : 'Review'),
-                      onPressed: (_launching || _isReviewing) ? null : _review,
+                              : (_editing ? 'Save route' : 'Review')),
+                      onPressed: (_launching || _isReviewing) ? null : (_editing ? _saveEdit : _review),
                     )]),
             ),
           ],
@@ -948,8 +1025,8 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
           trailing: Icon(Icons.edit_location_alt_outlined, size: 22, color: AppTheme.muted),
           semanticsLabel: 'Start: ${startName ?? 'not set'}. Pick on the map',
         ),
-        // v3.60 meet first.
-        DsSwitchRow(
+        // v3.60 meet first (not in route editing: the meeting point is edited on the trip page).
+        if (!_editing) DsSwitchRow(
           key: const ValueKey('planner_meet_first'),
           label: 'Riders meet at the start first',
           subtitle: _gather
@@ -971,7 +1048,8 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
             _scheduleRouteRefresh();
           },
         ),
-        _StartWhenRow(
+        // The time of a saved plan is changed on the trip page (Change time), not here.
+        if (!_editing) _StartWhenRow(
           startNow: _startNow,
           scheduledAt: _scheduledAt,
           onStartNow: (v) => setState(() {
