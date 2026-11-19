@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../../core/ui/ui.dart';
+import '../../data/services/convoy_service.dart';
 import '../../data/services/trip_plans_service.dart';
 import '../../domain/ride/moving_detector.dart';
 import '../../domain/trips/trip_plan.dart';
@@ -125,7 +126,10 @@ class _HomeTripsSectionState extends State<HomeTripsSection> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _watchMoving(due);
     });
-    final total = svc.upcoming.length + svc.drafts.length;
+    // v3.64 fix: an "Older plan" (a not-started ride room from an older gateway or build) shows here too, so a
+    // planned trip is never invisible on Home and never opens the cockpit by itself.
+    final older = context.watch<ConvoyService?>()?.legacyPlannedRoom;
+    final total = svc.upcoming.length + svc.drafts.length + (older != null ? 1 : 0);
     if (live.isEmpty && next == null && invites.isEmpty) {
       if (total == 0) return const SizedBox.shrink();
     }
@@ -146,6 +150,18 @@ class _HomeTripsSectionState extends State<HomeTripsSection> {
         const SizedBox(height: Space.s8),
         if (next != null && due == null && next.status != TripStatus.live) ...[
           TripCard(trip: next, onTap: () => TripPageScreen.open(context, next.tripId)),
+          const SizedBox(height: Space.s12),
+        ],
+        if (older != null && next == null) ...[
+          DsCard(
+            key: const Key('home_trip_older_plan'),
+            onTap: () => MyTripsScreen.open(context),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(older.name.isEmpty ? 'Planned ride' : older.name, style: AppText.title),
+              const SizedBox(height: 4),
+              Text('Planned, not started. Open My trips to start or cancel it.', style: AppText.body),
+            ]),
+          ),
           const SizedBox(height: Space.s12),
         ],
         for (final t in invites) ...[_inviteCard(t), const SizedBox(height: Space.s12)],

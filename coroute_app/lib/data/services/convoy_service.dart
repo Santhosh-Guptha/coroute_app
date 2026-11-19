@@ -49,6 +49,7 @@ import '../models/stop_point_model.dart';
 import '../models/trip_history_model.dart';
 import '../../domain/notify/status_text.dart';
 import '../../domain/tracking/geo_math.dart';
+import '../../domain/tracking/heat_policy.dart';
 import '../../domain/tracking/track_cleaner.dart';
 import '../../domain/tracking/track_point.dart';
 import 'api_client.dart';
@@ -172,6 +173,38 @@ class ConvoyService extends ChangeNotifier {
     _saverWas = on;
     _applyLowBatteryPolicy(on);
     notifyListeners();
+  }
+
+  /// v3.64 B12 hot phone ([HeatPolicy]): one step gentler GPS for the position stream and no background tile
+  /// downloads while the phone is SEVERE-hot (or moderately hot on a low battery). Never the mesh, SOS, crash
+  /// detection or alert rates, and never while an emergency is open. Fed by main.dart from the thermal status.
+  final HeatPolicy _heat = HeatPolicy();
+  int _thermalStatus = 0;
+  bool _heatSaver = false;
+  bool get heatSaverActive => _heatSaver;
+
+  /// The GPS cadence lever: the battery saver, or a hot phone.
+  bool get _gentleGps => batterySaverActive || _heatSaver;
+
+  /// PowerManager thermal status (0 unknown). Called when it changes.
+  void setThermalStatus(int status) {
+    _thermalStatus = status;
+    _syncHeat();
+  }
+
+  void _syncHeat() {
+    final on = _heat.update(
+      thermalStatus: _thermalStatus,
+      batteryPercent: _currentBatteryLevel,
+      charging: _isCharging,
+      emergencyOpen: _emergencyOpen,
+      nowMs: _clock(),
+    );
+    if (on == _heatSaver) return;
+    _heatSaver = on;
+    tilePrefetcher?.handleLowBattery(on || isLowBattery || (settings?.batterySaver ?? false));
+    if (_isRealGpsActive) _subscribeGps();
+    if (!_disposed) notifyListeners();
   }
 
   /// Monitors and computes battery drain per riding hour.
@@ -1313,6 +1346,7 @@ class ConvoyService extends ChangeNotifier {
       case 'ALERT':
         if (convoy == null || e['alert'] is! Map) return;
         final alert = SosAlertModel.fromJson(Map<String, dynamic>.from(e['alert'] as Map));
+        if (_heatSaver) scheduleMicrotask(_syncHeat); // B12: after the alert is stored, back to full-rate GPS
         final pending = _pendingSos;
         if (pending != null && pending.matches(alert.clientId)) {
           // The server has it: delivered to the convoy. Never shown as delivered before this echo.
@@ -1866,6 +1900,14 @@ class ConvoyService extends ChangeNotifier {
       onPlanSaved?.call(convoy.groupId);
       return convoy;
     }
+    // v3.64 fix (owner report: a trip planned for later opened the cockpit): a gateway without planned trips
+    // answers a PLANNING ride room. It is still a plan: kept out of the cockpit as an "Older plan" in My trips
+    // (Start ride / Cancel plan), never activated here. Only a ride started right away becomes the live ride.
+    if (LegacyPlanRules.keepOutOfCockpit(convoy.tripStatus, alreadyActive: _activeGroupId == convoy.groupId)) {
+      _legacyPlan = convoy;
+      if (!_disposed) notifyListeners();
+      return convoy;
+    }
     _activate(convoy);
     return convoy;
   }
@@ -1962,6 +2004,13 @@ class ConvoyService extends ChangeNotifier {
       }
       final convoy = ConvoyModel.fromJson(Map<String, dynamic>.from(res as Map));
       _myUserId ??= rider.userId;
+      // v3.64 fix: joining a ride room that has not started (older gateway / older host build) does not open the
+      // cockpit either; it waits in My trips as an "Older plan" (Open ride / Leave) until it starts.
+      if (LegacyPlanRules.keepOutOfCockpit(convoy.tripStatus, alreadyActive: _activeGroupId == convoy.groupId)) {
+        _legacyPlan = convoy;
+        if (!_disposed) notifyListeners();
+        return convoy;
+      }
       _activate(convoy);
       return convoy;
     } on ApiException catch (e) {
@@ -2350,7 +2399,7 @@ class ConvoyService extends ChangeNotifier {
     _gpsSub?.cancel();
     try {
       _gpsSub = Geolocator.getPositionStream(
-        locationSettings: _settingsFor(idle: _gpsIdleProfile, lowBattery: batterySaverActive),
+        locationSettings: _settingsFor(idle: _gpsIdleProfile, lowBattery: _gentleGps),
       ).listen(
         (p) {
           _gpsBackoff.reset();
@@ -2411,10 +2460,11 @@ class ConvoyService extends ChangeNotifier {
   int _lastRawFixMs = 0; // any fix from the stream, even one the filters drop
 
   void _gpsWatchdogTick() {
+    _syncHeat(); // B12: cooling down / an emergency opening is noticed here too
     final now = _clock();
     final lastAny = _lastRawFixMs > _lastGpsFixTime ? _lastRawFixMs : _lastGpsFixTime;
     if (lastAny <= 0 || _gpsRestartTimer != null || _locationRevoked) return;
-    final plan = LocationCadence.plan(_gpsBand.band, idle: _gpsIdleProfile, lowBattery: batterySaverActive, preStart: _gpsPreStartNow);
+    final plan = LocationCadence.plan(_gpsBand.band, idle: _gpsIdleProfile, lowBattery: _gentleGps, preStart: _gpsPreStartNow);
     if (!GpsWatchdog.shouldReopen(
       active: _isRealGpsActive && activeConvoy != null,
       idleProfile: _gpsIdleProfile,
@@ -3112,7 +3162,7 @@ class ConvoyService extends ChangeNotifier {
   void _applyLowBatteryPolicy(bool lowBattery) {
     // The rider's battery saver switch counts as low battery for these levers too.
     lowBattery = lowBattery || (settings?.batterySaver ?? false);
-    tilePrefetcher?.handleLowBattery(lowBattery);
+    tilePrefetcher?.handleLowBattery(lowBattery || _heatSaver); // B12: a hot phone keeps prefetch paused too
     mesh?.setLowBatteryMode(lowBattery);
     if (_isRealGpsActive) {
       _subscribeGps();
@@ -3965,6 +4015,7 @@ class ConvoyService extends ChangeNotifier {
     }
     _pendingSos = pending;
     PendingSosStore.save(pending).ignore();
+    _syncHeat(); // B12: an SOS always gets the full-rate GPS, even on a hot phone
     final sent = _sendPendingSos();
     DiagLog.warn(DiagCat.sos, 'raise', {
       'type': type, 'src': source, 'auto': auto, 'sent': sent, 'repeat': existing != null && existing.groupId == gid,

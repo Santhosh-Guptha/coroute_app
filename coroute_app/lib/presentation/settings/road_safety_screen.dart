@@ -8,6 +8,8 @@ import '../../core/theme/app_theme.dart';
 import '../../core/ui/ui.dart';
 import '../../data/services/intel_care_service.dart';
 import '../../data/services/safety_service.dart';
+import '../../data/services/settings_service.dart';
+import 'package:provider/provider.dart';
 import '../rider/widgets/road_ahead_settings_card.dart'; // round 7: curve warnings and road speed limits
 import 'private_places_card.dart';
 
@@ -153,6 +155,14 @@ class _RoadSafetyScreenState extends State<RoadSafetyScreen> {
                   const SizedBox(height: Space.s8),
                   const PrivatePlacesCard(),
                   const SizedBox(height: Space.s24),
+                  // v3.64 C18: the check-in timer offered on solo rides with no destination.
+                  const DsSectionHeader('Solo check-in timer'),
+                  const SizedBox(height: Space.s8),
+                  const DsCard(
+                    padding: EdgeInsets.symmetric(horizontal: Space.s16, vertical: Space.s12),
+                    child: _SoloTimerChoice(),
+                  ),
+                  const SizedBox(height: Space.s24),
                   const DsSectionHeader('Warnings while riding'),
                   const SizedBox(height: Space.s8),
                   DsCard(
@@ -194,4 +204,32 @@ class _RoadSafetyScreenState extends State<RoadSafetyScreen> {
     );
   }
 
+}
+
+/// v3.64 C18: how often a solo ride with no destination asks "Are you OK?" (offered at the ride, never forced).
+class _SoloTimerChoice extends StatelessWidget {
+  const _SoloTimerChoice();
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<SettingsService?>();
+    if (s == null) return const SizedBox.shrink();
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Text(
+        'On a solo ride with no destination you are offered a check-in timer. If you miss a check-in, your emergency '
+        'contact gets your last location by text. Riding along counts as a check-in.',
+        style: AppText.caption.copyWith(color: AppTheme.text2),
+      ),
+      const SizedBox(height: Space.s8),
+      Wrap(spacing: 8, children: [
+        for (final m in const [30, 60, 90])
+          ChoiceChip(
+            key: ValueKey('solo_timer_$m'),
+            label: Text('Every $m min'),
+            selected: s.soloTimerCheckInMin == m,
+            onSelected: (_) => s.setSoloTimerCheckInMin(m),
+          ),
+      ]),
+    ]);
+  }
 }

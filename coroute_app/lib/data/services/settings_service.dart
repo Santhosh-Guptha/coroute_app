@@ -267,6 +267,44 @@ class SettingsService extends ChangeNotifier {
     await _save(keyCockpitControlsLeft, value);
   }
 
+  // v3.64 B15: download the map around me (first run, then monthly; Wi-Fi only unless mobile data is allowed).
+  static const String keyMapAroundMe = 'map_around_me_v1';
+  static const String keyMapAroundMeMobile = 'map_around_me_mobile_v1';
+  bool _mapAroundMe = true;
+  bool _mapAroundMeMobile = false;
+  bool get mapAroundMe => _mapAroundMe;
+  bool get mapAroundMeMobile => _mapAroundMeMobile;
+  Future<void> setMapAroundMe(bool value) async {
+    if (_mapAroundMe == value) return;
+    _mapAroundMe = value;
+    notifyListeners();
+    await _save(keyMapAroundMe, value);
+  }
+
+  Future<void> setMapAroundMeMobile(bool value) async {
+    if (_mapAroundMeMobile == value) return;
+    _mapAroundMeMobile = value;
+    notifyListeners();
+    await _save(keyMapAroundMeMobile, value);
+  }
+
+  // v3.64 C18: solo check-in timer for rides with no destination (minutes; 30, 60 or 90).
+  static const String keySoloTimerMin = 'solo_timer_check_in_min_v1';
+  int _soloTimerMin = 60;
+  int get soloTimerCheckInMin => _soloTimerMin;
+  Future<void> setSoloTimerCheckInMin(int minutes) async {
+    final m = const [30, 60, 90].contains(minutes) ? minutes : 60;
+    if (_soloTimerMin == m) return;
+    _soloTimerMin = m;
+    notifyListeners();
+    try {
+      final prefs = await _p();
+      await prefs.setInt(keySoloTimerMin, m);
+    } catch (e) {
+      debugPrint('settings save note: $e');
+    }
+  }
+
   Future<SharedPreferences> _p() async => _prefs ??= await SharedPreferences.getInstance();
 
   /// Reads the saved settings. Safe to call more than once.
@@ -302,6 +340,10 @@ class SettingsService extends ChangeNotifier {
       _batterySaver = prefs.getBool(keyBatterySaver) ?? false;
       _hardwarePtt = prefs.getBool(keyHardwarePtt) ?? false;
       _cockpitControlsLeft = prefs.get(keyCockpitControlsLeft) == true;
+      _mapAroundMe = prefs.get(keyMapAroundMe) != false;
+      _mapAroundMeMobile = prefs.get(keyMapAroundMeMobile) == true;
+      final tm = prefs.get(keySoloTimerMin);
+      _soloTimerMin = tm is int && const [30, 60, 90].contains(tm) ? tm : 60;
       // Round 9: a corrupt value (wrong type from an old build or a restored backup) never breaks loading.
       final speed = prefs.get(SafetyConstants.keySpeedLimitWarningKmh);
       _speedLimitWarningKmh = speed is int ? speed.clamp(0, SafetyConstants.speedWarningMaxKmh) : 0;

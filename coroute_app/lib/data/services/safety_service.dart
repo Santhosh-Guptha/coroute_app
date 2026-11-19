@@ -3035,6 +3035,74 @@ class SafetyService extends ChangeNotifier {
     }).ignore();
   }
 
+  /// v3.64 C18: a solo rider (no destination) missed the check-in timer: one "missed check-in, last position"
+  /// text per missed check-in ([seq]) to the emergency contacts from the SIM (its own closed incident
+  /// `chk-<ride>-<seq>`; never an SOS; retried by the native queue). Nothing while an SOS is open (its own texts
+  /// carry the position) or when texts are not allowed. Returns false when nothing could be queued (the caller
+  /// may then open the messages app).
+  Future<bool> sendMissedCheckIn({required String rideKey, required int seq, required double lat, required double lng,
+      int fixAtMs = 0, int everyMin = 60}) async {
+    final texts = _texts;
+    if (texts == null || _disposed || _hasOpenSos || rideKey.isEmpty) return false;
+    var queued = false;
+    await _serialText(() async {
+      final contacts = _emergencyContacts;
+      if (contacts.isEmpty) return;
+      final cap = await _sms.capability();
+      if (_disposed || !cap.hasTelephony || !cap.permission) {
+        DiagLog.info(DiagCat.sos, 'checkin_text_skip', {'why': 'not_allowed'});
+        return;
+      }
+      final ledger = await _loadLedger();
+      final now = _now();
+      final jobs = ledger.planNotice(
+        incident: 'chk-$rideKey-$seq',
+        kind: EmergencyTextKind.checkIn,
+        contacts: contacts,
+        body: EmergencyTexts.missedCheckIn(
+          name: _port.myName,
+          lat: lat,
+          lng: lng,
+          at: DateTime.fromMillisecondsSinceEpoch(now),
+          fixAt: fixAtMs > 0 ? DateTime.fromMillisecondsSinceEpoch(fixAtMs) : null,
+          everyMin: everyMin,
+        ),
+        nowMs: now,
+        selfPhone: _port.myPhone,
+      );
+      await EmergencyTextStore.save(ledger);
+      if (jobs.isEmpty) return;
+      await texts.enqueue(jobs, retryDelaysMs: EmergencyTextPolicy.retryDelaysMs);
+      queued = true;
+      DiagLog.warn(DiagCat.sos, 'checkin_text_queued', {'count': jobs.length});
+    });
+    return queued;
+  }
+
+  /// v3.64 C18: the rider answered after a missed check-in text: "checked in, OK" to the same contacts.
+  Future<void> sendCheckInOk({required String rideKey, required int seq}) async {
+    final texts = _texts;
+    if (texts == null || _disposed || rideKey.isEmpty) return;
+    await _serialText(() async {
+      final contacts = _emergencyContacts;
+      if (contacts.isEmpty) return;
+      final cap = await _sms.capability();
+      if (_disposed || !cap.hasTelephony || !cap.permission) return;
+      final ledger = await _loadLedger();
+      final now = _now();
+      final jobs = ledger.planNotice(
+        incident: 'chkok-$rideKey-$seq',
+        kind: EmergencyTextKind.checkIn,
+        contacts: contacts,
+        body: EmergencyTexts.checkInOk(name: _port.myName, at: DateTime.fromMillisecondsSinceEpoch(now)),
+        nowMs: now,
+        selfPhone: _port.myPhone,
+      );
+      await EmergencyTextStore.save(ledger);
+      if (jobs.isNotEmpty) await texts.enqueue(jobs, retryDelaysMs: EmergencyTextPolicy.retryDelaysMs);
+    });
+  }
+
   /// The rider's SOS was cancelled or resolved (ConvoyService.onMySosClosed, the solo ride's
   /// "I'm safe now"): texts still in their grace window or waiting for a retry are cancelled, and
   /// every contact whose alert text left the phone gets "I'm safe now" (always on).

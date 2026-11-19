@@ -62,6 +62,8 @@ class SafetyChannel(private val activity: Activity) : MethodChannel.MethodCallHa
             "openSoundSettings" -> result.success(start(Intent(Settings.ACTION_SOUND_SETTINGS)))
             "openNotificationSettings" -> result.success(openNotificationSettings())
             "openAppBatterySettings" -> result.success(openAppBatterySettings())
+            // v3.64 B10: the system battery saver page (power-save mode), from the in-ride notice.
+            "openBatterySaverSettings" -> result.success(start(Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS)))
             else -> result.notImplemented()
         }
     }

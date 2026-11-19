@@ -23,6 +23,7 @@ import '../ride/fuel_sheet.dart';
 import '../ride/messages_sheet.dart' show QuickActionOrderView, showQuickActionOrderSheet;
 import '../safety/safety_settings_sheet.dart';
 import 'features_guide_screen.dart';
+import 'map_around_me_sheet.dart';
 import 'notification_settings_screen.dart';
 import '../../data/services/notification_prefs_service.dart';
 import 'road_safety_screen.dart';
@@ -270,6 +271,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         title: SettingsScreen.dataTitle,
                         value: s.lowData,
                         onChanged: s.setLowData,
+                      ),
+                      // v3.64 B15: the map around me, saved in the background (switches in the sheet).
+                      _Row(
+                        key: const ValueKey('settings_offline_map'),
+                        icon: Icons.download_for_offline_rounded,
+                        title: MapAroundMeSheet.title,
+                        subtitle: MapAroundMeSheet.rowSubtitle,
+                        onTap: () => MapAroundMeSheet.show(context),
                       ),
                     ]),
                     _Section('App & privacy', [

@@ -958,6 +958,64 @@ class TilePrefetcher extends ChangeNotifier {
     }
   }
 
+  /// v3.64 B15 "Download map around me": saves [tiles] (planned by MapAroundMe) in the background. Same polite
+  /// fetch as every prefetch (shared client, [SafetyConstants.prefetchParallel] in flight, spaced, through the
+  /// app's tile proxy rules); tiles already saved are skipped; not pinned (normal cache size cap and LRU apply).
+  /// Stops on [cancel], a pause / low battery, or [SafetyConstants.prefetchMaxFailures] failures in a row.
+  /// Returns true when every tile was handled.
+  Future<bool> downloadArea(List<(int, int, int)> tiles, {String label = 'Map around me'}) async {
+    if (_running || _paused || _lowBattery) return false;
+    final cache = _cache;
+    if (cache == null || tiles.isEmpty) return false;
+    _label = label;
+    _cancel = false;
+    _done = 0;
+    _saved = 0;
+    _failed = 0;
+    _error = null;
+    _total = tiles.length;
+    _running = true;
+    notifyListeners();
+    var consecutive = 0;
+    final pending = <Future<void>>{};
+    try {
+      for (final t in tiles) {
+        if (_cancel || _paused || _lowBattery || consecutive >= SafetyConstants.prefetchMaxFailures) break;
+        if (cache.lookup(t.$1, t.$2, t.$3) != null) {
+          _done++;
+          _maybeNotify();
+          continue;
+        }
+        while (pending.length >= SafetyConstants.prefetchParallel) {
+          await Future.any(pending.toList());
+        }
+        late Future<void> f;
+        f = _fetch(cache, t).then((ok) {
+          if (ok) {
+            consecutive = 0;
+            _saved++;
+          } else {
+            consecutive++;
+            _failed++;
+          }
+          _done++;
+          pending.remove(f);
+          _maybeNotify();
+        });
+        pending.add(f);
+        if (_spacing > Duration.zero) await Future<void>.delayed(_spacing);
+      }
+      if (pending.isNotEmpty) await Future.wait(pending.toList());
+      if (consecutive >= SafetyConstants.prefetchMaxFailures) _error = 'network';
+      return _error == null && !_cancel && _done >= _total;
+    } finally {
+      _running = false;
+      _finishedAt = _clock();
+      cache.prune().ignore();
+      notifyListeners();
+    }
+  }
+
   /// Automatically prepares map tiles around rider location, active route corridor (2.5 km),
   /// stops, destination, and nearby group members in a low-priority background process
   /// without manual download screens during normal riding.

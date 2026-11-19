@@ -1,4 +1,5 @@
 import 'domain/perf/perf_stats.dart';
+import 'data/services/map_around_me_service.dart';
 import 'data/services/perf_diag_flusher.dart';
 import 'data/services/ride_heartbeat_service.dart';
 import 'data/services/trip_plans_service.dart'; // v3.64 planned trips
@@ -302,6 +303,12 @@ class CoRouteApp extends StatelessWidget {
         ChangeNotifierProvider<RouteWeatherService>(create: (ctx) => RouteWeatherService(ctx.read<ApiClient>(), ctx.read<SettingsService>())),
         // Route map tiles saved before the ride (3.16): one bounded job, on Wi-Fi or by a tap.
         ChangeNotifierProvider<TilePrefetcher>(create: (_) => TilePrefetcher(TileCache.instance)),
+        // v3.64 B15: the map around me, saved in the background (first sign-in, then monthly; Wi-Fi; never in a ride/SOS).
+        Provider<MapAroundMeService>(
+          lazy: false,
+          create: (ctx) => MapAroundMeService(ctx.read<SettingsService>(), ctx.read<TilePrefetcher>()),
+          dispose: (_, s) => s.dispose(),
+        ),
         ChangeNotifierProvider(create: (ctx) {
           final api = ctx.read<ApiClient>();
           final rt = RealtimeService();
@@ -1219,6 +1226,15 @@ class _SessionBinderState extends State<_SessionBinder> {
       l.addListener(lockCockpit.refresh);
     }
     lockCockpit.start().ignore();
+    // v3.64 B12 hot phone: the thermal status (RideWindowChannel.kt, already watched for the lock-screen cockpit)
+    // feeds the ride's gentler-GPS / no-prefetch lever (HeatPolicy). Never touches SOS, crash detection or alerts.
+    var lastThermal = -1;
+    lockCockpit.addListener(() {
+      final t = lockCockpit.thermalStatus;
+      if (t == lastThermal) return;
+      lastThermal = t;
+      convoys.setThermalStatus(t);
+    });
     auth.beforeSignOut.add(push.unregisterNow);
     auth.afterSignOut.add(trips.clearLocal);
     auth.afterSignOut.add(StartupWarmup.reset); // round 7: screen caches (profiles, crews, leaderboard) forgotten at sign-out

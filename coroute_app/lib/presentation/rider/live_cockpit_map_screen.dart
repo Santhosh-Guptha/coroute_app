@@ -10,6 +10,8 @@ import 'package:coroute_app/presentation/ride/guardian_sheet.dart';
 import 'package:coroute_app/presentation/ride/roll_call_card.dart';
 import 'package:coroute_app/data/services/solo_guardian_service.dart';
 import 'dart:async';
+
+import 'package:battery_plus/battery_plus.dart';
 import '../ride/navigate_to.dart';
 import 'package:flutter/material.dart';
 import '../../data/models/sos_alert_model.dart';
@@ -184,6 +186,8 @@ import '../weather/route_weather_widgets.dart'; // v3.64 route weather (#53)
 import '../../data/services/route_weather_service.dart';
 import 'widgets/gathering_card.dart';
 import 'widgets/ride_not_started_card.dart'; // v3.64 plan / start
+import '../../domain/perf/power_save_tip.dart';
+import 'cockpit/layer_memo.dart'; // v3.64 B3: reuse unchanged map layers between rebuilds // v3.64 B10 battery saver on during a ride
 import '../../domain/places/ride_suggestion_picker.dart'; // v3.64 r31 liked place ahead (silent chip)
 import 'widgets/join_requests_card.dart';
 import '../widgets/person.dart'; // v3.64 profiles everywhere
@@ -581,6 +585,28 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
   int _lineVersion = -1;
   List<LatLng> _lineFull = const [];
   // v3.64 r31: "Riders liked: <place> ★4.5 · 3 km ahead" (silent, dismissible, once per place, every 20 min at most).
+  // v3.64 B3: map layers that do not change with riders' positions are reused (same widget = no rebuild).
+  final LayerMemo<Widget> _layerMemo = LayerMemo<Widget>();
+
+  // v3.64 B10: Android battery saver (power-save mode) during a live ride: one quiet notice per ride.
+  final PowerSaveTip _powerSaveTip = PowerSaveTip();
+  bool _osPowerSave = false;
+  Timer? _powerSaveTimer;
+
+  Future<void> _checkPowerSave() async {
+    if (!mounted) return;
+    final c = _convoys?.activeConvoy;
+    if (c == null || _isTerminalTripStatus(c.tripStatus)) return;
+    bool on;
+    try {
+      on = await Battery().isInBatterySaveMode;
+    } catch (_) {
+      return; // not available on this phone
+    }
+    if (!mounted || on == _osPowerSave) return;
+    setState(() => _osPowerSave = on);
+  }
+
   final RideSuggestionPicker _likedPicker = RideSuggestionPicker();
   RideSuggestionPick? _liked;
   int _likedCheckedMs = 0, _likedShownMs = 0;
@@ -732,6 +758,8 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
     _loadDismissed();
     RiderStopsLivePref.load().ignore(); // 3.56: the saved "Where riders stop" choice (off by default)
     WidgetsBinding.instance.addObserver(this);
+    _powerSaveTimer = Timer.periodic(PowerSaveTip.checkEvery, (_) => _checkPowerSave());
+    WidgetsBinding.instance.addPostFrameCallback((_) => _checkPowerSave());
 
     widget.focus?.addListener(_onFocusRequest);
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -1157,6 +1185,7 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
     _trailSub?.cancel();
     _routeWeather?.detachRide(widget.convoyId);
     _trailTimer?.cancel();
+    _powerSaveTimer?.cancel();
     if (_convoys?.rideMoving == _chatMoving) _convoys?.rideMoving = null;
     widget.focus?.removeListener(_onFocusRequest);
     _rideEssentials?.removeListener(_essentialsChanged);
@@ -2245,7 +2274,8 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
     );
     var saving = false;
     try {
-      saving = service?.batterySaverActive ?? false;
+      // v3.64 B12: a hot phone also gets the relaxed camera frame rate (15 fps), never fewer safety features.
+      saving = (service?.batterySaverActive ?? false) || (service?.heatSaverActive ?? false);
     } catch (_) {
       // Partial test doubles of the service: no battery information.
     }
@@ -2972,6 +3002,29 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
             _dismissAlert(key);
           },
         ),
+      ));
+    }
+    // v3.64 B10: Android battery saver turned on during the ride (location may pause with the screen off).
+    // Informational, below every safety card; never while an emergency is open; once per ride; never spoken.
+    if (_powerSaveTip.shouldShow(
+      rideId: convoy.groupId,
+      rideLive: !_isTerminalTripStatus(convoy.tripStatus),
+      osPowerSave: _osPowerSave,
+      emergencyOpen: service.pendingSos != null || convoy.activeAlerts.any((a) => !a.resolved),
+    )) {
+      out.add(_Slot(
+        key: 'POWER_SAVE_TIP',
+        tier: AlertTier.normal,
+        title: PowerSaveTip.title,
+        message: PowerSaveTip.message,
+        priority: AlertPriority.routeInfo,
+        dismissible: true,
+        onDismiss: () => setState(_powerSaveTip.done),
+        actionLabel: PowerSaveTip.actionLabel,
+        onAction: () async {
+          setState(_powerSaveTip.done);
+          if (!await SafetyNative.openBatterySaverSettings()) await SafetyNative.openAppBatterySettings();
+        },
       ));
     }
     // 3.55 engine care from the garage bike's details: a rest after a long hard stretch.
@@ -4645,6 +4698,8 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
     List<IncidentView> incidents = const [],
   }) {
     final navLine = [for (final (lat, lng) in guidance?.remainingLine ?? const <(double, double)>[]) LatLng(lat, lng)];
+    // v3.64 B3: the bike plan once per build (it was worked out twice, once per rider layer).
+    final bikes = _bikePlan(convoy, uid);
     return RepaintBoundary(
       child: FlutterMap(
         mapController: _mapController,
@@ -4673,15 +4728,22 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
       children: [
         // Tiles saved on the phone first (3.16 route map prefetch), then the network.
         // Data saver: no extra ring of tiles around the screen.
-        appTileLayer(panBuffer: lowData ? 0 : 1),
+        // v3.64 B3: one tile layer (and one tile provider) while nothing it depends on changed; a new provider on
+        // every rebuild made the tile layer reset its provider 1-2 times a second.
+        _layerMemo.of('tiles', [lowData, AppTheme.isLight, TileCache.instance], () => appTileLayer(panBuffer: lowData ? 0 : 1)),
         // v3.64 ridden track: where I have been this ride, from my own fixes (thin, under the route).
         if (_trailFor(convoy.groupId) case final trail when trail.isNotEmpty)
-          PolylineLayer(polylines: [
+          _layerMemo.of('trail', [trail, AppTheme.textSecondary], () => PolylineLayer(polylines: [
             for (final piece in trail)
               Polyline(points: piece, strokeWidth: 4, color: AppTheme.textSecondary.withOpacity(0.55)),
-          ]),
+          ])),
         if (routePoints.length >= 2)
-          PolylineLayer(polylines: [
+          _layerMemo.of('route', [
+            routePoints, // identity-stable until the route or its trimmed part changes (_routeFor / _activeLine)
+            _routeProvisional,
+            _routeProvisional || (!_guide.hasPersonalRoute && (convoy.route?.approximate ?? false)),
+            AppTheme.brand,
+          ], () => PolylineLayer(polylines: [
             Polyline(
               points: routePoints,
               strokeWidth: _routeProvisional ? 4 : 6,
@@ -4691,7 +4753,7 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
                   ? AppTheme.brand.withOpacity(0.5)
                   : AppTheme.brand.withOpacity(0.9),
             ),
-          ]),
+          ])),
         // Map places: icons from zoom 12, names from zoom 14, decluttered, nearest first.
         if (_placesFor(lowData) case final places?)
           MapPlacesLayer(
@@ -4719,6 +4781,11 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
         RouteWeatherBadgeLayer(hidden: convoy.activeAlerts.isNotEmpty),
         if (_essentials != null && convoy.activeAlerts.isEmpty)
           // The next essentials on the route: medium discs with the category icon (3.55; were a small tag).
+          _layerMemo.of('essentials', [
+            // by value: the service hands out a fresh list each time
+            _essentials!.upcoming.take(3).map((p) => '${p.lat},${p.lng},${p.name},${p.category}').join('|'),
+            AppTheme.brand,
+          ], () =>
           MarkerLayer(rotate: true, markers: [for (final p in _essentials!.upcoming.take(3)) Marker(
             point: LatLng(p.lat, p.lng), width: 44, height: 44,
             child: Tooltip(
@@ -4745,13 +4812,27 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
                 ),
               ),
             ),
-          )]),
+          )])),
         // The way to an emergency I navigate to (red), above the group route.
         if (navLine.length >= 2)
           PolylineLayer(polylines: [
             Polyline(points: navLine, strokeWidth: 5, color: StatusColors.critical.withOpacity(0.85)),
           ]),
-        MarkerLayer(rotate: true, markers: [
+        _layerMemo.of('stops', [
+          convoy.plannedStops,
+          convoy.suggestedStops,
+          _guide.personalFuelStop,
+          RideFacts.hasDestination(convoy),
+          convoy.destinationLat,
+          convoy.destinationLng,
+          convoy.destinationName,
+          AppTheme.warnText,
+          AppTheme.card,
+          AppTheme.text,
+          StatusColors.warning,
+          StatusColors.critical,
+          StatusColors.success,
+        ], () => MarkerLayer(rotate: true, markers: [
           for (final s in convoy.plannedStops) _stopMarker(s),
           // My own fuel stop (3.55): marked from the moment I asked for it, until I reach or pass it.
           if (_guide.personalFuelStop != null)
@@ -4793,12 +4874,12 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
                 child: Icon(Icons.sports_score_rounded, color: StatusColors.critical, size: 32),
               ),
             ),
-        ]),
+        ])),
         // Other riders glide between their updates (far ones simplified in a big group)...
         SmoothMarkerLayer(
           markers: [
             // 3.55: one marker per bike; a seated pillion rides on their rider's marker.
-            for (final e in _bikePlan(convoy, uid).values)
+            for (final e in bikes.values)
               if (e.markerId != uid) _riderMarker(convoy.riders[e.markerId]!, uid, colors, statuses, now, bike: e),
           ],
           focus: _navCam.pose.value?.point ?? ((me.lat != 0 || me.lng != 0) ? LatLng(me.lat, me.lng) : null),
@@ -4808,7 +4889,7 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
         // ...and I am drawn on top, exactly where the navigation camera puts me.
         SmoothMarkerLayer(
           markers: [
-            for (final e in _bikePlan(convoy, uid).values)
+            for (final e in bikes.values)
               if (e.markerId == uid) _riderMarker(convoy.riders[e.markerId]!, uid, colors, statuses, now, bike: e),
           ],
           driverId: uid,

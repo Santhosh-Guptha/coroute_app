@@ -17,7 +17,9 @@ enum EmergencyTextKind {
   safe('S'),
   test('T'),
   // v3.64 C9: the phone is about to die during a ride: last position to the emergency contact.
-  battery('B');
+  battery('B'),
+  // v3.64 C18: a solo rider (no destination) missed the check-in timer: last position to the emergency contacts.
+  checkIn('C');
 
   const EmergencyTextKind(this.letter);
   final String letter;
@@ -227,6 +229,22 @@ class EmergencyTexts {
     final where = (lat == 0 && lng == 0) ? '' : ' Last position: ${AppConstants.mapsLink(lat, lng, digits: 5)}';
     return 'CoRoute: $who is on a ride and their phone battery is at $percent% (${_two(at.hour)}:${_two(at.minute)}). '
         'They may go quiet soon. This is not an SOS.$where';
+  }
+
+  /// v3.64 C18: a solo rider with no destination did not answer the check-in timer (not an SOS).
+  static String missedCheckIn({required String name, required double lat, required double lng, required DateTime at,
+      DateTime? fixAt, int everyMin = 60}) {
+    final who = name.trim().isEmpty ? 'The rider' : name.trim();
+    final where = (lat == 0 && lng == 0) ? ' No position yet.' : ' Last position: ${AppConstants.mapsLink(lat, lng, digits: 5)}';
+    final when = fixAt == null ? '' : ' (at ${_two(fixAt.hour)}:${_two(fixAt.minute)})';
+    return 'CoRoute: $who is riding alone and missed their $everyMin-minute check-in at ${_two(at.hour)}:${_two(at.minute)}. '
+        'Please call them.$where$when This is a missed check-in, not an SOS.';
+  }
+
+  /// v3.64 C18: the rider answered after a missed check-in text went out.
+  static String checkInOk({required String name, required DateTime at}) {
+    final who = name.trim().isEmpty ? 'The rider' : name.trim();
+    return 'CoRoute: $who checked in at ${_two(at.hour)}:${_two(at.minute)} and is OK. No action is needed.';
   }
 
   /// The Safety health test text (only after the rider confirms).
@@ -499,9 +517,22 @@ class EmergencyTextLedger {
     required String body,
     required int nowMs,
     String? selfPhone,
+  }) =>
+      planNotice(incident: 'batt-$rideKey', kind: EmergencyTextKind.battery, contacts: contacts, body: body, nowMs: nowMs, selfPhone: selfPhone);
+
+  /// v3.64: a one-off notice to the emergency contacts as its own closed incident ([incident] is unique per
+  /// notice, e.g. `batt-<ride>`, `chk-<ride>-<n>`): never an SOS, never closes or follows up an SOS incident,
+  /// within the daily cap, at most [EmergencyTextPolicy.maxContacts], never to [selfPhone]. Retried by the
+  /// native queue like every emergency text.
+  List<EmergencyTextJob> planNotice({
+    required String incident,
+    required EmergencyTextKind kind,
+    required List<RosterContact> contacts,
+    required String body,
+    required int nowMs,
+    String? selfPhone,
   }) {
-    final incident = 'batt-$rideKey';
-    if (rideKey.isEmpty || hasIncident(incident)) return const [];
+    if (incident.isEmpty || incident.endsWith('-') || hasIncident(incident)) return const [];
     final seen = <String>{};
     final self = selfPhone == null ? '' : SmsPlanner.phoneKey(selfPhone);
     if (self.isNotEmpty) seen.add(self);
@@ -525,9 +556,9 @@ class EmergencyTextLedger {
     return [
       for (final to in picked)
         EmergencyTextJob(
-          id: EmergencyTexts.jobId(incident, EmergencyTextKind.battery, to),
+          id: EmergencyTexts.jobId(incident, kind, to),
           incident: incident,
-          kind: EmergencyTextKind.battery,
+          kind: kind,
           to: to,
           body: body,
           notBeforeMs: nowMs,

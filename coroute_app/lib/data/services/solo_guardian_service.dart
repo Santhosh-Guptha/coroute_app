@@ -7,7 +7,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../domain/ride/ride_facts.dart';
 import '../../domain/safety/coverage_log.dart';
+import '../../domain/safety/emergency_texts.dart';
 import '../../domain/safety/eta_check_in.dart';
+import '../../domain/safety/solo_timer_check_in.dart';
 import '../../domain/tracking/geo_math.dart';
 import '../../domain/tracking/track_point.dart';
 import '../models/convoy_model.dart';
@@ -70,6 +72,9 @@ class SoloGuardianService extends ChangeNotifier {
   }
 
   static const String promptKey = 'LOCAL:ETA_CHECK_IN';
+  // v3.64 C18: the check-in timer of a solo ride with no destination (offer once per ride, then the timer prompts).
+  static const String timerOfferKey = 'LOCAL:SOLO_TIMER_OFFER';
+  static const String timerKey = 'LOCAL:SOLO_TIMER';
   static const String _logKey = 'coverage_log_v1';
   static const Duration _tickEvery = Duration(seconds: 30);
   static const double _arriveM = 200;
@@ -97,6 +102,10 @@ class SoloGuardianService extends ChangeNotifier {
   final Set<String> _armedOnce = <String>{};
   EtaSmsState _smsState = EtaSmsState.none;
   EtaSmsState get smsState => _smsState;
+
+  // ---- v3.64 C18: check-in timer (solo, no destination)
+  final SoloTimerCheckIn timer = SoloTimerCheckIn();
+  String? _timerRide;
 
   // ---- no-signal ahead
   CoverageLog _log = CoverageLog();
@@ -156,6 +165,7 @@ class SoloGuardianService extends ChangeNotifier {
   }
 
   void _endRide() {
+    if (timer.active || _timerRide != null) _stopTimer(resetRide: true);
     if (checkIn.active) _disarm();
     _armedFor = null;
     _noticeOpen = false;
@@ -204,6 +214,12 @@ class SoloGuardianService extends ChangeNotifier {
 
   void _evalCheckIn(ConvoyModel ride, {required bool fromTick}) {
     if (_armedFor != null && _armedFor != ride.groupId) _disarm();
+    // v3.64 C18: no destination -> the rider's own check-in timer instead of the ETA check-in.
+    if (_timerAllowed(ride)) {
+      _evalTimer(ride, fromTick: fromTick);
+      return;
+    }
+    if (timer.active || _timerRide != null) _stopTimer(resetRide: _timerRide != ride.groupId);
     final me = _me(ride);
     if (!_checkInAllowed(ride)) {
       if (checkIn.active) {
@@ -251,6 +267,155 @@ class SoloGuardianService extends ChangeNotifier {
       _ask(ride, told: true);
       _textContact(ride, me).ignore();
     }
+  }
+
+  // ------------------------------------------------------------------ v3.64 C18 check-in timer (no destination)
+  bool _timerAllowed(ConvoyModel ride) =>
+      _featureOn('soloCheckIn') &&
+      _settings.etaCheckIn &&
+      SoloTimerCheckIn.eligible(solo: ride.isSolo, hasDestination: RideFacts.hasDestination(ride), hasContact: _contactPhone.length >= 7);
+
+  String get _contactWho {
+    final c = (_auth.emergencyContactName ?? '').trim();
+    return c.isEmpty ? 'your emergency contact' : c;
+  }
+
+  void _evalTimer(ConvoyModel ride, {required bool fromTick}) {
+    if (_timerRide != null && _timerRide != ride.groupId) _stopTimer(resetRide: true);
+    _timerRide = ride.groupId;
+    final now = _clock();
+    if (!timer.active) {
+      // Offered once per ride, never during an emergency (then later), never blocking the ride (a prompt card).
+      if (_emergency || _me(ride) == null) return;
+      if (!timer.shouldOffer(ride.groupId)) return;
+      final mins = SoloTimerCheckIn.cleanMinutes(_settings.soloTimerCheckInMin);
+      _safety?.showOwnedPrompt(
+        SafetyPrompt(
+          key: timerOfferKey,
+          kind: SafetyPromptKind.checkIn,
+          title: 'Check in every $mins min?',
+          message: 'You are riding alone with no destination. If you miss a check-in, $_contactWho gets your last location. '
+              'Change the time in Safety settings.',
+          primaryLabel: 'Every $mins min',
+          secondaryLabel: 'No thanks',
+        ),
+        (yes) {
+          if (yes) {
+            timer.arm(nowMs: _clock(), minutes: mins);
+          }
+          notifyListeners();
+        },
+      );
+      notifyListeners();
+      return;
+    }
+    if (!fromTick) return;
+    final me = _me(ride);
+    final ridingNow = me != null && me.speedKmh >= _movingKmh && now - me.at <= 30000;
+    final before = timer.phase;
+    final action = timer.tick(nowMs: now, ridingNow: ridingNow, emergency: _emergency);
+    if (action == null) {
+      // Riding along at the time counted as a check-in: an open prompt goes away.
+      if (before != timer.phase && timer.phase == SoloTimerPhase.armed) {
+        _safety?.removeOwnedPrompt(timerKey);
+        notifyListeners();
+      }
+      return;
+    }
+    switch (action) {
+      case SoloTimerAction.remind:
+        _notices['SOLO_TIMER'] = SoloGuardianNotice(
+          key: 'SOLO_TIMER_REMIND',
+          title: 'Check-in in 5 min',
+          message: 'Tap I\'m OK when it asks, or $_contactWho gets your last location.',
+          untilMs: now + timer.remindBefore.inMilliseconds,
+        );
+        if (!_emergency) {
+          _voice?.speak('Check in in five minutes.', priority: VoicePriority.important, key: 'solo_timer_remind').ignore();
+        }
+      case SoloTimerAction.ask:
+        _timerPrompt('Are you OK?', 'Tap I\'m OK. No answer in ${timer.grace.inMinutes * 2} min and $_contactWho gets your last location.');
+        _voice?.speak('Check in time. Are you OK? Tap I am OK on the screen.', priority: VoicePriority.important, key: 'solo_timer_ask').ignore();
+      case SoloTimerAction.lastCall:
+        _timerPrompt('Check in now', '$_contactWho will get your last location in ${timer.grace.inMinutes} min. Tap I\'m OK if you are fine.');
+        _voice?.speak('Check in now. Tap I am OK, or your emergency contact will be texted.', priority: VoicePriority.critical, key: 'solo_timer_last').ignore();
+      case SoloTimerAction.missed:
+        _timerPrompt('Missed check-in', 'We texted $_contactWho your last location. Tap I\'m OK to tell them you are fine.');
+        _textMissed(ride, me).ignore();
+    }
+    notifyListeners();
+  }
+
+  void _timerPrompt(String title, String message) {
+    _safety?.showOwnedPrompt(
+      SafetyPrompt(key: timerKey, kind: SafetyPromptKind.checkIn, title: title, message: message, primaryLabel: "I'm OK", secondaryLabel: 'Stop check-ins'),
+      _onTimerAnswer,
+    );
+  }
+
+  void _onTimerAnswer(bool primary) {
+    final ride = _timerRide;
+    final seq = timer.missedCount;
+    final wasMissed = timer.phase == SoloTimerPhase.missed;
+    if (primary) {
+      timer.imOk(_clock());
+    } else {
+      timer.stop();
+    }
+    _notices.remove('SOLO_TIMER');
+    if (wasMissed && ride != null) {
+      final safety = _safety;
+      if (safety != null) {
+        safety.sendCheckInOk(rideKey: ride, seq: seq).ignore();
+      } else if (_contactPhone.isNotEmpty) {
+        _sendText(_contactPhone, EmergencyTexts.checkInOk(name: _auth.currentUserName ?? '', at: DateTime.fromMillisecondsSinceEpoch(_clock()))).ignore();
+      }
+    }
+    notifyListeners();
+  }
+
+  Future<void> _textMissed(ConvoyModel ride, ({double lat, double lng, double speedKmh, int at})? me) async {
+    final lat = me?.lat ?? 0, lng = me?.lng ?? 0;
+    final safety = _safety;
+    var queued = false;
+    if (safety != null) {
+      queued = await safety.sendMissedCheckIn(
+        rideKey: ride.groupId,
+        seq: timer.missedCount,
+        lat: lat,
+        lng: lng,
+        fixAtMs: me?.at ?? 0,
+        everyMin: timer.periodMinutes,
+      );
+    }
+    if (!queued && _contactPhone.isNotEmpty) {
+      // No SIM sending from this build / phone: the messages app with the text filled in (in front only).
+      final body = EmergencyTexts.missedCheckIn(
+        name: _auth.currentUserName ?? '',
+        lat: lat,
+        lng: lng,
+        at: DateTime.fromMillisecondsSinceEpoch(_clock()),
+        fixAt: (me?.at ?? 0) > 0 ? DateTime.fromMillisecondsSinceEpoch(me!.at) : null,
+        everyMin: timer.periodMinutes,
+      );
+      _smsState = await _sendText(_contactPhone, body);
+    } else if (queued) {
+      _smsState = EtaSmsState.sent;
+    }
+    if (!_disposed) notifyListeners();
+  }
+
+  void _stopTimer({bool resetRide = false}) {
+    if (resetRide) {
+      timer.reset();
+    } else {
+      timer.stop(); // the ride keeps its "offered" mark (not offered twice)
+    }
+    _timerRide = null;
+    _notices.remove('SOLO_TIMER');
+    _safety?.removeOwnedPrompt(timerKey);
+    _safety?.removeOwnedPrompt(timerOfferKey);
+    if (!_disposed) notifyListeners();
   }
 
   void _ask(ConvoyModel ride, {required bool told}) {

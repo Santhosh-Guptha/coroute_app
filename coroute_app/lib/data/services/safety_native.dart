@@ -111,6 +111,9 @@ class SafetyNative {
   /// Opens CoRoute's battery page ("Allow background usage"), else the battery optimisation list.
   static Future<bool> openAppBatterySettings() => _bool('openAppBatterySettings');
 
+  /// v3.64 B10: opens Android's battery saver page (power-save mode); false when the phone has none.
+  static Future<bool> openBatterySaverSettings() => _bool('openBatterySaverSettings');
+
   /// Opens the brand's autostart / battery page, or the app's settings page.
   static Future<bool> openOemBatterySettings() => _bool('openOemBatterySettings');
 
