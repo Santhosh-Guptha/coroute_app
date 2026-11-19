@@ -1,7 +1,7 @@
 # 1-Click Google Play Store Automated Publisher
 param (
     [string]$Key = "C:\Users\santhosh\Downloads\corout-uat-f02d3c1751f4.json",
-    [string[]]$Tracks = @("internal", "alpha", "closed-group")
+    [string[]]$Tracks = @("internal", "alpha", "Groups")
 )
 
 Write-Host "==========================================================" -ForegroundColor Cyan

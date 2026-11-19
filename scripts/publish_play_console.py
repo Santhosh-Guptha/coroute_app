@@ -98,10 +98,18 @@ def main():
             print(f"[!] Warning uploading mapping file: {e}")
 
     # Determine tracks to assign to
-    target_tracks = list(args.tracks)
-    for t_name in track_names:
-        if ("closed" in t_name.lower() or "alpha" in t_name.lower()) and t_name not in target_tracks:
-            target_tracks.append(t_name)
+    target_tracks = []
+    # Normalize requested tracks against available tracks in Play Console
+    for req in args.tracks:
+        matched = False
+        for avail in track_names:
+            if req.lower() == avail.lower() or (req.lower() in ("closed-group", "closed_group", "closedgroup") and "group" in avail.lower()):
+                if avail not in target_tracks:
+                    target_tracks.append(avail)
+                matched = True
+                break
+        if not matched and req not in target_tracks:
+            target_tracks.append(req)
 
     print(f"[*] Target release tracks: {', '.join(target_tracks)}")
 
