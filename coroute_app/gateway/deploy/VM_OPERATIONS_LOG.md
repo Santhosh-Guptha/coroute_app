@@ -294,3 +294,18 @@
       - Deployed the new public key to ubuntu@vm3 and ubuntu@vm4 and verified authentication.
       - Completely purged the old public key (SHA256:5OSvvVVPeQ00LkAabyim1xcMuhxg8jiSvRZGJ2pc1BE, former oci-vm.pem) from ~/.ssh/authorized_keys on both vm3 and vm4. Verified login with the old key is rejected with Permission denied (publickey).
       - Updated local ~/.ssh/config to route vm3 and vm4 through the new ED25519 key (IdentityFile ~/.ssh/oci_operator_ed25519). Zero secret material was committed.
+
+### Release 3.57.2+10039 / Gateway v3.57.2 (2026-11-19)
+- **Operator User**: `antigravity` / `santhosh`
+- **Scope**: Production Gateway rollout of v3.57.2 and App client build 10039. Resolves planned trip cockpit bypass and activates designed screens ("Trip planned", "Your trips", "My trips", and trip host page).
+- **Node Status & Upgrades**:
+  - `vm2` (Web / mirror node): Deployed via `gateway/deploy/release.sh --only vm2`. Health verified: HTTP 200 `HEALTHY`, version `3.57.2`. Lease `trip-plans` active.
+  - `vm1` (Primary live node): Deployed via `gateway/deploy/release.sh --only vm1`. Health verified: HTTP 200 `HEALTHY`, version `3.57.2`. Mirror link to `vm2` connected.
+  - `vm3` (DR Standby node): Deployed via `gateway/deploy/release.sh --only vm3`. Health verified: HTTP 200 `HEALTHY`, version `3.57.2`. Standby mode preserved.
+- **Verification & Smoke Tests**:
+  - Preflight Caddy check: `GET https://<site>/api/trips?scope=upcoming` without auth returns HTTP 401 Unauthorized (`SESSION_INVALID`), confirming reverse proxy route alignment.
+  - Planned trip creation: `POST /api/convoys` with `startMode: 'later'` and header `X-CoRoute-Build: 10039` returned `{plan: true, tripId: 'TRP-GMAAR3VM'}`.
+  - Planned trip retrieval: `GET /api/trips?scope=upcoming` with authenticated test rider token returned the active plan in the `trips` array.
+  - Planned trip cancellation: `POST /api/trips/TRP-GMAAR3VM/cancel` cleanly cancelled the test plan (`{ok: true}`).
+  - Safety & Database guarantees: Live rides, SOS, crash detection, and production safety databases untouched. Zero IPs, emails, or credentials stored or logged.
+
