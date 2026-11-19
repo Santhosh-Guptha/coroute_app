@@ -1,9 +1,9 @@
 # Quick-upload release binary to Firebase App Distribution Console
 param (
-    [string]$ApkPath = "$PSScriptRoot\..\coroute_app\release\v3.56.0\coroute-v3.56.0-universal.apk",
+    [string]$ApkPath = "$PSScriptRoot\..\coroute_app\release\v3.57.0\coroute-v3.57.0-universal.apk",
     [string]$AppId = "1:87798956679:android:3c80773227ff3cee24ee22",
     [string]$Project = "corout-uat",
-    [string]$Notes = "CoRoute v3.56.0 (Build 10036) Production Release - Hardened v3.64 Intelligence & Secure Sessions"
+    [string]$Notes = "CoRoute v3.57.0 (Build 10037) Production Release - Planned Trips, Profiles Everywhere & Push Catalogue"
 )
 
 Write-Host "==========================================================" -ForegroundColor Cyan

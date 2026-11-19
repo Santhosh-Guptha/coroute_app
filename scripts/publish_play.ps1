@@ -22,4 +22,5 @@ if ($Aab -ne "") {
     $extraArgs += @("--aab", $Aab)
 }
 
-& "$venvPython" "$scriptPath" --key "$Key" --tracks $Tracks @extraArgs
+$cmdArgs = @("$scriptPath", "--key", $Key, "--tracks") + $Tracks + $extraArgs
+& "$venvPython" @cmdArgs
