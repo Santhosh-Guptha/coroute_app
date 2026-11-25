@@ -4,7 +4,11 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import '../../core/constants/network_constants.dart';
 import '../../core/l10n/l10n.dart';
+import '../../domain/diag/diag_log.dart'; // v3.64 ride summary: which alerts showed (kinds only)
 import '../../domain/notify/alert_policy.dart';
+import '../../domain/notify/alert_repeat_gate.dart';
+import '../../domain/notify/sos_push_twin.dart';
+import '../../domain/ride/group_stop_rule.dart';
 import '../models/timeline_event_model.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'alarm_notifier.dart';
@@ -53,10 +57,30 @@ class AlertService with WidgetsBindingObserver {
   int _lastEventCount = 0;
   final Set<String> _spoken = {};
 
+  /// v3.64: the same alert coming back within 10 min of going away is shown silently (no sound, no speech).
+  final AlertRepeatGate _repeat = AlertRepeatGate();
+
   /// 3.55: keys whose line the voice is saying in this pass: their notification is posted silently
   /// (no double sound with the speech). When the voice cannot speak (muted, no engine, phone call),
   /// the notification sounds as before.
   final Set<String> _voicedNow = {};
+
+  /// v3.64 ride diagnostics: standing alert keys already written to the log (a key that goes away and
+  /// comes back is written again). Only the kind (the key part before ':') and my own speed are logged.
+  Set<String> _diagKeys = {};
+
+  void _diagAlert(AlertSpec a, {required bool oneShot}) {
+    final k = a.key;
+    final cut = k.indexOf(':');
+    final me = _convoys.myUserId == null ? null : _convoys.activeConvoy?.riders[_convoys.myUserId];
+    DiagLog.info(DiagCat.alerts, 'alert_shown', {
+      'kind': cut > 0 ? k.substring(0, cut) : k,
+      'ch': a.channel.name,
+      'oneShot': oneShot,
+      'aboutMe': a.aboutMe,
+      'myKmh': (me?.speedKmh ?? -1).round(),
+    });
+  }
   int _networkRevision = -1;
   bool? _groupVoice;
   Future<void>? _restoreFuture;
@@ -189,6 +213,7 @@ class AlertService with WidgetsBindingObserver {
     _oneShotsSeen.clear();
     _spoken.clear();
     _shownKeys.clear();
+    _repeat.clear();
     _lastEventCount = 0;
     _networkRevision = _convoys.networkRevision;
     _clearAll();
@@ -223,6 +248,9 @@ class AlertService with WidgetsBindingObserver {
     if (c == null || uid == null) return null;
     final me = c.riders[uid];
     final role = me?.role ?? 'PACK';
+    // v3.64 field fix: paused / 3 min after Resume / stopped together with the group quiets the stop-type alerts.
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final g = RideAlertGate.shared.observeConvoy(c, now);
     return AlertViewer(
       userId: uid,
       isLead: c.createdByUserId == uid || role == 'LEAD',
@@ -230,11 +258,18 @@ class AlertService with WidgetsBindingObserver {
       lat: me?.lat,
       lng: me?.lng,
       route: c.routeLine,
+      quietAll: g.quietAll(now),
+      quietRiders: g.quietRiders(),
+      groupStoppedWithoutMe: g.groupStoppedWithoutMe(uid),
+      mySpeedKmh: me?.speedKmh,
     );
   }
 
   static bool _isNetworkKey(String k) =>
       k.startsWith(AlertPolicy.assistPrefix) || k.startsWith(AlertPolicy.assistTakenPrefix) || k.startsWith(AlertPolicy.hazardPrefix) || k.startsWith(AlertPolicy.encounterPrefix);
+
+  /// v3.57.4: alerts whose push notification copy was already removed (see [_reconcile]).
+  final Set<String> _pushTwinsCleared = <String>{};
 
   Future<void> _reconcile() async {
     final gid = _groupId;
@@ -268,20 +303,40 @@ class AlertService with WidgetsBindingObserver {
         a.key: a,
     };
 
+    for (final a in want.values) {
+      if (!_diagKeys.contains(a.key)) _diagAlert(a, oneShot: false);
+    }
+    _diagKeys = want.keys.toSet();
+
     // Clean up spoken/shown records for resolved standing alerts (so if the situation reoccurs later, it can alert again).
     if (timelineReady) {
       final resolvedSpoken = _spoken.where((k) => !want.containsKey(k) && !k.startsWith('EV:')).toList();
+      for (final k in resolvedSpoken) {
+        _repeat.ended(k, now);
+      }
       if (resolvedSpoken.isNotEmpty) {
         _spoken.removeAll(resolvedSpoken);
         _persistSpoken();
       }
       final resolvedShown = _shownKeys.where((k) => !want.containsKey(k) && !k.startsWith('EV:')).toList();
+      for (final k in resolvedShown) {
+        _repeat.ended(k, now);
+      }
       if (resolvedShown.isNotEmpty) {
         _shownKeys.removeAll(resolvedShown);
         _persistShown();
       }
     }
 
+    // v3.64: an alert that came back within 10 min of going away is not spoken again (it shows silently below).
+    final again = <String>{
+      for (final a in want.values)
+        if (!_spoken.contains(a.key) && !_shownKeys.contains(a.key) && !_repeat.mayRing(a.key, now, sos: a.channel == AlertChannel.sos)) a.key,
+    };
+    if (again.isNotEmpty) {
+      _spoken.addAll(again);
+      _persistSpoken();
+    }
     _speak(want.values); // also where notifications are not available
     if (_ready) {
       for (final key in _shown.keys.toList()) {
@@ -296,7 +351,16 @@ class AlertService with WidgetsBindingObserver {
         if (quiet || _shown[a.key] == a) continue;
         // Already showing (for example only the distance changed): update it without ringing again.
         final isUpdate = _shown.containsKey(a.key) || _shownKeys.contains(a.key);
-        _show(a, sticky: a.channel == AlertChannel.sos, update: isUpdate);
+        _show(a, sticky: a.channel == AlertChannel.sos, update: isUpdate, quiet: again.contains(a.key));
+      }
+      // v3.57.4: the same SOS may also sit in the shade as the system notification of its push (app was closed,
+      // or the delivery-receipt fallback push). The in-app alarm above now owns it: the push copy is removed once,
+      // so one alert never rings twice. (Its close push later shows "SOS is closed" as before.)
+      for (final al in alerts) {
+        if (al.resolved || al.userId == me.userId || al.alertId.isEmpty) continue;
+        if (_pushTwinsCleared.add(al.alertId)) {
+          _plugin.cancel(SosPushTwin.notificationId(alertId: al.alertId), tag: SosPushTwin.tag).ignore();
+        }
       }
     }
 
@@ -311,6 +375,7 @@ class AlertService with WidgetsBindingObserver {
         if (firstLoad || now - e.startedAt > const Duration(minutes: 2).inMilliseconds) continue;
         final a = _policy.oneShot(e, me);
         if (a == null) continue;
+        _diagAlert(a, oneShot: true);
         _speak([a]);
         if (_ready) {
           // Safety alerts (the alerts channel) show even while the app is open; the rest only in the background.
@@ -356,12 +421,12 @@ class AlertService with WidgetsBindingObserver {
         AlertChannel.updates || AlertChannel.activity || AlertChannel.social => VoicePriority.warning,
       };
 
-  void _show(AlertSpec a, {bool sticky = false, Duration? timeout, bool update = false}) {
+  void _show(AlertSpec a, {bool sticky = false, Duration? timeout, bool update = false, bool quiet = false}) {
     final (channelId, channelName, desc, importance) = _channels[a.channel]!;
     final sos = a.channel == AlertChannel.sos;
     final social = a.channel == AlertChannel.social;
     // The voice says it right now: no notification sound on top (SOS keeps its insistent alarm).
-    final voiced = !sos && _voicedNow.remove(a.key);
+    final voiced = !sos && (_voicedNow.remove(a.key) || quiet);
     final details = AndroidNotificationDetails(
       channelId,
       channelName,

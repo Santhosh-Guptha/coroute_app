@@ -21,6 +21,8 @@ import '../../domain/notify/foreground_notice.dart';
 import '../../domain/notify/notice_dedupe.dart';
 import '../../data/services/safety_service.dart';
 import '../../domain/notify/push_routing.dart';
+import '../../domain/notify/sos_push_twin.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import '../../domain/notify/push_kinds.dart';
 import '../social/crew_detail_screen.dart';
 import '../social/crews_screen.dart';
@@ -202,6 +204,17 @@ class _PushRouterHostState extends State<PushRouterHost> {
     // v3.62: a group member's SOS came by push, so this phone's live link is down: reconnect at once (the
     // re-join brings the SOS card and alarm). The system notification is shown as well (native side).
     if (m.type == 'GROUP_SOS' || m.type == 'GROUP_SOS_RESOLVED') context.read<RealtimeService?>()?.retryNow();
+    // v3.57.4: with delivery receipts the fallback push can follow an alarm this phone is already showing (socket
+    // ALERT). Its system notification would be a second copy of the same alarm: removed (the in-app alarm stays).
+    if (m.type == 'GROUP_SOS') {
+      final open = context.read<ConvoyService?>()?.activeConvoy?.activeAlerts.where((a) => !a.resolved).map((a) => a.alertId).toList() ?? const <String>[];
+      if (SosPushTwin.coveredInApp(type: m.type, alertId: m.payload['alertId'], openAlertIds: open)) {
+        final id = SosPushTwin.notificationId(alertId: m.payload['alertId'], groupId: m.payload['groupId']);
+        Future<void>.delayed(const Duration(milliseconds: 600), () {
+          FlutterLocalNotificationsPlugin().cancel(id, tag: SosPushTwin.tag).catchError((Object _) {});
+        });
+      }
+    }
     switch (route.destination) {
       case PushDestination.friends:
         context.read<FriendsService?>()?.refreshFriends().ignore();

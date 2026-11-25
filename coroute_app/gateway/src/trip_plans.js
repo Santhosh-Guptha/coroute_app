@@ -34,6 +34,7 @@ const CR = require('./crews');
 const U = require('./usernames');
 const { cleanText } = require('./public_ride');
 const { ConvoyError, newJoinCode, sanitizePlace, cleanScheduledAt, speedLimit, firstNameOfUser } = require('./convoys');
+const RK = require('./ride_kind'); // v3.57.7 ride kinds
 
 const PLANS = 'trip_plans';
 const MEMBERS = 'trip_plan_members';
@@ -57,6 +58,42 @@ const QUIET_FROM = 22;
 const QUIET_TO = 5;
 const QUIET_EXEMPT = new Set(['TRIP_REMINDER_HOUR', 'TRIP_READY', 'TRIP_STARTED']);
 const MUTE_EXEMPT = new Set(['TRIP_STARTED', 'TRIP_CANCELLED']);
+// v3.57.7 pre-ride checklist: the host's items (some required); every rider ticks their own copy.
+const CHECKLIST_MAX = 20;
+const CHECK_TEXT_MAX = 60;
+const CHECK_ID_RE = /^[a-z0-9]{1,12}$/;
+const CHECK_AUTO = ['contact', 'medical', ''];
+const NUDGE_GAP_MS = 30 * MIN;
+
+/** Cleans a checklist from a request: up to 20 items {id, text, required, auto}; ids stay stable (new ones made). */
+function cleanChecklist(list) {
+  if (!Array.isArray(list)) return null;
+  const out = [];
+  const seen = new Set();
+  let n = 0;
+  for (const raw of list.slice(0, CHECKLIST_MAX * 2)) {
+    if (!raw || typeof raw !== 'object') continue;
+    const text = String(raw.text || '').replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, CHECK_TEXT_MAX).trim();
+    if (text.length < 2) continue;
+    if (/https?:|www\.|@|\d{7,}/i.test(text)) continue; // no links, e-mails or phone numbers in a checklist
+    let id = CHECK_ID_RE.test(String(raw.id || '')) ? String(raw.id) : '';
+    while (!id || seen.has(id)) id = `i${(n++).toString(36)}${crypto.randomBytes(2).toString('hex')}`.slice(0, 12);
+    seen.add(id);
+    const auto = CHECK_AUTO.includes(raw.auto) ? raw.auto : '';
+    out.push({ id, text, required: raw.required === true, ...(auto ? { auto } : {}) });
+    if (out.length >= CHECKLIST_MAX) break;
+  }
+  return out;
+}
+
+/** {done, total, requiredOpen:[text]} of one rider's ticks against the plan's checklist. */
+function readinessOf(checklist, checks) {
+  const items = Array.isArray(checklist) ? checklist : [];
+  const c = checks && typeof checks === 'object' ? checks : {};
+  const done = items.filter((i) => c[i.id] === true).length;
+  return { done, total: items.length, requiredOpen: items.filter((i) => i.required && c[i.id] !== true).map((i) => i.text) };
+}
+
 const ACTIONS = Object.freeze({
   TRIP_INVITE: 'going,declined', TRIP_REMINDER_HOUR: '', TRIP_MAYBE_NUDGE: 'going,declined', TRIP_READY: 'start,later10',
   TRIP_LATE_HOST: 'start,new_time,cancel', TRIP_STARTED: 'join,late',
@@ -240,6 +277,9 @@ class TripPlans {
       myRole: role, myRsvp: mine ? mine.rsvp : null, counts: this.counts(members), riderLimit: plan.riderLimit || 0,
       joinCode: canSeeCode ? plan.joinCode : null, groupId: plan.status === 'LIVE' ? plan.groupId || null : null,
       updatedAt: plan.updatedAt || plan.createdAt,
+      // v3.57.7 ride kinds and the calendar entry's place (meeting point, else destination / start name).
+      rideKind: RK.cleanKind(plan.rideKind) || 'together',
+      meetingPointName: (plan.meetingPoint && plan.meetingPoint.name) || '',
     };
   }
   detail(plan, me, members) {
@@ -253,7 +293,12 @@ class TripPlans {
       riders: members.filter((m) => m.rsvp !== 'declined' || m.userId === me).map((m) => ({
         userId: m.userId, firstName: m.firstName, rsvp: m.rsvp, role: m.role,
         heading: plan.status === 'PLANNED' && (m.headingUntil || 0) > t, ...(m.lateEtaMin && t - (m.lateAt || 0) < 6 * HOUR ? { lateEtaMin: m.lateEtaMin } : {}),
+        // v3.57.7 checklist progress: the host / co-hosts see every rider's counts, a rider only their own.
+        ...((this.isManager(plan, me) || m.userId === me) && (plan.checklist || []).length && m.rsvp !== 'invited'
+          ? { ready: readinessOf(plan.checklist, m.checks) } : {}),
       })),
+      checklist: plan.checklist || [],
+      myChecks: mine && mine.checks && typeof mine.checks === 'object' ? Object.fromEntries(Object.entries(mine.checks).filter(([, v]) => v === true)) : {},
       prefs: { muted: !!(mine && mine.prefs && mine.prefs.muted), remindEve: !(mine && mine.prefs && mine.prefs.remindEve === false), remind1h: !(mine && mine.prefs && mine.prefs.remind1h === false) },
       headingWindowOpen: this._headingWindow(plan, t),
     };
@@ -269,6 +314,7 @@ class TripPlans {
       hostFirstName: plan.hostFirstName || '', speedLimitKmh: plan.speedLimitKmh || 0,
       counts: { going: going.length }, goingFirstNames: going.slice(0, 5).map((m) => m.firstName), riderLimit: plan.riderLimit || 0,
       myRsvp: mine ? mine.rsvp : null, full: this._full(plan, members),
+      rideKind: RK.cleanKind(plan.rideKind) || 'together',
     };
   }
   _full(plan, members) { return !!plan.riderLimit && members.filter((m) => m.rsvp === 'going').length >= plan.riderLimit; }
@@ -387,21 +433,30 @@ class TripPlans {
       ? await this.convoys._hostAccess(user.userId).catch(() => null) : null;
     if (access && !access.canStartTrip) throw err('Active membership required to create a trip.', 402, 'MEMBERSHIP_EXPIRED');
     const riderLimit = Math.max(1, Math.min(500, Number(access && access.seats) || Number(config.maxConvoyRiders) || 8));
-    const start = placeFrom(p.start, p.startPoint || p.startLocationName);
+    const rideKind = RK.cleanKind(p.rideKind) || 'together';
+    // v3.57.7: a destination ride / commute has no shared start (each rider starts where they are); a meet-up needs a
+    // meeting point; a destination ride needs a destination with a position.
+    const noStart = rideKind === 'destination' || rideKind === 'commute';
+    const start = noStart ? null : placeFrom(p.start, p.startPoint || p.startLocationName);
     let destination = placeFrom(
       p.destination && typeof p.destination === 'object' ? p.destination
         : (Number.isFinite(Number(p.destLat ?? p.destinationLat)) && Number(p.destLat ?? p.destinationLat) !== 0
           ? { lat: Number(p.destLat ?? p.destinationLat), lng: Number(p.destLng ?? p.destinationLng), name: typeof p.destination === 'string' ? p.destination : (p.destinationName || '') }
           : null),
       typeof p.destination === 'string' ? p.destination : p.destinationName);
+    if (rideKind === 'destination' && !(destination && Number.isFinite(Number(destination.lat)) && Number(destination.lat) !== 0)) {
+      throw err('Pick where everyone meets.', 422, 'DESTINATION_REQUIRED');
+    }
+    const gathering = !noStart && (p.gathering === true || p.gatherAtStart === true || rideKind === 'meetup');
     const plan = {
-      tripId: newTripId(), name, status: 'PLANNED', scheduledAt, start, destination, stops: cleanStops(p.stops),
-      roundTrip: p.roundTrip === true, speedLimitKmh: speedLimit(p.speedLimitKmh),
+      tripId: newTripId(), name, status: 'PLANNED', scheduledAt, start, destination, stops: noStart ? [] : cleanStops(p.stops), rideKind,
+      checklist: cleanChecklist(p.checklist) || [],
+      roundTrip: !noStart && p.roundTrip === true, speedLimitKmh: speedLimit(p.speedLimitKmh),
       // v3.64: the planner's encoded route line and duration (weather along the route on the trip page). Printable ASCII only.
       polyline: typeof p.polyline === 'string' && p.polyline.length <= 20000 && /^[\x21-\x7e]*$/.test(p.polyline) ? p.polyline : '',
       durationS: Math.max(0, Math.min(7 * 86400, Math.round(Number(p.durationS) || 0))),
-      meetingPoint: placeFrom(p.meetingPoint) || (p.gathering === true || p.gatherAtStart === true ? start : null),
-      gathering: p.gathering === true || p.gatherAtStart === true,
+      meetingPoint: noStart ? null : (placeFrom(p.meetingPoint) || (gathering ? start : null)),
+      gathering,
       hostId: user.userId, hostFirstName: firstName(user.name), cohostIds: [], joinCode: await this._uniqueCode(), riderLimit,
       groupId: null, note: '', sent: {}, rsvpPush: { lastAt: 0, pending: [] }, createdAt: t, updatedAt: t, startedAt: 0, endedAt: 0,
     };
@@ -464,6 +519,18 @@ class TripPlans {
     if (p.stops !== undefined) { patch.stops = cleanStops(p.stops); changed.push('route'); }
     if (p.roundTrip !== undefined) { patch.roundTrip = p.roundTrip === true; changed.push('route'); }
     if (p.speedLimitKmh !== undefined) patch.speedLimitKmh = speedLimit(p.speedLimitKmh);
+    // v3.57.7 the kind of ride can change while planning (a meet-up gathers at its meeting point).
+    if (p.rideKind !== undefined) {
+      const k = RK.cleanKind(p.rideKind);
+      if (!k) throw err('Pick the kind of ride.', 422, 'BAD_RIDE_KIND');
+      if (k !== (plan.rideKind || 'together')) {
+        patch.rideKind = k;
+        if (k === 'meetup') patch.gathering = true;
+        if (k === 'destination' || k === 'commute') { patch.gathering = false; patch.start = null; patch.meetingPoint = null; patch.roundTrip = false; }
+        if (k === 'destination' && !((patch.destination !== undefined ? patch.destination : plan.destination))) throw err('Pick where everyone meets.', 422, 'DESTINATION_REQUIRED');
+        changed.push('kind of ride');
+      }
+    }
     // v3.64 route editing: validation like create (a stop list is cleaned the same way; a destination is needed unless
     // it is a round trip with a start), and the planner's new line / duration replace the old ones (a route change
     // without a new line clears the old line, so the weather card never shows weather along the old road).
@@ -652,7 +719,10 @@ class TripPlans {
       stops: plan.stops || [], speedLimitKmh: plan.speedLimitKmh || 0, roundTrip: !!plan.roundTrip,
       gathering: !!plan.gathering && !!(plan.meetingPoint && Number.isFinite(plan.meetingPoint.lat)),
       ...(plan.meetingPoint && Number.isFinite(plan.meetingPoint.lat) && plan.gathering ? { start: plan.meetingPoint } : {}),
+      // v3.57.7: the live ride keeps the plan's kind (destination: no shared start; meet-up: gathers first).
+      rideKind: RK.cleanKind(plan.rideKind) || 'together',
     };
+    if (p.rideKind === 'destination' || p.rideKind === 'commute') { delete p.start; p.startPoint = ''; p.gathering = false; }
     const snap = await this.convoys.createConvoy(user, p, { joinCode: plan.joinCode });
     const groupId = snap.groupId || (snap.convoy && snap.convoy.groupId);
     const fresh = await this._setStatus(plan, 'LIVE', { groupId, startedAt: this.clock(), joinCode: snap.joinCode || plan.joinCode });
@@ -755,6 +825,43 @@ class TripPlans {
     for (const k of ['muted', 'remindEve', 'remind1h']) if (typeof p[k] === 'boolean') prefs[k] = p[k];
     await this._saveMember(m, { prefs });
     return { prefs: { muted: !!prefs.muted, remindEve: prefs.remindEve !== false, remind1h: prefs.remind1h !== false } };
+  }
+
+  // ------------------------------------------------------------ v3.57.7 pre-ride checklist
+  /** PUT /trips/:id/checklist {items} (host / co-host): the trip's checklist. Riders' ticks of removed items drop. */
+  async setChecklist(tripId, user, items) {
+    const plan = await this._managed(tripId, user.userId);
+    const list = cleanChecklist(items);
+    if (!list) throw err('Send the checklist items.', 422, 'BAD_CHECKLIST');
+    const fresh = await this._savePlan(plan, { checklist: list });
+    return this._view(fresh, user.userId);
+  }
+  /** PUT /trips/:id/checks {checks: {itemId: bool}} (a rider going / maybe, or a manager): my ticks. */
+  async setChecks(tripId, user, checks) {
+    const plan = await this.plan(tripId);
+    if (!plan) throw err('Trip not found.', 404, 'TRIP_NOT_FOUND');
+    const m = await this.member(tripId, user.userId);
+    if (!m || (!this.isManager(plan, user.userId) && !['going', 'maybe'].includes(m.rsvp))) throw err('Trip not found.', 404, 'TRIP_NOT_FOUND');
+    if (!['PLANNED', 'LIVE'].includes(plan.status)) throw err('This trip is over.', 409, 'TRIP_OVER');
+    if (!checks || typeof checks !== 'object' || Array.isArray(checks)) throw err('Send your ticks.', 422, 'BAD_CHECKS');
+    const ids = new Set((plan.checklist || []).map((i) => i.id));
+    const next = {};
+    for (const [k, v] of Object.entries({ ...(m.checks || {}), ...checks })) if (ids.has(k) && v === true) next[k] = true;
+    await this._saveMember(m, { checks: next });
+    return { myChecks: next, ready: readinessOf(plan.checklist, next) };
+  }
+  /** POST /trips/:id/nudge {userId} (host / co-host): reminds one rider of their open checklist items (30 min gap). */
+  async nudge(tripId, user, targetId) {
+    const plan = await this._managed(tripId, user.userId, { statuses: ['PLANNED', 'LIVE'] });
+    const tm = await this.member(tripId, String(targetId || ''));
+    if (!tm || !['going', 'maybe'].includes(tm.rsvp) || tm.userId === user.userId) throw err('Pick a rider who is going.', 422, 'NOT_GOING');
+    const r = readinessOf(plan.checklist, tm.checks);
+    if (!r.total || r.done >= r.total) return { ok: true, sent: false };
+    if (this.clock() - (tm.nudgedAt || 0) < NUDGE_GAP_MS) throw err('You reminded them a moment ago.', 429, 'RATE_LIMITED');
+    await this._saveMember(tm, { nudgedAt: this.clock() });
+    const open = r.requiredOpen.length ? r.requiredOpen : (plan.checklist || []).filter((i) => !(tm.checks || {})[i.id]).map((i) => i.text);
+    await this._push([tm], plan, 'TRIP_CHECKLIST', { title: `${plan.name}: your checklist`, body: `${firstName(user.name)} asks you to check: ${open.slice(0, 3).join(', ')}.` });
+    return { ok: true, sent: true };
   }
 
   // ------------------------------------------------------------ pushes
@@ -877,8 +984,11 @@ class TripPlans {
       }
       // 1 hour before: host and going riders (quiet hours exempt).
       if ((isManager || m.rsvp === 'going') && prefs.remind1h !== false && t >= at - HOUR && t < at && await this._claim(m, 'TRIP_REMINDER_HOUR')) {
-        const where = (plan.meetingPoint && plan.meetingPoint.name) || (plan.start && plan.start.name) || '';
-        await this._push([m], plan, 'TRIP_REMINDER_HOUR', { title: `${plan.name} in 1 hour`, body: where ? `Meet at ${where}.` : `${counts.going} riders are going.` });
+        const where = (plan.meetingPoint && plan.meetingPoint.name) || (plan.start && plan.start.name) || ((plan.rideKind === 'destination' && plan.destination && plan.destination.name) || '');
+        // v3.57.7: a required checklist item still open is named in the reminder.
+        const open = readinessOf(plan.checklist, m.checks).requiredOpen;
+        const todo = open.length ? ` Still to do: ${open.slice(0, 2).join(', ')}.` : '';
+        await this._push([m], plan, 'TRIP_REMINDER_HOUR', { title: `${plan.name} in 1 hour`, body: (where ? `Meet at ${where}.` : `${counts.going} riders are going.`) + todo });
         n++;
       }
       // At the planned time: the host (and co-hosts) are asked to start.
@@ -914,4 +1024,4 @@ class TripPlans {
   }
 }
 
-module.exports = { TripPlans, TRIP_ID_RE, quietAt, eveningBefore, distanceKmOf, OPEN_PLANS_MAX, QUIET_EXEMPT, MUTE_EXEMPT, PLANS, MEMBERS, QUEUE };
+module.exports = { TripPlans, cleanChecklist, readinessOf, CHECKLIST_MAX, TRIP_ID_RE, quietAt, eveningBefore, distanceKmOf, OPEN_PLANS_MAX, QUIET_EXEMPT, MUTE_EXEMPT, PLANS, MEMBERS, QUEUE };

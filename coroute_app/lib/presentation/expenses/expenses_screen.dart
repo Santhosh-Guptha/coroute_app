@@ -9,6 +9,9 @@ import '../../core/ui/ui.dart';
 import '../../data/services/api_client.dart';
 import '../../data/services/realtime_service.dart';
 import '../../domain/expenses/expense_split.dart';
+import '../../domain/social/person_ref.dart';
+import '../widgets/offline_status.dart';
+import '../widgets/person.dart';
 
 /// v3.63 trip planning lite: the ride's shared expenses (gateway src/expenses.js).
 ///
@@ -34,6 +37,7 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
   bool _loading = true;
   final Set<String> _busy = {};
   StreamSubscription<Map<String, dynamic>>? _sub;
+  StreamSubscription<void>? _offlineSub;
 
   String get _base => '/convoys/${Uri.encodeComponent(widget.groupId)}/expenses';
 
@@ -45,11 +49,16 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
     _sub = context.read<RealtimeService?>()?.events.listen((e) {
       if (e['type'] == 'EXPENSES_CHANGED' && mounted) _load(quiet: true);
     });
+    // v3.57.8 offline sync: changes made without internet were sent: show the gateway's book again.
+    _offlineSub = context.read<ApiClient>().offline?.reconnected.listen((_) {
+      if (mounted) _load(quiet: true);
+    });
   }
 
   @override
   void dispose() {
     _sub?.cancel();
+    _offlineSub?.cancel();
     super.dispose();
   }
 
@@ -79,13 +88,18 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
   }
 
   /// Runs one change at a time per [key] (a double tap does nothing the second time).
-  Future<void> _act(String key, Future<void> Function() fn, {String? done}) async {
+  Future<void> _act(String key, Future<dynamic> Function() fn, {String? done}) async {
     if (_busy.contains(key)) return;
     setState(() => _busy.add(key));
     HapticFeedback.selectionClick();
     try {
-      await fn();
-      if (done != null && mounted) _toast(done);
+      final res = await fn();
+      // v3.57.8 offline sync: no internet: the change waits on the phone (listed above the book) and syncs later.
+      if (wasQueued(res)) {
+        if (mounted) _toast(kSavedOfflineMessage);
+      } else if (done != null && mounted) {
+        _toast(done);
+      }
       await _load(quiet: true);
     } on ApiException catch (e) {
       if (mounted) _toast(e.message);
@@ -114,11 +128,8 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
     if (body == null || !mounted) return;
     final api = context.read<ApiClient>();
     await _act(item == null ? 'add' : 'edit_${item.id}', () async {
-      if (item == null) {
-        await api.post(_base, body);
-      } else {
-        await api.put('$_base/${item.id}', body);
-      }
+      if (item == null) return api.post(_base, body);
+      return api.put('$_base/${item.id}', body);
     }, done: item == null ? 'Expense added' : 'Expense saved');
   }
 
@@ -181,18 +192,81 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
     );
   }
 
-  List<Widget> _content(ExpenseBook book) {
-    final mine = book.myBalance;
-    final balanceText = mine > 0 ? 'You get back ${formatAmount(mine)}' : (mine < 0 ? 'You owe ${formatAmount(-mine)}' : 'You are all square');
-    return [
-      Row(children: [
-        Expanded(child: DsStatCell(label: 'Spent on this ride', value: formatAmount(book.totalSpent))),
-        const SizedBox(width: 10),
-        Expanded(child: DsStatCell(label: 'You', value: balanceText, valueColor: mine < 0 ? AppTheme.warnText : (mine > 0 ? AppTheme.primary : null))),
+  static IconData _kindIcon(String what) => switch (expenseKind(what)) {
+        'fuel' => Icons.local_gas_station_outlined,
+        'food' => Icons.restaurant_outlined,
+        'toll' => Icons.toll_outlined,
+        'stay' => Icons.hotel_outlined,
+        'parking' => Icons.local_parking_outlined,
+        'repair' => Icons.build_outlined,
+        _ => Icons.receipt_long_outlined,
+      };
+
+  /// v3.64: one summary on top (what I owe or get back, big and coloured), then everyone's balance with pictures.
+  Widget _summary(ExpenseBook book) {
+    final (head, amt) = balanceHeadline(book.myBalance);
+    final color = book.myBalance < 0 ? AppTheme.warnText : (book.myBalance > 0 ? AppTheme.primary : AppTheme.text2);
+    return DsCard(
+      key: const Key('expenses_summary'),
+      semanticsLabel: '$head ${amt == 0 ? '' : formatAmount(amt)}. Spent on this ride ${formatAmount(book.totalSpent)}.',
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(head, style: AppText.body.copyWith(color: color, fontWeight: FontWeight.w700)),
+        if (amt > 0) Text(formatAmount(amt), style: AppText.title.copyWith(fontSize: 30, color: color, fontWeight: FontWeight.w800)),
+        const SizedBox(height: 10),
+        Row(children: [
+          Expanded(child: DsStatCell(label: 'Spent on this ride', value: formatAmount(book.totalSpent))),
+          const SizedBox(width: 8),
+          Expanded(child: DsStatCell(label: 'Your share', value: formatAmount(myShareOf(book.expenses, book.me)))),
+          const SizedBox(width: 8),
+          Expanded(child: DsStatCell(label: 'You paid', value: formatAmount(iPaidOf(book.expenses, book.me)))),
+        ]),
       ]),
+    );
+  }
+
+  Widget _balances(ExpenseBook book) {
+    final ids = book.members.keys.toList()
+      ..sort((a, b) => (book.balances[b] ?? 0).compareTo(book.balances[a] ?? 0));
+    return DsCard(
+      padding: EdgeInsets.zero,
+      child: Column(children: [
+        for (final id in ids)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            child: Row(children: [
+              PersonAvatar(
+                person: PersonRef(userId: id, displayName: book.members[id] ?? 'Rider'),
+                size: 36,
+                groupId: widget.groupId,
+                tappable: id != book.me,
+              ),
+              const SizedBox(width: 10),
+              Expanded(child: Text(book.nameOf(id), style: AppText.body, maxLines: 1, overflow: TextOverflow.ellipsis)),
+              Builder(builder: (_) {
+                final v = book.balances[id] ?? 0;
+                final c = v < 0 ? AppTheme.warnText : (v > 0 ? AppTheme.primary : AppTheme.textMuted);
+                final t = v > 0 ? 'gets back ${formatAmount(v)}' : (v < 0 ? 'owes ${formatAmount(-v)}' : 'square');
+                return Text(t, style: AppText.body.copyWith(color: c, fontWeight: FontWeight.w700));
+              }),
+            ]),
+          ),
+      ]),
+    );
+  }
+
+  List<Widget> _content(ExpenseBook book) {
+    return [
+      PendingChangesNote(prefix: _base),
+      _summary(book),
       if (!book.canEdit) ...[
         const SizedBox(height: 10),
         Text('This ride ended more than 30 days ago: the list can be read, not changed.', style: AppText.caption),
+      ],
+      if (book.members.length > 1 && book.expenses.isNotEmpty) ...[
+        const SizedBox(height: 16),
+        DsSectionHeader('Everyone'),
+        const SizedBox(height: 6),
+        _balances(book),
       ],
       const SizedBox(height: 16),
       DsSectionHeader('Square up'),
@@ -212,7 +286,7 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
                     ? TextButton(
                         key: Key('expenses_paid_${t.from}_${t.to}'),
                         onPressed: _busy.contains('settle_${t.from}_${t.to}') ? null : () => _markPaid(t),
-                        child: const Text('Paid back'),
+                        child: const Text('Mark settled'),
                       )
                     : null,
                 divider: t != book.settleUp.last,
@@ -222,7 +296,14 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
       const SizedBox(height: 16),
       DsSectionHeader('Expenses'),
       const SizedBox(height: 6),
-      if (book.expenses.isEmpty) Text('Nothing added yet.', style: AppText.caption),
+      if (book.expenses.isEmpty)
+        DsCard(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('Nothing added yet', style: AppText.title.copyWith(fontSize: 16)),
+            const SizedBox(height: 4),
+            Text('Add fuel, food, tolls or stays as you go. Everyone sees the same list and who owes whom.', style: AppText.body),
+          ]),
+        ),
       for (final e in book.expenses)
         Padding(
           padding: const EdgeInsets.only(bottom: 8),
@@ -230,11 +311,17 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
             onTap: e.mine && book.canEdit ? () => _edit(e) : null,
             semanticsLabel: '${e.what}, ${formatAmount(e.amount)}, paid by ${book.nameOf(e.paidBy)}',
             child: Row(children: [
+              Icon(_kindIcon(e.what), color: AppTheme.textMuted),
+              const SizedBox(width: 10),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(e.what, style: AppText.title.copyWith(fontSize: 16), maxLines: 1, overflow: TextOverflow.ellipsis),
                   const SizedBox(height: 2),
-                  Text('Paid by ${book.nameOf(e.paidBy)} · shared by ${e.shares.length}', style: AppText.caption),
+                  Text(
+                    'Paid by ${book.nameOf(e.paidBy)} · shared by ${e.shares.length}'
+                    '${(e.shares[book.me] ?? 0) > 0 ? ' · your share ${formatAmount(e.shares[book.me]!)}' : ''}',
+                    style: AppText.caption,
+                  ),
                 ]),
               ),
               Text(formatAmount(e.amount), style: AppText.title.copyWith(fontSize: 16)),
@@ -290,6 +377,9 @@ class _ExpenseFormState extends State<_ExpenseForm> {
   late String _paidBy = widget.item?.paidBy ?? widget.book.me;
   late final Set<String> _among = widget.item == null ? widget.book.members.keys.toSet() : widget.item!.shares.keys.toSet();
   bool _custom = false;
+  // v3.64 "Split by shares" (e.g. 2 : 1 : 1): sent to the gateway as custom amounts (weightedShares).
+  bool _byWeight = false;
+  final Map<String, int> _weights = {};
   final Map<String, TextEditingController> _shares = {};
   String? _error;
   bool _sent = false;
@@ -301,6 +391,9 @@ class _ExpenseFormState extends State<_ExpenseForm> {
     if (item != null) {
       final eq = equalShares(item.amount, item.shares.keys.toList());
       _custom = !eq.entries.every((e) => item.shares[e.key] == e.value);
+    }
+    for (final id in widget.book.members.keys) {
+      _weights[id] = 1;
     }
     for (final id in widget.book.members.keys) {
       final v = item?.shares[id];
@@ -326,7 +419,17 @@ class _ExpenseFormState extends State<_ExpenseForm> {
     if (what.isEmpty) err = 'Say what it was for.';
     if (err == null && amount == null) err = 'Enter an amount above 0 (up to 2 decimals).';
     Map<String, Object>? split;
-    if (err == null) {
+    if (err == null && _byWeight) {
+      final shares = weightedShares(amount!, _weights);
+      if (shares.isEmpty) {
+        err = 'Give at least one rider a share.';
+      } else {
+        split = {
+          'mode': 'custom',
+          'shares': {for (final e in shares.entries) if (e.value > 0) e.key: e.value / 100},
+        };
+      }
+    } else if (err == null) {
       if (_custom) {
         final shares = <String, Object>{};
         var sum = 0;
@@ -393,16 +496,41 @@ class _ExpenseFormState extends State<_ExpenseForm> {
           onChanged: (v) => setState(() => _paidBy = v ?? _paidBy),
         ),
         const SizedBox(height: 12),
-        SegmentedButton<bool>(
+        SegmentedButton<int>(
           segments: const [
-            ButtonSegment(value: false, label: Text('Split equally')),
-            ButtonSegment(value: true, label: Text('Custom amounts')),
+            ButtonSegment(value: 0, label: Text('Equally')),
+            ButtonSegment(value: 1, label: Text('Amounts')),
+            ButtonSegment(value: 2, label: Text('Shares')),
           ],
-          selected: {_custom},
-          onSelectionChanged: (v) => setState(() => _custom = v.first),
+          selected: {_byWeight ? 2 : (_custom ? 1 : 0)},
+          onSelectionChanged: (v) => setState(() {
+            _byWeight = v.first == 2;
+            _custom = v.first == 1;
+          }),
         ),
         const SizedBox(height: 10),
-        if (!_custom)
+        if (_byWeight)
+          for (final id in ids)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: Row(children: [
+                Expanded(child: Text(book.nameOf(id), style: AppText.body)),
+                IconButton(
+                  tooltip: 'One share less for ${book.nameOf(id)}',
+                  constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                  onPressed: (_weights[id] ?? 0) > 0 ? () => setState(() => _weights[id] = (_weights[id] ?? 0) - 1) : null,
+                  icon: const Icon(Icons.remove_circle_outline_rounded),
+                ),
+                SizedBox(width: 28, child: Text('${_weights[id] ?? 0}', textAlign: TextAlign.center, style: AppText.title.copyWith(fontSize: 16))),
+                IconButton(
+                  tooltip: 'One share more for ${book.nameOf(id)}',
+                  constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                  onPressed: (_weights[id] ?? 0) < 9 ? () => setState(() => _weights[id] = (_weights[id] ?? 0) + 1) : null,
+                  icon: const Icon(Icons.add_circle_outline_rounded),
+                ),
+              ]),
+            )
+        else if (!_custom)
           Wrap(spacing: 8, runSpacing: 8, children: [
             for (final id in ids)
               FilterChip(

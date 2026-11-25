@@ -3,6 +3,8 @@
 // map places); the gateway only relays (CHECK_IN, BUDDY_PING), stores (buddies, the stretch
 // setting, anonymous hard-brake cells) and fans out:
 //  * missing-rider check (switch 'missingRiderCheck'): "Are you OK? The group is moving on";
+//  * v3.57.7: the group-shape checks (missing rider, stretch, group break, falling behind) run only while
+//    ConvoyModel.groupAlertsActive (not in a destination ride or commute, not while a meet-up gathers);
 //  * group stretch alert (switch 'stretchAlert'): the lead hears "Group spread 4 km, slow down";
 //  * smart regroup point (switch 'regroupSuggest'): a fuel / food / rest stop ahead in that card;
 //  * group break planner (switch 'groupBreak'): fatigue LEVEL 0..3 only, the lead sees a count;
@@ -16,6 +18,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import '../../domain/diag/diag_log.dart'; // v3.64 ride summary: which group cards showed (kinds only)
 import '../../domain/intel/falling_behind.dart';
 import '../../domain/intel/hazard_ahead.dart';
 import '../../domain/places/place_poi.dart';
@@ -41,6 +44,7 @@ import 'geo_service.dart';
 import 'realtime_service.dart';
 import 'timeline_service.dart';
 import 'private_places_store.dart';
+import '../../domain/ride/group_stop_rule.dart';
 
 /// Which card a [GroupSafetyNotice] is.
 enum GroupSafetyKind { missingRider, buddyAsked, buddyCheck, buddyOk, stretch, groupBreak, riskyStretch, fallingBehind }
@@ -141,6 +145,9 @@ class GroupSafetyService extends ChangeNotifier {
   GroupSafetyNotice? _behindNotice;
   // v3.64 C8: a rider whose phone went quiet while the group rides (lead / sweep only).
   final SilentRiderWatch _silent = SilentRiderWatch();
+
+  /// v3.57.4: where my own phone had no link during this ride (a rider quiet there is given longer).
+  final DeadZoneMemory _deadZones = DeadZoneMemory();
   GroupSafetyNotice? _silentNotice;
   int _silentUntil = 0;
   int _behindUntil = 0;
@@ -246,6 +253,7 @@ class GroupSafetyService extends ChangeNotifier {
     _behind.reset();
     _behindNotice = null;
     _silent.reset();
+    _deadZones.reset();
     _silentNotice = null;
     _brakesSeen = hardStops?.call() ?? 0;
     _riskFetchedAt = 0;
@@ -495,8 +503,15 @@ class GroupSafetyService extends ChangeNotifier {
       if (c == null || meModel == null || c.tripStatus == 'ENDED') return;
       final now = _now;
       final emergency = _emergencyOpen;
+      // v3.64 field fix: ride paused, the 3 min after Resume, or stopped together with the group (RideAlertGate):
+      // no missing-rider / silent-rider / falling-behind / stretch cards about the riders it covers.
+      final gate = RideAlertGate.shared.observeConvoy(c, now);
+      final quietAll = gate.quietAll(now);
+      final quietRiders = gate.quietRiders();
       final fix = _lastFix;
       final me = _riderOf(meModel, lastSeenMs: fix?.ts ?? meModel.lastSeenEpochMs, fatigue: myFatigueLevel);
+      // v3.57.4: remember where my own phone has no link (the silent-rider watch reads it).
+      if (!_rt.isConnected && fix != null && now - fix.ts <= 30000) _deadZones.note(fix.lat, fix.lng, now);
       // 3.55 pillion seat: one entry per bike, so a seated pillion is never warned about apart from
       // their rider (and my own bike partner is not one of the "others").
       final others = [
@@ -509,15 +524,19 @@ class GroupSafetyService extends ChangeNotifier {
       // 3.55 pillion pair: the other phone on my bike answered "Are you OK?" for both of us.
       final partner = BikeMarkerPlan.partnerOf(uid!, c.riders);
       final partnerAnsweredAt = partner != null && partner.statusReason.isNotEmpty && partner.stoppedSince > 0 ? partner.stoppedSince : null;
-      changed |= _checkMissing(c, now, me, others, emergency, partnerAnsweredAt: partnerAnsweredAt);
+      changed |= _checkMissing(c, now, me, others, emergency || quietAll || quietRiders.contains(uid), partnerAnsweredAt: partnerAnsweredAt);
       final lead = c.ridingLeadId == uid || c.createdByUserId == uid;
       GroupSpread? spread;
-      if (lead && c.hasGroupFeatures && (_on('stretchAlert') || _on('groupBreak'))) {
+      if (lead && !quietAll && c.hasGroupFeatures && c.groupAlertsActive && (_on('stretchAlert') || _on('groupBreak'))) {
         spread = GroupSpread.compute(everyone, route, now);
       }
       changed |= _checkStretch(c, now, lead, spread, route);
-      changed |= _checkBehind(c, now, lead || c.sweeperId == uid, everyone, route, emergency);
-      changed |= _checkSilent(c, now, lead || c.sweeperId == uid, me, others, emergency);
+      changed |= _checkBehind(c, now, lead || c.sweeperId == uid, everyone, route, emergency || quietAll);
+      changed |= _checkSilent(c, now, lead || c.sweeperId == uid, me, [for (final r in others) if (!quietRiders.contains(r.userId)) r], emergency || quietAll);
+      if (quietAll && _silentNotice != null) {
+        _silentNotice = null;
+        changed = true;
+      }
       changed |= _checkBreak(c, now, lead, everyone, spread, me, route);
       changed |= _checkBuddy(c, now, me, route, emergency);
       changed |= _checkBrakesAndRisk(c, now, meModel, route);
@@ -534,7 +553,7 @@ class GroupSafetyService extends ChangeNotifier {
   }
 
   bool _checkMissing(ConvoyModel c, int now, GroupSafetyRider me, List<GroupSafetyRider> others, bool emergency, {int? partnerAnsweredAt}) {
-    if (!_on('missingRiderCheck') || !c.hasGroupFeatures || others.isEmpty) {
+    if (!_on('missingRiderCheck') || !c.hasGroupFeatures || !c.groupAlertsActive || others.isEmpty) {
       if (_missingNotice == null) return false;
       _missingNotice = null;
       _missing.reset();
@@ -611,7 +630,7 @@ class GroupSafetyService extends ChangeNotifier {
   }
 
   bool _checkStretch(ConvoyModel c, int now, bool lead, GroupSpread? spread, List<(double, double)> route) {
-    if (!lead || !_on('stretchAlert') || !c.hasGroupFeatures) {
+    if (!lead || !_on('stretchAlert') || !c.hasGroupFeatures || !c.groupAlertsActive) {
       if (_stretchNotice == null) return false;
       _stretchNotice = null;
       _stretch.reset();
@@ -646,7 +665,7 @@ class GroupSafetyService extends ChangeNotifier {
 
   bool _checkBreak(ConvoyModel c, int now, bool lead, List<GroupSafetyRider> everyone, GroupSpread? spread, GroupSafetyRider me,
       List<(double, double)> route) {
-    if (!lead || !_on('groupBreak') || !c.hasGroupFeatures) {
+    if (!lead || !_on('groupBreak') || !c.hasGroupFeatures || !c.groupAlertsActive) {
       if (_breakNotice == null) return false;
       _breakNotice = null;
       return true;
@@ -689,7 +708,7 @@ class GroupSafetyService extends ChangeNotifier {
   /// Round 4 (feature 12): the lead and the sweep hear about a rider whose gap keeps growing, before the stretch
   /// alert. Quiet while an emergency is open; never about a rider stopped at the regroup / meeting points.
   bool _checkBehind(ConvoyModel c, int now, bool leadOrSweep, List<GroupSafetyRider> everyone, List<(double, double)> route, bool emergency) {
-    if (!leadOrSweep || !_on('fallingBehind') || !c.hasGroupFeatures || route.length < 2) {
+    if (!leadOrSweep || !_on('fallingBehind') || !c.hasGroupFeatures || !c.groupAlertsActive || route.length < 2) {
       if (_behindNotice == null) return false;
       _behindNotice = null;
       _behind.reset();
@@ -735,7 +754,10 @@ class GroupSafetyService extends ChangeNotifier {
       _silent.reset();
       return true;
     }
-    final hit = _silent.update(nowMs: now, me: me, others: others, emergencyOpen: emergency);
+    final hit = _silent.update(nowMs: now, me: me, others: others, emergencyOpen: emergency, deadZones: _deadZones);
+    if (hit != null) {
+      DiagLog.info(DiagCat.ride, 'silent_rider', {'step': hit.step.name, 'silentS': hit.silentForMs ~/ 1000, 'distM': hit.distanceM.round(), 'deadZone': hit.deadZone});
+    }
     if (hit == null) {
       // The rider was heard again: drop a card about them.
       final shown = _silentNotice;
@@ -859,6 +881,31 @@ class GroupSafetyService extends ChangeNotifier {
     if (m < 1000) return '${(m / 50).round() * 50} m';
     final s = (m / 1000).toStringAsFixed(1);
     return '${s.endsWith('.0') ? s.substring(0, s.length - 2) : s} km';
+  }
+
+  /// v3.64 ride diagnostics: each card that newly appears is written to the log (kind, my speed, whether
+  /// the group was stopped), so the ride summary shows e.g. "missing rider" cards while everyone stood still.
+  Set<String> _diagNoticeKeys = {};
+
+  @override
+  void notifyListeners() {
+    try {
+      final now = notices;
+      final keys = <String>{};
+      for (final n in now) {
+        keys.add(n.key);
+        if (_diagNoticeKeys.contains(n.key)) continue;
+        final cut = n.key.indexOf(':');
+        DiagLog.info(DiagCat.alerts, 'group_notice', {
+          'kind': n.kind.name,
+          'tag': cut > 0 ? n.key.substring(0, cut) : '',
+          'myKmh': mySpeedKmh.round(),
+          'riders': _convoys.activeConvoy?.riders.length ?? 0,
+        });
+      }
+      _diagNoticeKeys = keys;
+    } catch (_) {}
+    super.notifyListeners();
   }
 
   @override

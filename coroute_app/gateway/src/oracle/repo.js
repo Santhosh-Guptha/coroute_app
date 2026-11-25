@@ -879,12 +879,54 @@ class Repo {
   }
 
   // ---------- timeline ----------
+  /**
+   * v3.57.3 (2026-11-21 field report: timeline saves were a large share of the database 429 storm): writes of one
+   * event are serialised and coalesced (while a write of an event is on its way, newer versions replace each other and
+   * only the latest is written next), and the event's document key is remembered on this node, so an update is ONE
+   * replace instead of a find + replace. Every caller's promise resolves when a version at least as new is stored.
+   */
   async upsertEvent(ev) {
     const doc = { ...ev };
     delete doc.key;
-    return this.soda.upsertBy(C.events, { eventId: ev.eventId }, doc);
+    const id = ev.eventId;
+    if (!this._evW) { this._evW = new Map(); this._evKeys = new Map(); }
+    let w = this._evW.get(id);
+    if (w) {
+      // A write of this event is on its way: this version waits and replaces any older waiting one.
+      if (!w.next) w.next = { doc, waiters: [] };
+      else w.next.doc = doc;
+      return new Promise((resolve, reject) => w.next.waiters.push({ resolve, reject }));
+    }
+    w = { next: null };
+    this._evW.set(id, w);
+    try {
+      return await this._writeEvent(id, doc);
+    } finally {
+      this._drainEvent(id, w);
+    }
   }
-  async removeEvent(eventId) { return this.soda.removeWhere(C.events, { eventId }); }
+  async _writeEvent(id, doc) {
+    const known = this._evKeys.get(id);
+    if (known) {
+      try { await this.soda.replace(C.events, known, doc); return known; } catch (e) { if (!e || e.status !== 404) throw e; this._evKeys.delete(id); }
+    }
+    const key = await this.soda.upsertBy(C.events, { eventId: id }, doc);
+    this._evKeys.set(id, key);
+    if (this._evKeys.size > 20000) this._evKeys.delete(this._evKeys.keys().next().value);
+    return key;
+  }
+  _drainEvent(id, w) {
+    const n = w.next;
+    if (!n) { this._evW.delete(id); return; }
+    w.next = null;
+    this._writeEvent(id, n.doc)
+      .then((k) => { for (const x of n.waiters) x.resolve(k); }, (e) => { for (const x of n.waiters) x.reject(e); })
+      .finally(() => this._drainEvent(id, w));
+  }
+  async removeEvent(eventId) {
+    if (this._evKeys) this._evKeys.delete(eventId);
+    return this.soda.removeWhere(C.events, { eventId });
+  }
   async listEvents(groupId, { since = 0, userId, limit = 2000 } = {}) {
     const filter = { groupId };
     if (since) filter.updatedAt = { $gt: since };

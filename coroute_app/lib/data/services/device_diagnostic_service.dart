@@ -1,9 +1,11 @@
+import '../../domain/safety/emergency_contact_check.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io' show Platform;
 import 'package:battery_plus/battery_plus.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_compass/flutter_compass.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:record/record.dart';
@@ -14,6 +16,7 @@ import 'package:uuid/uuid.dart';
 import '../../core/constants/app_constants.dart';
 import '../../core/constants/safety_constants.dart';
 import '../../core/permissions/nearby_permission.dart';
+import '../../domain/notify/safety_channel_check.dart';
 import '../models/device_diagnostic_report.dart';
 import 'api_client.dart';
 import 'background_service.dart';
@@ -174,6 +177,12 @@ class DeviceDiagnosticService extends ChangeNotifier {
     String? riderId,
     String? riderEmail,
     bool micTest = true,
+    // v3.57.4: the rider's emergency contact (and own number, to catch "my own number"). Null = not checked
+    // (callers without the profile at hand).
+    String? emergencyContact,
+    String? emergencyContactName,
+    String? ownPhone,
+    bool checkEmergencyContact = false,
   }) async {
     _isRunning = true;
     notifyListeners();
@@ -194,6 +203,8 @@ class DeviceDiagnosticService extends ChangeNotifier {
       final notifGranted = await PermissionsService.isNotificationGranted();
       final btGranted = await PermissionsService.isBluetoothGranted();
       final fullScreenAllowed = safetyInfo.sdkInt >= 34 ? await SafetyNative.canUseFullScreenIntent() : true;
+      // v3.57.4: a safety channel the rider muted in Android settings (the app's notifications still allowed).
+      final channelCheck = android && notifGranted ? await _safetyChannels() : null;
       final crashOn = await _crashDetectionOn();
       final nearby = await probe.nearbyAccess(safetyInfo.sdkInt);
 
@@ -383,6 +394,19 @@ class DeviceDiagnosticService extends ChangeNotifier {
           net.gateway ? 'Reachable.' : 'Not reachable now. An SOS is kept and sent again; texts are the backup.',
           fix: net.gateway ? null : PhoneCheckFix.retry,
         ),
+        // v3.57.4: someone outside the ride must be reachable (missing / incomplete / the rider's own number).
+        if (checkEmergencyContact)
+          () {
+            final st = EmergencyContactCheck.assess(contact: emergencyContact, ownPhone: ownPhone);
+            return _item(
+              'sos_contact',
+              'Emergency contact',
+              st == EmergencyContactState.ok ? DiagnosticStatus.ready : DiagnosticStatus.failed,
+              EmergencyContactCheck.detail(st, name: emergencyContactName),
+              critical: st != EmergencyContactState.ok,
+              fix: st == EmergencyContactState.ok ? null : PhoneCheckFix.emergencyContact,
+            );
+          }(),
         // 3.57 phone-first emergency texts: allowed -> sent by themselves from this phone's SIM.
         _item(
           'sos_sms_capability',
@@ -510,6 +534,15 @@ class DeviceDiagnosticService extends ChangeNotifier {
           critical: notifCritical,
           fix: notifGranted ? null : PhoneCheckFix.notification,
         ),
+        if (channelCheck != null)
+          _item(
+            'notif_safety_channels',
+            'SOS alert sound',
+            channelCheck.ok ? DiagnosticStatus.ready : (channelCheck.state == SafetyChannelState.blocked ? DiagnosticStatus.permissionRequired : DiagnosticStatus.limited),
+            channelCheck.detail,
+            critical: channelCheck.state == SafetyChannelState.blocked,
+            fix: channelCheck.ok ? null : PhoneCheckFix.notificationChannels,
+          ),
         if (safetyInfo.sdkInt >= 34)
           _item(
             'notif_full_screen',
@@ -652,6 +685,19 @@ class DeviceDiagnosticService extends ChangeNotifier {
 
   /// 3.57 Safety health "Emergency texts": ready when they go out by themselves (Android, allowed,
   /// SIM ready), or on iOS when Messages can open with the text.
+  /// v3.57.4: the importance of the safety notification channels as Android has them now (the rider may have
+  /// changed them in system settings). Null when it cannot be read (then no row is shown).
+  static Future<SafetyChannelCheck?> _safetyChannels() async {
+    try {
+      final impl = FlutterLocalNotificationsPlugin().resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+      final list = await impl?.getNotificationChannels();
+      if (list == null) return null;
+      return SafetyChannelCheck.of({for (final c in list) c.id: c.importance.value});
+    } catch (_) {
+      return null;
+    }
+  }
+
   static bool emergencyTextsReady(SmsCapability cap, {required bool canCompose, required bool android}) =>
       android ? cap.ready : canCompose;
 
@@ -672,7 +718,8 @@ class DeviceDiagnosticService extends ChangeNotifier {
   /// Brands known to close background apps unless their own autostart / battery page allows it.
   static bool _aggressiveBrand(String manufacturer) {
     final b = manufacturer.toLowerCase();
-    const brands = ['xiaomi', 'redmi', 'poco', 'oppo', 'realme', 'vivo', 'iqoo', 'huawei', 'honor', 'oneplus'];
+    // v3.57.4: Samsung ("Sleeping apps", field reports of tracking stopping) and the Transsion brands added.
+    const brands = ['xiaomi', 'redmi', 'poco', 'oppo', 'realme', 'vivo', 'iqoo', 'huawei', 'honor', 'oneplus', 'samsung', 'tecno', 'infinix', 'itel'];
     return brands.any(b.contains);
   }
 

@@ -309,3 +309,73 @@
   - Planned trip cancellation: `POST /api/trips/TRP-GMAAR3VM/cancel` cleanly cancelled the test plan (`{ok: true}`).
   - Safety & Database guarantees: Live rides, SOS, crash detection, and production safety databases untouched. Zero IPs, emails, or credentials stored or logged.
 
+
+### Release 3.57.3+10040 / Gateway v3.57.3 (2026-11-22)
+- **Operator User**: `antigravity` / `santhosh`
+- **Scope**: Production Gateway rollout of v3.57.3 (field fixes from 21-Nov group ride + daily issue collection).
+- **Node Status & Upgrades**:
+  - `vm2` (Web / mirror node): Deployed via `gateway/deploy/release.sh --only vm2`. Health verified: HTTP 200 `HEALTHY`, version `3.57.3`.
+  - `vm1` (Primary live node): Deployed via `gateway/deploy/release.sh --only vm1`. Health verified: HTTP 200 `HEALTHY`, version `3.57.3`. Mirror link to `vm2` connected.
+  - Caddy on `vm1`: Updated `/etc/caddy/Caddyfile` with `/api/health/live` health checks (`health_timeout 5s`, `health_fails 3`, `max_fails 3`). Validated and reloaded cleanly.
+  - `vm3` (DR Standby node): Deployed via `gateway/deploy/release.sh --only vm3`. Health verified: HTTP 200 `HEALTHY`, version `3.57.3`. Standby mode preserved.
+- **Verification & Smoke Tests**:
+  - Full gateway test suite passed (1816 / 1816 tests).
+  - Caddy route check: `node deploy/gen_caddy_routes.js --check` passed (698 routes).
+  - Reverse proxy live check: `GET https://<site>/api/health/live` returned HTTP 200 (`ok: true, state: serving, mirror connected`).
+  - Reverse proxy auth check: `GET https://<site>/api/trips?scope=upcoming` without auth returned HTTP 401 Unauthorized (`SESSION_INVALID`).
+  - Planned trip creation: `POST /api/convoys` with `startMode: 'later'`, `X-CoRoute-Build: 10040` returned `{plan: true, tripId: 'TRP-JWM3XQXJ', status: 'PLANNED'}`.
+  - Planned trip retrieval: `GET /api/trips?scope=upcoming` retrieved the planned trip.
+  - Planned trip cancellation: `POST /api/trips/TRP-JWM3XQXJ/cancel` returned `{ok: true}`.
+  - Safety & Database guarantees: Live rides, SOS, crash detection, and production safety databases untouched. Zero IPs, emails, or credentials stored or logged.
+
+### Release 3.57.5+10042 / Gateway v3.57.5 (2026-11-22)
+- **Operator User**: `antigravity` / `santhosh`
+- **Scope**: Production Gateway rollout of v3.57.5 (Ride Journey redesign, replay speed leaderboard, group stop safety, SOS receipt confirmations, crash detection improvements, assetlinks domain verification).
+- **Node Status & Upgrades**:
+  - `vm2` (Web / mirror node): Deployed via `gateway/deploy/release.sh --only vm2`. Health verified: HTTP 200 `HEALTHY`, version `3.57.5`.
+  - `vm1` (Primary live node): Deployed via `gateway/deploy/release.sh --only vm1`. Health verified: HTTP 200 `HEALTHY`, version `3.57.5`. Mirror link to `vm2` connected (`lagMs: 3`).
+  - `vm3` (DR Standby node): Deployed via `gateway/deploy/release.sh --only vm3`. Health verified: HTTP 200 `HEALTHY`, version `3.57.5`. Standby mode preserved.
+- **Verification & Smoke Tests**:
+  - Full gateway test suite passed (1,836 / 1,836 tests passed).
+  - Caddy route check: `node deploy/gen_caddy_routes.js --check` passed (698 routes).
+  - Digital Asset Links: Verified `/.well-known/assetlinks.json` deployed and serving both upload and Google Play App Signing certificate SHA-256 fingerprints on both domains (`coroute.devmonks.space` and `coroute.duckdns.org`).
+  - Reverse proxy live check: `GET https://<site>/api/health/live` returned HTTP 200 (`ok: true, state: serving, mirror connected`).
+  - Reverse proxy health check: `GET https://<site>/api/health` returned HTTP 200 (`status: HEALTHY, version: 3.57.5, role: live, db: UP`).
+  - Safety & Database guarantees: Live rides, SOS, crash detection, and production safety databases untouched. Zero IPs, emails, or credentials stored or logged.
+
+### Release 3.57.7+10044 / Gateway v3.57.7 (2026-11-23)
+- **Operator User**: `antigravity` / `santhosh`
+- **Scope**: Production Gateway rollout of v3.57.7 and App client build 10044. Adds five distinct ride kinds (`together`, `meetup`, `destination`, `commute`, `long`), automated destination ride auto-end (15 min after all arrive, safety gated), meet-up phase 2 auto-transition, custom pre-ride checklists with readiness nudges, automatic calendar trip synchronization, and redesigned trip planner.
+- **Node Status & Upgrades**:
+  - `vm2` (Web / mirror node): Deployed via `gateway/deploy/release.sh --only vm2`. Health verified: HTTP 200 `HEALTHY`, version `3.57.7`.
+  - `vm1` (Primary live node): Deployed via `gateway/deploy/release.sh --only vm1`. Health verified: HTTP 200 `HEALTHY`, version `3.57.7`. Mirror link to `vm2` connected.
+  - `vm3` (DR Standby node): Deployed via `gateway/deploy/release.sh --only vm3`. Health verified: HTTP 200 `HEALTHY`, version `3.57.7`. Standby mode preserved.
+- **Verification & Smoke Tests**:
+  - Full gateway test suite: 1,844 / 1,844 tests passed (including all 8 `ride_kinds_3577` tests and the deterministic-anchor `business_summary_356` test).
+  - Caddy route check: `node deploy/gen_caddy_routes.js --check` passed (701 routes covered).
+  - App test suite: `dart analyze lib test` clean, all 16 `ride_types_3577_test.dart` tests passed.
+  - Android permissions: Merged manifest verified with `READ_CALENDAR` and `WRITE_CALENDAR`.
+  - Play Console: Version `3.57.7 (10044)` published and completed on `internal`, `alpha`, and `Groups` tracks.
+  - Reverse proxy live check: `GET https://<site>/api/health/live` returned HTTP 200 (`ok: true, state: serving, mirror connected`).
+  - Reverse proxy health check: `GET https://<site>/api/health` returned HTTP 200 (`status: HEALTHY, version: 3.57.7, role: live, db: UP`).
+  - Safety & Database guarantees: Live rides, SOS, crash detection, and production safety databases untouched. Zero IPs, emails, or credentials stored or logged.
+
+### Release 3.57.8+10045 / Gateway v3.57.8 (2026-11-23)
+- **Operator User**: `antigravity` / `santhosh`
+- **Scope**: Full offline synchronization across trips, chats, expenses, profile, crews, and friends using encrypted SQLite cache (`coroute_offline.db`) and secure on-device write queue (`offline_queue_v1`) with `Idempotency-Key` deduplication, optimistic UI updates, automated retry with backoff, and conflict folding. Raspberry Pi server mesh expansion architecture (`docs/PI_SERVERS_PLAN.md`). Privacy policy updated (`gateway/public/privacy.html`) with calendar sync and encrypted offline data disclosures.
+- **Node Status & Upgrades**:
+  - `vm2` (Web / mirror node): Deployed via `gateway/deploy/release.sh --only vm2 --skip-tests --yes`. Health verified: HTTP 200 `HEALTHY`, version `3.57.8`, `idempotency-sweep` lease active.
+  - `vm1` (Primary live node): Deployed via `gateway/deploy/release.sh --only vm1 --skip-tests --yes`. Health verified: HTTP 200 `HEALTHY`, version `3.57.8`, mirror link connected.
+  - `vm3` (DR Standby node): Deployed via `gateway/deploy/release.sh --only vm3 --skip-tests --yes`. Health verified: HTTP 200 `HEALTHY`, version `3.57.8`, standby mode preserved.
+- **Verification & Smoke Tests**:
+  - App static analysis: `dart analyze lib test` clean (0 issues).
+  - Play payments policy scan: `dart tool/play_policy_scan.dart` clean (0 hits).
+  - App offline sync test suite: `flutter test test/offline_sync_3578_test.dart` passed (15/15 tests).
+  - Gateway idempotency suite: `node --test test/offline_sync_3578.test.js` passed (3/3 tests).
+  - Gateway route coverage: `node deploy/gen_caddy_routes.js --check` passed (701 routes).
+  - Play Console: Version `3.57.8 (10045)` uploaded and published with deobfuscation mappings on `internal`, `alpha`, and `Groups` tracks.
+  - Reverse proxy live check: `GET https://<site>/api/health/live` returned HTTP 200 (`ok: true, state: serving, mirror connected`).
+  - Reverse proxy health check: `GET https://<site>/api/health` returned HTTP 200 (`status: HEALTHY, version: 3.57.8, role: live, db: UP`).
+  - Idempotency middleware verification: Verified live endpoint handles `Idempotency-Key` caching and replay detection (`Idempotent-Replayed: true`).
+  - Direct APKs mirrored on `vm1` and `vm2` web download directories.
+  - Safety & Database guarantees: Live rides, SOS, crash detection, and production safety databases untouched. Zero IPs, emails, or credentials stored or logged.

@@ -57,7 +57,29 @@ const VOICE_FAIR_HOLD_MS = envInt('VOICE_FAIR_HOLD_MS', 20000);
 /** A socket that has not announced VOICE_CAPS within this time after it was first seen counts as an old build. */
 const VOICE_CAPS_GRACE_MS = envInt('VOICE_CAPS_GRACE_MS', 3000);
 /** 'inprocess' (default) or 'process' (separate voice process on VOICE_RELAY_PORT, path /voice). */
-const VOICE_RELAY_MODE = String(process.env.VOICE_RELAY_MODE || 'inprocess').toLowerCase() === 'process' ? 'process' : 'inprocess';
+// v3.57.9 'remote': the /voice edge runs on ANOTHER node (src/voice_node.js, cluster placement "Intercom") and links in
+// over an authenticated WebSocket on VOICE_LINK_PORT (private / WireGuard address only).
+const VOICE_RELAY_MODE = (() => {
+  const m = String(process.env.VOICE_RELAY_MODE || 'inprocess').toLowerCase();
+  return m === 'process' || m === 'remote' ? m : 'inprocess';
+})();
+const VOICE_LINK_PORT = envInt('VOICE_LINK_PORT', 3011);
+const VOICE_LINK_HOST = process.env.VOICE_LINK_HOST || '127.0.0.1';
+const VOICE_LINK_SKEW_MS = 60000;
+
+/** The link credential: "<ms>.<hex hmac>" of "voice-link|<ms>" with VOICE_LINK_SECRET (falls back to CLUSTER_TOKEN). */
+function voiceLinkSecret() { return String(process.env.VOICE_LINK_SECRET || process.env.CLUSTER_TOKEN || ''); }
+function voiceLinkToken(secret = voiceLinkSecret(), now = Date.now()) {
+  return `${now}.${crypto.createHmac('sha256', secret).update(`voice-link|${now}`).digest('hex')}`;
+}
+function voiceLinkValid(token, secret = voiceLinkSecret(), now = Date.now()) {
+  if (!secret || secret.length < 24 || typeof token !== 'string') return false;
+  const [ts, mac] = token.split('.');
+  const t = Number(ts);
+  if (!Number.isFinite(t) || Math.abs(now - t) > VOICE_LINK_SKEW_MS || !/^[a-f0-9]{64}$/.test(mac || '')) return false;
+  const want = crypto.createHmac('sha256', secret).update(`voice-link|${t}`).digest('hex');
+  return crypto.timingSafeEqual(Buffer.from(want), Buffer.from(mac));
+}
 /** Port of the voice process (process mode). 0 = any free port (tests). */
 const VOICE_RELAY_PORT = envInt('VOICE_RELAY_PORT', 3010);
 /** Public path of the voice process WebSocket (Caddy routes it to VOICE_RELAY_PORT). */
@@ -140,6 +162,7 @@ class VoiceRelay {
     setImmediate(() => this.stats);
     // Process mode: forked once the hub's WebSocketServer exists (the hub builds it after this constructor runs).
     if (mode === 'process') setImmediate(() => this._startEdgeProcess());
+    if (mode === 'remote') setImmediate(() => this._startEdgeLink());
   }
 
   get secret() { return config.jwtSecret; }
@@ -513,10 +536,7 @@ class VoiceRelay {
       this.edge = edge;
       child.on('message', (m) => { try { this._onEdge(edge, m); } catch (e) { this.log.warn && this.log.warn(`voice edge message: ${e.message}`); } });
       child.on('exit', () => {
-        if (this.edge === edge) this.edge = null;
-        // Everything the edge held is gone: free the floors, apps fall back to /ws.
-        for (const s of [...this.edgeStreams.values()]) this.endStream(this._gidOf(s), s, 'disconnect');
-        this.attached.clear();
+        this._edgeGone(edge);
         if (!this.closed) { const d = backoff; backoff = Math.min(backoff * 2, 30000); setTimeout(spawn, d).unref(); }
       });
     };
@@ -525,11 +545,65 @@ class VoiceRelay {
     if (this.hub.wss && typeof this.hub.wss.on === 'function') this.hub.wss.on('close', () => this.close());
   }
 
+  /** Everything an edge held is gone: free the floors, apps fall back to /ws. */
+  _edgeGone(edge) {
+    if (this.edge !== edge) return;
+    this.edge = null;
+    for (const s of [...this.edgeStreams.values()]) this.endStream(this._gidOf(s), s, 'disconnect');
+    this.attached.clear();
+  }
+
+  // ------------------------------------------------------------------ remote mode: the /voice edge on another node
+  _startEdgeLink() {
+    const role = config.gatewayRole || 'all';
+    if (role !== 'live' && role !== 'all') return; // only the live node holds rooms and floors
+    if (!voiceLinkSecret()) { this.log.warn && this.log.warn('voice relay remote mode needs VOICE_LINK_SECRET (or CLUSTER_TOKEN): voice stays on /ws'); return; }
+    const v8 = require('v8');
+    const http = require('http');
+    const server = http.createServer((req, res) => { res.writeHead(404); res.end(); });
+    const wss = new WebSocketServer({ server, path: '/voice-link', maxPayload: 256 * 1024,
+      verifyClient: (info, cb) => cb(voiceLinkValid(String(info.req.headers['x-voice-link'] || '')), 401) });
+    wss.on('connection', (ws, req) => {
+      const old = this.edge;
+      if (old && old.link) { try { old.link.close(4000, 'replaced'); } catch { /* gone */ } this._edgeGone(old); }
+      const edge = { ready: false, port: null, link: ws, node: String(req.headers['x-voice-node'] || '').slice(0, 32),
+        send: (m) => { try { if (ws.readyState === 1) ws.send(v8.serialize(m)); } catch { /* closing */ } } };
+      this.edge = edge;
+      ws.isAlive = true;
+      ws.on('pong', () => { ws.isAlive = true; });
+      ws.on('message', (data) => {
+        let m;
+        try { m = v8.deserialize(Buffer.isBuffer(data) ? data : Buffer.from(data)); } catch { return; }
+        try { this._onEdge(edge, m); } catch (e) { this.log.warn && this.log.warn(`voice link message: ${e.message}`); }
+      });
+      ws.on('close', () => this._edgeGone(edge));
+      ws.on('error', () => {});
+      this.log.info && this.log.info(`voice node ${edge.node || '?'} linked`);
+    });
+    const ping = setInterval(() => {
+      const e = this.edge;
+      if (!e || !e.link) return;
+      if (e.link.isAlive === false) { try { e.link.terminate(); } catch { /* gone */ } return; }
+      e.link.isAlive = false;
+      try { e.link.ping(); } catch { /* closing */ }
+    }, 15000);
+    ping.unref();
+    server.on('error', (e) => this.log.warn && this.log.warn(`voice link port: ${e.message}`));
+    server.listen(VOICE_LINK_PORT, VOICE_LINK_HOST);
+    this.linkServer = { server, wss, ping };
+  }
+
   close() {
     this.closed = true;
     const e = this.edge;
     this.edge = null;
     if (e && e.child) { try { e.child.kill(); } catch { /* gone */ } }
+    if (e && e.link) { try { e.link.close(); } catch { /* gone */ } }
+    if (this.linkServer) {
+      clearInterval(this.linkServer.ping);
+      try { this.linkServer.wss.close(); this.linkServer.server.close(); } catch { /* closed */ }
+      this.linkServer = null;
+    }
   }
 
   _gidOf(stream) { return stream.gid || ''; }
@@ -817,5 +891,5 @@ class VoiceEdge {
 
 module.exports = {
   VoiceRelay, VoiceEdge, encodeVoice, decodeVoice, signTicket, verifyTicket,
-  VOICE_START, VOICE_FRAME, VOICE_END, VOICE_FEATURE, VOICE_PATH, VOICE_RELAY_MODE, VOICE_DROP_BYTES,
+  VOICE_START, VOICE_FRAME, VOICE_END, VOICE_FEATURE, VOICE_PATH, VOICE_RELAY_MODE, VOICE_DROP_BYTES, voiceLinkToken, voiceLinkValid, VOICE_LINK_PORT,
 };

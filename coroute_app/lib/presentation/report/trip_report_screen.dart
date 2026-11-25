@@ -42,6 +42,16 @@ import '../widgets/feature_switch.dart';
 import 'ride_safety_summary_card.dart';
 import '../explore/share_route_card.dart';
 import '../expenses/expenses_screen.dart'; // v3.63 trip planning lite
+// v3.65 ride journey (design "CoRoute Ride Journey").
+import '../../data/services/trip_storage_service.dart';
+import '../../domain/journey/journey_insights.dart';
+import '../journey/journey_crew_screen.dart';
+import '../journey/journey_data.dart';
+import '../journey/journey_palette.dart';
+import '../journey/journey_stops_screen.dart';
+import '../journey/journey_story_card.dart';
+import '../journey/journey_story_screen.dart';
+import '../journey/journey_summary_view.dart';
 
 /// Full report of a finished trip, in two tabs:
 ///  * Summary: the key numbers first (shown at once from the saved trip, no
@@ -266,6 +276,7 @@ class _TripReportScreenState extends State<TripReportScreen> with SingleTickerPr
         _plan = TripPlan.fromJson(m['plan']);
         _loading = false;
       });
+      _loadJourneyTracks();
     } on ApiException catch (e) {
       if (mounted) setState(() { _error = e.message; _loading = false; });
     } catch (_) {
@@ -366,6 +377,183 @@ class _TripReportScreenState extends State<TripReportScreen> with SingleTickerPr
       scoreLevel: rs?.level,
       hazards: r?.hazards,
       sos: r?.sos,
+      journey: _journeyShare(myId),
+    );
+  }
+
+  // ------------------------------------------------------------------ v3.65 ride journey
+
+  bool _journeyTracksAsked = false;
+
+  /// The journey hero map needs my recorded route: when the phone has none saved, load the ride's
+  /// recorded routes once (the same call as the share card and the Route tab).
+  Future<void> _loadJourneyTracks() async {
+    final t = widget.trip;
+    if (widget.adminView || _journeyTracksAsked || _tracks != null || t.groupId.isEmpty) return;
+    if (t.breadcrumbTrail.where((p) => p.lat != 0 || p.lng != 0).length >= 2) return;
+    _journeyTracksAsked = true;
+    try {
+      final res = await context.read<ApiClient>().get('/convoys/${Uri.encodeComponent(t.groupId)}/tracks?simplify=8', timeout: const Duration(seconds: 12));
+      final list = (res is Map ? res['tracks'] : null) as List? ?? const [];
+      final tracks = list.whereType<Map>().map((m) => ReplayTrack.fromJson(Map<String, dynamic>.from(m), segmented: res is Map && res['segmented'] == true)).where((x) => x.points.length >= 2).toList();
+      if (mounted && _tracks == null) setState(() => _tracks = tracks);
+    } catch (_) {
+      // No recorded route: the hero shows no line (never the planned one).
+    }
+  }
+
+  JourneyData _journey(String? myId) {
+    List<TripHistoryModel> history = const [];
+    try {
+      history = context.read<TripStorageService?>()?.trips ?? const [];
+    } catch (_) {
+      history = const [];
+    }
+    return JourneyData.build(
+      trip: widget.trip,
+      report: _report,
+      events: _events,
+      tracks: _tracks,
+      myId: myId,
+      history: history,
+      hm: (ms) => DateFormat('HH:mm').format(DateTime.fromMillisecondsSinceEpoch(ms)),
+      dur: (ms) => formatDuration(Duration(milliseconds: ms)),
+    );
+  }
+
+  JourneyShare? _journeyShare(String? myId) {
+    final d = _journey(myId);
+    if (d.startMs <= 0) return null;
+    final hm = DateFormat('HH:mm');
+    final dur = d.durationMs > 0 ? Duration(milliseconds: d.durationMs) : null;
+    final ts = [for (final p in d.route) for (final q in p) q.ts];
+    final others = _report?.members ?? const <MemberReport>[];
+    return JourneyShare(
+      kind: d.kicker.split(' · ').first,
+      startTime: hm.format(DateTime.fromMillisecondsSinceEpoch(d.startMs)),
+      endTime: d.endMs > d.startMs ? hm.format(DateTime.fromMillisecondsSinceEpoch(d.endMs)) : '',
+      onRoad: dur == null ? '' : '${dur.inHours} h ${(dur.inMinutes % 60).toString().padLeft(2, '0')}',
+      avgKmh: d.avgKmh?.round(),
+      tagline: JourneyRules.tagline(
+        startPhase: d.startPhase,
+        sunrise: d.sunriseMs != null,
+        sunset: JourneyRules.sunsetDuring(startMs: d.startMs, endMs: d.endMs, lat: d.lat, lng: d.lng) != null,
+        riders: d.riders,
+      ),
+      // Initials only (no names or pictures on a public image).
+      initials: [for (final m in others.take(6)) initialsOf(m.name)],
+      phases: JourneyRules.phaseStops(ts, d.lat, d.lng),
+    );
+  }
+
+  void _relive() {
+    final g = widget.trip.groupId;
+    if (g.isEmpty) return;
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => ReplayScreen(groupId: g, title: widget.trip.tripName, colors: _colors, events: _events)),
+    );
+  }
+
+  void _openStory(JourneyData d, StoryFilter filter) {
+    final dur = d.durationMs > 0 ? formatDuration(Duration(milliseconds: d.durationMs)) : '';
+    JourneyStoryScreen.open(
+      context,
+      JourneyStoryScreen(
+        title: widget.trip.tripName,
+        events: _events,
+        lat: d.lat,
+        lng: d.lng,
+        sunriseMs: d.sunriseMs,
+        initialFilter: filter,
+        finishPlace: d.finishPlace,
+        finishMs: d.endMs > d.startMs ? d.endMs : 0,
+        finishLine: [
+          if (d.distanceKm > 0) '${d.distanceKm.round()} km',
+          if (dur.isNotEmpty) dur,
+        ].join(' and ') + (d.startPlace.isNotEmpty && (d.distanceKm > 0 || dur.isNotEmpty) ? ' after leaving ${d.startPlace}' : ''),
+        onShowOnMap: (e) {
+          Navigator.of(context).pop();
+          _showOnMap(e);
+        },
+      ),
+    );
+  }
+
+  void _openCrew(JourneyData d, String? myId) {
+    final hm = DateFormat('HH:mm');
+    final me = _memberFor(_report, myId);
+    final waits = _events.where((e) => e.type == 'STOPPED' && e.userId == myId).toList()..sort((a, b) => a.startedAt.compareTo(b.startedAt));
+    final started = me == null ? 0 : (me.firstFixAt > 0 ? me.firstFixAt : me.joinedAt);
+    JourneyCrewScreen.open(
+      context,
+      JourneyCrewScreen(
+        title: d.title,
+        groupId: widget.trip.groupId,
+        crew: d.crew,
+        colors: _colors,
+        myId: myId,
+        speedLimitKmh: _report?.speedLimitKmh ?? 0,
+        myLines: [
+          if (started > 0) (hm.format(DateTime.fromMillisecondsSinceEpoch(started)), ['Started', if (me!.startPlace.isNotEmpty) me.startPlace].join(', ')),
+          for (final w in waits.take(4))
+            (hm.format(DateTime.fromMillisecondsSinceEpoch(w.startedAt)), [formatDuration(Duration(milliseconds: w.durationMs)), if (w.placeName.isNotEmpty) w.placeName].join(', ')),
+          if (waits.length > 4) ('', 'and ${waits.length - 4} more ${waits.length - 4 == 1 ? 'stop' : 'stops'}'),
+        ],
+        onReplay: widget.trip.groupId.isEmpty ? null : _relive,
+      ),
+    );
+  }
+
+  /// v3.65: the rider's summary tab as the ride journey (admins keep the group summary).
+  Widget _journeySummary(String? myId) {
+    final r = _report;
+    final t = widget.trip;
+    final d = _journey(myId);
+    final error = _error;
+    final others = r == null ? const <MemberReport>[] : [for (final m in r.members) if (m.userId != myId) m];
+    final raw = _sketch(myId);
+    // The existing report parts, unchanged, on the app's own surface under the journey.
+    final details = <Widget>[
+      if (t.isEstimate && r == null && !_loading) Text('From your phone. The full report is ready a minute after the ride.', style: AppText.caption),
+      if (context.featureOn('exploreRoutes') && raw.points.length >= 2)
+        ShareRouteCard(
+          track: [for (final p in raw.points) (p.latitude, p.longitude)],
+          endedAt: t.endTimeEpochMs > 0 ? DateTime.fromMillisecondsSinceEpoch(t.endTimeEpochMs) : null,
+          durationMin: d.movingMs > 0 ? (d.movingMs / 60000).round() : null,
+        ),
+      if (t.groupId.isNotEmpty) _afterRidePlaces(t.groupId),
+      if (t.groupId.isNotEmpty) RideChatHistory(groupId: t.groupId, myUserId: myId ?? ''),
+      const SizedBox(height: 16),
+      _moreDetails(r, _memberFor(r, myId), myId),
+      if (_stats?.safety != null && context.featureOn('safetyReport')) ...[
+        const SizedBox(height: 16),
+        RideSafetySummaryCard(summary: _stats!.safety!),
+      ],
+      if (_reviewChecked && (_review != null || _canReview)) ...[
+        const SizedBox(height: 16),
+        _reviewCard(),
+      ],
+    ];
+    return JourneySummaryView(
+      key: const Key('journey_summary'),
+      data: d,
+      groupId: t.groupId,
+      rideKey: t.groupId.isNotEmpty ? t.groupId : t.tripId,
+      rodeWith: [for (final m in others) JourneyRider(m.userId, m.name, _colors[m.userId])],
+      banner: error == null ? null : RideAlert(tier: AlertTier.normal, title: 'Could not load the group report', message: error, actionLabel: 'Try again', onAction: _load),
+      onRelive: t.groupId.isEmpty ? null : _relive,
+      onShare: _preparingCard ? null : _openShareCard,
+      onRoute: () => JourneyStopsScreen.open(context, JourneyStopsScreen(title: d.title, data: d, onPlay: t.groupId.isEmpty ? null : _relive)),
+      onExpenses: t.groupId.isEmpty ? null : () => ExpensesScreen.open(context, groupId: t.groupId, rideName: t.tripName),
+      onRate: _openReview,
+      onStory: (f) => _openStory(d, f),
+      onCrew: d.crew.isEmpty ? null : () => _openCrew(d, myId),
+      footer: [
+        // v3.57.6: a normal app section (the detail cards are the app's own cards on the page background).
+        const JourneyHeader('Ride details'),
+        Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: details),
+      ],
     );
   }
 
@@ -549,6 +737,7 @@ class _TripReportScreenState extends State<TripReportScreen> with SingleTickerPr
   }
 
   Widget _summary(String? myId) {
+    if (!widget.adminView) return _journeySummary(myId);
     final r = _report;
     final t = widget.trip;
     final me = _memberFor(r, myId);

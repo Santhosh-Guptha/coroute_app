@@ -90,6 +90,14 @@ class IncidentView {
   /// Nearest hospital to the alert (3.16, from the gateway), or null.
   final NearbyPlace? nearestHospital;
 
+  /// v3.57.4 possible incident, staged (gateway INCIDENT_CHECK): only I am asked so far; nobody else was told.
+  final bool checkOnly;
+
+  /// v3.57.4: the rider's phone stopped reporting after the sudden stop (reason SILENT_AFTER_STOP), and whether
+  /// that stretch probably has no network (nobody else reported from near there).
+  final bool silentAfterStop;
+  final bool deadZone;
+
   const IncidentView({
     required this.kind,
     required this.subjectUserId,
@@ -113,6 +121,9 @@ class IncidentView {
     this.reportedByName = '',
     this.reportedBy = '',
     this.nearestHospital,
+    this.checkOnly = false,
+    this.silentAfterStop = false,
+    this.deadZone = false,
   });
 
   /// True for an SOS or a crash alert (the group can answer it).
@@ -197,7 +208,7 @@ class IncidentView {
         case IncidentKind.crash:
           return 'Your SOS is on';
         case IncidentKind.possibleIncident:
-          return 'Your group was asked to check on you';
+          return checkOnly ? 'Are you OK? You stopped suddenly' : 'Your group was asked to check on you';
         case IncidentKind.noSignal:
           return 'Your phone had no signal';
         case IncidentKind.noReply:
@@ -211,7 +222,7 @@ class IncidentView {
       case IncidentKind.sos:
         return 'SOS: $who needs help';
       case IncidentKind.possibleIncident:
-        return 'Possible incident: check on $who';
+        return silentAfterStop ? 'No signal from $who after a sudden stop' : 'Possible incident: check on $who';
       case IncidentKind.noSignal:
         return 'No signal from $who';
       case IncidentKind.noReply:
@@ -229,6 +240,10 @@ class IncidentView {
         return auto ? 'Automatic SOS' : 'SOS';
       case IncidentKind.possibleIncident:
         final k = fromKmh;
+        if (silentAfterStop) {
+          final from = k == null || k <= 0 ? 'a sudden stop' : 'a sudden stop from ${k.round()} km/h';
+          return deadZone ? 'Phone silent after $from. That stretch may have no network' : 'Phone silent after $from, automatic alert';
+        }
         return k == null || k <= 0 ? 'Possible incident, automatic alert' : 'Possible incident: stopped suddenly from ${k.round()} km/h';
       case IncidentKind.noSignal:
         final k = fromKmh;
@@ -318,6 +333,9 @@ List<IncidentView> incidentsFromEvents(ConvoyModel c, Iterable<TimelineEventMode
         final asked = notify is List && notify.map((x) => x.toString()).contains(myUid);
         if (mine || isLead || isSweeper || asked) kind = IncidentKind.possibleIncident;
         break;
+      case 'INCIDENT_CHECK': // v3.57.4: the server asks me first; the lead hears only if I do not answer
+        if (mine && !withSos.contains(uid)) kind = IncidentKind.possibleIncident;
+        break;
       case 'OFFLINE':
         if (mine || withSos.contains(uid)) break;
         if (e.data['escalated'] != true || e.dataString('cause') == 'APP_CLOSED') break;
@@ -345,6 +363,9 @@ List<IncidentView> incidentsFromEvents(ConvoyModel c, Iterable<TimelineEventMode
       isMe: mine,
       fromKmh: (e.dataNum('fromKmh') ?? e.dataNum('lastKmh'))?.toDouble(),
       placeName: e.placeName,
+      checkOnly: e.type == 'INCIDENT_CHECK',
+      silentAfterStop: e.type == SafetyEventTypes.possibleIncident && e.dataString('reason') == 'SILENT_AFTER_STOP',
+      deadZone: e.data['deadZone'] == true,
     ));
   }
 

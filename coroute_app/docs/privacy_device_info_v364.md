@@ -40,3 +40,25 @@ Visible only to the CoRoute admin (rider detail) and the support dossier tool. D
 - **Device or other IDs:** No (the install id / device key are random or keyed hashes used only for the
   ride lock; already declared as before if listed; this feature adds none).
 - **Encrypted in transit:** Yes (HTTPS). **Users can request deletion:** Yes (account deletion).
+
+## v3.64 ride diagnostics sent automatically (Settings > Diagnostics > "Send ride diagnostics automatically", default on)
+
+**What:** after a ride of 10 minutes or more, the app sends that ride's diagnostics log (the same privacy-safe
+log as "Send logs to CoRoute": no names, phone numbers, e-mails, messages, medical data or tokens; positions only
+during the ride and rounded to about 100 m) plus one summary line: ride length, group size, GPS fix counts and
+accuracy, how often the phone gave no speed, socket reconnects and the longest disconnection, app closed by the
+phone, alerts shown by kind and how many while moving, crash / SOS counters, pushes received by kind and duplicates,
+intercom frames played vs lost (moving / stopped), battery-saver / hot-phone states and speed timers.
+**When:** about 2 minutes after the ride, only when the phone is not on a ride or SOS and on Wi-Fi or with enough
+battery (otherwise later). Once per ride. The rider can turn it off at any time.
+**Why:** to find and fix field problems (false alerts, stop alerts, speed shown as unavailable, repeated
+notifications, background tracking stopping, intercom while riding).
+
+Privacy policy addition (append to the "Device and app information" paragraph):
+> After a ride of 10 minutes or more, the app can send a technical log of that ride (app performance numbers and
+> events, no names or messages; locations rounded) to help us fix problems. You can turn this off in
+> Settings > Diagnostics.
+
+Google Play Data safety: covered by "App info and performance → Diagnostics" (Collected: Yes, Shared: No) and
+"Location → Approximate location" for the rounded ride positions inside the log (Collected: Yes, Shared: No,
+optional: users can turn the automatic send off). Purpose: App functionality, Analytics (troubleshooting).

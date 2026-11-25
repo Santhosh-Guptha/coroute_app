@@ -1,5 +1,9 @@
 # CoRoute: full project context
 
+> **23 Nov 2026: start with [CLAUDE.md](CLAUDE.md).** It has the current state (v3.57.8+10045), the architecture,
+> the offline paths, how to test and sync, and the open items. This file keeps the history up to v3.55 and the
+> documents map; §3 "Current state" below is dated 11 Nov.
+
 The single starting point for any human or AI agent working on CoRoute. Rewritten 11 Nov 2026
 (keeps the still-valid content of the Nov 10 version). If something here disagrees with the code,
 the code wins; fix this file.

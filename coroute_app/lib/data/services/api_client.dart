@@ -1,5 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io' as io show Platform;
+import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import '../local/secure_store.dart';
@@ -10,6 +12,9 @@ import '../../domain/diag/diag_redact.dart';
 import '../../domain/membership/plan_gate_messages.dart'; // Play payments policy: neutral plan refusals
 import '../../domain/auth/session_policy.dart'; // 3.57 sessions: refresh once, end only on gateway codes
 import '../../domain/auth/signout_record.dart'; // v3.64 why this phone was last signed out
+import '../../domain/net/http_retry_policy.dart'; // v3.64 one repeat of a read after a short pause
+import '../../domain/net/offline_policy.dart'; // v3.57.8 offline sync
+import 'offline_sync.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Thrown for any non-2xx gateway response.
@@ -63,7 +68,7 @@ class ApiException implements Exception {
 ///   Builds before 10025 keep the long sliding token; a stored one keeps working (the gateway migrates it).
 /// * Normalises errors into [ApiException].
 /// * Notifies listeners when the session expires so the UI can return to login.
-class ApiClient extends ChangeNotifier {
+class ApiClient extends ChangeNotifier implements OfflineTransport {
   /// This app's build number, sent with every request so the server knows
   /// which builds are still in use (set at start-up; 0 = unknown, not sent).
   static int appBuild = 0;
@@ -80,6 +85,7 @@ class ApiClient extends ChangeNotifier {
   String? _refreshToken;
   bool _loaded = false;
 
+  @override
   String? get token => _token;
   bool get hasToken => _token != null && _token!.isNotEmpty;
 
@@ -93,6 +99,11 @@ class ApiClient extends ChangeNotifier {
   /// Called whenever the gateway itself answered (any status): the network is back, so the
   /// realtime socket can stop waiting out its backoff (see RealtimeService.retryNow).
   VoidCallback? onServerReached;
+
+  /// v3.64 (4G / Wi-Fi handover): an HTTP call could not reach the network or timed out. The live socket may
+  /// be a dead connection that still looks open after the phone changed network; RealtimeService.probeLinkNow
+  /// checks it with a PING and reconnects at once when no answer comes (instead of after 50 s).
+  VoidCallback? onNetworkTrouble;
 
   static const _sessionHeader = 'x-coroute-token';
 
@@ -182,6 +193,8 @@ class ApiClient extends ChangeNotifier {
 
   Future<void> setToken(String? token) async {
     if (token == null || (_token != null && SessionPolicy.sidOf(token) != SessionPolicy.sidOf(_token))) mfaGate.reset();
+    // v3.57.8: signing out removes the saved offline answers (the queued changes stay encrypted for this rider).
+    if (token == null && _token != null) offline?.onSignedOut().ignore();
     _token = token;
     if (token == null) _refreshToken = null; // the session is over: its refresh token goes too
     if (!await _persist()) _schedulePersist();
@@ -306,8 +319,98 @@ class ApiClient extends ChangeNotifier {
         'X-CoRoute-Client': 'app',
       };
 
-  Future<dynamic> get(String path, {Duration timeout = const Duration(seconds: 10)}) =>
-      _send(() => _http.get(Uri.parse('${AppConfig.apiUrl}$path'), headers: _headers()), timeout, method: 'GET', path: path);
+  /// v3.57.8 offline sync (lib/data/services/offline_sync.dart; set by main.dart). Null in tests: no offline layer.
+  OfflineSync? offline;
+
+  /// No internet, or the gateway not reachable (a proxy / load balancer answering 502-504 without a gateway code).
+  static bool looksOffline(ApiException e) => e.isOffline || (e.code == null && (e.statusCode == 502 || e.statusCode == 503 || e.statusCode == 504));
+
+  Future<dynamic> get(String path, {Duration timeout = const Duration(seconds: 10)}) async {
+    final o = offline;
+    try {
+      final res = await _send(() => _http.get(Uri.parse('${AppConfig.apiUrl}$path'), headers: _headers()), timeout, method: 'GET', path: path);
+      if (o != null) {
+        o.noteOnline();
+        o.saveRead(path, res).ignore();
+      }
+      return res;
+    } on ApiException catch (e) {
+      // v3.57.8: without internet the last saved answer of the rider's own data is shown instead of an error.
+      if (o != null && looksOffline(e)) {
+        o.noteOffline();
+        final cached = await o.readCached(path);
+        if (cached != null) return cached;
+      }
+      rethrow;
+    }
+  }
+
+  /// v3.57.8: a write that may wait offline (OfflinePolicy.writeRule) carries an Idempotency-Key from its first try
+  /// (the answer can be lost after the gateway applied it), and is queued when the gateway cannot be reached, or
+  /// when earlier changes are still waiting (order kept). Any other write is sent as before.
+  Future<dynamic> _write(String method, String path, Object? body, Duration timeout) async {
+    final o = offline;
+    final rule = o == null || !hasToken ? null : OfflinePolicy.writeRule(method, path);
+    if (o == null || rule == null) return _sendWrite(method, path, body, timeout, null);
+    if (!o.online || o.hasWaiting) {
+      final q = await o.enqueue(method, path, body, rule);
+      if (q != null) return q;
+      if (!o.online) throw const ApiException(0, 'No internet. Try again when you have signal.');
+    }
+    final key = o.newKey();
+    try {
+      final res = await _sendWrite(method, path, body, timeout, key);
+      o.noteOnline();
+      return res;
+    } on ApiException catch (e) {
+      if (!looksOffline(e)) rethrow;
+      o.noteOffline();
+      final q = await o.enqueue(method, path, body, rule, key: key);
+      if (q != null) return q;
+      rethrow;
+    }
+  }
+
+  Future<dynamic> _sendWrite(String method, String path, Object? body, Duration timeout, String? idemKey, {bool auth = true}) {
+    final uri = Uri.parse('${AppConfig.apiUrl}$path');
+    Map<String, String> h() => {..._headers(auth: auth), 'Idempotency-Key': ?idemKey};
+    return _send(() {
+      switch (method) {
+        case 'POST':
+          return _http.post(uri, headers: h(), body: jsonEncode(body ?? {}));
+        case 'PUT':
+          return _http.put(uri, headers: h(), body: jsonEncode(body ?? {}));
+        case 'PATCH':
+          return _http.patch(uri, headers: h(), body: jsonEncode(body ?? {}));
+        default:
+          return _http.delete(uri, headers: h());
+      }
+    }, timeout, method: method, path: path);
+  }
+
+  /// OfflineTransport: one queued write, with its key, straight to the gateway.
+  @override
+  Future<(int, String?, String)> replay(PendingWrite w) async {
+    try {
+      await _sendWrite(w.method, w.path, w.body, const Duration(seconds: 15), w.id);
+      return (200, null, '');
+    } on ApiException catch (e) {
+      return (looksOffline(e) ? 0 : e.statusCode, e.code, e.message);
+    } catch (_) {
+      return (0, null, '');
+    }
+  }
+
+  /// OfflineTransport: is the gateway reachable? (GET /api/health/live, 5 s.)
+  @override
+  Future<bool> ping() async {
+    try {
+      final r = await _http.get(Uri.parse('${AppConfig.apiUrl}/health/live')).timeout(const Duration(seconds: 5));
+      return r.statusCode >= 200 && r.statusCode < 300;
+    } catch (_) {
+      return false;
+    }
+  }
 
   /// GET for non-JSON bodies (for example a GPX file). Throws [ApiException] on failure.
   Future<String> getText(String path, {Duration timeout = const Duration(seconds: 20)}) async {
@@ -367,16 +470,13 @@ class ApiClient extends ChangeNotifier {
   }
 
   Future<dynamic> post(String path, [Object? body, Duration timeout = const Duration(seconds: 12), bool auth = true]) =>
-      _send(() => _http.post(Uri.parse('${AppConfig.apiUrl}$path'), headers: _headers(auth: auth), body: jsonEncode(body ?? {})), timeout, method: 'POST', path: path);
+      auth ? _write('POST', path, body, timeout) : _sendWrite('POST', path, body, timeout, null, auth: false);
 
-  Future<dynamic> put(String path, [Object? body, Duration timeout = const Duration(seconds: 12)]) =>
-      _send(() => _http.put(Uri.parse('${AppConfig.apiUrl}$path'), headers: _headers(), body: jsonEncode(body ?? {})), timeout, method: 'PUT', path: path);
+  Future<dynamic> put(String path, [Object? body, Duration timeout = const Duration(seconds: 12)]) => _write('PUT', path, body, timeout);
 
-  Future<dynamic> patch(String path, Object? body) =>
-      _send(() => _http.patch(Uri.parse('${AppConfig.apiUrl}$path'), headers: _headers(), body: jsonEncode(body ?? {})), const Duration(seconds: 12), method: 'PATCH', path: path);
+  Future<dynamic> patch(String path, Object? body) => _write('PATCH', path, body, const Duration(seconds: 12));
 
-  Future<dynamic> delete(String path) =>
-      _send(() => _http.delete(Uri.parse('${AppConfig.apiUrl}$path'), headers: _headers()), const Duration(seconds: 12), method: 'DELETE', path: path);
+  Future<dynamic> delete(String path) => _write('DELETE', path, null, const Duration(seconds: 12));
 
   // ---------- post-trip reviews ----------
 
@@ -443,7 +543,25 @@ class ApiClient extends ChangeNotifier {
   /// v3.63: at most one 2-step prompt at a time and one per pass (lib/domain/auth/session_policy.dart).
   final MfaPromptGate mfaGate = MfaPromptGate();
 
-  Future<dynamic> _send(Future<http.Response> Function() call, Duration timeout, {bool retried = false, bool refreshed = false, bool mfaRetried = false, String method = '?', String path = ''}) async {
+  static final math.Random _rnd = math.Random();
+  static double _jitter() => _rnd.nextDouble();
+
+  /// v3.64 read repeats are off under `flutter test` (widget tests run fake timers; a pending pause would fail them).
+  static final bool _retryReads = !_underFlutterTest();
+  static bool _underFlutterTest() {
+    try {
+      return io.Platform.environment.containsKey('FLUTTER_TEST');
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static bool _looksJson(String body) {
+    final t = body.trimLeft();
+    return t.startsWith('{') || t.startsWith('[');
+  }
+
+  Future<dynamic> _send(Future<http.Response> Function() call, Duration timeout, {bool retried = false, bool refreshed = false, bool mfaRetried = false, String method = '?', String path = '', int attempt = 0}) async {
     http.Response res;
     // Domain move: the base this attempt used (call() reads AppConfig.apiUrl when it runs).
     final base = AppConfig.apiBaseUrl;
@@ -453,13 +571,43 @@ class ApiClient extends ChangeNotifier {
       res = await call().timeout(timeout);
     } on TimeoutException catch (e) {
       AppConfig.gatewayHosts.reportFailure(base, e);
-      DiagLog.warn(DiagCat.network, 'api_timeout', {'method': method, 'path': DiagRedact.pathTemplate(path), 'ms': sw.elapsedMilliseconds});
+      DiagLog.warn(DiagCat.network, 'api_timeout', {'method': method, 'path': DiagRedact.pathTemplate(path), 'ms': sw.elapsedMilliseconds, 'attempt': attempt});
+      onNetworkTrouble?.call();
+      // v3.64: a read is repeated once after a short pause (4G handover, proxy flap); writes never are.
+      final again = _retryReads ? HttpRetryPolicy.delayFor(method: method, attempt: attempt, timeout: true, jitter01: _jitter()) : null;
+      if (again != null) {
+        await Future<void>.delayed(again);
+        return _send(call, timeout, retried: retried, refreshed: refreshed, mfaRetried: mfaRetried, method: method, path: path, attempt: attempt + 1);
+      }
       throw const ApiException(0, 'The server did not respond. Check your connection.');
     } catch (e) {
       // The host could not be reached at all (DNS / TLS): try the other gateway host once.
-      if (AppConfig.gatewayHosts.reportFailure(base, e) && !retried) return _send(call, timeout, retried: true, refreshed: refreshed, mfaRetried: mfaRetried, method: method, path: path);
-      DiagLog.warn(DiagCat.network, 'api_offline', {'method': method, 'path': DiagRedact.pathTemplate(path), 'type': e.runtimeType.toString(), 'ms': sw.elapsedMilliseconds});
+      if (AppConfig.gatewayHosts.reportFailure(base, e) && !retried) return _send(call, timeout, retried: true, refreshed: refreshed, mfaRetried: mfaRetried, method: method, path: path, attempt: attempt);
+      DiagLog.warn(DiagCat.network, 'api_offline', {'method': method, 'path': DiagRedact.pathTemplate(path), 'type': e.runtimeType.toString(), 'ms': sw.elapsedMilliseconds, 'attempt': attempt});
+      onNetworkTrouble?.call();
+      final again = _retryReads ? HttpRetryPolicy.delayFor(method: method, attempt: attempt, network: true, jitter01: _jitter()) : null;
+      if (again != null) {
+        await Future<void>.delayed(again);
+        return _send(call, timeout, retried: retried, refreshed: refreshed, mfaRetried: mfaRetried, method: method, path: path, attempt: attempt + 1);
+      }
       throw ApiException(0, 'Network error: ${e.runtimeType}');
+    }
+    // v3.64: the proxy's "no upstreams available" (502/503/504) or a short rate limit on a read: one more try.
+    // Only an answer that is NOT the gateway's own JSON (a proxy page): the gateway's deliberate 503 SERVER_BUSY
+    // and its JSON refusals are shown as they are.
+    if (_retryReads && (res.statusCode == 502 || res.statusCode == 503 || res.statusCode == 504 || res.statusCode == 429) && !_looksJson(res.body)) {
+      final again = HttpRetryPolicy.delayFor(
+        method: method,
+        attempt: attempt,
+        status: res.statusCode,
+        retryAfterS: int.tryParse(res.headers['retry-after'] ?? ''),
+        jitter01: _jitter(),
+      );
+      if (again != null) {
+        DiagLog.info(DiagCat.network, 'api_retry', {'method': method, 'path': DiagRedact.pathTemplate(path), 'status': res.statusCode, 'waitMs': again.inMilliseconds});
+        await Future<void>.delayed(again);
+        return _send(call, timeout, retried: retried, refreshed: refreshed, mfaRetried: mfaRetried, method: method, path: path, attempt: attempt + 1);
+      }
     }
     final ms = sw.elapsedMilliseconds;
     if (res.statusCode >= 400) {

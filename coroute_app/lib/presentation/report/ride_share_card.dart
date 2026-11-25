@@ -11,6 +11,7 @@ import '../../core/theme/app_palette.dart';
 import '../../core/ui/ui.dart';
 import 'package:coroute_app/core/ui/coroute_logo.dart';
 import '../../domain/share/ride_card.dart';
+import '../journey/journey_story_card.dart';
 
 /// What the post-ride share card shows. Only real numbers: a value that is
 /// not known is left out of the card (never shown as 0 or guessed).
@@ -47,6 +48,9 @@ class RideShareData {
   final int? hazards;
   final int? sos;
 
+  /// v3.65 ride journey: the facts for the 9:16 journey story card (null: that card is not offered).
+  final JourneyShare? journey;
+
   const RideShareData({
     required this.tripName,
     required this.date,
@@ -62,6 +66,7 @@ class RideShareData {
     this.scoreLevel,
     this.hazards,
     this.sos,
+    this.journey,
   });
 
   bool get hasDistance => distanceM > 0 && distanceM.isFinite;
@@ -149,7 +154,7 @@ class RideShareCard extends StatelessWidget {
       if (RideCard.safetyLine(sos: data.sos) != null) RideCard.safetyLine(sos: data.sos)!,
     ];
     final route = data.routeText;
-    final story = format == RideCardFormat.story;
+    final story = format != RideCardFormat.square;
     final baseWidth = story ? 360.0 : 400.0;
     final baseHeight = baseWidth / format.aspect;
     // The image keeps its layout at large font sizes (up to x1.3) and scales to fit any card box.
@@ -458,7 +463,8 @@ class RideSharePreview extends StatefulWidget {
 class _RideSharePreviewState extends State<RideSharePreview> {
   final GlobalKey _boundary = GlobalKey();
   bool _busy = false;
-  RideCardFormat _format = RideCardFormat.square;
+  // v3.65: the journey story card first when the ride has one (the design's share story).
+  late RideCardFormat _format = widget.data.journey != null ? RideCardFormat.journey : RideCardFormat.square;
 
   String get _text => widget.text ?? widget.data.toText();
   String get _subject => 'CoRoute ride: ${widget.data.tripName}';
@@ -499,7 +505,15 @@ class _RideSharePreviewState extends State<RideSharePreview> {
       }
       try {
         await SharePlus.instance.share(ShareParams(
-          files: [XFile.fromData(png, mimeType: 'image/png', name: _format == RideCardFormat.story ? widget.data.fileName.replaceAll('.png', '_story.png') : widget.data.fileName)],
+          files: [
+            XFile.fromData(png,
+                mimeType: 'image/png',
+                name: switch (_format) {
+                  RideCardFormat.story => widget.data.fileName.replaceAll('.png', '_story.png'),
+                  RideCardFormat.journey => widget.data.fileName.replaceAll('.png', '_journey.png'),
+                  RideCardFormat.square => widget.data.fileName,
+                })
+          ],
           subject: _subject,
           sharePositionOrigin: origin,
         ));
@@ -526,9 +540,11 @@ class _RideSharePreviewState extends State<RideSharePreview> {
         // v3.63: WhatsApp (square) or Instagram story (9:16).
         SegmentedButton<RideCardFormat>(
           key: const Key('ride_card_format'),
-          segments: const [
-            ButtonSegment(value: RideCardFormat.square, label: Text('WhatsApp'), icon: Icon(Icons.crop_square_rounded)),
-            ButtonSegment(value: RideCardFormat.story, label: Text('Story'), icon: Icon(Icons.crop_portrait_rounded)),
+          segments: [
+            if (widget.data.journey != null)
+              const ButtonSegment(value: RideCardFormat.journey, label: Text('Journey'), icon: Icon(Icons.wb_twilight_rounded)),
+            const ButtonSegment(value: RideCardFormat.square, label: Text('WhatsApp'), icon: Icon(Icons.crop_square_rounded)),
+            const ButtonSegment(value: RideCardFormat.story, label: Text('Story'), icon: Icon(Icons.crop_portrait_rounded)),
           ],
           selected: {_format},
           onSelectionChanged: _busy ? null : (v) => setState(() => _format = v.first),
@@ -538,8 +554,13 @@ class _RideSharePreviewState extends State<RideSharePreview> {
           child: SingleChildScrollView(
             child: Center(
               child: ConstrainedBox(
-                constraints: BoxConstraints(maxWidth: _format == RideCardFormat.story ? 300 : 400),
-                child: RepaintBoundary(key: _boundary, child: RideShareCard(data: widget.data, format: _format)),
+                constraints: BoxConstraints(maxWidth: _format == RideCardFormat.square ? 400 : 300),
+                child: RepaintBoundary(
+                  key: _boundary,
+                  child: _format == RideCardFormat.journey && widget.data.journey != null
+                      ? JourneyStoryCard(data: widget.data, journey: widget.data.journey!)
+                      : RideShareCard(data: widget.data, format: _format),
+                ),
               ),
             ),
           ),

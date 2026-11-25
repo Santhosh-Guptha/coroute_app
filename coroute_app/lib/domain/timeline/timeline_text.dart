@@ -101,7 +101,9 @@ class TimelineText {
         }
         return '$who raised an SOS${kind.isEmpty ? '' : ' (${reason(kind)})'}';
       case 'POSSIBLE_INCIDENT':
-        return 'Possible incident: $who';
+        return e.dataString('reason') == 'SILENT_AFTER_STOP' ? 'No signal from $who after a sudden stop' : 'Possible incident: $who';
+      case 'INCIDENT_CHECK':
+        return '$who was asked: are you OK? (sudden stop)';
       case 'NO_REPLY':
         return e.open ? 'No reply from $who' : '$who did not answer Are you OK';
       case 'SOS_RESPONSE':

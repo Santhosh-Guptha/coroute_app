@@ -30,6 +30,9 @@ const { deviceStats } = require('./report');
 const { buildTripReport } = require('./report');
 const { scrub, mentions } = require('./anonymise');
 const { ConvoyError, sourceOf } = require('./convoys');
+// v3.64 field fix: group stop / paused / resume grace quiet the stop-type alerts (same rule as the app).
+const { RideAlertGate } = require('./group_stop');
+const RK = require('./ride_kind'); // v3.57.7 ride kinds: which group alerts apply
 
 /** Stale rule: gaps longer than this are dead zones, not the rider's rhythm; ring of the last GAP_RING gaps. */
 const GAP_MAX_S = 300;
@@ -179,7 +182,7 @@ class TimelineEngine {
   async _state(gid) {
     let st = this.states.get(gid);
     if (st) { await st.ready; return st; }
-    st = { open: new Map(), riders: new Map(), routeRef: null, route: null, lastSepCheck: 0, ready: null, isSplit: false, splitSince: 0, splitPacks: null };
+    st = { open: new Map(), riders: new Map(), routeRef: null, route: null, lastSepCheck: 0, ready: null, isSplit: false, splitSince: 0, splitPacks: null, gate: new RideAlertGate(), gateEpisode: 0 };
     st.ready = (async () => {
       const open = await this.repo.listOpenEvents(gid).catch(() => []);
       for (const ev of open) if (ev.slot) st.open.set(ev.slot, ev);
@@ -212,13 +215,21 @@ class TimelineEngine {
   }
 
   // ----------------------------------------------------------- writing
+  /** v3.57.7 ride kinds: false when this ride's kind (or meet-up phase 1) has no group alerts of this type. */
+  _kindAllows(gid, type) {
+    const room = this.convoys.rooms.get(gid);
+    return !room || RK.eventAllowed(room.meta, type);
+  }
+
   async _instant(gid, ev) {
+    if (!this._kindAllows(gid, ev.type)) return null;
     const t = ev.startedAt || this.now();
     return this._write(gid, { ...ev, startedAt: t, endedAt: t, durationMs: 0, open: false }, 'TIMELINE');
   }
 
   async _open(gid, st, slot, ev) {
     if (st.open.has(slot)) return st.open.get(slot);
+    if (!this._kindAllows(gid, ev.type)) return null;
     const doc = { ...ev, slot, open: true, endedAt: null, durationMs: 0 };
     st.open.set(slot, doc);
     return this._write(gid, doc, 'TIMELINE');
@@ -303,8 +314,12 @@ class TimelineEngine {
     const minStopMs = (room.meta.stopThresholdSeconds ?? 180) * 1000;
     const p = { lat: rider.lat, lng: rider.lng, ts: t };
     const slotStop = `STOPPED:${rider.userId}`;
+    // v3.64: paused ride or the 3 min after Resume: no stop is counted (it starts again after the grace).
+    if (st.gate && st.gate.quietAll(t) && !st.open.has(slotStop)) rs.cluster = null;
     const c = rs.cluster;
-    if (!c) {
+    if (st.gate && st.gate.quietAll(t) && !st.open.has(slotStop)) {
+      rs.cluster = { first: p, last: p, sumLat: p.lat, sumLng: p.lng, n: 1 };
+    } else if (!c) {
       rs.cluster = { first: p, last: p, sumLat: p.lat, sumLng: p.lng, n: 1 };
     } else {
       const centre = { lat: c.sumLat / c.n, lng: c.sumLng / c.n };
@@ -314,7 +329,9 @@ class TimelineEngine {
         c.last = p; c.sumLat += p.lat; c.sumLng += p.lng; c.n++;
         if (!stopped && c.last.ts - c.first.ts >= minStopMs) {
           const ctr = { lat: c.sumLat / c.n, lng: c.sumLng / c.n };
-          await this._open(gid, st, slotStop, { ...who, type: 'STOPPED', startedAt: c.first.ts, lat: ctr.lat, lng: ctr.lng, data: { reason: rider.statusReason || '' } });
+          // v3.64: a stop together with the group is recorded (report) but marked, so no rider is alerted about it.
+          const groupStop = !!(st.gate && st.gate.rule.isMember(rider.userId));
+          await this._open(gid, st, slotStop, { ...who, type: 'STOPPED', startedAt: c.first.ts, lat: ctr.lat, lng: ctr.lng, data: { reason: rider.statusReason || '', ...(groupStop ? { groupStop: true } : {}) } });
         }
       } else {
         if (stopped) await this._close(gid, st, slotStop, c.last.ts);
@@ -362,13 +379,31 @@ class TimelineEngine {
     // Separation and the sweeper rules, at most every GROUP_CHECK_MS per convoy, or on same-timestamp batches.
     if (t - st.lastSepCheck >= GROUP_CHECK_MS || t === st.lastSepCheck) {
       st.lastSepCheck = t;
+      await this._observeGate(gid, st, room, t);
       await this._checkSubClusters(gid, st, room, t);
       await this._checkSeparation(gid, st, room, t);
       await this._checkSweeper(gid, st, room, t);
       await this._checkAutoRoles(gid, st, room, t);
       await this._checkSweeperDistress(gid, st, room, t);
       await this._checkRegroupConvergence(gid, st, room, t);
+      await this._rideKindTick(gid, room, t);
     }
+  }
+
+  /**
+   * v3.57.7 ride kinds: a meet-up moves to phase 2 by itself when every rider is at the meeting point; a destination
+   * ride ends by itself 15 min after the last rider arrived (never while an alert is open). Never throws.
+   */
+  async _rideKindTick(gid, room, t) {
+    try {
+      const m = room.meta;
+      if (m.gathering && !m.gathering.startedAt && RK.meetupAllHere(m, room.riders.values(), t)) {
+        const owner = m.tripHeadUserId || m.tripOwnerUserId || m.createdByUserId;
+        await this.convoys.updateGathering(gid, { userId: owner }, { start: true });
+      }
+      const openAlerts = [...room.alerts.values()].filter((a) => !a.resolved).length;
+      if (RK.destinationDone(m, t, { openAlerts })) await this.convoys.setTripStatus(gid, 'ENDED', { system: true });
+    } catch (e) { this.log.warn('[timeline] ride kind tick', e.message); }
   }
 
   /** v3.63: telemetry of a rider whose position is hidden near a saved place (no coordinates). */
@@ -419,9 +454,10 @@ class TimelineEngine {
     const v = rs.visits[target.key] || (rs.visits[target.key] = { inside: false, enteredAt: 0, reached: false, done: false });
     if (v.done) return;
     const d = haversine(target.lat, target.lng, p.lat, p.lng);
-    const R = config.reachRadiusM;
-    const who = { userId: rider.userId, userName: rider.name };
     const dest = target.key === 'DEST';
+    // v3.57.5: a destination (town, temple area) gets a wider radius than a planned stop.
+    const R = dest ? Math.max(config.reachRadiusM, config.destReachRadiusM) : config.reachRadiusM;
+    const who = { userId: rider.userId, userName: rider.name };
     const slot = `VISIT:${target.key}:${rider.userId}`;
     if (d <= R) {
       if (!v.inside) { v.inside = true; v.enteredAt = t; }
@@ -502,6 +538,46 @@ class TimelineEngine {
     await this._close(gid, st, slot, at);
   }
 
+  /**
+   * v3.64 field fix (group stopped together, paused, resumed): feeds the ride's alert gate (src/group_stop.js) and
+   * quiets what it covers. A group stop marks the members' open STOPPED entries (kept for the report, never alerted),
+   * closes their SEPARATED / STALE / BEHIND entries, and tells the far riders who keep riding, once per episode
+   * (GROUP_STOPPED, notify = those riders). Paused or the 3 min after Resume: every SEPARATED / STALE / BEHIND entry
+   * closes and every open STOPPED is marked; nothing of that kind opens until the grace ends.
+   */
+  async _observeGate(gid, st, room, t) {
+    const riders = oncePerBike([...room.riders.values()].filter((r) => r.lat || r.lng));
+    const g = st.gate.observe(room.meta.tripStatus, riders, t);
+    const quietAll = g.quietAll(t);
+    const result = g.paused ? 'PAUSED' : 'RESUMED';
+    for (const [slot, ev] of [...st.open.entries()]) {
+      const cut = slot.indexOf(':');
+      if (cut < 0) continue;
+      const kind = slot.slice(0, cut);
+      const uid = slot.slice(cut + 1);
+      if (!['STOPPED', 'SEPARATED', 'STALE', 'BEHIND'].includes(kind)) continue;
+      const member = g.rule.isMember(uid);
+      if (!quietAll && !member) continue;
+      if (kind === 'STOPPED') {
+        const mark = quietAll ? { quiet: result } : { groupStop: true };
+        if (ev.data && Object.keys(mark).every((k) => ev.data[k] === mark[k])) continue;
+        ev.data = { ...(ev.data || {}), ...mark };
+        await this._update(gid, ev);
+        continue;
+      }
+      await this._close(gid, st, slot, t, { data: { result: quietAll ? result : 'GROUP_STOPPED' } });
+      const rs = st.riders.get(uid);
+      if (rs) { if (kind === 'SEPARATED') rs.sepSince = 0; if (kind === 'BEHIND') rs.behindSince = 0; }
+    }
+    if (g.rule.stopped && g.rule.episode !== st.gateEpisode) {
+      st.gateEpisode = g.rule.episode;
+      const c = g.rule.centre;
+      if (g.rule.farMoving.length && c) {
+        await this._instant(gid, { type: 'GROUP_STOPPED', startedAt: t, lat: c.lat, lng: c.lng, data: { riders: g.rule.members.size, notify: [...g.rule.farMoving], episode: g.rule.episode } });
+      }
+    }
+  }
+
   async _checkSeparation(gid, st, room, t) {
     const all = [...room.riders.values()].filter((r) => t - (r.lastSeenEpochMs || 0) <= FRESH_MS && (r.lat || r.lng));
     const fresh = oncePerBike(all);
@@ -528,12 +604,16 @@ class TimelineEngine {
       }
       const rs = this._rs(st, r.userId);
       const slot = `SEPARATED:${r.userId}`;
+      // v3.64: paused, resume grace or stopped with the group: no separation is counted.
+      if (st.gate && st.gate.quietAbout(r.userId, t)) { rs.sepSince = 0; continue; }
       if (d > limit) {
         if (!rs.sepSince) rs.sepSince = t;
         const open = st.open.get(slot);
         if (open) { open.data.maxDistanceM = Math.max(open.data.maxDistanceM || 0, Math.round(d)); continue; }
         if (t - rs.sepSince >= HOLD_MS) {
-          await this._open(gid, st, slot, { userId: r.userId, userName: r.name, type: 'SEPARATED', startedAt: rs.sepSince, lat: r.lat, lng: r.lng, data: { distanceM: Math.round(d), maxDistanceM: Math.round(d), limitM: limit } });
+          // v3.64: the group stopped and this rider rode on: the app shows "Your group has stopped" to them.
+          const gs = st.gate && st.gate.rule.stopped ? { groupStopped: true } : {};
+          await this._open(gid, st, slot, { userId: r.userId, userName: r.name, type: 'SEPARATED', startedAt: rs.sepSince, lat: r.lat, lng: r.lng, data: { distanceM: Math.round(d), maxDistanceM: Math.round(d), limitM: limit, ...gs } });
         }
       } else if (d < limit * 0.8) {
         rs.sepSince = 0;
@@ -549,6 +629,7 @@ class TimelineEngine {
       if (!['STARTED', 'PAUSED'].includes(room.meta.tripStatus)) continue;
       if (this.convoys.passive && this.convoys.passive(gid)) continue; // run by the peer gateway (src/mirror.js)
       const st = await this._state(gid);
+      await this._observeGate(gid, st, room, t); // v3.64: status and group stop also without new telemetry
       const limit = (room.meta.offlineAlertMinutes || config.offlineAlertMinutes) * 60000;
       const typical = this._typicalGap(st);
       const staleS = Math.max(config.staleMinS, config.staleFactor * typical);
@@ -618,6 +699,9 @@ class TimelineEngine {
           return;
         }
         await this._instant(gid, { type: map[payload.tripStatus] || 'TRIP_STATUS', data: { status: payload.tripStatus } });
+        // v3.64: pause / resume quiets stop-type alerts at once (closes, marks; 3 min grace after Resume).
+        const room = this.convoys.rooms.get(gid);
+        if (room) await this._observeGate(gid, st, { ...room, meta: { ...room.meta, tripStatus: payload.tripStatus } }, this.now());
         return;
       }
       default:
@@ -759,6 +843,9 @@ class TimelineEngine {
     }
     if (rs.hardStop && (speed > config.incidentStopKmh || haversine(rs.hardStop.lat, rs.hardStop.lng, rider.lat, rider.lng) > config.incidentStillRadiusM)) {
       rs.hardStop = null;
+      // v3.57.4: the rider being asked ("You stopped suddenly") is moving about: the question goes away, nobody is paged.
+      const asked = st.open.get(slot);
+      if (asked && asked.type === 'INCIDENT_CHECK') await this._close(gid, st, slot, t, { data: { result: 'MOVED' } });
     }
     if (speed >= config.incidentFromKmh) {
       rs.fastAt = t; rs.fastKmh = speed;
@@ -769,23 +856,67 @@ class TimelineEngine {
     if (rs.hardStop) await this._maybeOpenIncident(gid, st, rs, room, rider, t);
   }
 
+  /**
+   * v3.57.4 staged and corroborated (the numbers and their reasons: src/config.js incidentAskS ...). The 3.14 rule paged
+   * the lead 2 min after ANY quick stop away from a planned stop (a tea stall, a photo, a phone that stopped sending in
+   * the background): the false alerts riders complained about. Now:
+   *  1. phone still reporting  -> INCIDENT_CHECK: only the rider is asked ("You stopped suddenly. Tap I'm OK").
+   *     No answer / reason / riding on within INCIDENT_ASK_S -> POSSIBLE_INCIDENT (reason HARD_STOP) for the lead.
+   *  2. phone silent since the stop, others report from near there -> POSSIBLE_INCIDENT (reason SILENT_AFTER_STOP)
+   *     at once after the still time: this is the crash the phone itself cannot report.
+   *  3. phone silent and nobody reports from near there (a dead zone, or riding alone) -> the same, but only after
+   *     INCIDENT_STILL_DEADZONE_S, marked deadZone.
+   * Never while the ride is paused, in the grace after Resume, or while this rider is stopped with the group.
+   */
   async _maybeOpenIncident(gid, st, rs, room, rider, t) {
     const hs = rs.hardStop;
     if (!hs || hs.opened || t - hs.at < config.incidentStillS * 1000) return;
     if (room.meta.tripStatus !== 'STARTED') return;
+    if (st.gate && st.gate.quietAbout(rider.userId, t)) return; // paused / resume grace / parked with the group
     // The group stopped together (red light, toll queue, jam): every rider made the same hard stop.
     // Wait longer before paging the lead; riders who stopped beside a fallen rider are already there.
     if (t - hs.at < config.incidentStillGroupS * 1000 && this._stoppedWithOthers(room, rider.userId, hs, t)) return;
     const slot = `INCIDENT:${rider.userId}`;
-    if (st.open.has(slot)) { hs.opened = true; return; }
     const current = room.riders.get(rider.userId) || rider;
-    if (current.statusReason) return; // the rider said why they stopped
+    const openEv = st.open.get(slot);
+    if (openEv && openEv.type !== 'INCIDENT_CHECK') { hs.opened = true; return; }
+    if (current.statusReason) { // the rider said why they stopped
+      if (openEv) await this._close(gid, st, slot, t, { data: { result: 'REASON' } });
+      return;
+    }
     if ([...room.alerts.values()].some((a) => !a.resolved && a.userId === rider.userId)) return;
     if (this._nearPlannedStop(room.meta, hs.lat, hs.lng)) { hs.opened = true; return; }
+
+    const lastSeen = Number(current.lastSeenEpochMs) || 0;
+    const silent = !lastSeen || t - lastSeen >= config.incidentSilentS * 1000;
+    const base = { userId: rider.userId, userName: rider.name, startedAt: hs.at, lat: hs.lat, lng: hs.lng };
+    if (!silent && config.incidentAskS > 0) {
+      // Stage 1: the phone is alive. Ask the rider first; the lead hears only when nobody answers.
+      if (!openEv) {
+        hs.askedAt = t;
+        await this._open(gid, st, slot, { ...base, type: 'INCIDENT_CHECK', data: { fromKmh: hs.fromKmh, reason: 'HARD_STOP', notify: [], auto: true } });
+        return;
+      }
+      if (t - (hs.askedAt || t) < config.incidentAskS * 1000) return;
+    }
+    let deadZone = false;
+    if (silent) {
+      const others = [...room.riders.values()].filter((r) => r.userId !== rider.userId && (r.lat || r.lng) && t - (r.lastSeenEpochMs || 0) <= FRESH_MS);
+      const network = others.some((r) => haversine(hs.lat, hs.lng, r.lat, r.lng) <= config.incidentNetNearM);
+      if (!network) {
+        if (t - hs.at < config.incidentStillDeadzoneS * 1000) return; // probably just no coverage there: wait
+        deadZone = true;
+      }
+    }
     hs.opened = true;
+    if (openEv) await this._close(gid, st, slot, t, { data: { result: 'NO_ANSWER' } });
     await this._open(gid, st, slot, {
-      userId: rider.userId, userName: rider.name, type: 'POSSIBLE_INCIDENT', startedAt: hs.at, lat: hs.lat, lng: hs.lng,
-      data: { fromKmh: hs.fromKmh, reason: 'HARD_STOP', notify: this._incidentNotify(room, rider.userId, hs, t), auto: true },
+      ...base, type: 'POSSIBLE_INCIDENT',
+      data: {
+        fromKmh: hs.fromKmh, reason: silent ? 'SILENT_AFTER_STOP' : 'HARD_STOP', ...(deadZone ? { deadZone: true } : {}),
+        ...(silent && lastSeen ? { silentS: Math.round((t - lastSeen) / 1000) } : {}), ...(openEv ? { asked: true } : {}),
+        notify: this._incidentNotify(room, rider.userId, hs, t), auto: true,
+      },
     });
   }
 
@@ -834,6 +965,7 @@ class TimelineEngine {
     const ev = st.open.get(`OFFLINE:${r.userId}`);
     if (!ev || ev.data?.escalated || ev.data?.cause === 'APP_CLOSED') return;
     if (t - ev.startedAt < config.noSignalEscalateMin * 60000) return;
+    if (st.gate && st.gate.quietAbout(r.userId, t)) return; // v3.64: not while paused / parked with the group
     const kmh = Number(r.speedKmh) || 0;
     if (kmh < config.noSignalMinKmh) return;
     if ((r.lat || r.lng) && this._nearPlannedStop(room.meta, r.lat, r.lng)) return;
@@ -958,6 +1090,7 @@ class TimelineEngine {
       return;
     }
     if (open) return;
+    if (st.gate && st.gate.quietAbout(r.userId, t)) return; // v3.64: paused, resume grace or parked with the group
     const last = r.lastSeenEpochMs || 0;
     if (!last || !(r.lat || r.lng) || (Number(r.speedKmh) || 0) < 1) return;
     const gapS = (t - last) / 1000;
@@ -1039,6 +1172,7 @@ class TimelineEngine {
       if (behindM === null) continue;
       const slot = `BEHIND:${r.userId}`;
       const open = st.open.get(slot);
+      if (st.gate && st.gate.quietAbout(r.userId, t)) { rs.behindSince = 0; continue; } // v3.64
       if (behindM > config.sweeperBehindM) {
         if (!rs.behindSince) rs.behindSince = t;
         if (open) {

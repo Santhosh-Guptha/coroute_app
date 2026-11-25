@@ -5,11 +5,14 @@ import 'package:flutter/foundation.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../domain/net/offline_policy.dart'; // v3.57.8 offline sync
+import '../../domain/trips/trip_checklist.dart';
 import '../../domain/trips/trip_plan.dart';
 import '../models/convoy_model.dart';
 import 'api_client.dart';
 import 'convoy_service.dart';
 import 'realtime_service.dart';
+import 'trip_calendar_sync.dart';
 
 /// The answer of a trip action: ok, or a plain message (and the gateway code for screens that react to it:
 /// EMAIL_VERIFY_REQUIRED -> EmailVerifyPrompt, ACTIVE_TRIP_CONFLICT -> "You are on another ride").
@@ -38,6 +41,7 @@ class TripPlansService extends ChangeNotifier {
     _rtSub = _rt?.events.listen(_onRealtime);
     _hadToken = _api.hasToken;
     _convoys.onPlanSaved = (_) => refresh().ignore();
+    _offlineSub = _api.offline?.reconnected.listen((_) => refresh(force: true).ignore());
     _loadCache().then((_) {
       if (_api.hasToken) refresh().ignore();
     });
@@ -46,6 +50,7 @@ class TripPlansService extends ChangeNotifier {
   static const String _cacheKey = 'trip_plans_cache_v364';
 
   final ApiClient _api;
+  StreamSubscription<void>? _offlineSub;
   final ConvoyService _convoys;
   final RealtimeService? _rt;
   StreamSubscription<Map<String, dynamic>>? _rtSub;
@@ -53,6 +58,9 @@ class TripPlansService extends ChangeNotifier {
 
   /// Riders heading to the meeting point, per trip (from the socket's TRIP_HEADING_POS; positions stay in memory).
   final Map<String, Map<String, TripHeadingPos>> _headingPos = {};
+
+  /// v3.57.7 trips in the phone calendar (set by main.dart; null in tests): synced after every list refresh.
+  TripCalendarSync? calendar;
 
   final Map<String, TripSummary> _trips = {};
   final Map<String, TripDetail> _details = {};
@@ -191,6 +199,7 @@ class TripPlansService extends ChangeNotifier {
       _loadedOnce = true;
       _lastRefresh = _clock();
       _saveCache();
+      calendar?.sync(_trips.values).ignore();
     } on ApiException catch (e) {
       // 404 = an older gateway without planned trips: nothing to show, not an error.
       _error = e.statusCode == 404 ? null : (e.isOffline ? 'No connection. Showing saved trips.' : e.message);
@@ -244,7 +253,9 @@ class TripPlansService extends ChangeNotifier {
   Future<TripResult> _call(Future<dynamic> Function() send, {bool reload = true, String? tripId}) async {
     try {
       final res = await send();
-      if (reload) {
+      // v3.57.8 offline sync: a change saved on the phone keeps the optimistic state (a reload would show the old
+      // saved answer); the lists reload when it was sent ([OfflineSync.reconnected]).
+      if (reload && !OfflinePolicy.isQueued(res)) {
         if (tripId != null) await loadDetail(tripId);
         refresh(force: true).ignore();
       }
@@ -324,6 +335,40 @@ class TripPlansService extends ChangeNotifier {
   Future<TripResult> late(String tripId, int etaMin) => _call(() => _api.post(_p(tripId, '/late'), {'etaMin': etaMin.clamp(5, 180)}), reload: false);
 
   Future<TripResult> setPrefs(String tripId, TripPrefs prefs) => _call(() => _api.put(_p(tripId, '/prefs'), prefs.toJson()), tripId: tripId);
+
+  // ------------------------------------------------------------------ v3.57.7 pre-ride checklist
+  /// The host saves the trip's checklist (items, required flags).
+  Future<TripResult> setChecklist(String tripId, List<ChecklistItem> items) {
+    final d = _details[tripId];
+    if (d != null) {
+      _details[tripId] = d.withChecklist(checklist: items); // optimistic
+      _notify();
+    }
+    return _call(() => _api.put(_p(tripId, '/checklist'), {'items': [for (final i in items.take(TripChecklist.maxItems)) i.toJson()]}), tripId: tripId);
+  }
+
+  /// I tick / untick items (optimistic; rolled back when the gateway refuses).
+  Future<TripResult> setChecks(String tripId, Map<String, bool> checks) async {
+    final d = _details[tripId];
+    final before = d?.myChecks;
+    if (d != null) {
+      _details[tripId] = d.withChecklist(myChecks: {...d.myChecks, ...checks}..removeWhere((_, v) => v != true));
+      _notify();
+    }
+    final r = await _call(() => _api.put(_p(tripId, '/checks'), {'checks': checks}), reload: false);
+    final now = _details[tripId];
+    if (!r.ok && now != null && before != null) {
+      _details[tripId] = now.withChecklist(myChecks: before);
+      _notify();
+    } else if (r.ok && now != null && r.data is Map && (r.data as Map)['myChecks'] is Map) {
+      _details[tripId] = now.withChecklist(myChecks: TripChecklist.checksFrom((r.data as Map)['myChecks']));
+      _notify();
+    }
+    return r;
+  }
+
+  /// The host reminds one rider of their open checklist items (once per 30 min per rider).
+  Future<TripResult> nudge(String tripId, String userId) => _call(() => _api.post(_p(tripId, '/nudge'), {'userId': userId}), reload: false);
 
   /// Host / co-host: starts the trip. The answer's convoy becomes the live ride (the cockpit opens).
   Future<TripResult> start(String tripId) async {
@@ -434,6 +479,7 @@ class TripPlansService extends ChangeNotifier {
 
   @override
   void dispose() {
+    _offlineSub?.cancel();
     _disposed = true;
     _rtSub?.cancel();
     _api.removeListener(_onApi);

@@ -132,9 +132,13 @@ class SmsText {
     String? convoyName,
     bool indianCorridor = false,
     String? liveLink,
+    DateTime? fixAt,
   }) {
     final who = name.trim().isEmpty ? 'A rider' : name.trim();
     final time = '${_two(at.hour)}:${_two(at.minute)}';
+    // v3.57.4 safety audit: a position taken well before the SOS (GPS lost in a tunnel, a ghat or a building)
+    // is never passed off as "where they are now": the text says when it was taken.
+    final old = positionAgeNote(at: at, fixAt: fixAt);
     final link = AppConstants.mapsLink(lat, lng, digits: 5);
     final ride = (convoyName ?? '').trim();
     final live = (liveLink ?? '').trim();
@@ -150,14 +154,14 @@ class SmsText {
       final act = auto ? 'crashed' : 'needs help';
       final ridePart = ride.isEmpty ? '' : ' Ride: $ride.';
       final livePart = live.isEmpty ? '' : ' Live: $live';
-      return 'CoRoute SOS: $who $act at $time. Lat:${lat.toStringAsFixed(5)}, Lng:${lng.toStringAsFixed(5)}. Maps: $link$livePart$ridePart NHAI: ${SafetyConstants.highwayHelpline}. ERSS: ${SafetyConstants.emergencyNumber}';
+      return 'CoRoute SOS: $who $act at $time. Lat:${lat.toStringAsFixed(5)}, Lng:${lng.toStringAsFixed(5)}.$old Maps: $link$livePart$ridePart NHAI: ${SafetyConstants.highwayHelpline}. ERSS: ${SafetyConstants.emergencyNumber}';
     }
     if (live.isNotEmpty) {
       // 3.56: name, time, the live link (follows the rider once the SOS reaches CoRoute) and the
       // coordinates as text (they work even when the link cannot). The map link is added only
       // while the text still fits one SMS part; the ride name likewise.
       final head = auto ? 'CoRoute alert: $who may have crashed at $time.' : 'CoRoute SOS: $who needs help at $time.';
-      final core = '$head Live: $live Lat ${lat.toStringAsFixed(5)} Lng ${lng.toStringAsFixed(5)}';
+      final core = '$head Live: $live Lat ${lat.toStringAsFixed(5)} Lng ${lng.toStringAsFixed(5)}$old';
       var out = parts('$core Map: $link') == 1 ? '$core Map: $link' : core;
       if (ride.isNotEmpty && parts('$out Ride: $ride.') == parts(out)) out = '$out Ride: $ride.';
       return out;
@@ -166,7 +170,21 @@ class SmsText {
         ? 'CoRoute automatic alert: $who may have crashed at $time and did not answer.'
         : 'CoRoute SOS: $who needs help ($time).';
     final tail = ride.isEmpty ? '' : ' Ride: $ride.';
-    return '$head Map: $link$tail';
+    return '$head Map: $link$old$tail';
+  }
+
+  /// Positions older than this at the time of the SOS are labelled with their own time.
+  static const Duration stalePositionAfter = Duration(minutes: 3);
+
+  /// " Position from 14:02." when the position was taken [stalePositionAfter] or more before the SOS
+  /// (with the date when it is from another day); '' when it is fresh or its time is unknown.
+  static String positionAgeNote({required DateTime at, DateTime? fixAt}) {
+    if (fixAt == null) return '';
+    final age = at.difference(fixAt);
+    if (age < stalePositionAfter) return '';
+    final hm = '${_two(fixAt.hour)}:${_two(fixAt.minute)}';
+    final otherDay = fixAt.year != at.year || fixAt.month != at.month || fixAt.day != at.day;
+    return otherDay ? ' Position from ${_two(fixAt.day)}/${_two(fixAt.month)} $hm.' : ' Position from $hm.';
   }
 
   static String indianEmergencySos({

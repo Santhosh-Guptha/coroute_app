@@ -200,6 +200,13 @@ Path syntax: `:param` = one segment, trailing `/*` = the path itself and everyth
 | WEB | POST | /api/trips/:tripId/late | trip_plan_routes.js | v3.64 planned trips: running late (database; pushes) |
 | WEB | POST | /api/trips/:tripId/message | trip_plan_routes.js | v3.64 planned trips: host message to riders (database; pushes) |
 | WEB | PUT | /api/trips/:tripId/prefs | trip_plan_routes.js | v3.64 planned trips: mute / reminder switches (database) |
+| WEB | POST | /api/cluster/heartbeat | cluster/routes.js | v3.57.9 cluster placement: node agent report (database) |
+| WEB | GET | /api/cluster/caddy | cluster/routes.js | v3.57.9 cluster placement: the entrance's Caddy snippets (database) |
+| WEB | GET | /api/admin/cluster | cluster/routes.js | v3.57.9 cluster placement: admin page (database) |
+| WEB | * | /api/admin/cluster/* | cluster/routes.js | v3.57.9 cluster placement: admin page (database) |
+| WEB | PUT | /api/trips/:tripId/checklist | trip_plan_routes.js | v3.57.7 pre-ride checklist: the host's items (database) |
+| WEB | PUT | /api/trips/:tripId/checks | trip_plan_routes.js | v3.57.7 pre-ride checklist: a rider's ticks (database) |
+| WEB | POST | /api/trips/:tripId/nudge | trip_plan_routes.js | v3.57.7 pre-ride checklist: the host reminds one rider (database; push) |
 | WEB | GET | /api/convoys/:groupId/timeline | routes.js | `repo.listEvents` (rooms persist every RIDER_PERSIST_INTERVAL_MS) |
 | WEB | GET | /api/convoys/:groupId/tracks | routes.js | `tracks.load` (database) |
 | WEB | GET | /api/convoys/:groupId/summary | routes.js | database |

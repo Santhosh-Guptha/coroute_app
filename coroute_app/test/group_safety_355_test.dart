@@ -136,13 +136,23 @@ void main() {
       expect(asked, isFalse);
     });
 
-    test('a silent phone (no fix for 3 min) counts as stopped; moving again clears the card', () {
+    test('v3.64: a silent phone last seen MOVING is not stopped (no ask, no "no answer" to the lead)', () {
+      final c = MissingRiderCheck();
+      for (var s = 0; s <= 300; s += 5) {
+        final now = t0 + s * sec;
+        final a = c.evaluate(nowMs: now, me: rider('me', 5, speed: 40, seen: t0), others: group(now, 5.2 + s * 0.011));
+        expect(a, isNot(MissingRiderAction.ask));
+        expect(a, isNot(MissingRiderAction.sendNoReply));
+      }
+    });
+
+    test('a silent phone (no fix for 3 min) last seen slow counts as stopped; moving again clears the card', () {
       final c = MissingRiderCheck();
       MissingRiderAction a = MissingRiderAction.none;
       var asked = false;
       for (var s = 0; s <= 240; s += 5) {
         final now = t0 + s * sec;
-        a = c.evaluate(nowMs: now, me: rider('me', 5, speed: 40, seen: t0), others: group(now, 5.2 + s * 0.011));
+        a = c.evaluate(nowMs: now, me: rider('me', 5, speed: 0, seen: t0), others: group(now, 5.2 + s * 0.011));
         if (a == MissingRiderAction.ask) asked = true;
       }
       expect(asked, isTrue);

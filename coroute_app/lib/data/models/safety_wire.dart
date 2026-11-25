@@ -164,4 +164,7 @@ class ProtocolFeatures {
 
   /// 3.55: RIDER_VEHICLE (the rider's garage bike colour / model changed mid-ride).
   static const String vehicle1 = 'vehicle1';
+
+  /// v3.57.4: SOS delivery receipts (SOS_SEEN from a phone that raised the alarm, SOS_SEEN_BY to the room).
+  static const String sosSeen = 'seen1';
 }

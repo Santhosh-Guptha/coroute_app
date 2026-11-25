@@ -42,6 +42,10 @@ function registerTripPlanRoutes({ r, convoys, wrap, ensureProfileComplete, requi
   r.post('/trips/:tripId/late', ready, noStore, writeLimiter, wrap(async (req, res) => res.json(await svc().late(id(req), req.user, req.body?.etaMin))));
   r.post('/trips/:tripId/message', ready, noStore, messageLimiter, wrap(async (req, res) => res.json(await svc().message(id(req), req.user, req.body?.text))));
   r.put('/trips/:tripId/prefs', ready, noStore, writeLimiter, wrap(async (req, res) => res.json(await svc().setPrefs(id(req), req.user, req.body || {}))));
+  // v3.57.7 pre-ride checklist (database; the nudge pushes one rider).
+  r.put('/trips/:tripId/checklist', ready, noStore, writeLimiter, wrap(async (req, res) => res.json({ trip: await svc().setChecklist(id(req), req.user, req.body?.items) })));
+  r.put('/trips/:tripId/checks', ready, noStore, writeLimiter, wrap(async (req, res) => res.json(await svc().setChecks(id(req), req.user, req.body?.checks))));
+  r.post('/trips/:tripId/nudge', ready, noStore, writeLimiter, wrap(async (req, res) => res.json(await svc().nudge(id(req), req.user, req.body?.userId))));
   // LIVE: live rooms and sockets.
   r.post('/trips/:tripId/heading', ready, noStore, writeLimiter, wrap(async (req, res) => res.json(await svc().heading(id(req), req.user, req.body?.on === true))));
   r.post('/trips/:tripId/start', ready, noStore, writeLimiter, wrap(async (req, res) => {

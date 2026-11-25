@@ -114,6 +114,8 @@ class MainActivity : FlutterActivity() {
         val focus = FocusModeChannel(this)
         focusMode = focus
         MethodChannel(messenger, "coroute/focus_mode").setMethodCallHandler(focus)
+        // v3.57.7 trips in the phone calendar (CalendarChannel.kt): CoRoute's own events only.
+        MethodChannel(messenger, "coroute/calendar").setMethodCallHandler(CalendarChannel(this))
     }
 
     // The screen-lock confirmation of the app lock on Android 6-8 (AppSecurityChannel); everything else as before.
@@ -171,6 +173,7 @@ class MainActivity : FlutterActivity() {
         focusMode?.dispose()
         focusMode = null
         MethodChannel(messenger, "coroute/focus_mode").setMethodCallHandler(null)
+        MethodChannel(messenger, "coroute/calendar").setMethodCallHandler(null)
         EventChannel(messenger, "coroute/accel").setStreamHandler(null)
         MethodChannel(messenger, "coroute/safety").setMethodCallHandler(null)
         MethodChannel(messenger, "coroute/sms").setMethodCallHandler(null)

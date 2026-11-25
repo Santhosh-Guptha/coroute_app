@@ -17,7 +17,7 @@ import '../onboarding/permissions_screen.dart';
 import '../trips/trip_invitation_screen.dart'; // v3.64 planned trips
 import 'join_waiting_screen.dart';
 import '../rider/rider_home_screen.dart';
-import '../trip_planner/trip_planner_screen.dart';
+import '../rides/ride_kind_picker_screen.dart'; // v3.57.7 ride kinds
 import '../trip/trip_feedback_sheet.dart';
 import '../widgets/emergency_sos_sheet.dart';
 import '../widgets/admin_warning_card.dart';
@@ -96,11 +96,8 @@ class RideStartView extends StatelessWidget {
       }
 
       if (!context.mounted) return;
-      await Navigator.push(
-        context,
-        // Round 7: no edge-swipe back over the planner map (see AppMotion.noSwipeRoutePrefix).
-        MaterialPageRoute(settings: const RouteSettings(name: 'map/planner'), builder: (_) => const TripPlannerScreen()),
-      );
+      // v3.57.7 ride kinds: first "What kind of ride is it?", then that kind's planner (or the commute screen).
+      await RideKindPickerScreen.open(context);
     } finally {
       _isStartingRide = false;
     }

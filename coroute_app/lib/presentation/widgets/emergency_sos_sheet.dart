@@ -14,6 +14,7 @@ import '../../data/services/auth_service.dart';
 import '../../data/services/convoy_service.dart';
 import '../../data/services/safety_service.dart';
 import '../../data/services/settings_service.dart';
+import '../../domain/safety/sos_receipt_note.dart';
 import '../ride/incident_banner.dart' show PositiveLine;
 import '../ride/incident_sheet.dart' show HospitalLine, LiveLinkControls;
 import '../ride/incident_view.dart' show etaWords, networkStateWords;
@@ -127,6 +128,35 @@ class EmergencySosSheet extends StatelessWidget {
     if (!hasService) return SosSheetStatus.unknown;
     if (pending) return online ? SosSheetStatus.sending : SosSheetStatus.waitingForSignal;
     return hasOpenAlert ? SosSheetStatus.delivered : SosSheetStatus.unknown;
+  }
+
+  /// v3.57.4: who has my open SOS ("Alarm reached 2 of 4 riders", or after 45 s with nobody: call 112).
+  /// Null when the gateway does not count receipts, I ride alone, or I have no confirmed SOS.
+  static SosReceiptNote? receiptNoteOf(ConvoyService? s, {int? nowMs}) {
+    if (s == null || !s.sosReceiptsSupported) return null;
+    final c = s.activeConvoy;
+    final id = s.myOpenSosAlertId;
+    if (c == null || id == null || s.pendingSos != null) return null;
+    final me = s.myUserId;
+    var raisedAt = 0;
+    var responders = 0;
+    for (final a in c.activeAlerts) {
+      if (a.alertId == id) {
+        raisedAt = a.timestamp;
+        responders = a.responders.length;
+      }
+    }
+    final since = s.mySosDeliveredAt > 0 ? s.mySosDeliveredAt : raisedAt;
+    final now = nowMs ?? DateTime.now().millisecondsSinceEpoch;
+    final by = s.sosSeenBy(id);
+    return SosReceiptNote.of(
+      supported: true,
+      others: c.riders.keys.where((u) => u != me).length,
+      seen: by?.$1,
+      total: by?.$2,
+      responders: responders,
+      sinceDeliveredMs: since > 0 ? now - since : 0,
+    );
   }
 
   /// [solo]: a solo ride (Community host) has no group, so the words speak of "your SOS" only.
@@ -283,6 +313,11 @@ class EmergencySosSheet extends StatelessWidget {
     final canSendNoRide = !inRide && !soloSos && hasEmergencyContact;
     final showSmsButton = (smsOn && pending && status != SosSheetStatus.delivered) || soloSos;
     final (netLine, netPositive) = context.select<ConvoyService?, (String?, bool)>(networkLineOf);
+    // v3.57.4: how many riders' phones confirmed the alarm (text and urgency only, so it rebuilds when they change).
+    final (receiptText, receiptUrgent) = context.select<ConvoyService?, (String?, bool)>((s) {
+      final n = receiptNoteOf(s);
+      return (n?.text, n?.urgent ?? false);
+    });
     // 3.16: the nearest hospital of my open alert, and the live link for it (3.16 gateway only).
     final hospital = context.select<ConvoyService?, NearbyPlace?>(hospitalOf);
     final ride316 = context.select<ConvoyService?, bool>((s) => s?.supports(ProtocolFeatures.ride316) ?? false);
@@ -367,6 +402,30 @@ class EmergencySosSheet extends StatelessWidget {
                 ),
               ),
             ),
+            if (receiptText != null && status == SosSheetStatus.delivered) ...[
+              const SizedBox(height: 8),
+              Semantics(
+                liveRegion: true,
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(receiptUrgent ? Icons.warning_amber_rounded : Icons.notifications_active_outlined,
+                        size: 18, color: receiptUrgent ? StatusColors.critical : AppTheme.text2),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        receiptText,
+                        key: const Key('sos_receipt_note'),
+                        style: AppText.label.copyWith(
+                          color: receiptUrgent ? StatusColors.critical : AppTheme.text2,
+                          fontWeight: receiptUrgent ? FontWeight.w700 : FontWeight.w500,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
             const SizedBox(height: 12),
             if (canSendNoRide) ...[
               SizedBox(

@@ -46,6 +46,7 @@
  * location or user id field, no value that looks like an e-mail or phone number), short strings.
  */
 const fs = require('fs');
+const crypto = require('crypto');
 const catalogue = require('./push_catalogue');
 const rateLimit = require('express-rate-limit');
 
@@ -84,6 +85,10 @@ const DEFAULTS = Object.freeze({
 });
 /** v3.61: safety pushes: never held back by the per-rider throttle or the admin push switch (opts.urgent). */
 const URGENT_TYPES = new Set(['GROUP_SOS', 'GROUP_SOS_RESOLVED']);
+// v3.57.3: ride kinds that make no sense once the ride has ended (RIDE_ENDED itself and SOS closes still go).
+const RIDE_SCOPED = new Set(['RIDE_JOIN_REQUEST', 'RIDE_REGROUP', 'RIDE_LEAD_CHANGED', 'RIDE_ROLE_CHANGED', 'RIDE_ROUTE_CHANGED', 'RIDE_PAUSED', 'RIDE_RESUMED', 'RIDE_WEATHER']);
+const DEDUP_COLLECTION = 'push_dedup';
+const DEDUP_MS = 10 * 60000;
 
 /*
  * 3.56 admin-editable plan notice texts (src/templates.js push_plan_active / push_plan_ending).
@@ -349,6 +354,18 @@ class PushService {
     this.digests = new Map();  // `${userId}|${key}` -> { until, count, last, timer } (noisy kinds)
     this.ready = null;
     this.warned = false;
+    // v3.64 daily issue collection (src/push_log.js): one row per attempt, batched; set by attachPush. Optional.
+    this.pushLog = null;
+    // v3.57.3 (2026-11-21 field report: repeated pushes; pushes after the ride ended and after sign-out):
+    //  - dedupStore: the eventId claim is also stored in the database (push_dedup, unique key), so the two nodes
+    //    never both send one notice (the memory map above is per node). Fails open: a database error sends.
+    //  - rideEndedOf(groupId): ride-scoped kinds are not sent once the ride has ended (late digests, timers).
+    //  - sessionActiveOf(userId): no push (and the tokens are dropped) for an account with no signed-in session.
+    this.dedupStore = true;
+    this.rideEndedOf = null;
+    this.sessionActiveOf = null;
+    this._sessionSeen = new Map(); // userId -> { active, at } (2 min)
+    this.dedupReady = null;
     if (transport !== undefined) this.transport = transport;
     else {
       const sa = serviceAccountFromEnv(env, logger);
@@ -372,13 +389,13 @@ class PushService {
 
   // ------------------------------------------------------------ registry
   /** Stores (or moves) a token for the rider; keeps the newest 5. Throws {status:400} on bad input. */
-  async registerToken(userId, { token, platform = 'android', appVersion = '' } = {}) {
+  async registerToken(userId, { token, platform = 'android', appVersion = '', sessionId = '' } = {}) {
     if (typeof token !== 'string' || !TOKEN_RE.test(token)) throw Object.assign(new Error('Invalid push token.'), { status: 400, code: 'BAD_TOKEN' });
     if (typeof platform !== 'string' || !PLATFORMS.has(platform)) throw Object.assign(new Error('Unsupported platform.'), { status: 400, code: 'BAD_PLATFORM' });
     const ver = appVersion == null ? '' : String(appVersion);
     if (!APP_VERSION_RE.test(ver)) throw Object.assign(new Error('Invalid app version.'), { status: 400, code: 'BAD_VERSION' });
     await this.ensureStore();
-    const doc = { userId, token, platform, appVersion: ver, updatedAt: this.clock() };
+    const doc = { userId, token, platform, appVersion: ver, updatedAt: this.clock(), ...(typeof sessionId === 'string' && sessionId ? { sessionId: sessionId.slice(0, 64) } : {}) };
     await this.soda.upsertBy(COLLECTION, { token }, doc);
     const mine = (await this.soda.query(COLLECTION, { userId }, { limit: 100 })).sort((a, b) => (b.value.updatedAt || 0) - (a.value.updatedAt || 0));
     for (const old of mine.slice(MAX_TOKENS_PER_USER)) await this.soda.remove(COLLECTION, old.key).catch(() => {});
@@ -393,6 +410,7 @@ class PushService {
     const row = await this.soda.findOne(COLLECTION, { token });
     if (!row || row.value.userId !== userId) return { removed: 0 };
     await this.soda.remove(COLLECTION, row.key);
+    this._plog(userId, '', null, 'token_removed', { tokens: 1, reason: 'unregister' });
     return { removed: 1 };
   }
 
@@ -405,14 +423,98 @@ class PushService {
     await this.ensureStore();
     const rows = await this.soda.query(COLLECTION, { userId }, { limit: 100 });
     for (const r of rows) await this.soda.remove(COLLECTION, r.key).catch(() => {});
+    if (rows.length) this._plog(userId, '', null, 'token_removed', { tokens: rows.length, reason: 'all_tokens' });
     return rows.length;
+  }
+
+  /**
+   * v3.57.3: a session was revoked (sign-out, sign-out everywhere, admin, account hold): its phone's tokens go too, so
+   * no push reaches a signed-out phone even when the app could not unregister them itself (offline, killed). Tokens
+   * registered before v3.57.3 carry no session id: they go when the account has no other signed-in session left.
+   * `hasLiveSession(userId)` -> boolean.
+   */
+  async forgetSessions(userId, sids = [], { all = false, exceptSid = null, hasLiveSession = null } = {}) {
+    if (!userId) return 0;
+    await this.ensureStore();
+    const rows = await this.soda.query(COLLECTION, { userId }, { limit: 100 });
+    const set = new Set(sids || []);
+    let live = null;
+    let removed = 0;
+    for (const r of rows) {
+      const sid = r.value.sessionId || '';
+      let drop;
+      if (all) drop = !(exceptSid && sid === exceptSid);
+      else if (sid) drop = set.has(sid);
+      else {
+        if (live === null) live = typeof hasLiveSession === 'function' ? !!(await hasLiveSession(userId).catch(() => true)) : true;
+        drop = !live;
+      }
+      if (!drop) continue;
+      await this.soda.remove(COLLECTION, r.key).catch(() => {});
+      removed++;
+    }
+    if (removed) this._plog(userId, '', null, 'token_removed', { tokens: removed, reason: all ? 'signed_out_everywhere' : 'session_revoked' });
+    this._sessionSeen.delete(userId);
+    return removed;
+  }
+
+  async _ensureDedup() {
+    if (!this.dedupReady) {
+      this.dedupReady = (async () => {
+        await this.soda.ensureCollection(DEDUP_COLLECTION);
+        await this.soda.ensureIndex(DEDUP_COLLECTION, { name: 'push_dedup_k_ux', unique: true, fields: [{ path: 'k' }] });
+      })().catch((e) => { this.dedupReady = null; throw e; });
+    }
+    return this.dedupReady;
+  }
+
+  /** True when this node may send `eventId` to `userId` (first claim in DEDUP_MS, across nodes). Fails open. */
+  async _claimEvent(userId, eventId) {
+    if (!this.dedupStore || !eventId) return true;
+    const k = crypto.createHash('sha256').update(`${userId}|${eventId}`).digest('hex').slice(0, 40);
+    const at = this.clock();
+    try {
+      await this._ensureDedup();
+      await this.soda.insert(DEDUP_COLLECTION, { k, at });
+      return true;
+    } catch (e) {
+      const unique = !!e && (e.status === 409 || /unique|ORA-00001/i.test(`${e.message || ''} ${JSON.stringify(e.body || '')}`));
+      if (!unique) return true; // database trouble: a rare duplicate beats a lost notice
+      try {
+        const row = await this.soda.findOne(DEDUP_COLLECTION, { k });
+        if (row && at - (Number(row.value.at) || 0) >= DEDUP_MS) {
+          // An old claim (older than the window): this is a new notice with a reused id.
+          return await this.soda.compareAndReplace(DEDUP_COLLECTION, row.key, row.value, { k, at }).catch(() => false);
+        }
+      } catch { return false; }
+      return false;
+    }
+  }
+
+  /** Removes dedup claims older than the window (leased job). */
+  async purgeDedup() {
+    if (!this.dedupStore) return 0;
+    await this._ensureDedup();
+    return this.soda.removeWhere(DEDUP_COLLECTION, { at: { $lt: this.clock() - DEDUP_MS } }).catch(() => 0);
+  }
+
+  async _hasSession(userId) {
+    if (typeof this.sessionActiveOf !== 'function') return true;
+    const c = this._sessionSeen.get(userId);
+    const t = this.clock();
+    if (c && t - c.at < 2 * 60000) return c.active;
+    let active = true;
+    try { active = !!(await this.sessionActiveOf(userId)); } catch { active = true; }
+    this._sessionSeen.set(userId, { active, at: t });
+    if (this._sessionSeen.size > 20000) this._sessionSeen.delete(this._sessionSeen.keys().next().value);
+    return active;
   }
 
   async pruneToken(token) {
     try {
       await this.ensureStore();
       const row = await this.soda.findOne(COLLECTION, { token });
-      if (row) await this.soda.remove(COLLECTION, row.key);
+      if (row) { await this.soda.remove(COLLECTION, row.key); this._plog(row.value.userId, '', null, 'token_removed', { tokens: 1, reason: 'fcm_unregistered' }); }
     } catch { /* next send tries again */ }
   }
 
@@ -467,6 +569,13 @@ class PushService {
     return 'failed';
   }
 
+  /** v3.64: one push-log row (never throws, never waits). */
+  _plog(userId, type, opts, result, extra = {}) {
+    const pl = this.pushLog;
+    if (!pl || typeof pl.record !== 'function') return;
+    try { pl.record(userId, { type, category: catalogue.categoryOf(type), data: opts && opts.data, result, ...extra }); } catch { /* never */ }
+  }
+
   /** See the header. Never throws. */
   async notifyUsers(userIds, opts = {}) {
     const out = { sent: 0, skipped: 0, failed: 0 };
@@ -484,22 +593,37 @@ class PushService {
         return out;
       }
       const eventId = opts.data && typeof opts.data.eventId === 'string' ? opts.data.eventId : '';
+      const groupId = opts.data && typeof opts.data.groupId === 'string' ? opts.data.groupId : '';
       for (const uid of ids) {
-        if (opts.skipConnected && this._connected(uid)) { out.skipped++; continue; }
-        if (eventId && this._seenBefore(uid, eventId)) { out.skipped++; out.duplicate = (out.duplicate || 0) + 1; continue; }
+        if (opts.skipConnected && this._connected(uid)) { out.skipped++; this._plog(uid, type, opts, 'skipped_connected'); continue; }
+        if (eventId && this._seenBefore(uid, eventId)) { out.skipped++; out.duplicate = (out.duplicate || 0) + 1; this._plog(uid, type, opts, 'dedup_skipped'); continue; }
+        if (!urgent && !(await this._hasSession(uid))) {
+          // Signed out on every device: no push, and the tokens left behind (an app that could not unregister) go.
+          out.skipped++; this._plog(uid, type, opts, 'no_session');
+          this.forgetSessions(uid, [], { all: true }).catch(() => {});
+          continue;
+        }
+        if (!urgent && groupId && RIDE_SCOPED.has(type) && typeof this.rideEndedOf === 'function') {
+          let ended = false;
+          try { ended = !!(await this.rideEndedOf(groupId)); } catch { ended = false; }
+          if (ended) { out.skipped++; this._plog(uid, type, opts, 'ride_ended'); continue; }
+        }
+        if (eventId && !(await this._claimEvent(uid, eventId))) { out.skipped++; out.duplicate = (out.duplicate || 0) + 1; this._plog(uid, type, opts, 'dedup_skipped', { err: 'other_node' }); continue; }
         // v3.64 preferences (category off, blocked sender, quiet hours = silent). Safety pushes skip it entirely.
         let msgOpts = opts;
+        let silent = false;
         if (!urgent && this.prefs && typeof this.prefs.decide === 'function') {
           const d = await this.prefs.decide(uid, type, { fromUserId: opts.fromUserId || null });
-          if (!d.send) { out.skipped++; out.muted = (out.muted || 0) + 1; continue; }
-          if (d.silent) msgOpts = { ...opts, priority: 'normal', data: { ...(opts.data || {}), silent: '1' } };
+          if (!d.send) { out.skipped++; out.muted = (out.muted || 0) + 1; this._plog(uid, type, opts, d.reason === 'BLOCKED' ? 'blocked' : 'pref_off', { err: d.reason || '' }); continue; }
+          if (d.silent) { silent = true; msgOpts = { ...opts, priority: 'normal', data: { ...(opts.data || {}), silent: '1' } }; }
         }
         const tokens = await this.tokensOf(uid);
-        if (!tokens.length) { out.skipped++; continue; }
-        if (!urgent && !this._allow(uid)) { out.skipped++; continue; }
+        if (!tokens.length) { out.skipped++; this._plog(uid, type, opts, 'no_token'); continue; }
+        if (!urgent && !this._allow(uid)) { out.skipped++; this._plog(uid, type, opts, 'throttled', { tokens: tokens.length }); continue; }
         for (const t of tokens) {
           const r = await this._sendOne(buildMessage(t.token, { ...msgOpts, type }));
           if (r === 'sent') out.sent++; else { out.failed++; if (r === 'pruned') out.pruned = (out.pruned || 0) + 1; }
+          this._plog(uid, type, opts, r === 'sent' ? (silent ? 'quiet_silent' : 'sent') : (r === 'pruned' ? 'pruned' : 'failed'), { tokens: tokens.length });
         }
       }
     } catch (e) {
@@ -531,7 +655,7 @@ class PushService {
       const k = `${userId}|${opts.type}|${key || ''}`;
       const now = this.clock();
       const cur = this.digests.get(k);
-      if (cur && now < cur.until) { cur.count++; cur.last = opts; if (typeof summary === 'function') cur.summary = summary; return Promise.resolve({ queued: true }); }
+      if (cur && now < cur.until) { cur.count++; cur.last = opts; if (typeof summary === 'function') cur.summary = summary; this._plog(userId, opts.type, opts, 'digest_queued'); return Promise.resolve({ queued: true }); }
       const entry = { until: now + win, count: 0, last: opts, timer: null, summary };
       this.digests.set(k, entry);
       entry.timer = setTimeout(() => {
@@ -580,7 +704,8 @@ function registerPushRoutes({ r, push, wrap }) {
   r.post('/me/push-tokens', limiter, wrap(async (req, res) => {
     const b = req.body && typeof req.body === 'object' ? req.body : {};
     try {
-      const out = await push.registerToken(req.user.userId, { token: b.token, platform: b.platform || 'android', appVersion: b.appVersion || '' });
+      const sessionId = req.sessionSid || (req.authSession && req.authSession.sessionId) || '';
+      const out = await push.registerToken(req.user.userId, { token: b.token, platform: b.platform || 'android', appVersion: b.appVersion || '', sessionId });
       res.set('Cache-Control', 'no-store').json({ ok: true, tokens: out.tokens, enabled: push.enabled });
     } catch (e) { fail(res, e); }
   }));
@@ -597,6 +722,23 @@ function registerPushRoutes({ r, push, wrap }) {
 /** Creates the service, attaches it (hub.push, convoys.push, app.locals.push) and the erase cleanup. */
 function attachPush({ app = null, repo, hub = null, convoys = null, featureFlags = null, logger = console, transport } = {}) {
   const push = new PushService({ soda: repo.soda, hub, flagsOf: () => featureFlags, logger, ...(transport !== undefined ? { transport } : {}) });
+  // v3.64 push log (src/push_log.js): batched rows for the daily issue report. PUSH_LOG=0 turns it off.
+  if (String(process.env.PUSH_LOG || '1') !== '0') {
+    const { PushLog } = require('./push_log');
+    push.pushLog = new PushLog({
+      soda: repo.soda, logger, node: process.env.NODE_NAME || '',
+      // Live session = a stored, not revoked session (cached 5 min per user inside PushLog).
+      sessionActiveOf: async (userId) => !!(await repo.soda.findOne('auth_sessions', { userId, revokedAt: 0 })),
+    });
+  }
+  // v3.57.3: signed-in check (cached 2 min per user) and the ride-ended check for ride-scoped kinds.
+  push.sessionActiveOf = async (userId) => !!(await repo.soda.findOne('auth_sessions', { userId, revokedAt: 0 }));
+  push.rideEndedOf = async (groupId) => {
+    const room = convoys && convoys.rooms && typeof convoys.rooms.get === 'function' ? convoys.rooms.get(groupId) : null;
+    if (room && room.meta) return room.meta.tripStatus === 'ENDED';
+    const meta = typeof repo.getConvoyMeta === 'function' ? await repo.getConvoyMeta(groupId) : null;
+    return !meta || meta.tripStatus === 'ENDED';
+  };
   if (hub) hub.push = push;
   if (convoys) convoys.push = push;
   if (app && app.locals) app.locals.push = push;
@@ -613,4 +755,4 @@ function attachPush({ app = null, repo, hub = null, convoys = null, featureFlags
   return push;
 }
 
-module.exports = { URGENT_TYPES, PushService, attachPush, registerPushRoutes, buildMessage, safeData, stampEvent, fcmErrorCode, serviceAccountFromEnv, COLLECTION, MAX_TOKENS_PER_USER, SOCKET_EVENTS, HOSTS, notifyPlanChange, planNotice, PLAN_TEXT_FORBIDDEN, setPlanTextProvider, NEWS_TARGETS, IMAGE_URL_RE };
+module.exports = { URGENT_TYPES, RIDE_SCOPED, DEDUP_COLLECTION, PushService, attachPush, registerPushRoutes, buildMessage, safeData, stampEvent, fcmErrorCode, serviceAccountFromEnv, COLLECTION, MAX_TOKENS_PER_USER, SOCKET_EVENTS, HOSTS, notifyPlanChange, planNotice, PLAN_TEXT_FORBIDDEN, setPlanTextProvider, NEWS_TARGETS, IMAGE_URL_RE };

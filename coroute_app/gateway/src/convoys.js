@@ -12,6 +12,7 @@
 const { EventEmitter } = require('events');
 const crypto = require('crypto');
 const config = require('./config');
+const RK = require('./ride_kind'); // v3.57.7 ride kinds
 const { featurePolicy, policyPatch, roomAnalytics } = require('./feature_policy');
 const { resolvePlan, clampSeats } = require('./entitlements');
 const { FeatureAnalytics } = require('./feature_analytics');
@@ -68,6 +69,11 @@ const SOS_PUSH_MAX = 6;
 const META_TOUCH_MS = 10 * 60000;
 
 // ---- EmergencyEvent (3.15): the SOS alert doc, extended ----
+/** v3.57.4 owner cover: the Trip owner silent this long (and another app rider seen within OWNER_COVER_SEEN_MS). */
+const OWNER_AWAY_MS = Math.max(5, Number(config.ownerAwayMin) || 15) * 60000;
+const OWNER_COVER_SEEN_MS = 2 * 60000;
+/** v3.57.4: a stale ride with an open emergency is kept this long after its last update (autoEndStaleConvoys). */
+const STALE_EMERGENCY_KEEP_MS = 7 * 24 * 3600 * 1000;
 const EMERGENCY_OPEN = ['CONFIRMED_ACCIDENT', 'ASSISTANCE_REQUESTED', 'RESPONDER_ASSIGNED', 'ASSISTANCE_ARRIVED'];
 const EMERGENCY_TERMINAL = ['RESOLVED', 'FALSE_ALARM', 'CANCELLED', 'EXPIRED'];
 const EMERGENCY_SOURCES = new Set(['MANUAL', 'CRASH_AUTO', 'NEED_HELP', 'NOTIFICATION', 'MEMBER_REPORT', 'NEARBY_REPORT', 'WEARABLE']);
@@ -293,6 +299,8 @@ class ConvoyManager extends EventEmitter {
       speedLimitKmh: m.speedLimitKmh || 0,
       townLimitKmh: m.townLimitKmh || 0,
       gathering: m.gathering ? { lat: m.gathering.lat, lng: m.gathering.lng, name: m.gathering.name || '', startedAt: m.gathering.startedAt || 0 } : null,
+      // v3.57.7 ride kinds: the kind and whether the group alerts apply right now (meet-up phase 1 / destination: no).
+      ...RK.publicKind(m),
       featurePolicy: featurePolicy(m.featurePolicy),
       featureAnalytics: roomAnalytics(room),
       routeBreadcrumbs: m.routeBreadcrumbs || [],
@@ -533,6 +541,10 @@ class ConvoyManager extends EventEmitter {
     const scheduledAt = cleanScheduledAt(p.scheduledAt, t);
     const startNow = p.startMode === 'now' || (p.startMode !== 'later' && !scheduledAt);
     const roundTrip = p.roundTrip === true;
+    // v3.57.7 ride kinds (src/ride_kind.js). A meet-up gathers at its start; a destination ride has no shared start
+    // (each rider rides from wherever they are) and never gathers. Older builds send no kind: as before.
+    const rideKind = RK.cleanKind(p.rideKind);
+    const gatherAtStart = rideKind === 'destination' || rideKind === 'commute' ? false : (p.gathering === true || rideKind === 'meetup');
     const meta = await this.repo.createConvoyMeta({
       groupId,
       name,
@@ -568,7 +580,8 @@ class ConvoyManager extends EventEmitter {
       freeTierHost,
       ...(opts.operator ? { operatorId: String(opts.operator.operatorId), operatorRideId: String(opts.operator.rideId) } : {}),
       // v3.60 meet first: riders come from different places and gather at the start; the host starts from there.
-      ...(p.gathering === true && sanitizePlace(p.start) ? { gathering: { ...sanitizePlace(p.start), startedAt: 0, createdAt: t } } : {}),
+      ...(gatherAtStart && sanitizePlace(p.start) ? { gathering: { ...sanitizePlace(p.start), startedAt: 0, createdAt: t } } : {}),
+      ...(rideKind ? { rideKind } : {}),
       members: { [user.userId]: memberRecord(user, { ...riderInput, role: 'LEAD' }, t) },
     });
     const rider = buildRider(user, { ...riderInput, role: 'LEAD' }, t);
@@ -692,7 +705,7 @@ class ConvoyManager extends EventEmitter {
     if (start) m.gathering = { ...m.gathering, startedAt: now() };
     this._touch(room);
     await this.repo.saveConvoyMeta(m);
-    this._emit(groupId, 'GATHERING', { gathering: { lat: m.gathering.lat, lng: m.gathering.lng, name: m.gathering.name || '', startedAt: m.gathering.startedAt || 0 } });
+    this._emit(groupId, 'GATHERING', { gathering: { lat: m.gathering.lat, lng: m.gathering.lng, name: m.gathering.name || '', startedAt: m.gathering.startedAt || 0 }, ...RK.publicKind(m) });
     if (meetingPoint) this.recomputeRoute(groupId).catch((e) => this.log.warn('[convoys] route failed', e.message));
     // v3.64: a planned ride starts when the host starts it from the meeting point.
     if (start && m.tripStatus === 'PLANNING') await this.setTripStatus(groupId, 'STARTED');
@@ -835,12 +848,88 @@ class ConvoyManager extends EventEmitter {
     // v3.63 QA: the Trip owner left a live ride (joined another ride, account deleted, left from another phone):
     // the riders still on the road were stuck with nobody able to end, pause, let riders in or lead. The ride is
     // handed to the Trip head if riding, else the Lead, else the rider who joined first (never a browser guest).
+    // v3.57.4 owner cover: the absent owner left for good; the cover simply stays the owner.
+    if (room.meta.ownerAwayUserId && room.meta.ownerAwayUserId === userId) { room.meta.ownerAwayUserId = ''; room.meta.ownerCoverSince = 0; }
     if (rider && room.riders.size > 0 && userId === (room.meta.tripOwnerUserId || room.meta.createdByUserId)) {
       await this._handOverOwner(room).catch((e) => this.log.warn('[convoys] owner hand-over failed', e.message));
     }
     this.emit('fleet');
     if (room.riders.size === 0 && ACTIVE_STATUSES.includes(room.meta.tripStatus)) {
       await this.setTripStatus(groupId, 'ENDED', { system: true });
+    }
+  }
+
+  /**
+   * v3.57.4 owner cover. During a live ride, when the Trip owner has not been heard from for OWNER_AWAY_MS while
+   * another app rider is online, that rider (Trip head, else the Lead, else the earliest joiner) looks after the ride:
+   * they become the Trip owner for now (TRIP_OWNER_CHANGED with reason OWNER_UNREACHABLE), so the group can pause,
+   * resume, let riders in and end the ride. The owner gets the ride back the moment their phone is heard again
+   * (reason OWNER_BACK). The absent owner can never be removed by their cover (removeRider).
+   * Called on telemetry; cheap (in memory), throttled per room; database writes only on a change.
+   */
+  _ownerWatch(room, fromUserId) {
+    const m = room.meta;
+    if (!['STARTED', 'PAUSED'].includes(m.tripStatus)) return;
+    const t = now();
+    if (m.ownerAwayUserId && m.ownerAwayUserId === fromUserId) {
+      this._ownerBack(room).catch((e) => this.log.warn('[convoys] owner hand-back failed', e.message));
+      return;
+    }
+    if (t - (room.ownerWatchAt || 0) < 60000) return;
+    room.ownerWatchAt = t;
+    if (m.ownerAwayUserId) return; // already covered
+    const ownerId = m.tripOwnerUserId || m.createdByUserId;
+    const owner = room.riders.get(ownerId);
+    if (!owner || ownerId === fromUserId) return; // an owner who left is handled by leave()
+    const last = Number(owner.lastSeenEpochMs) || 0;
+    if (!last || t - last < OWNER_AWAY_MS) return;
+    this._coverForOwner(room, ownerId, t).catch((e) => this.log.warn('[convoys] owner cover failed', e.message));
+  }
+
+  async _coverForOwner(room, ownerId, t) {
+    const m = room.meta;
+    if (room.ownerCoverBusy || m.ownerAwayUserId) return null;
+    const online = [...room.riders.values()].filter((r) => r && r.isGuest !== true && r.userId !== ownerId
+      && t - (Number(r.lastSeenEpochMs) || 0) < OWNER_COVER_SEEN_MS);
+    if (!online.length) return null; // nobody reachable either (a dead zone for the whole group): nothing changes
+    const joinedAt = (r) => Number((m.members && m.members[r.userId] && m.members[r.userId].joinedAt) || r.joinedAt || 0) || Number.MAX_SAFE_INTEGER;
+    const pick = online.find((r) => r.userId === m.tripHeadUserId)
+      || online.find((r) => this._roleOfRider(room, r) === 'LEAD')
+      || [...online].sort((a, b) => joinedAt(a) - joinedAt(b))[0];
+    room.ownerCoverBusy = true;
+    try {
+      m.ownerAwayUserId = ownerId;
+      m.ownerCoverSince = t;
+      m.tripOwnerUserId = pick.userId;
+      this._touch(room);
+      await this.repo.saveConvoyMeta(m);
+      this._emit(room.groupId, 'TRIP_OWNER_CHANGED', { tripOwnerUserId: pick.userId, name: pick.name || '', previousOwnerUserId: ownerId, reason: 'OWNER_UNREACHABLE' });
+      this.log.info?.(`[convoys] ${room.groupId}: owner unreachable, ride covered by another rider`);
+      return pick.userId;
+    } finally {
+      room.ownerCoverBusy = false;
+    }
+  }
+
+  /** The absent owner's phone is heard again: the ride goes back to them (if they are still in it). */
+  async _ownerBack(room) {
+    const m = room.meta;
+    const ownerId = m.ownerAwayUserId;
+    if (!ownerId || room.ownerCoverBusy) return false;
+    room.ownerCoverBusy = true;
+    try {
+      const cover = m.tripOwnerUserId;
+      m.ownerAwayUserId = '';
+      m.ownerCoverSince = 0;
+      if (!room.riders.has(ownerId) || !['STARTED', 'PAUSED'].includes(m.tripStatus)) { await this.repo.saveConvoyMeta(m); return false; }
+      m.tripOwnerUserId = ownerId;
+      this._touch(room);
+      await this.repo.saveConvoyMeta(m);
+      const owner = room.riders.get(ownerId);
+      this._emit(room.groupId, 'TRIP_OWNER_CHANGED', { tripOwnerUserId: ownerId, name: (owner && owner.name) || '', previousOwnerUserId: cover, reason: 'OWNER_BACK' });
+      return true;
+    } finally {
+      room.ownerCoverBusy = false;
     }
   }
 
@@ -1006,6 +1095,9 @@ class ConvoyManager extends EventEmitter {
     room.riders.set(userId, next);
     room.dirty.add(userId);
     this._schedulePersist(room);
+    // v3.57.4: the Trip owner's phone unreachable for long (battery dead, crash, no coverage) must not leave the
+    // riders unable to pause, regroup, let riders in or end the ride (_ownerWatch; at most once a minute per room).
+    if (clean.lat !== undefined && !trusted) this._ownerWatch(room, userId);
     if (clean.lat !== undefined && clean.lng !== undefined) this.emit('telemetry', room.groupId, next);
     if (emit) this._emit(room.groupId, 'RIDER_UPDATE', { rider: publicRider(next) });
     return next;
@@ -1337,7 +1429,8 @@ class ConvoyManager extends EventEmitter {
         type: raised ? 'GROUP_SOS' : 'GROUP_SOS_RESOLVED',
         title: raised ? (crash ? `Crash alert: ${first}` : `SOS: ${first} needs help`) : `${first}'s SOS is closed`,
         body: raised ? `${ride}. Open CoRoute to see where and help.` : `${ride}. No help needed now.`,
-        data: { groupId: room.groupId, alertId: a.alertId },
+        // v3.64: a stable id per alert and kind, so both gateway nodes never push the same SOS twice (push de-dup).
+        data: { groupId: room.groupId, alertId: a.alertId, eventId: `SOS:${a.alertId}:${raised ? 'R' : 'C'}` },
         collapseKey: `sos_${a.alertId}`,
         skipConnected: true,
         urgent: true,
@@ -3030,7 +3123,8 @@ class ConvoyManager extends EventEmitter {
     if (!this.canManage(room, user)) throw new ConvoyError('Only the Trip owner can remove riders.', 403, 'OWNER_ONLY');
 
     const ownerId = room.meta.tripOwnerUserId || room.meta.createdByUserId;
-    if (targetUserId === ownerId) {
+    if (targetUserId === ownerId || (room.meta.ownerAwayUserId && targetUserId === room.meta.ownerAwayUserId)) {
+      // v3.57.4: also the absent owner whose ride is being looked after (owner cover).
       throw new ConvoyError('The Trip owner cannot be removed. End the trip instead.', 400, 'CANNOT_REMOVE_OWNER');
     }
 
@@ -3068,10 +3162,21 @@ class ConvoyManager extends EventEmitter {
   async autoEndStaleConvoys(cutoffMs) {
     // v3.64: a ride scheduled for later is not stale before its start time has passed.
     const stale = (await this.repo.listStaleActiveConvoys(cutoffMs)).filter((m) => !(m.tripStatus === 'PLANNING' && Number(m.scheduledAt) > cutoffMs));
+    let ended = 0;
     for (const m of stale) {
-      try { await this.setTripStatus(m.groupId, 'ENDED', { system: true }); } catch { /* ignore */ }
+      try {
+        // v3.57.4: a quiet ride with an emergency nobody closed is NOT tidied away: ending it would close the SOS
+        // as "ride ended" and take it off the emergency screens. It stays open (and visible to admins) for up to
+        // STALE_EMERGENCY_KEEP_MS after the ride's last update; then it ends like any other stale ride.
+        if (now() - (Number(m.updatedAt) || 0) < STALE_EMERGENCY_KEEP_MS) {
+          const open = (await this.repo.listAlerts(m.groupId).catch(() => [])).filter((a) => !a.resolved);
+          if (open.length) { this.log.warn(`[convoys] stale ride ${m.groupId} kept: ${open.length} emergency alert(s) still open`); continue; }
+        }
+        await this.setTripStatus(m.groupId, 'ENDED', { system: true });
+        ended++;
+      } catch { /* ignore */ }
     }
-    return stale.length;
+    return ended;
   }
 }
 

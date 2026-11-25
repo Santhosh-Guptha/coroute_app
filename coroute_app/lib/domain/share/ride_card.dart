@@ -12,7 +12,10 @@ import 'package:latlong2/latlong.dart';
 /// * Only real numbers: an unknown value is left off (never shown as 0 or guessed).
 enum RideCardFormat {
   square(1080, 1080, 'WhatsApp'),
-  story(1080, 1920, 'Instagram story');
+  story(1080, 1920, 'Instagram story'),
+
+  /// v3.65 ride journey: the dark 9:16 journey story card (time-of-day route, tagline, crew).
+  journey(1080, 1920, 'Journey story');
 
   const RideCardFormat(this.widthPx, this.heightPx, this.label);
   final int widthPx;

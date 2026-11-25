@@ -45,7 +45,11 @@ const REQUEST_TTL_DAYS = 7;
 const CHUNK_BYTES = 512 * 1024;
 const DAY = 86400000;
 // v3.64 auto_signout: the app sends its log once after the sign-in that follows an unexpected sign-out.
-const REASONS = new Set(['manual', 'safety_prompt', 'admin_request', 'auto_signout']);
+const REASONS = new Set(['manual', 'safety_prompt', 'admin_request', 'auto_signout', 'ride_end']);
+// v3.64 daily issue collection: the app sends a compact log after each ride (reason ride_end, rideId required).
+// One per user per ride, at most RIDE_END_PER_DAY a day (not counted against PER_DAY), at most RIDE_END_MAX_BYTES.
+const RIDE_END_PER_DAY = 6;
+const RIDE_END_MAX_BYTES = 1024 * 1024;
 const OBJECT_PREFIX = 'diag-logs/';
 const ID_RE = /^dl_[a-f0-9]{20}$/;
 const REQ_RE = /^dr_[a-f0-9]{16}$/;
@@ -268,8 +272,23 @@ class DiagLogs {
   }
 
   async countRecent(userId, now = this.clock()) {
-    const rows = await this.soda.query(COLLECTIONS.logs, { userId, at: { $gte: now - DAY } }, { limit: PER_DAY + 1 });
-    return rows.length;
+    const rows = await this.soda.query(COLLECTIONS.logs, { userId, at: { $gte: now - DAY } }, { limit: PER_DAY + RIDE_END_PER_DAY + 1 });
+    return rows.filter((r) => r.value.reason !== 'ride_end').length;
+  }
+
+  /**
+   * v3.64 ride_end: one compact log per user per ride (idempotent: a repeat for the same ride answers the stored
+   * record), at most RIDE_END_PER_DAY a day and RIDE_END_MAX_BYTES; never counted against the manual PER_DAY.
+   */
+  async _uploadRideEnd(user, buf, query, now) {
+    const rideId = typeof query.rideId === 'string' && SHORT_ID.test(query.rideId) ? query.rideId : null;
+    if (!rideId) throw new DiagError(400, 'rideId is required for a ride log.', 'BAD_RIDE_ID');
+    if (!Buffer.isBuffer(buf) || buf.length > RIDE_END_MAX_BYTES) throw new DiagError(413, 'The ride log is too large (1 MB at most).', 'TOO_LARGE');
+    const same = await this.soda.findOne(COLLECTIONS.logs, { userId: user.userId, reason: 'ride_end', rideId });
+    if (same) { const { _id, ...rest } = same.value || {}; return { ...rest, duplicate: true }; }
+    const today = await this.soda.query(COLLECTIONS.logs, { userId: user.userId, reason: 'ride_end', at: { $gte: now - DAY } }, { limit: RIDE_END_PER_DAY + 1 });
+    if (today.length >= RIDE_END_PER_DAY) throw new DiagError(429, 'Enough ride logs for today.', 'RATE_LIMITED');
+    return this._store(user, buf, { ...query, rideId }, now, 'ride_end', null);
   }
 
   /** Validates, cleans and stores one bundle. Returns the stored record (without the body). */
@@ -277,7 +296,8 @@ class DiagLogs {
     await this.ensure();
     const now = this.clock();
     const reason = String(query.reason || '');
-    if (!REASONS.has(reason)) throw new DiagError(400, 'reason must be manual, safety_prompt or admin_request.', 'BAD_REASON');
+    if (!REASONS.has(reason)) throw new DiagError(400, 'reason must be manual, safety_prompt, admin_request, auto_signout or ride_end.', 'BAD_REASON');
+    if (reason === 'ride_end') return this._uploadRideEnd(user, buf, query, now);
     let request = null;
     if (query.requestId != null && query.requestId !== '') {
       const rid = String(query.requestId);
@@ -289,6 +309,10 @@ class DiagLogs {
     if ((await this.countRecent(user.userId, now)) >= PER_DAY) {
       throw new DiagError(429, `You can send app logs up to ${PER_DAY} times a day.`, 'RATE_LIMITED');
     }
+    return this._store(user, buf, query, now, reason, request);
+  }
+
+  async _store(user, buf, query, now, reason, request) {
     const cleaned = cleanBundle(buf);
     const gz = zlib.gzipSync(Buffer.from(cleaned.text, 'utf8'));
     const id = `dl_${crypto.randomBytes(10).toString('hex')}`;
@@ -587,5 +611,5 @@ function attachDiagLogs({ repo, hub = null, featureFlags = null, lease = null, l
 
 module.exports = {
   DiagLogs, DiagError, attachDiagLogs, cleanBundle, cleanEntry, scrubText, blockedKey, publicView, objectStoreFromEnv,
-  COLLECTIONS, MAX_BYTES, MAX_RAW_BYTES, PER_DAY, RETENTION_DAYS, REASONS,
+  COLLECTIONS, MAX_BYTES, MAX_RAW_BYTES, PER_DAY, RETENTION_DAYS, REASONS, RIDE_END_PER_DAY, RIDE_END_MAX_BYTES,
 };

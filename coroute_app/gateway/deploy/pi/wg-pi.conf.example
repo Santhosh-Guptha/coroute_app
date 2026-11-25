@@ -1,0 +1,16 @@
+# /etc/wireguard/wg0.conf on a Raspberry Pi. Copy, fill in, chmod 600. NEVER commit the filled-in file.
+# pi8 = 10.77.0.18, pi4 = 10.77.0.14. Full tunnel: ALL the Pi's internet traffic leaves through vm1 (fixed IP for the
+# database access list and the providers). wg-quick keeps the tunnel's own UDP packets on the home line.
+[Interface]
+Address = 10.77.0.18/24
+PrivateKey = <pi-wireguard-private-key>
+DNS = 1.1.1.1, 9.9.9.9
+
+[Peer]
+# vm1 hub
+PublicKey = <vm1-public-key>
+PresharedKey = <this-pi-preshared-key>
+Endpoint = <vm1-public-ip-or-host>:51820
+AllowedIPs = 0.0.0.0/0
+# Keeps the NAT mapping of the home router / CGNAT open, so vm1 can always reach the Pi.
+PersistentKeepalive = 25

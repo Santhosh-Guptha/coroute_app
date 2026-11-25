@@ -1,0 +1,7 @@
+# v3.57.9 cluster placement applier (entrance vm1). Installed with coroute-cluster-apply.timer.
+[Unit]
+Description=CoRoute cluster placement -> Caddy
+After=caddy.service coroute-gateway.service
+[Service]
+Type=oneshot
+ExecStart=/opt/coroute/gateway/deploy/cluster/apply_placement.sh

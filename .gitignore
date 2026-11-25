@@ -21,6 +21,8 @@ Thumbs.db
 **/key.properties
 
 # Local Credentials & Secrets Vault
+audit_logs/
+support/out/
 CLUSTER_CREDENTIALS.md
 VM_CONFIGURATIONS.md
 *CREDENTIALS*.md

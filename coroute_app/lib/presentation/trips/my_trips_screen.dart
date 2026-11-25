@@ -7,7 +7,7 @@ import '../../data/services/convoy_service.dart';
 import '../../data/services/trip_plans_service.dart';
 import '../../domain/trips/legacy_plan.dart';
 import '../../domain/trips/trip_plan.dart';
-import '../trip_planner/trip_planner_screen.dart';
+import '../rides/ride_kind_picker_screen.dart';
 import 'trip_invitation_screen.dart';
 import 'trip_page_screen.dart';
 import 'trip_widgets.dart';
@@ -106,7 +106,7 @@ class _MyTripsScreenState extends State<MyTripsScreen> {
               key: const Key('my_trips_plan'),
               label: 'Plan a trip',
               icon: Icons.add_rounded,
-              onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const TripPlannerScreen())),
+              onPressed: () => RideKindPickerScreen.open(context), // v3.57.7 ride kinds
             ),
           ),
         ]),

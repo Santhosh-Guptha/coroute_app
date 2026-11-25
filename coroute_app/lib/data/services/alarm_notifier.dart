@@ -492,6 +492,36 @@ class AlarmNotifier {
     }
   }
 
+  /// v3.57.7 daily commute: "Time to leave for Office" at [at] (inexact, a few minutes late is fine).
+  static const String channelCommute = 'coroute_commute_reminders';
+  static const String payloadCommute = 'COMMUTE';
+  static Future<void> scheduleCommuteReminder({required int id, required DateTime at, required String title, required String body}) async {
+    try {
+      if (!await ensureInitialized()) return;
+      if (!at.isAfter(DateTime.now())) return;
+      const details = AndroidNotificationDetails(
+        channelCommute,
+        'Commute reminders',
+        channelDescription: 'Your weekday reminder to leave for a saved place.',
+        importance: Importance.defaultImportance,
+        priority: Priority.defaultPriority,
+        category: AndroidNotificationCategory.reminder,
+        autoCancel: true,
+      );
+      await _plugin?.zonedSchedule(
+        id,
+        title,
+        body,
+        tz.TZDateTime.from(at.toUtc(), tz.UTC),
+        const NotificationDetails(android: details, iOS: DarwinNotificationDetails(presentAlert: true, presentSound: true)),
+        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+        payload: payloadCommute,
+      );
+    } catch (e) {
+      debugPrint('commute reminder note: $e');
+    }
+  }
+
   /// Cancels scheduled plan reminders. Initialises first: the reminders outlive
   /// the process, so they must be cancellable before anything else ran.
   static Future<void> cancelPlanReminders(Iterable<int> ids) async {

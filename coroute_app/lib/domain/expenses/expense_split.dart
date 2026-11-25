@@ -205,3 +205,70 @@ class ExpenseBook {
     );
   }
 }
+
+// ---------------------------------------------------------------- v3.64 expenses screen (owner: "improve it")
+
+/// My share of all expenses (what I used), in paise.
+int myShareOf(Iterable<ExpenseItem> expenses, String me) {
+  var sum = 0;
+  for (final e in expenses) {
+    sum += e.shares[me] ?? 0;
+  }
+  return sum;
+}
+
+/// What I paid for the group, in paise.
+int iPaidOf(Iterable<ExpenseItem> expenses, String me) {
+  var sum = 0;
+  for (final e in expenses) {
+    if (e.paidBy == me) sum += e.amount;
+  }
+  return sum;
+}
+
+/// "Split by shares" (e.g. 2 : 1 : 1 for a pillion couple): [amount] in paise divided by whole-number weights.
+/// Largest remainder: every paisa is given out, ties go to the lower id (same order every time). Riders with
+/// weight 0 or less get nothing; empty or all-zero weights give an empty map.
+Map<String, int> weightedShares(int amount, Map<String, int> weights) {
+  final ids = [for (final e in weights.entries) if (e.value > 0) e.key]..sort();
+  if (ids.isEmpty || amount <= 0) return const {};
+  final total = ids.fold<int>(0, (s, id) => s + weights[id]!);
+  final out = <String, int>{};
+  final rem = <(String, int)>[];
+  var given = 0;
+  for (final id in ids) {
+    final exact = amount * weights[id]!;
+    final base = exact ~/ total;
+    out[id] = base;
+    given += base;
+    rem.add((id, exact % total));
+  }
+  rem.sort((a, b) => b.$2 != a.$2 ? b.$2.compareTo(a.$2) : a.$1.compareTo(b.$1));
+  var left = amount - given;
+  for (final r in rem) {
+    if (left <= 0) break;
+    out[r.$1] = out[r.$1]! + 1;
+    left--;
+  }
+  return out;
+}
+
+/// The kind of an expense from its text (for the list icon): fuel, food, toll, stay, parking, repair or other.
+String expenseKind(String what) {
+  final w = what.toLowerCase();
+  bool any(List<String> keys) => keys.any(w.contains);
+  if (any(['fuel', 'petrol', 'diesel', 'cng', 'charge', 'charging'])) return 'fuel';
+  if (any(['food', 'lunch', 'dinner', 'breakfast', 'tea', 'coffee', 'snack', 'dhaba', 'meal', 'water'])) return 'food';
+  if (any(['toll', 'fastag'])) return 'toll';
+  if (any(['stay', 'hotel', 'room', 'homestay', 'camp'])) return 'stay';
+  if (any(['parking'])) return 'parking';
+  if (any(['repair', 'puncture', 'service', 'mechanic', 'tyre', 'tire'])) return 'repair';
+  return 'other';
+}
+
+/// The one-line headline of my balance: ("You get back", 80000) / ("You owe", 125000) / ("All square", 0).
+(String, int) balanceHeadline(int myBalance) {
+  if (myBalance > 0) return ('You get back', myBalance);
+  if (myBalance < 0) return ('You owe', -myBalance);
+  return ('All square', 0);
+}

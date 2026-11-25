@@ -14,6 +14,8 @@ import '../../domain/audio/voice_clarity.dart';
 import '../../domain/audio/voice_cleanup.dart';
 import '../../domain/audio/voice_codec_policy.dart';
 import '../../domain/audio/voice_jitter.dart';
+import '../../domain/audio/jitter_profile.dart';
+import '../../domain/audio/windy_hands_free.dart';
 import '../../domain/diag/diag_log.dart'; // 3.55 diagnostics log (no personal data)
 import '../../domain/mesh/mesh_voice_gate.dart'; // Round 10 offline link
 import 'background_service.dart';
@@ -166,6 +168,14 @@ class IntercomService extends ChangeNotifier with WidgetsBindingObserver {
 
   /// Microphone audio level [0.0 .. 1.0] for live VU metering.
   final ValueNotifier<double> audioLevel = ValueNotifier<double>(0.0);
+
+  /// v3.64: hands-free has been too windy to open (see WindyHandsFreeDetector); the talk button suggests
+  /// holding to talk once. Cleared by [clearWindyHint].
+  bool windyHandsFree = false;
+  final WindyHandsFreeDetector _windyDetector = WindyHandsFreeDetector();
+  void clearWindyHint() {
+    windyHandsFree = false;
+  }
 
   /// Active speaker notification stream for cockpit HUDs and visual fallbacks.
   final ValueNotifier<ActiveSpeakerInfo?> activeSpeakerNotifier =
@@ -735,6 +745,12 @@ class IntercomService extends ChangeNotifier with WidgetsBindingObserver {
         ..windSuppression = native == null ? plan.dartWind : false;
       x = _cleanup.process(int16ToFloat(src));
       gate = _cleanup.gateOpen;
+      // v3.64: a windy hands-free mic (speech rarely passes the gate at riding speed): suggest push-to-talk once.
+      if (_windyDetector.add(wind: _cleanup.last.wind, handsFree: _mode == IntercomMode.vox)) {
+        windyHandsFree = true;
+        DiagLog.info(DiagCat.intercom, 'windy_hands_free');
+        notifyListeners();
+      }
     } else {
       x = int16ToFloat(frame);
     }
@@ -1227,6 +1243,7 @@ class IntercomService extends ChangeNotifier with WidgetsBindingObserver {
             jb.markEnded();
             _rxRelease(jb);
           }
+          _diagRxStreamDone();
           if (p.from.isNotEmpty) _speakingRiders[p.from] = false;
           _activeIsLead = false;
           activeSpeakerNotifier.value = null;
@@ -1240,9 +1257,17 @@ class IntercomService extends ChangeNotifier with WidgetsBindingObserver {
 
   /// Round 8: a new incoming stream gets a fresh jitter buffer (40 ms frames on the wire) and concealer.
   void _rxStreamStarted(VoicePacket p) {
+    _diagRxStreamDone();
     _rxCodec = p.header['codec']?.toString() ?? VoiceCodecs.pcm;
-    _jb = VoiceJitterBuffer(frameMs: 40);
+    _jb = _newJitterBuffer();
     _concealer.reset();
+  }
+
+  /// v3.64: the link's recent loss decides how deep the next stream's buffer may grow (see JitterProfile).
+  final JitterProfile _jitterProfile = JitterProfile();
+  VoiceJitterBuffer _newJitterBuffer() {
+    final b = _jitterProfile.bounds;
+    return VoiceJitterBuffer(frameMs: 40, minDelayMs: b.minDelayMs, maxDelayMs: b.maxDelayMs, maxQueueMs: b.maxQueueMs);
   }
 
   /// One decoded frame of the active stream (PCM16 at the stream's rate). Frames without a sequence number
@@ -1250,7 +1275,7 @@ class IntercomService extends ChangeNotifier with WidgetsBindingObserver {
   void _rxPush(int? seq, Int16List pcm) {
     if (pcm.isEmpty) return;
     _lastRxSamples = pcm.length;
-    final jb = _jb ??= VoiceJitterBuffer(frameMs: 40);
+    final jb = _jb ??= _newJitterBuffer();
     if (seq == null) {
       _enqueuePlayback(pcm);
       return;
@@ -1261,8 +1286,25 @@ class IntercomService extends ChangeNotifier with WidgetsBindingObserver {
 
   void _rxRelease(VoiceJitterBuffer jb) {
     for (final r in jb.release(_clock.elapsedMilliseconds)) {
+      if (r.kind == JitterPullKind.frame) {
+        _diagRxGood++;
+      } else {
+        _diagRxLost++;
+      }
       _enqueuePlayback(r.kind == JitterPullKind.frame ? _concealer.good(r.pcm!) : _concealer.lost(_lastRxSamples));
     }
+  }
+
+  /// v3.64 ride diagnostics: frames played vs concealed (lost / late) per incoming stream, written when
+  /// the stream ends or the next one starts (the ride summary splits them by moving / stopped).
+  int _diagRxGood = 0;
+  int _diagRxLost = 0;
+  void _diagRxStreamDone() {
+    if (_diagRxGood + _diagRxLost == 0) return;
+    _jitterProfile.record(_diagRxGood, _diagRxLost);
+    DiagLog.info(DiagCat.intercom, 'rx_stream', {'good': _diagRxGood, 'lost': _diagRxLost, 'maxDelayMs': _jitterProfile.bounds.maxDelayMs});
+    _diagRxGood = 0;
+    _diagRxLost = 0;
   }
 
   /// The playback queue (ducking, limiter and the player feed work on it as in 3.55).

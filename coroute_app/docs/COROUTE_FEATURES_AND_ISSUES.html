@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CoRoute — Full Application Features &amp; Project Issues Audit</title>
+  <style>
+    :root {
+      --bg: #0b1117;
+      --surface: #121a23;
+      --surface-2: #18222e;
+      --border: #253344;
+      --text: #e6edf3;
+      --muted: #93a4b8;
+      --teal: #14b8a6;
+      --teal-soft: rgba(20, 184, 166, 0.14);
+      --green: #22c55e;
+      --green-soft: rgba(34, 197, 94, 0.14);
+      --amber: #f59e0b;
+      --amber-soft: rgba(245, 158, 11, 0.14);
+      --red: #ef4444;
+      --red-soft: rgba(239, 68, 68, 0.14);
+      --blue: #3b82f6;
+      --blue-soft: rgba(59, 130, 246, 0.14);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.55;
+      padding: 28px 20px 64px;
+    }
+    .container {
+      max-width: 1180px;
+      margin: 0 auto;
+    }
+    header {
+      background: linear-gradient(135deg, #10202b 0%, #121a23 100%);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 28px 32px;
+      margin-bottom: 24px;
+    }
+    .eyebrow {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--teal);
+      margin-bottom: 8px;
+    }
+    h1 {
+      margin: 0 0 8px;
+      font-size: 28px;
+      line-height: 1.2;
+    }
+    .subtitle {
+      color: var(--muted);
+      margin: 0 0 20px;
+      font-size: 15px;
+    }
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
+      gap: 12px;
+    }
+    .stat {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+    }
+    .stat-val {
+      font-size: 22px;
+      font-weight: 700;
+      color: var(--text);
+    }
+    .stat-label {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+    nav.tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 24px;
+      position: sticky;
+      top: 10px;
+      z-index: 20;
+      background: rgba(11, 17, 23, 0.9);
+      backdrop-filter: blur(8px);
+      padding: 10px 0;
+    }
+    .tab-btn {
+      background: var(--surface);
+      color: var(--muted);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 8px 16px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+      transition: all 0.15s ease;
+    }
+    .tab-btn:hover, .tab-btn.active {
+      background: var(--teal-soft);
+      color: var(--teal);
+      border-color: var(--teal);
+    }
+    section {
+      margin-bottom: 34px;
+    }
+    h2 {
+      font-size: 20px;
+      margin: 0 0 14px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 10px;
+    }
+    .cards-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+      gap: 16px;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+    }
+    .card h3 {
+      margin: 0 0 10px;
+      font-size: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .card ul {
+      margin: 0;
+      padding-left: 18px;
+      color: #c9d5e3;
+      font-size: 13.5px;
+    }
+    .card li {
+      margin-bottom: 6px;
+    }
+    .card li strong {
+      color: var(--text);
+    }
+    .badge {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 999px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      white-space: nowrap;
+    }
+    .b-high { background: var(--red-soft); color: #fca5a5; border: 1px solid rgba(239,68,68,0.35); }
+    .b-med { background: var(--amber-soft); color: #fcd34d; border: 1px solid rgba(245,158,11,0.35); }
+    .b-low { background: var(--blue-soft); color: #93c5fd; border: 1px solid rgba(59,130,246,0.35); }
+    .b-ok { background: var(--green-soft); color: #86efac; border: 1px solid rgba(34,197,94,0.35); }
+    .b-teal { background: var(--teal-soft); color: #5eead4; border: 1px solid rgba(20,184,166,0.35); }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      padding: 1px 5px;
+      border-radius: 5px;
+      color: #7dd3fc;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      font-size: 13.5px;
+    }
+    th, td {
+      padding: 12px 14px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+    th {
+      background: var(--surface-2);
+      color: var(--muted);
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+    tr:last-child td { border-bottom: none; }
+    .filter-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .filter-btn {
+      background: var(--surface);
+      color: var(--muted);
+      border: 1px solid var(--border);
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .filter-btn.active {
+      background: var(--teal-soft);
+      color: var(--teal);
+      border-color: var(--teal);
+    }
+    .issue-row.hidden { display: none; }
+    .check-pill {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 14px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      margin-bottom: 8px;
+      font-size: 13.5px;
+    }
+    footer {
+      margin-top: 40px;
+      color: var(--muted);
+      font-size: 12.5px;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <div class="eyebrow">CoRoute Project Audit &bull; 25 Nov 2026</div>
+    <h1>CoRoute Application Features &amp; Project Issues Report</h1>
+    <p class="subtitle">
+      Comprehensive codebase, infrastructure, and test audit across the Flutter Android client
+      (<code>3.57.8+10045</code>), Node.js Gateway (<code>3.57.9</code>), and Android native layer.
+    </p>
+    <div class="stats-grid">
+      <div class="stat"><div class="stat-val">751</div><div class="stat-label">Flutter Dart Files (<code>lib/</code>)</div></div>
+      <div class="stat"><div class="stat-val">363</div><div class="stat-label">App Test Files (<code>test/</code>)</div></div>
+      <div class="stat"><div class="stat-val">178</div><div class="stat-label">Gateway JS Modules (<code>src/</code>)</div></div>
+      <div class="stat"><div class="stat-val">27</div><div class="stat-label">Android Kotlin Channels</div></div>
+      <div class="stat"><div class="stat-val">710</div><div class="stat-label">Classified HTTP/WS Routes</div></div>
+      <div class="stat"><div class="stat-val">0 Hits</div><div class="stat-label">Play Policy &amp; Dart Analyze</div></div>
+    </div>
+  </header>
+
+  <nav class="tabs">
+    <a class="tab-btn active" href="#checks">Verification Results</a>
+    <a class="tab-btn" href="#features">Application Features (8 Pillars)</a>
+    <a class="tab-btn" href="#issues">Identified Issues &amp; Gaps (18)</a>
+    <a class="tab-btn" href="#infra">Infrastructure &amp; Decisions</a>
+  </nav>
+
+  <section id="checks">
+    <h2>Live Verification &amp; Health Checks (Run 25 Nov 2026)</h2>
+    <div class="check-pill">
+      <span><strong>Flutter Static Analysis</strong> (<code>dart analyze lib test</code>)</span>
+      <span class="badge b-ok">Clean &bull; 0 Issues</span>
+    </div>
+    <div class="check-pill">
+      <span><strong>Google Play Payments Policy Scan</strong> (<code>dart tool/play_policy_scan.dart</code>)</span>
+      <span class="badge b-ok">0 Hits</span>
+    </div>
+    <div class="check-pill">
+      <span><strong>Caddy Route Split &amp; Policy Sync</strong> (<code>node deploy/gen_caddy_routes.js --check</code> &amp; <code>route_split_356.test.js</code>)</span>
+      <span class="badge b-ok">710 Routes &bull; 7/7 Pass</span>
+    </div>
+    <div class="check-pill">
+      <span><strong>Core App Unit Suites</strong> (<code>offline_sync_3578</code>, <code>ride_types_3577</code>, <code>safety_audit_sos_3574</code>, <code>detection_audit_3574</code>, <code>ride_survivability_3574</code>, <code>journey_theme_3576</code>)</span>
+      <span class="badge b-ok">82 / 82 Pass</span>
+    </div>
+    <div class="check-pill">
+      <span><strong>Gateway Cluster &amp; Remote Voice Suites</strong> (<code>cluster_3579.test.js</code>, <code>voice_node_remote_3579.test.js</code>)</span>
+      <span class="badge b-ok">16 / 16 Pass</span>
+    </div>
+    <div class="check-pill">
+      <span><strong>Full Gateway Suite</strong> (<code>npm test</code> across 1,863 tests)</span>
+      <span class="badge b-med">1,857 Pass / 6 Parallel-Load Flakes (20/20 Pass Isolated)</span>
+    </div>
+  </section>
+
+  <section id="features">
+    <h2>Full Application Features</h2>
+    <div class="cards-grid">
+
+      <div class="card">
+        <h3>1. Live Group Riding &amp; Cockpit <span class="badge b-teal">Core</span></h3>
+        <ul>
+          <li><strong>5 Ride Kinds (v3.57.7):</strong> <em>Ride together</em>, <em>Meet up, then ride</em> (auto phase-2 at 150 m), <em>Meet at destination</em> (Arrival Board &ldquo;Who&rsquo;s on the way&rdquo; + 15 m auto-end), <em>Daily commute</em> (saved places &amp; weekday reminders), and <em>Long trip</em>.</li>
+          <li><strong>Live Group Map:</strong> 3D bike markers (<code>assets/map_bikes/</code>), smoothed speed display, route polylines, sun-time aware map tiles (<code>sun_times.dart</code>), and offline map packs (<code>SavedMapPackStore</code>).</li>
+          <li><strong>Riding Roles &amp; Governance:</strong> Lead / Middle / Sweeper roles (manual or opt-in automatic), Owner-Away Cover (auto handover after 15 m silence), and single-device Ride Lock (HTTP 423).</li>
+          <li><strong>Smart Group Stops &amp; Lock-Screen UI:</strong> Group-stop suppression (<code>group_stop.js</code>), Always-On Display cockpit (<code>ride_aod_view.dart</code>), and Android 16 promoted Live Update notifications (<code>RideNotification.kt</code>).</li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <h3>2. Multi-Layer Safety &amp; Emergency <span class="badge b-teal">Safety</span></h3>
+        <ul>
+          <li><strong>Manual SOS (3 s hold):</strong> Dual-path dispatch (WebSocket + HTTP + persisted <code>PendingSos</code>), delivery receipts (&ldquo;Alarm reached N of M riders&rdquo;), 8 s fallback push, 45 s re-alert, insistent native alarm (<code>CoRouteMessagingService.kt</code>), and cancel-memory (<code>CancelledSosMemory</code>).</li>
+          <li><strong>Crash &amp; Fall Detection:</strong> High/low-side, parking fall, 60 s bike-down, and stationary rear-end impact paths (<code>crash_detector.dart</code>), 30 s spoken countdown, and <code>SensorStallWatch</code> to restart frozen accelerometers.</li>
+          <li><strong>Phone-First SIM Emergency Texts:</strong> Direct SIM SMS (<code>EmergencyTexts.kt</code>) with 10 s cancel grace, 2 h dead-zone retries, old-position timestamps, and &ldquo;safe now&rdquo; updates.</li>
+          <li><strong>Lock-Screen Medical ID:</strong> Dedicated lock-screen activity &amp; Quick Settings tile (<code>MedicalIdActivity.kt</code>, <code>MedicalTileService.kt</code>); shared with responders only while an alert is open.</li>
+          <li><strong>Watchdogs &amp; Hazard Network:</strong> <code>MissingRiderCheck</code>, <code>SilentRiderWatch</code> with <code>DeadZoneMemory</code>, staged <code>INCIDENT_CHECK</code> &rarr; <code>SILENT_AFTER_STOP</code>, separate-isolate <code>TrackingWatchdog</code>, siren HUD listener, BLE Rescue Beacon &amp; Long-Range Offline BLE Mesh.</li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <h3>3. Group Intercom &amp; Helmet Audio <span class="badge b-teal">Audio</span></h3>
+        <ul>
+          <li><strong>Push-to-Talk &amp; Hands-Free:</strong> Low-latency PCM voice relay (<code>intercom_service.dart</code>, <code>VoiceCodecChannel.kt</code>) with adaptive jitter buffer (<code>jitter_profile.dart</code>) and wind-noise suppression (<code>windy_hands_free.dart</code>).</li>
+          <li><strong>Bluetooth Helmet &amp; Call Integration:</strong> SCO audio routing, music ducking / volume guard (<code>MediaVolumeGuard.kt</code>), and call-aware muting (<code>PhoneCallChannel.kt</code>).</li>
+          <li><strong>Remote Voice Node (v3.57.9):</strong> Decoupled voice audio edge (<code>voice_node.js</code>) with automatic fallback to <code>/ws</code> if the remote node disconnects.</li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <h3>4. Planned Trips, Checklists &amp; Expenses <span class="badge b-teal">Planning</span></h3>
+        <ul>
+          <li><strong>Trip Planner &amp; Invites:</strong> Draft &amp; scheduled trips (<code>TRP-</code> IDs), multi-stop route builder, route weather forecasts (<code>route_weather.js</code>), fuel reserve &amp; essentials, and deep-link invites (<code>app_links</code>).</li>
+          <li><strong>Pre-Ride Checklists &amp; Nudges:</strong> Host templates with Required items, auto-ticking Emergency Contact / Medical ID, and 1-hour reminder nudges.</li>
+          <li><strong>Calendar Sync (v3.57.7):</strong> Automatic sync of accepted/hosted trips to the phone calendar (<code>CalendarChannel.kt</code>, <code>TripCalendarSync</code>) with <code>.ics</code> fallback.</li>
+          <li><strong>Trip Chat &amp; Split Expenses:</strong> Persistent group/DM chat and redesigned ride expense splitting (<code>expenses_screen.dart</code>, <code>expense_split.dart</code>).</li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <h3>5. Post-Ride Journey, Replay &amp; Share <span class="badge b-teal">Post-Ride</span></h3>
+        <ul>
+          <li><strong>Journey Summary (v3.57.5/3.57.6):</strong> Light/dark themed summary with night-blue &rarr; sunrise-amber &rarr; day-gold route line, riding vs stopped bar, and highlights.</li>
+          <li><strong>Crew, Story &amp; Clustered Stops:</strong> Rider honours cards (honest flags for partial GPS routes), time-of-day Story chapters with filters, and zoom-clustered stop markers.</li>
+          <li><strong>Interactive Replay &amp; Share Card:</strong> Live overtaking speed leaderboard, Night/Sunrise/Day banners, 3 playback speeds, and 9:16 WhatsApp/Instagram Share Card (<code>ride_share_card.dart</code>).</li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <h3>6. Offline Resilience &amp; Sync <span class="badge b-teal">v3.57.8</span></h3>
+        <ul>
+          <li><strong>Encrypted Cache &amp; Queue (<code>OfflineSync</code>):</strong> SQLite read cache (<code>coroute_offline.db</code>, sensitive fields stripped, wiped on sign-out) + encrypted write queue (<code>offline_queue_v1</code>, 7-day TTL, write folding).</li>
+          <li><strong>Server Idempotency:</strong> <code>Idempotency-Key</code> middleware (<code>idempotency.js</code>) prevents duplicate chat/RSVP/expense writes after signal drops.</li>
+          <li><strong>Live Ride &amp; Track Offline Paths:</strong> Dedicated <code>OutboxEviction</code> (safety before chat), <code>SqfliteTrackQueue</code>, and <code>OfflineRideRestore</code> for dead-zone restarts.</li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <h3>7. Social, Road Intel &amp; Gamification <span class="badge b-teal">Community</span></h3>
+        <ul>
+          <li><strong>Social Network:</strong> Usernames, friends, crews, crew polls, crew ride invites, communities/clubs, and ride reviews with photos.</li>
+          <li><strong>Road &amp; Safety Intelligence:</strong> Opt-in hazard, rough-road, twisty-stretch, and fuel-gap warnings (<code>src/intel/</code>), plus shadow crash brain.</li>
+          <li><strong>Rider Score &amp; Leaderboards:</strong> Private safety/riding score (up to <em>Ace Rider</em>) and public/crew leaderboards (<code>rider_score.js</code>).</li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <h3>8. Web Platform, Admin &amp; Cluster Infra <span class="badge b-teal">v3.57.9</span></h3>
+        <ul>
+          <li><strong>Web &amp; Consoles:</strong> Public marketing site, consumption-separated web shop (<code>/plans</code> + Razorpay), Ride Guardian (<code>/watch</code>), Live Emergency (<code>/e/:token</code>), and Operator console (<code>/operator</code>).</li>
+          <li><strong>Admin &amp; Cluster Placement (v3.57.9):</strong> Analytics, access modes, feature switches, diagnostics viewer, and <strong>Servers &rarr; Cluster</strong> dynamic load planner &amp; Caddy applier (<code>src/cluster/</code>, <code>cluster.js</code>).</li>
+          <li><strong>Pi &amp; Ops Tooling:</strong> WireGuard + RAM-only secret pull scripts for Raspberry Pis (<code>deploy/pi/</code>) and automated daily log collector (<code>daily_report.js</code>).</li>
+        </ul>
+      </div>
+
+    </div>
+  </section>
+
+  <section id="issues">
+    <h2>Identified Project Issues, Risks &amp; Open Gaps</h2>
+    <div class="filter-bar">
+      <button class="filter-btn active" onclick="filterIssues('all', this)">All (18)</button>
+      <button class="filter-btn" onclick="filterIssues('high', this)">High Severity (5)</button>
+      <button class="filter-btn" onclick="filterIssues('medium', this)">Medium Severity (8)</button>
+      <button class="filter-btn" onclick="filterIssues('low', this)">Low / Backlog (5)</button>
+    </div>
+
+    <table>
+      <thead>
+        <tr>
+          <th style="width: 95px;">Severity</th>
+          <th style="width: 170px;">Area / Component</th>
+          <th>Issue &amp; Technical Impact</th>
+          <th style="width: 220px;">Recommended Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr class="issue-row" data-sev="high">
+          <td><span class="badge b-high">High</span></td>
+          <td><strong>Database Layer</strong><br><code>gateway/src/oracle/</code></td>
+          <td>Production still routes all persistence through ORDS/SODA REST instead of a direct Oracle connection pool (<code>node-oracledb</code>) or batched in-memory live telemetry. Under ride bursts this caused HTTP 429 storms (mitigated in v3.57.3 via AIMD lanes, not eliminated).</td>
+          <td>Choose &amp; implement permanent server fix (Option A direct pool, Option B batched writes, or Hybrid C) per <code>CLAUDE.md</code> &sect;6.</td>
+        </tr>
+        <tr class="issue-row" data-sev="high">
+          <td><span class="badge b-high">High</span></td>
+          <td><strong>Native Keep-Alive</strong><br><code>docs/patches/keep_ride_alive/</code></td>
+          <td>The native Android <code>RideKeepAlive.kt</code> patch is prepared in <code>docs/patches/</code> but <strong>not applied</strong> to <code>android/app/src/main/kotlin/</code>. Swiping CoRoute away mid-ride stops the Dart isolate (GPS &amp; crash detection pause until reopened; mitigated only by <code>TrackingWatchdog</code> ringing after ~75 s).</td>
+          <td>Apply patch on a branch, merge <code>coroute/calendar</code> lines into <code>MainActivity.kt</code>, compile &amp; test on physical Android devices.</td>
+        </tr>
+        <tr class="issue-row" data-sev="high">
+          <td><span class="badge b-high">High</span></td>
+          <td><strong>Crash Countdown</strong><br><code>SafetyService</code></td>
+          <td>The 30-second post-crash SOS countdown runs on a Dart <code>Timer</code>. If Android force-kills the app process during those 30 seconds, the automatic SOS dispatch is lost.</td>
+          <td>Move countdown auto-dispatch to a native Android <code>AlarmManager</code> / foreground service timer.</td>
+        </tr>
+        <tr class="issue-row" data-sev="high">
+          <td><span class="badge b-high">High</span></td>
+          <td><strong>Device QA Backlog</strong><br>Rounds r41&ndash;r45</td>
+          <td>Features from v3.57.5 through v3.57.9 (Journey UI, Theme parity, Ride Types, Offline Sync, Remote Voice, Kotlin channels) have passed unit/analyzer checks but have <strong>not been verified on physical phones</strong> (BLE beacon, helmet SCO audio, OEM battery kills).</td>
+          <td>Execute the device QA checklists in <code>NEXT_AGENT_PROMPT_v3.57.{6,7,8,9}</code> on 2&ndash;3 Android phones (including Samsung).</td>
+        </tr>
+        <tr class="issue-row" data-sev="high">
+          <td><span class="badge b-high">High</span></td>
+          <td><strong>Git Hygiene</strong><br>Repository Root</td>
+          <td><strong>112 modified files</strong> (+4,263 / -518 lines) plus dozens of untracked directories/files from rounds r39&ndash;r45 sit uncommitted in the working tree, increasing merge/overwrite risk.</td>
+          <td>Review working tree diff, ensure no secrets are included, and commit cleanly per release tag.</td>
+        </tr>
+        <tr class="issue-row" data-sev="medium">
+          <td><span class="badge b-med">Medium</span></td>
+          <td><strong>Gateway Rollout</strong><br><code>gateway</code> v3.57.9</td>
+          <td>App <code>3.57.8+10045</code> and Gateway <code>3.57.8</code> are deployed, but Gateway <code>3.57.9</code> (Cluster placement &amp; Remote Voice node) is only local. Requires Vault secrets (<code>CLUSTER_TOKEN</code>, <code>VOICE_LINK_SECRET</code>) and <code>coroute-cluster-apply.timer</code> on <code>vm1</code>.</td>
+          <td>Deploy <code>3.57.9</code> via <code>release.sh</code> and follow <code>CLUSTER_PLACEMENT.md</code> &sect;3.</td>
+        </tr>
+        <tr class="issue-row" data-sev="medium">
+          <td><span class="badge b-med">Medium</span></td>
+          <td><strong>Killed-App SOS</strong><br><code>CoRouteMessagingService.kt</code></td>
+          <td>When the app is killed by the OS, an incoming group SOS plays an insistent notification rather than the full-screen in-app alarm, and the phone cannot send back an <code>SOS_SEEN</code> confirmation receipt.</td>
+          <td>Documented limitation; requires a dedicated native Kotlin alarm service to handle receipts without Flutter.</td>
+        </tr>
+        <tr class="issue-row" data-sev="medium">
+          <td><span class="badge b-med">Medium</span></td>
+          <td><strong>SOS Receipt Timers</strong><br><code>gateway/src/sos_receipts.js</code></td>
+          <td>The 8 s fallback push and 45 s re-alert timers live in single-node RAM. A gateway restart within 45 s of an SOS drops pending fallback timers (initial ALERT and SIM texts are unaffected).</td>
+          <td>Persist pending receipt timer deadlines in DB/mirror if zero-restart-loss is required.</td>
+        </tr>
+        <tr class="issue-row" data-sev="medium">
+          <td><span class="badge b-med">Medium</span></td>
+          <td><strong>Multi-Node Placement</strong><br><code>vm3</code> &amp; <code>vm4</code></td>
+          <td><code>vm4</code> currently only has an inactive staging gateway (v3.56.0) and needs a second systemd instance (port 3002) to serve production web features alongside staging. <code>vm3</code> runs in <code>standby</code> mode and needs WireGuard peering to <code>vm1</code> for cluster placement.</td>
+          <td>Provision WireGuard peers and second systemd unit per <code>CLUSTER_PLACEMENT.md</code> &sect;2.</td>
+        </tr>
+        <tr class="issue-row" data-sev="medium">
+          <td><span class="badge b-med">Medium</span></td>
+          <td><strong>Server SMS Fallback</strong><br><code>emergency_sms_gateway.js</code></td>
+          <td>No third-party SMS/WhatsApp provider (Twilio/webhook) is configured; <code>/api/health</code> reports <code>serverSms: phone_only</code>. If a rider&rsquo;s SIM has no credit/signal while data briefly works, server-side SMS remains queued only.</td>
+          <td>Configure an SMS/DLT provider on the gateway if server fallback is desired alongside SIM SMS.</td>
+        </tr>
+        <tr class="issue-row" data-sev="medium">
+          <td><span class="badge b-med">Medium</span></td>
+          <td><strong>Gateway Test Flakes</strong><br><code>npm test</code></td>
+          <td>Running all 1,863 tests in parallel saturates local CPU, causing 6 timing/assertion flakes across 4 files (<code>jobs8_producers</code>, <code>jobs8_worker_entry</code>, <code>load_latency_364</code>, <code>timeline_tick_load_355</code>). All 4 pass <strong>20/20</strong> when run isolated.</td>
+          <td>Limit test runner concurrency (<code>--test-concurrency</code>) in <code>package.json</code> or separate load tests from unit tests.</td>
+        </tr>
+        <tr class="issue-row" data-sev="medium">
+          <td><span class="badge b-med">Medium</span></td>
+          <td><strong>Legacy Secrets Rotation</strong><br><code>PROJECT_CONTEXT.md</code></td>
+          <td>Old JWT secret, DB password, and DuckDNS token exist in older git history, and <code>vm_provision_ssh.key</code> was noted for removal from <code>vm1</code>.</td>
+          <td>Complete key/password rotation in OCI Vault and confirm <code>vm_provision_ssh.key</code> is purged from <code>vm1</code>.</td>
+        </tr>
+        <tr class="issue-row" data-sev="medium">
+          <td><span class="badge b-med">Medium</span></td>
+          <td><strong>Android Data Saver</strong><br><code>DeviceDiagnosticService</code></td>
+          <td>Pre-ride phone check does not inspect Android&rsquo;s Background Data Saver state (<code>ConnectivityManager.getRestrictBackgroundStatus</code>), which can silently block background sockets on cellular.</td>
+          <td>Add a small native check in Kotlin and surface a row in Pre-Ride Phone Check.</td>
+        </tr>
+        <tr class="issue-row" data-sev="low">
+          <td><span class="badge b-low">Low</span></td>
+          <td><strong><code>guest_riders</code> 404</strong><br><code>convoys.js</code> / <code>DAILY_ISSUES.md</code></td>
+          <td>Ending a convoy queries <code>guest_riders</code>, logging a non-fatal <code>SODA 404</code> warning when the collection is absent in the schema.</td>
+          <td>Create collection in <code>init_db.js</code> or guard missing-collection 404 cleanly.</td>
+        </tr>
+        <tr class="issue-row" data-sev="low">
+          <td><span class="badge b-low">Low</span></td>
+          <td><strong>Gradle / Dependency Drift</strong><br><code>pubspec.yaml</code></td>
+          <td><code>battery_plus</code> triggers a Flutter Kotlin Gradle Plugin (KGP) deprecation warning during release builds, and 32 Dart packages have newer versions available.</td>
+          <td>Plan a post-QA dependency update pass (especially <code>battery_plus</code> for Built-in Kotlin support).</td>
+        </tr>
+        <tr class="issue-row" data-sev="low">
+          <td><span class="badge b-low">Low</span></td>
+          <td><strong>Unbuilt Minor Features</strong><br><code>CLAUDE.md</code> &sect;6</td>
+          <td>Three scoped enhancements remain unbuilt: (1) Commute &ldquo;text someone when I arrive&rdquo;, (2) Nudge button on live &ldquo;Who&rsquo;s on the way&rdquo;, and (3) inline optimistic UI overlays on cached screens beyond Chat, Trips, and Expenses.</td>
+          <td>Schedule in next app sprint (v3.58.x) after v3.57.x device QA.</td>
+        </tr>
+        <tr class="issue-row" data-sev="low">
+          <td><span class="badge b-low">Low</span></td>
+          <td><strong>Valhalla Install Script</strong><br><code>CLUSTER_PLACEMENT.md</code></td>
+          <td>Valhalla routing engine is listed in the Cluster catalog (requires 3 GB RAM, targeted for <code>pi8</code>), but no automated install/tile-build script exists yet.</td>
+          <td>Add <code>deploy/valhalla/</code> setup script when provisioning Raspberry Pi 8 GB.</td>
+        </tr>
+        <tr class="issue-row" data-sev="low">
+          <td><span class="badge b-low">Low</span></td>
+          <td><strong>Position Age Edge Case</strong><br><code>PendingSos</code></td>
+          <td>When an SOS falls back to the ride&rsquo;s last shared position rather than the phone&rsquo;s own GPS fix, fix timestamp age is unknown so no stale-position warning is added to the emergency SMS.</td>
+          <td>Carry the shared fix timestamp inside <code>PendingSos</code>.</td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section id="infra">
+    <h2>Current Server Topology &amp; Open Owner Decisions</h2>
+    <div class="cards-grid">
+      <div class="card">
+        <h3>Live Topology (4 Cloud VMs + 2 Planned Pis)</h3>
+        <ul>
+          <li><strong><code>vm1</code> (Tenancy 1 &bull; Active):</strong> Caddy TLS entrance, Live Gateway (<code>3.57.8</code>), WebSockets, ride rooms, SOS, WireGuard hub target.</li>
+          <li><strong><code>vm2</code> (Tenancy 1 &bull; Active):</strong> Web API &amp; hot mirror of live ride state (<code>3.57.8</code>), scheduled job leases.</li>
+          <li><strong><code>vm3</code> (Tenancy 2 &bull; Active):</strong> DR Standby (<code>3.57.8</code>), independent watchdog, offsite backups.</li>
+          <li><strong><code>vm4</code> (Tenancy 2 &bull; Standby):</strong> Staging / load runner (currently <code>3.56.0</code> inactive).</li>
+          <li><strong><code>pi8</code> &amp; <code>pi4</code> (Planned):</strong> Scripts ready in <code>gateway/deploy/pi/</code> for home WireGuard compute, Valhalla routing, and outside watchdog.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>Pending Owner Decisions</h3>
+        <ul>
+          <li><strong>Permanent DB Fix (A / B / C):</strong> Direct DB connection pool (A), batched in-memory telemetry writes (B), or Hybrid (C).</li>
+          <li><strong>Gateway v3.57.9 Rollout:</strong> Approve deploying <code>3.57.9</code> (Cluster placement) and setting up <code>CLUSTER_TOKEN</code> + <code>VOICE_LINK_SECRET</code>.</li>
+          <li><strong>Native Keep-Alive Patch:</strong> Approve applying <code>docs/patches/keep_ride_alive/</code> and testing on physical Android devices.</li>
+          <li><strong>Privacy Policy Sign-Off:</strong> Confirm current offline-cache wording in <code>gateway/public/privacy.html</code> and whether additional calendar-sync phrasing is desired.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    Generated from live codebase inspection, static analysis, and test runs on 25 Nov 2026 &bull; CoRoute
+  </footer>
+</div>
+
+<script>
+  function filterIssues(sev, btn) {
+    document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    document.querySelectorAll('.issue-row').forEach(row => {
+      if (sev === 'all' || row.dataset.sev === sev) {
+        row.classList.remove('hidden');
+      } else {
+        row.classList.add('hidden');
+      }
+    });
+  }
+</script>
+</body>
+</html>

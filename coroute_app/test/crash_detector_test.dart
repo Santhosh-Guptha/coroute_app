@@ -405,8 +405,16 @@ void main() {
       return t;
     }
 
-    expect(shifted(80).run(d), isEmpty, reason: 'impact at 110 s, cooldown until 190 s');
-    expect(shifted(200).run(d), hasLength(1), reason: 'impact at 230 s, after the cooldown');
+    // v3.57.4 (docs/safety_audit_detection_v3574.md): the replay rides at 55 km/h for 30 s before its impact. Riding
+    // off again ends the cooldown: a second crash is a new crash (before, it was ignored for 2 minutes). A phone
+    // knocked about on the spot stays quiet (test/detection_audit_3574_test.dart).
+    expect(shifted(80).run(d), hasLength(1), reason: 'rode off again at 55 km/h, impact at 110 s: a new crash');
+    final knock = Trace()..bucket(200, peak: 8.0, mean: 2.0, std: 1.5);
+    for (var s = 201; s <= 240; s++) {
+      knock.bucket(s, peak: 1.02, std: 0.02);
+    }
+    expect(knock.run(d), isEmpty, reason: 'no riding since the alarm at 160 s: cooldown until 280 s');
+    expect(shifted(300).run(d), hasLength(1), reason: 'impact at 330 s, after the cooldown');
   });
 
   test('reset forgets the arming and a candidate', () {

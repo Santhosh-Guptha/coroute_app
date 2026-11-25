@@ -66,7 +66,19 @@ class JobLease {
     this.log.warn(msg);
   }
 
-  _preferred(job) { return this.role === 'all' || this.role === job.prefer; }
+  /**
+   * v3.57.9 cluster placement: `placement(name)` (set by app.js from src/cluster/cluster.js) answers true when the admin
+   * placed this job's service on this node, false when on another online node, null when unplaced / pinned (role
+   * preference as before). A non-preferred node still takes an expired lease after the grace time (fail safe).
+   */
+  _preferred(job) {
+    if (this.placement) {
+      let p = null;
+      try { p = this.placement(job.name); } catch { p = null; }
+      if (p === true || p === false) return p;
+    }
+    return this.role === 'all' || this.role === job.prefer;
+  }
 
   _register(name, intervalMs, fn, { prefer = 'web', firstDelayMs = 0, once = false, minGapMs = 0 } = {}) {
     if (this.jobs.has(name)) throw new Error(`[lease] job ${name} already registered`);
@@ -170,7 +182,7 @@ class JobLease {
       const needRenew = now >= job.doc.expiresAt - Math.floor((2 * ttl) / 3);
       const due = this._due(job, now);
       if (!needRenew && !due) return;
-      const next = { ...job.doc, expiresAt: now + ttl, version: (job.doc.version || 0) + 1 };
+      const next = { ...job.doc, expiresAt: now + ttl, version: (job.doc.version || 0) + 1, pref: preferred };
       if (due) { next.lastRunAt = now; next.lastRunBy = this.node; }
       if (await this._cas(job, next)) {
         if (due) this._start(job);
@@ -189,7 +201,7 @@ class JobLease {
       job.holding = false;
       if (job.missingSince === null) job.missingSince = now;
       if (!preferred && now - job.missingSince < this.graceMs) { job.nextCheckAt = now + this.heartbeatMs; return; }
-      const fresh = { name: job.name, holder: this.holder, node: this.node, role: this.role, expiresAt: now + ttl, version: 1, lastRunAt: 0, lastRunBy: null };
+      const fresh = { name: job.name, holder: this.holder, node: this.node, role: this.role, expiresAt: now + ttl, version: 1, lastRunAt: 0, lastRunBy: null, pref: preferred };
       try {
         job.key = await this.soda.insert(this.collection, fresh);
       } catch {
@@ -215,7 +227,7 @@ class JobLease {
         job.nextCheckAt = now + this.graceMs;
         return;
       }
-      const next = { ...doc, expiresAt: now + ttl, version: (doc.version || 0) + 1 };
+      const next = { ...doc, expiresAt: now + ttl, version: (doc.version || 0) + 1, pref: preferred };
       const due = this._due(job, now);
       if (due) { next.lastRunAt = now; next.lastRunBy = this.node; }
       if (await this._cas(job, next) && due) this._start(job);
@@ -226,7 +238,8 @@ class JobLease {
       // Held elsewhere.
       if (job.holding) this._lost(job);
       job.doc = doc;
-      const holderPreferred = doc.role === 'all' || doc.role === job.prefer;
+      // v3.57.9: the holder records whether it is a preferred node (placement); older documents: by role.
+      const holderPreferred = typeof doc.pref === 'boolean' ? doc.pref : (doc.role === 'all' || doc.role === job.prefer);
       if (preferred && !holderPreferred && !(doc.wantedAt && now - doc.wantedAt <= ttl)) {
         await this.soda.compareAndReplace(this.collection, job.key, doc, { ...doc, wantedBy: this.holder, wantedAt: now });
         job.nextCheckAt = now + this.heartbeatMs;
@@ -242,7 +255,7 @@ class JobLease {
     if (job.holding) this._lost(job);
     job.doc = doc;
     if (!preferred && now - doc.expiresAt < this.graceMs) { job.nextCheckAt = doc.expiresAt + this.graceMs; return; }
-    const taken = { ...doc, holder: this.holder, node: this.node, role: this.role, expiresAt: now + ttl, version: (doc.version || 0) + 1, wantedBy: null, wantedAt: null };
+    const taken = { ...doc, holder: this.holder, node: this.node, role: this.role, expiresAt: now + ttl, version: (doc.version || 0) + 1, wantedBy: null, wantedAt: null, pref: preferred };
     if (await this._cas(job, taken)) {
       job.holding = true;
       this.log.info?.(`[lease] ${job.name}: taken over by ${this.node} (${this.role}) from ${doc.node || doc.holder}`);

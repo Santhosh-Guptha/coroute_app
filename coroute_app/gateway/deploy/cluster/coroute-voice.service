@@ -1,0 +1,25 @@
+# /etc/systemd/system/coroute-voice.service (v3.57.9 intercom node; docs/CLUSTER_PLACEMENT.md)
+# /etc/coroute/voice.env (root:coroute 640, secrets): VOICE_LINK_URLS=ws://<live-node-private-or-wg>:3011/voice-link
+#   VOICE_LINK_SECRET=...  JWT_SECRET=...  VOICE_RELAY_HOST=<this node's private / WireGuard address>  NODE_NAME=vm4
+[Unit]
+Description=CoRoute voice node (intercom audio edge)
+Wants=network-online.target
+After=network-online.target
+[Service]
+Type=simple
+User=coroute
+Group=coroute
+WorkingDirectory=/opt/coroute/gateway
+EnvironmentFile=/etc/coroute/voice.env
+Environment=NODE_ENV=production
+ExecStart=/usr/bin/node src/voice_node.js
+Restart=always
+RestartSec=2
+MemoryMax=300M
+LimitNOFILE=65535
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+[Install]
+WantedBy=multi-user.target

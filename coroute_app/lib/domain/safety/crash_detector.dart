@@ -69,6 +69,19 @@ class CrashThresholds {
   final double abruptStopMps2;
   final double abruptFromKmh;
 
+  /// v3.57.4 hit while stopped (a signal, a junction, a toll queue): a SEVERE impact of known, long duration
+  /// (>= [severeMinDurationMs]: a vehicle, not a phone hitting the road, whose pulse is 5-30 ms) may open a
+  /// candidate although no fix of the 10 s before was at riding pace. It alarms only with what a real hit leaves
+  /// behind: the bike down (the tilt evidence above) or shoved (a fix at [shoveKmh] or more, or [shoveMoveM]
+  /// from where it stood, within [shoveWithin] of the impact; GPS noise at a standstill is 1-3 km/h and a few
+  /// metres). Never when the phone was being handled just before ([handledGyroRadS] in [handledBuckets] of the
+  /// last 5 s: taken out of a pocket at the light and dropped).
+  final double shoveKmh;
+  final double shoveMoveM;
+  final Duration shoveWithin;
+  final double handledGyroRadS;
+  final int handledBuckets;
+
   const CrashThresholds({
     this.armSpeedKmh = SafetyConstants.crashArmSpeedKmh,
     this.armSustain = SafetyConstants.crashArmSustain,
@@ -108,6 +121,11 @@ class CrashThresholds {
     this.rideOnFor = SafetyConstants.crashRideOnFor,
     this.abruptStopMps2 = SafetyConstants.crashAbruptStopMps2,
     this.abruptFromKmh = 20,
+    this.shoveKmh = 8,
+    this.shoveMoveM = 8,
+    this.shoveWithin = const Duration(seconds: 5),
+    this.handledGyroRadS = 0.6,
+    this.handledBuckets = 2,
   });
 
   Duration stopWithinForSpeed(double speedKmh) =>
@@ -194,6 +212,12 @@ class _Candidate {
   /// than the fastest speed of the 10 s before, which a rider already braking would inflate).
   double speedAtImpact = 0;
   int deadStillBuckets = 0;
+
+  /// v3.57.4 hit while stopped ([CrashThresholds.shoveKmh]): where the bike stood, and whether it was shoved.
+  bool stationary = false;
+  bool shoved = false;
+  double preLat = 0;
+  double preLng = 0;
   final RideOnRun rideOn;
 
   _Candidate({
@@ -306,6 +330,11 @@ class CrashDetector {
   int? _runLastAt;
   int _now = 0;
   int _cooldownUntil = 0;
+
+  /// When the current cooldown began (v3.57.4: riding off again above
+  /// [CrashThresholds.instantArmSpeedKmh] after it ends the cooldown: a new impact is then a new crash,
+  /// while a phone knocked about on the spot stays quiet for the full [CrashThresholds.cooldown]).
+  int _cooldownFrom = 0;
   _Candidate? _c;
 
   /// True while the accelerometer is needed: armed, or an impact is being checked.
@@ -373,13 +402,28 @@ class CrashDetector {
       // Low-speed falls arm only above walking / jogging pace: a phone dropped while walking
       // (5-8 km/h) must not open the crash alarm. Was stopSpeedKmh (5 km/h), which let a walk arm it.
       if (p.speedKmh >= t.lowSpeedArmKmh) _lastLowSpeedAt = math.max(_lastLowSpeedAt ?? p.ts, p.ts);
+      if (_cooldownUntil > 0 && p.ts > _cooldownFrom && p.ts < _cooldownUntil && p.speedKmh > t.instantArmSpeedKmh) {
+        _cooldownUntil = 0; // riding again: the cooldown of the last alarm is over
+        DiagLog.info(DiagCat.crash, 'cooldown_lifted', {'speed': p.speedKmh});
+      }
     }
 
     final c = _c;
     // A bucket covers one second from its start (impactAt), so a fix inside that same second
     // may still be from before the impact: only later fixes count as "after the impact".
     if (c == null || p.ts < c.impactAt + 1000) return null;
+    // v3.57.4: a rough fix (accuracy worse than 65 m) proves nothing about a candidate. ConvoyService feeds
+    // ESTIMATED fixes (dead reckoning along the route, accuracy 80 m, the old speed) into this stream when the
+    // GPS goes quiet, which is exactly what happens when the phone ends up under the rider or the bike: before,
+    // they counted as "fixes kept coming, none was slow" and a real crash was dropped as "no stop", and a
+    // projected position far ahead cancelled an alarm after a measured stop. Without a usable fix the
+    // accelerometer decides (the "moving without GPS" / lying-still rule in [onAccel]).
+    if (!isAccurate) return null;
     c.fixSeen = true;
+    if (c.stationary && !c.shoved && p.ts - c.impactAt <= t.shoveWithin.inMilliseconds) {
+      final moved = (c.preLat == 0 && c.preLng == 0) ? 0.0 : GeoMath.haversine(c.preLat, c.preLng, p.lat, p.lng);
+      if (p.speedKmh >= t.shoveKmh || moved >= t.shoveMoveM) c.shoved = true;
+    }
     final stopAt = c.stopAt;
     final stopWithinMs = t.stopWithinForSpeed(c.speedBefore).inMilliseconds;
     if (stopAt == null) {
@@ -394,7 +438,7 @@ class CrashDetector {
         _drop('riding on');
         return null;
       }
-      if (p.speedKmh <= t.stopSpeedKmh && isAccurate) {
+      if (p.speedKmh <= t.stopSpeedKmh) {
         c.stopAt = p.ts;
         c.gpsStop = true;
         final dtS = (p.ts - c.impactAt) / 1000.0;
@@ -425,6 +469,7 @@ class CrashDetector {
       DiagLog.info(DiagCat.crash, 'candidate_dropped', {
         'why': why, 'scenario': c.scenario, 'g': c.impactG, 'evidence': c.evidenceBuckets, 'tilt': c.tiltBuckets,
         'still': c.stillBuckets, 'deadStill': c.deadStillBuckets, 'abrupt': c.abruptStop, 'severe': c.severe, 'repetitive': c.repetitive,
+        'stationary': c.stationary, 'shoved': c.shoved, 'gpsStop': c.gpsStop, 'fixSeen': c.fixSeen, 'speedBefore': c.speedBefore,
       });
     }
   }
@@ -451,7 +496,7 @@ class CrashDetector {
     }
     final c = _c;
     if (c == null) {
-      if (b.tMs < _cooldownUntil) return null;
+      if (b.tMs < _cooldownUntil) return null; // lifted by [onFix] once the rider rides off again
 
       final isArmed = armedAt(b.tMs);
       final isLowSpeedArmed = armedAt(b.tMs, lowSpeed: true);
@@ -497,12 +542,20 @@ class CrashDetector {
       // Noise rejection: sub-sample spike (< minDurationMs) without rotational evidence is rejected
       final isPebbleNoise = b.impactDurationMs > 0 && b.impactDurationMs < t.minDurationMs && !hasRotationOrTilt;
 
+      final slowBefore = _slowBefore(b.tMs, isLowSpeed: isLowSpeedFall && !isHighImpact && !isHighside);
+      // v3.57.4 hit while stopped (see [CrashThresholds.shoveKmh]).
+      final stationaryHit = isArmed &&
+          slowBefore &&
+          (b.peakG >= t.severeImpactG || b.effectiveDynG >= t.severeDynG) &&
+          b.impactDurationMs >= t.severeMinDurationMs &&
+          !_handledBefore(b.tMs);
+
       if ((isHighside || isHighImpact || isSlideFall || isLowSpeedFall) &&
           !isPotholeOrSpeedBump &&
           !isHardBraking &&
           !isNormalCornering &&
           !isPebbleNoise &&
-          !_slowBefore(b.tMs, isLowSpeed: isLowSpeedFall && !isHighImpact && !isHighside)) {
+          (!slowBefore || stationaryHit)) {
         final last = _recent.isEmpty ? null : _recent.last;
 
         CrashScenario scenario;
@@ -518,6 +571,10 @@ class CrashDetector {
           confidence = 0.90;
         } else {
           scenario = CrashScenario.stationaryDrop;
+          confidence = 0.85;
+        }
+        if (stationaryHit) {
+          scenario = CrashScenario.impactWithStillness;
           confidence = 0.85;
         }
 
@@ -548,11 +605,15 @@ class CrashDetector {
           ..baseTilt = baseTilt
           ..speedAtImpact = _speedAt(b.tMs)
           ..baseTiltHigh = _baseTiltBefore(b.tMs, quantile: 0.8)
+          ..stationary = stationaryHit
+          ..preLat = last?.lat ?? 0
+          ..preLng = last?.lng ?? 0
           ..repetitive = similar >= t.repeatMinCount;
         // Sensor summary of the impact second (numbers only).
         DiagLog.info(DiagCat.crash, 'impact_candidate', {
           'scenario': scenario, 'conf': confidence * b.sensorConfidence, 'peakG': b.peakG, 'dynG': b.effectiveDynG, 'gyro': b.peakGyroRadS,
           'relTilt': relTilt, 'durMs': b.impactDurationMs, 'jerk': b.peakJerkGPerS, 'speed': _speedAt(b.tMs), 'severe': severe, 'repeats': similar,
+          'stationary': stationaryHit, 'baseTilt': baseTilt, 'place': _placementScale,
         });
       }
       return null;
@@ -631,8 +692,22 @@ class CrashDetector {
         return null;
       }
     }
+    // v3.57.4 hit while stopped: only with the bike down or shoved (a knock that leaves the bike standing where
+    // it was is a door, a kick stand, a neighbour's handlebar).
+    if (c.stationary) {
+      if (!(c.tiltBuckets >= t.evidenceMinBuckets || c.shoved)) {
+        _drop('hit while stopped without evidence');
+        return null;
+      }
+    }
     _c = null;
+    _cooldownFrom = tMs;
     _cooldownUntil = tMs + t.cooldown.inMilliseconds;
+    DiagLog.info(DiagCat.crash, 'candidate_confirmed', {
+      'scenario': c.scenario, 'g': c.impactG, 'speedBefore': c.speedBefore, 'gpsStop': c.gpsStop, 'tilt': c.tiltBuckets,
+      'evidence': c.evidenceBuckets, 'deadStill': c.deadStillBuckets, 'abrupt': c.abruptStop, 'severe': c.severe,
+      'stationary': c.stationary, 'shoved': c.shoved, 'afterMs': tMs - c.impactAt,
+    });
     return CrashEvent(
       impactAtMs: c.impactAt,
       impactG: c.impactG,
@@ -659,6 +734,16 @@ class CrashDetector {
       any = true;
     }
     return any;
+  }
+
+  /// True when the phone was being turned in the hand in the 5 s before [tMs] (taken out of a pocket, clipped
+  /// into the mount): a drop then is a dropped phone, never a hit while stopped.
+  bool _handledBefore(int tMs) {
+    var n = 0;
+    for (final r in _recentBuckets) {
+      if (r.tMs < tMs && r.tMs >= tMs - 5000 && r.peakGyroRadS >= t.handledGyroRadS) n++;
+    }
+    return n >= t.handledBuckets;
   }
 
   /// Speed of the last fix at most 3 s before [impactAt] (0 when none).
@@ -695,6 +780,7 @@ class CrashDetector {
     _runLastAt = null;
     _now = 0;
     _cooldownUntil = 0;
+    _cooldownFrom = 0;
     _c = null;
   }
 
@@ -702,6 +788,7 @@ class CrashDetector {
   void cooldown(int nowMs) {
     _c = null;
     _now = math.max(_now, nowMs);
+    _cooldownFrom = math.max(_cooldownFrom, nowMs);
     _cooldownUntil = math.max(_cooldownUntil, nowMs + t.cooldown.inMilliseconds);
   }
 }

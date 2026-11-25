@@ -6,6 +6,69 @@
  * (so the existing trip-history screen shows real numbers).
  */
 const { analyseTrack, segmentedTrail } = require('./tracks');
+const { haversine } = require('./geo_math');
+const config = require('./config');
+
+/**
+ * v3.57.5: did this rider reach the destination, judged from the recorded track (the live check only works
+ * while the ride is running and inside a small radius, so a town destination or a ride ended on arrival
+ * was missed: "0 of 5 reached" on a ride that rode to Srisailam). Reached when a cleaned point came within
+ * `radiusM` of the destination, or the track ended within `endM` of it. Returns { reached, at, via } or null.
+ */
+function destinationByTrack(points, dest, { radiusM = config.reportDestRadiusM, endM = config.reportDestEndM } = {}) {
+  if (!dest || !Number.isFinite(dest.lat) || !Number.isFinite(dest.lng) || (dest.lat === 0 && dest.lng === 0)) return null;
+  if (!Array.isArray(points) || points.length === 0) return null;
+  for (const p of points) {
+    if (haversine(p.lat, p.lng, dest.lat, dest.lng) <= radiusM) return { reached: true, at: p.ts, via: 'track' };
+  }
+  const last = points[points.length - 1];
+  if (haversine(last.lat, last.lng, dest.lat, dest.lng) <= endM) return { reached: true, at: last.ts, via: 'ended_near' };
+  return null;
+}
+
+/**
+ * v3.57.5: how each SOS of the ride was closed, for the report's safety recap ("5 SOS: 4 false alarms,
+ * 1 resolved"). From the timeline SOS entries: first name only, no position, no medical data.
+ */
+function sosClosedHow(e) {
+  if (!e.endedAt && e.open !== false) return 'open';
+  const st = String(e.data?.status || '').toUpperCase();
+  if (st === 'FALSE_ALARM') return 'false_alarm';
+  if (st === 'CANCELLED') return 'cancelled';
+  if (st === 'EXPIRED') return 'expired';
+  if (st) return e.data?.resolvedBy === 'SYSTEM' ? 'system' : 'resolved';
+  return 'ride_ended';
+}
+function sosRecap(events) {
+  const list = events.filter((e) => e.type === 'SOS').sort((a, b) => (a.startedAt || 0) - (b.startedAt || 0)).map((e) => ({
+    firstName: String(e.userName || '').trim().split(/\s+/)[0] || 'Rider',
+    userId: e.userId || null,
+    kind: e.data?.alertType || 'SOS',
+    auto: !!e.data?.auto,
+    raisedAt: e.startedAt || 0,
+    closedAt: e.endedAt || 0,
+    closedHow: sosClosedHow(e),
+  }));
+  const counts = { falseAlarm: 0, cancelled: 0, resolved: 0, system: 0, rideEnded: 0, expired: 0, open: 0 };
+  const key = { false_alarm: 'falseAlarm', cancelled: 'cancelled', resolved: 'resolved', system: 'system', ride_ended: 'rideEnded', expired: 'expired', open: 'open' };
+  for (const a of list) counts[key[a.closedHow]]++;
+  return { list, counts };
+}
+
+/**
+ * v3.57.5: the route was only partly recorded (phone stopped tracking, signal gaps). Then the average speed is
+ * not shown as fact: distance across gaps is a straight line and the riding time is too short
+ * (e.g. 180 km in 1 h 52 min of recorded riding). True when the straight-line gap distance is over 10 % of
+ * the distance (and over 5 km), signal gaps cover over 20 % of the ride (and 15 min), or the average over the
+ * recorded riding time is implausible for a long ride (> 85 km/h over 50 km).
+ */
+function partlyRecorded({ distanceM = 0, gapDistanceM = 0, movingMs = 0, gapMs = 0, durationMs = 0 }) {
+  if (gapDistanceM > Math.max(5000, 0.1 * distanceM)) return true;
+  if (gapMs > Math.max(15 * 60000, 0.2 * durationMs)) return true;
+  // A long group ride averaging over 85 km/h of "riding" means riding time is missing, not a fast rider.
+  if (movingMs > 0 && distanceM > 50000 && (distanceM / 1000) / (movingMs / 3600000) > 85) return true;
+  return false;
+}
 
 /** Numbers a phone computed from its own recorded track (see app TripStats), or null when unusable. */
 function deviceStats(raw) {
@@ -88,6 +151,16 @@ function buildTripReport({ meta, tracksByUser, events, deviceStatsByUser = null,
       ...overspeed(events, m.userId),
       reachedDestination: events.some((e) => e.type === 'DESTINATION_REACHED' && e.userId === m.userId),
     };
+    // v3.57.5: also from the live arrivals list and the recorded track (old rides rebuilt show correctly too).
+    if (!stats.reachedDestination && meta.destinationArrivals?.[m.userId]?.arrivedAt) {
+      stats.reachedDestination = true; stats.reachedVia = 'live';
+    } else if (stats.reachedDestination) {
+      stats.reachedVia = 'timeline';
+    } else if (hasTrack) {
+      const byTrack = destinationByTrack(a.points, { lat: Number(meta.destinationLat), lng: Number(meta.destinationLng) });
+      if (byTrack) { stats.reachedDestination = true; stats.reachedVia = byTrack.via; stats.reachedAt = byTrack.at; }
+    }
+    stats.partlyRecorded = partlyRecorded(stats);
 
     // Only this rider's own cleaned track, cut at signal gaps (the first point after one has gap: true).
     const trail = hasTrack ? segmentedTrail(a.points, { toleranceM: 20, maxPoints: 4000 }) : [];
@@ -117,7 +190,7 @@ function buildTripReport({ meta, tracksByUser, events, deviceStatsByUser = null,
 
   const visitedStops = (meta.stopPoints || []).filter((s) => s.isVisited).length;
   const report = {
-    version: 1,
+    version: 2,
     generatedAt: Date.now(),
     group: {
       name: meta.name, startedAt, endedAt, durationMs: Math.max(0, endedAt - startedAt),
@@ -125,6 +198,9 @@ function buildTripReport({ meta, tracksByUser, events, deviceStatsByUser = null,
       distanceM: perMember.reduce((mx, p) => Math.max(mx, p.stats.distanceM), 0),
       plannedStops: (meta.stopPoints || []).length, visitedStops,
       sos: events.filter((e) => e.type === 'SOS').length,
+      // v3.57.5: each SOS with who (first name), when and how it was closed, and the counts by outcome.
+      sosAlerts: sosRecap(events).list,
+      sosCounts: sosRecap(events).counts,
       // v3.63: road hazards logged on this ride (the shared ride card shows it).
       hazards: events.filter((e) => e.type === 'ROAD_HAZARD').length,
       speedLimitKmh: meta.speedLimitKmh || 0,
@@ -136,4 +212,4 @@ function buildTripReport({ meta, tracksByUser, events, deviceStatsByUser = null,
   return { report, perMember };
 }
 
-module.exports = { buildTripReport, deviceStats };
+module.exports = { buildTripReport, deviceStats, destinationByTrack, sosRecap, sosClosedHow, partlyRecorded, REPORT_VERSION: 2 };

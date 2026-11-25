@@ -48,7 +48,7 @@ class FakeConvoyService extends ChangeNotifier implements ConvoyService {
   }
 
   @override
-  void onLocationRevoked() {
+  void onLocationRevoked({String reason = 'perm'}) {
     onLocationRevokedCalled = true;
     isLocationRevoked = true;
     stopRealGpsTracking();

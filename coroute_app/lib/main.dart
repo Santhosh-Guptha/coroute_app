@@ -3,6 +3,10 @@ import 'data/services/map_around_me_service.dart';
 import 'data/services/perf_diag_flusher.dart';
 import 'data/services/ride_heartbeat_service.dart';
 import 'data/services/trip_plans_service.dart'; // v3.64 planned trips
+import 'data/services/trip_calendar_sync.dart'; // v3.57.7 trips in the phone calendar
+import 'data/services/offline_sync.dart'; // v3.57.8 offline sync
+import 'presentation/widgets/offline_status.dart';
+import 'data/services/saved_places_store.dart'; // v3.57.7 daily commute
 import 'data/services/notification_prefs_service.dart'; // v3.64 notification categories and quiet hours
 import 'data/services/ride_essentials_coordinator.dart';
 import 'data/services/route_essentials_service.dart';
@@ -49,6 +53,7 @@ import 'data/services/lock_screen_cockpit_service.dart';
 import 'presentation/safety/sos_hold_screen.dart';
 import 'presentation/widgets/emergency_sos_sheet.dart';
 import 'data/services/background_service.dart';
+import 'domain/tracking/tracking_watchdog.dart';
 import 'data/services/alarm_notifier.dart'; // 3.55 siren lock-screen heads-up
 import 'data/services/p2p_mesh_service.dart';
 import 'data/services/offline_link/offline_link_service.dart'; // Round 10 offline link
@@ -237,9 +242,14 @@ class CoRouteApp extends StatelessWidget {
         ChangeNotifierProvider<SettingsService>(
           create: (_) => settings ?? (SettingsService()..load()),
         ),
+        // v3.57.8 offline sync: saved answers and queued changes when there is no internet (ApiClient uses it).
+        ChangeNotifierProvider<OfflineSync>(create: (_) => OfflineSync()),
         ChangeNotifierProvider(
-          create: (_) {
+          create: (ctx) {
             final api = ApiClient();
+            final offline = ctx.read<OfflineSync>();
+            api.offline = offline;
+            offline.attach(api);
             // Round 4: an admin call answered MFA_REQUIRED: ask for the 2-step code (step-up), then the call repeats once.
             api.onMfaRequired = (body) async {
               final ctx = appNavigatorKey.currentContext;
@@ -317,6 +327,8 @@ class CoRouteApp extends StatelessWidget {
           // The gateway answered over HTTP, or the app is back in front: a socket waiting out
           // its backoff reconnects now (no-op when connected or already connecting).
           api.onServerReached = rt.retryNow;
+          // v3.64: an HTTP call failed on the network while the socket looks open (Wi-Fi <-> 4G switch): check it now.
+          api.onNetworkTrouble = rt.probeLinkNow;
           AppLifecycleListener(onResume: rt.retryNow);
           return rt;
         }),
@@ -404,6 +416,15 @@ class CoRouteApp extends StatelessWidget {
             convoys.speaker = (line, key) => ctx.read<VoiceService>().speak(line, priority: VoicePriority.important, key: key).ignore();
             // 3.55 admin feature switches (road warnings, riding roles): no hard dependency on the service.
             convoys.featureOn = FeatureFlagsService.on;
+            // v3.57.4 tracking watchdog: the ride service's own isolate rings on this phone when the app's
+            // engine stops sending beats, or a beat says location is off / revoked / silent while moving.
+            // An offline solo ride (crash detection and SOS by text, no group) counts as live too.
+            BackgroundService.otherOwnerActive = () => SafetyService.hasInstance && SafetyService.instance.offlineSoloActive;
+            BackgroundService.trackingBeat = () {
+              final beat = convoys.trackingBeat();
+              if (beat.live) return beat;
+              return TrackingBeat(atMs: beat.atMs, live: SafetyService.hasInstance && SafetyService.instance.offlineSoloActive);
+            };
             final theme = ctx.read<ThemeController>();
             convoys.addListener(() {
               final me = convoys.myUserId == null ? null : convoys.activeConvoy?.riders[convoys.myUserId];
@@ -418,7 +439,11 @@ class CoRouteApp extends StatelessWidget {
           return RideHeartbeatService(liveRideId: () => convoys.activeGroupId)..start();
         }),
         // v3.64 planned trips: My trips, invitations, RSVP, Start ride / Join ride (a plan is never the live ride).
-        ChangeNotifierProvider<TripPlansService>(create: (ctx) => TripPlansService(ctx.read<ApiClient>(), ctx.read<ConvoyService>(), realtime: ctx.read<RealtimeService>())),
+        // v3.57.7 trips in the phone calendar, and the daily commute's saved places (both on this phone).
+        ChangeNotifierProvider<TripCalendarSync>(create: (_) => TripCalendarSync()),
+        ChangeNotifierProvider<SavedPlacesStore>(create: (_) => SavedPlacesStore()),
+        ChangeNotifierProvider<TripPlansService>(
+            create: (ctx) => TripPlansService(ctx.read<ApiClient>(), ctx.read<ConvoyService>(), realtime: ctx.read<RealtimeService>())..calendar = ctx.read<TripCalendarSync>()),
         // v3.64 push notifications for everything: categories and quiet hours (GET/PUT /api/me/notification-prefs).
         ChangeNotifierProvider<NotificationPrefsService>(create: (ctx) => NotificationPrefsService(ctx.read<ApiClient>())),
         ChangeNotifierProvider<PhoneCallService>(
@@ -551,7 +576,8 @@ class CoRouteApp extends StatelessWidget {
             DiagLogService.instance.attach(api: ctx.read<ApiClient>(), realtime: ctx.read<RealtimeService>(), push: ctx.read<PushService>());
             final o = DiagRideObserver(
               groupId: () => convoys.activeConvoy?.groupId,
-              groupRideActive: () => convoys.activeConvoy?.tripStatus == 'STARTED',
+              // v3.64: a paused ride is still the same ride (one ride summary / upload at its real end).
+              groupRideActive: () => convoys.activeConvoy?.tripStatus == 'STARTED' || convoys.activeConvoy?.tripStatus == 'PAUSED',
               soloActive: () => safety.offlineSoloActive,
               batteryPercent: () => convoys.currentBatteryLevel,
               charging: () => convoys.isCharging,
@@ -969,7 +995,8 @@ class _App extends StatelessWidget {
                         child: AppLockGate(
                           navigatorKey: appNavigatorKey,
                           child: _UpdateGate(
-                            child: child ?? const SizedBox.shrink(),
+                            // v3.57.8 offline sync: "Offline · showing saved data" / changes waiting to sync.
+                            child: OfflineStatusHost(navigatorKey: appNavigatorKey, child: child ?? const SizedBox.shrink()),
                           ),
                         ),
                       ),

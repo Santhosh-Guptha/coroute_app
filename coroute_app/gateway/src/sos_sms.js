@@ -359,7 +359,12 @@ class SosSms {
       await this._ensure();
       const due = await this.soda.query(C.rows, { status: 'QUEUED', nextAttemptAt: { $lte: this.clock() } }, { limit: 100 });
       for (const r of due) { await this._attempt({ key: r.key, value: r.value }); retried++; }
-      const old = await this.soda.query(C.rows, { purged: false, updatedAt: { $lt: this.clock() - PURGE_AFTER_MS } }, { limit: 200 });
+      // v3.57.3: the purge of old personal data needs no 15 s cadence (one query fewer per tick on the database the
+      // SOS retries share): at most every 10 minutes. Retries of due SOS texts above stay every tick.
+      const old = this.clock() - (this.lastPurgeAt || 0) >= 10 * 60000
+        ? await this.soda.query(C.rows, { purged: false, updatedAt: { $lt: this.clock() - PURGE_AFTER_MS } }, { limit: 200 })
+        : [];
+      if (this.clock() - (this.lastPurgeAt || 0) >= 10 * 60000) this.lastPurgeAt = this.clock();
       for (const r of old) {
         if (r.value.status === 'QUEUED') continue;
         await this.soda.replace(C.rows, r.key, { ...r.value, to: null, vars: null, body: null, purged: true });

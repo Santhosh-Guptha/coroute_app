@@ -156,9 +156,17 @@ class GpsDiagSummary {
   int _maxGapMs = 0;
   double _maxKmh = 0;
   final List<double> _acc = [];
+  // v3.64 ride diagnostics: fixes without a Doppler speed from the phone, and big jumps of the shown speed.
+  int _noSpeed = 0;
+  int _jumps = 0;
+  double _prevKmh = -1;
+
+  /// Speed change between two fixes counted as a jump (km/h).
+  static const double jumpKmh = 20;
 
   /// Adds one fix. Returns the summary fields when the window is over (then a new window starts).
-  Map<String, Object?>? add({required int tMs, required double accuracyM, required bool rejected, required double kmh}) {
+  /// [noSpeed]: the phone gave no speed for this fix (geolocator hasSpeed false / placeholder 0).
+  Map<String, Object?>? add({required int tMs, required double accuracyM, required bool rejected, required double kmh, bool noSpeed = false}) {
     if (_windowStart == 0 || tMs < _windowStart) {
       _reset(tMs);
     }
@@ -171,6 +179,11 @@ class GpsDiagSummary {
     if (rejected) _rejected++;
     if (accuracyM.isFinite) _acc.add(accuracyM);
     if (kmh.isFinite && kmh > _maxKmh) _maxKmh = kmh;
+    if (noSpeed) _noSpeed++;
+    if (kmh.isFinite && kmh >= 0) {
+      if (_prevKmh >= 0 && (kmh - _prevKmh).abs() > jumpKmh) _jumps++;
+      _prevKmh = kmh;
+    }
     if (tMs - _windowStart < every.inMilliseconds) return null;
     final out = summary(tMs);
     _reset(tMs);
@@ -189,6 +202,8 @@ class GpsDiagSummary {
       'accMax': acc.isEmpty ? -1 : acc.last.round(),
       'rejected': _rejected,
       'maxKmh': _maxKmh.round(),
+      'noSpd': _noSpeed,
+      'jumps': _jumps,
     };
   }
 
@@ -199,11 +214,14 @@ class GpsDiagSummary {
     _maxGapMs = 0;
     _maxKmh = 0;
     _acc.clear();
+    _noSpeed = 0;
+    _jumps = 0;
   }
 
   void reset() {
     _windowStart = 0;
     _lastT = 0;
+    _prevKmh = -1;
     _reset(0);
   }
 }

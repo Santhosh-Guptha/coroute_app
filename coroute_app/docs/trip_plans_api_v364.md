@@ -113,3 +113,21 @@ One chat thread per planned trip, kept through the live ride and after it (src/c
   unread count joins the Messages badge.
 - Push TRIP_CHAT (category messages, normal priority): data {tripId, chatId, open:'chat'}; digest per trip per
   10 minutes ("N new messages in the trip chat"); quiet hours = silent (push preferences), per-trip mute skips it.
+
+## v3.57.7 ride kinds, pre-ride checklist, calendar (design canvas "CoRoute Ride Types", approved 23 Nov 2026)
+- `rideKind` on POST /api/convoys (live rides and plans), PATCH /api/trips/:tripId, TripSummary, TripPreview and the live
+  ride snapshot: `together` (default) | `meetup` | `destination` | `commute` | `long` (src/ride_kind.js).
+  - destination / commute: no start, no meeting point, no stops, no round trip; a destination plan needs a destination
+    with a position (422 DESTINATION_REQUIRED). meetup: gathers at the meeting point (plan `gathering: true`).
+  - The live snapshot also has `groupAlerts` (false for destination / commute, and for a meet-up still gathering).
+  - Bad kind on PATCH: 422 BAD_RIDE_KIND. Changing the kind pushes TRIP_CHANGED ("kind of ride changed").
+- TripSummary also has `meetingPointName` (the calendar entry's place).
+- Checklist (TripDetail): `checklist: [{id, text, required, auto?}]` (<= 20 items, text 2-60, no links / e-mails /
+  phone numbers, `auto` = contact | medical), `myChecks: {itemId: true}`, and per rider `ready: {done, total,
+  requiredOpen:[text]}` (managers see every rider's, a rider only their own; invited riders none).
+| PUT | /api/trips/:tripId/checklist | {items} host/co-host | {trip} |
+| PUT | /api/trips/:tripId/checks | {checks:{itemId:bool}} rider going/maybe or manager | {myChecks, ready} |
+| POST | /api/trips/:tripId/nudge | {userId} host/co-host | {ok, sent}; push TRIP_CHECKLIST to that rider; 429 within 30 min |
+- TRIP_REMINDER_HOUR names the required items still open ("Still to do: Helmet and riding gear.").
+- A missing required item never blocks Start.
+- Calendar: on the phone only (TripCalendarSync + CalendarChannel.kt); nothing on the gateway.

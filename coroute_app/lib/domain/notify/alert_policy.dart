@@ -74,7 +74,35 @@ class AlertViewer {
 
   /// My group's route line (for "ahead on your route" / "behind your location"); empty when none.
   final List<(double, double)> route;
-  const AlertViewer({required this.userId, this.isLead = false, this.isSweeper = false, this.lat, this.lng, this.route = const []});
+
+  /// v3.64 field fix (RideAlertGate, lib/domain/ride/group_stop_rule.dart): the ride is paused or within 3 min of Resume
+  /// ([quietAll]), riders stopped together with the group ([quietRiders]) and "the group stopped but I rode on"
+  /// ([groupStoppedWithoutMe]). Stop-type alerts (stopped, separated, no update, behind the sweeper, no signal, no
+  /// reply) about quiet riders are not shown; SOS, possible incident and battery alerts are never quieted.
+  final bool quietAll;
+  final Set<String> quietRiders;
+  final bool groupStoppedWithoutMe;
+
+  /// v3.64: my own current speed (km/h) when known: "you stopped" prompts about me are not shown while I ride.
+  final double? mySpeedKmh;
+  const AlertViewer({
+    required this.userId,
+    this.isLead = false,
+    this.isSweeper = false,
+    this.lat,
+    this.lng,
+    this.route = const [],
+    this.quietAll = false,
+    this.quietRiders = const <String>{},
+    this.groupStoppedWithoutMe = false,
+    this.mySpeedKmh,
+  });
+
+  /// I am riding right now (15 km/h or more on my own phone).
+  bool get meMoving => (mySpeedKmh ?? 0) >= 15;
+
+  /// No stop-type alert about [riderId] now.
+  bool isQuiet(String riderId) => quietAll || quietRiders.contains(riderId);
 
   bool get hasPosition {
     final la = lat, ln = lng;
@@ -217,8 +245,17 @@ class AlertPolicy {
           out.add(AlertSpec(key, AlertChannel.sos, 'SOS from $who',
               '${kind.isEmpty ? 'Needs help' : TimelineText.reason(kind)}$where.${dir.isEmpty ? '' : ' ${_cap(dir)}.'} Open CoRoute to see where.'));
           break;
+        case 'INCIDENT_CHECK':
+          // v3.57.4 staged possible incident: the server asks ME first (my phone still reports). Nobody else is told;
+          // 90 s without an answer, a stop reason or riding on makes it a POSSIBLE_INCIDENT for the lead.
+          if (!mine || me.meMoving) break;
+          out.add(AlertSpec('$incidentPrefix${e.userId}', AlertChannel.alerts, 'Are you OK?',
+              "You stopped suddenly. Tap I'm OK if you are fine. If you do not answer, your ride leaders are asked to check on you.", aboutMe: true));
+          break;
         case 'POSSIBLE_INCIDENT':
           if (mine) {
+            // v3.64 field fix: never "you stopped suddenly" while I am riding (my fixes may not have reached the server yet).
+            if (me.meMoving) break;
             out.add(AlertSpec('$incidentPrefix${e.userId}', AlertChannel.alerts, 'Your group was asked to check on you',
                 "You stopped suddenly. Tap I'm OK if you are fine.", aboutMe: true));
             break;
@@ -227,11 +264,18 @@ class AlertPolicy {
           final told = notify is List && notify.map((x) => x.toString()).contains(me.userId);
           if (!(told || me.isLead || me.isSweeper)) break;
           final from = e.dataNum('fromKmh');
+          if (e.dataString('reason') == 'SILENT_AFTER_STOP') {
+            // v3.57.4 honest wording: what we know is that the phone went quiet after a sudden stop.
+            out.add(AlertSpec('$incidentPrefix${e.userId}', AlertChannel.alerts, 'No signal from $who after a sudden stop',
+                'Automatic alert. Their phone stopped reporting after a stop${from == null ? '' : ' from ${from.round()} km/h'}$where. '
+                '${e.data['deadZone'] == true ? 'That stretch may have no network. ' : ''}Call them or go back to check.'));
+            break;
+          }
           out.add(AlertSpec('$incidentPrefix${e.userId}', AlertChannel.alerts, 'Possible incident: check on $who',
-              'Automatic alert. Stopped suddenly${from == null ? '' : ' from ${from.round()} km/h'}$where.'));
+              'Automatic alert. Stopped suddenly${from == null ? '' : ' from ${from.round()} km/h'}${e.data['asked'] == true ? ' and did not answer Are you OK' : ''}$where.'));
           break;
         case 'NO_REPLY':
-          if (mine || !(me.isLead || me.isSweeper)) break;
+          if (mine || !(me.isLead || me.isSweeper) || me.isQuiet(e.userId!)) break;
           out.add(AlertSpec('$noReplyPrefix${e.userId}', AlertChannel.alerts, 'No reply from $who',
               e.dataString('context') == 'MISSING_RIDER'
                   // 3.55 missing-rider check: stopped while the group rode on.
@@ -240,6 +284,8 @@ class AlertPolicy {
           break;
         case 'STOPPED':
           if (mine || dur < stationaryAlert || !(me.isLead || me.isSweeper)) break;
+          // v3.64: stopped together with the group (server mark or this phone's rule), or paused / just resumed.
+          if (e.data['groupStop'] == true || e.data.containsKey('quiet') || me.isQuiet(e.userId!)) break;
           final r = e.dataString('reason');
           final d = TimelineText.duration(dur);
           out.add(AlertSpec('STOPPED:${e.userId}', AlertChannel.alerts, '$who has been stopped for $d',
@@ -248,6 +294,14 @@ class AlertPolicy {
           break;
         case 'SEPARATED':
           final km = TimelineText.distance(e.dataNum('maxDistanceM') ?? e.dataNum('distanceM') ?? 0);
+          if (me.quietAll) break; // v3.64: paused or just resumed
+          if (mine && (e.data['groupStopped'] == true || me.groupStoppedWithoutMe)) {
+            // v3.64: the group stopped and I rode on: one plain notice instead of "you are separated".
+            out.add(AlertSpec('GROUP_STOPPED:${e.userId}', AlertChannel.alerts, 'Your group has stopped', '$km behind you. Turn back or wait for them.',
+                aboutMe: true));
+            break;
+          }
+          if (!mine && me.isQuiet(e.userId!)) break;
           if (mine) {
             out.add(AlertSpec('SEPARATED:${e.userId}', AlertChannel.alerts, 'You are $km from your group', 'Slow down or wait for them to catch up.',
                 speech: L10n.t('speech.separated.self', {'km': km}, speechLang)));
@@ -258,7 +312,7 @@ class AlertPolicy {
           break;
         case SafetyEventTypes.staleUpdate:
           // 3.16: riding but no update for far longer than the group's usual gap (lead and sweeper).
-          if (mine || !(me.isLead || me.isSweeper)) break;
+          if (mine || !(me.isLead || me.isSweeper) || me.isQuiet(e.userId!)) break;
           final ago = TimelineText.duration(dur);
           final typical = TimelineText.duration(Duration(seconds: (e.dataNum('typicalS') ?? 20).round()));
           out.add(AlertSpec(
@@ -293,7 +347,7 @@ class AlertPolicy {
             out.add(AlertSpec('$behindPrefix${e.userId}', AlertChannel.updates, L10n.t('alert.behind.self'), L10n.t('alert.behind.self.body'), aboutMe: true));
             break;
           }
-          if (!(me.isLead || me.isSweeper)) break;
+          if (!(me.isLead || me.isSweeper) || me.isQuiet(e.userId!)) break;
           final behindKm = TimelineText.distance(e.dataNum('distanceM') ?? e.dataNum('maxDistanceM') ?? 0);
           out.add(AlertSpec(
             '$behindPrefix${e.userId}',
@@ -312,6 +366,7 @@ class AlertPolicy {
                 'Their position stops until they open it again.'));
             break;
           }
+          if (me.isQuiet(e.userId!)) break; // v3.64: paused, just resumed, or parked with the group
           if (e.data['escalated'] == true) {
             // Replaces the plain OFFLINE alert: a fast rider silent for long, away from any stop.
             if (!(me.isLead || me.isSweeper)) break;
@@ -375,6 +430,16 @@ class AlertPolicy {
       case 'STOP_SUGGESTED':
         if (!me.isLead || mine) return null;
         return AlertSpec('EV:${e.eventId}', AlertChannel.updates, '$who suggests a stop', '${e.dataString('name')}. Open the stops list to add it or decline.');
+      case 'GROUP_STOPPED':
+        // v3.64: the group stopped together; the riders who rode on (notify) hear it once per stop.
+        final notify = e.data['notify'];
+        if (notify is! List || !notify.map((x) => x.toString()).contains(me.userId)) return null;
+        final lat = e.lat, lng = e.lng, myLat = me.lat, myLng = me.lng;
+        final far = (lat != null && lng != null && myLat != null && myLng != null && (myLat != 0 || myLng != 0))
+            ? '${TimelineText.distance(GeoMath.haversine(myLat, myLng, lat, lng))} from you'
+            : '';
+        final where = [if (e.placeName.isNotEmpty) e.placeName, if (far.isNotEmpty) far].join(', ');
+        return AlertSpec('EV:${e.eventId}', AlertChannel.alerts, 'Your group has stopped', where.isEmpty ? 'Turn back or wait for them.' : '$where. Turn back or wait for them.');
       case 'JOINED':
         if (mine) return null;
         return AlertSpec('EV:${e.eventId}', AlertChannel.activity, '$who joined the ride', '');

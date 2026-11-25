@@ -67,9 +67,13 @@ class OemBatteryGuide extends StatelessWidget {
           'In the recent apps screen, press and hold CoRoute and tap the lock so it is not cleared.',
         ];
       case OemBrand.samsung:
+        // v3.64 field report: riders on Samsung phones stopped sharing their position in the background.
         return const [
           'Go to Settings > Apps > CoRoute > Battery and choose Unrestricted.',
-          'Go to Settings > Battery > Background usage limits and make sure CoRoute is not in Sleeping apps or Deep sleeping apps.',
+          'Go to Settings > Battery > Background usage limits: remove CoRoute from Sleeping apps and Deep sleeping apps, then add it to Never sleeping apps.',
+          'In the same screen, turn off Put unused apps to sleep.',
+          'In the recent apps screen, tap the CoRoute icon and choose Keep open, so Close all does not close it.',
+          'During a ride, do not swipe CoRoute away from the recent apps screen: that stops your position for the group.',
         ];
       case OemBrand.oneplus:
         return const [
@@ -96,11 +100,13 @@ class OemBatteryGuide extends StatelessWidget {
       case OemBrand.motorola:
         return const [
           'Go to Settings > Apps > CoRoute > Battery and choose Unrestricted.',
+          'During a ride, do not swipe CoRoute away from the recent apps screen: that stops your position for the group.',
         ];
       case OemBrand.generic:
         return const [
           'Go to Settings > Apps > CoRoute > Battery and choose Unrestricted or Not optimised.',
           'If your phone has an Autostart or App launch list, allow CoRoute there.',
+          'During a ride, do not swipe CoRoute away from the recent apps screen: that stops your position for the group.',
         ];
     }
   }

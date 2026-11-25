@@ -57,7 +57,7 @@ test('SOS is pushed to riders without a live socket; the close replaces it; no p
     assert.equal(sos.opts.urgent, true);
     assert.equal(sos.opts.title, 'SOS: Ravi needs help');
     assert.match(sos.opts.body, /Sunday ride/);
-    assert.deepEqual(Object.keys(sos.opts.data).sort(), ['alertId', 'groupId']);
+    assert.deepEqual(Object.keys(sos.opts.data).sort(), ['alertId', 'eventId', 'groupId']); // eventId: cross-node push de-dup
     assert.equal(sos.opts.collapseKey, `sos_${r.json.alertId}`);
     // A resend is the same SOS: no second push.
     await t.api('POST', `/convoys/${c.groupId}/sos`, { clientId: 'push-1', lat: 17.4, lng: 78.4 }, users[1].token);

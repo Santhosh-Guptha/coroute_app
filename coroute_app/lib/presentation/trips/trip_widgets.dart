@@ -7,6 +7,7 @@ import '../../core/config/app_config.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/ui/ui.dart';
 import '../../data/services/trip_plans_service.dart';
+import '../../domain/ride/ride_kind.dart';
 import '../../domain/trips/trip_plan.dart';
 import '../account/email_verify_banner.dart';
 
@@ -192,7 +193,9 @@ class TripCard extends StatelessWidget {
     final chip = TripPlanRules.chip(trip, now);
     final route = [
       if (trip.scheduledAt != null) TimeOfDay.fromDateTime(DateTime.fromMillisecondsSinceEpoch(trip.scheduledAt!)).format(context),
-      if (trip.distanceKm > 0) '${trip.distanceKm.round()} km',
+      // v3.57.7 the kind of ride (a group ride needs no label: it is the usual kind).
+      if (trip.rideKind != RideKind.together) trip.rideKind.chip.toLowerCase(),
+      if (trip.distanceKm > 0 && trip.rideKind.asksStart) '${trip.distanceKm.round()} km',
       if (trip.roundTrip) 'round trip',
     ].join(' · ');
     final badge = TripPlanRules.chatBadge(trip.chatUnread);

@@ -49,7 +49,7 @@ List<InAppAlert> alertsFor(AlertFacts f, TimelineService timeline, {required int
   if (f.groupId == null || uid == null || timeline.groupId != f.groupId) return const [];
   return inAppAlerts(
     timeline.events,
-    AlertViewer(userId: uid, isLead: f.isLead, isSweeper: f.isSweeper, lat: lat, lng: lng),
+    withRideGate(AlertViewer(userId: uid, isLead: f.isLead, isSweeper: f.isSweeper, lat: lat, lng: lng), nowMs: nowMs),
     nowMs: nowMs,
   );
 }

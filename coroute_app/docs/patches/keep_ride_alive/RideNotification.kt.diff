@@ -1,0 +1,15 @@
+--- a/android/app/src/main/kotlin/space/devmonks/coroute_app/RideNotification.kt
++++ b/android/app/src/main/kotlin/space/devmonks/coroute_app/RideNotification.kt
+@@ (line 44) constructor: an application context plus a provider of the current Activity (may be none)
+-class RideNotification(private val activity: Activity, private val channel: MethodChannel) : MethodChannel.MethodCallHandler {
++class RideNotification(
++    context: Context,
++    private val channel: MethodChannel,
++    private val activity: () -> Activity? = { null },
++) : MethodChannel.MethodCallHandler {
+@@ (line 104)
+-    private val app: Context = activity.applicationContext
++    private val app: Context = context.applicationContext
+@@ (line 209, inside showOverLockScreen): only with a screen attached
+-        LockWindow.setAlarm(activity, true, keepScreenOn = false)
++        activity()?.let { LockWindow.setAlarm(it, true, keepScreenOn = false) }

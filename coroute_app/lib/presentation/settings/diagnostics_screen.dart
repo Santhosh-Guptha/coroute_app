@@ -143,6 +143,13 @@ class _DiagnosticsScreenState extends State<DiagnosticsScreen> {
                   child: Column(
                     children: [
                       DsSwitchRow(
+                        key: const ValueKey('diag_auto_ride'),
+                        label: 'Send ride diagnostics automatically',
+                        subtitle: 'After rides of 10 min or more: app performance numbers, no names or messages. Helps us fix problems.',
+                        value: d.autoSendRide,
+                        onChanged: d.setAutoSendRide,
+                      ),
+                      DsSwitchRow(
                         key: const ValueKey('diag_auto_safety'),
                         label: 'Send safety logs automatically',
                         subtitle: 'After an SOS or crash alarm. Off: we ask you first.',

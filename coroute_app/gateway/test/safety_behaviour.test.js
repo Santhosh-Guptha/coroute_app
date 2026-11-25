@@ -115,16 +115,22 @@ test('stopped with the group for a long time (5 min) still opens it: a crash wit
   later(3000);
   await r.fix(a, 20.03, 0);
   await r.fix(b, 20.02, 0); // B stops right beside A
-  for (let s = 0; s < 11; s++) {
+  // v3.57.4 staged rule: after the longer group time (5 min) the rider, whose phone still reports, is asked first
+  // (INCIDENT_CHECK); 90 s without an answer makes it a possible incident for the lead.
+  for (let s = 0; s < 15; s++) {
     later(30000);
     await r.fix(r.lead, 30 + (s + 1) * 0.4, 40);
     await r.fix(b, 20.02, 0);
     await r.fix(a, 20.03, 0);
     await t.gw.timeline.tick();
     await t.gw.timeline.idle();
+    if (s === 10) {
+      assert.ok((await r.events('INCIDENT_CHECK')).some((e) => e.userId === a.user.userId), 'asked after the longer group time');
+      assert.equal((await r.events('POSSIBLE_INCIDENT')).length, 0, 'the lead is not paged while the rider can still answer');
+    }
   }
   const inc = await r.events('POSSIBLE_INCIDENT');
-  assert.ok(inc.some((e) => e.userId === a.user.userId), 'opened after the longer group time');
+  assert.ok(inc.some((e) => e.userId === a.user.userId), 'opened after the longer group time and no answer');
 });
 
 test('admin emergencies feed: who, where, responders; never medical info or phone numbers', async () => {

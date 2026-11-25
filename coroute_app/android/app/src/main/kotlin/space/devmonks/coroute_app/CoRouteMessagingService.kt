@@ -258,7 +258,11 @@ class CoRouteMessagingService : FirebaseMessagingService() {
             }
         }
         try {
-            nm.notify(TAG, id, builder.build())
+            val built = builder.build()
+            // v3.57.4 safety audit: a group SOS that arrives while the app is not running keeps sounding until the
+            // rider looks at it (the in-app alarm does the same, Dart AlertService FLAG_INSISTENT). Never the close.
+            if (groupSos) built.flags = built.flags or Notification.FLAG_INSISTENT
+            nm.notify(TAG, id, built)
         } catch (_: SecurityException) {
             // Notifications blocked between the check and the post.
         }

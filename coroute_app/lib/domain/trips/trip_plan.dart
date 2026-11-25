@@ -1,6 +1,8 @@
 import 'package:intl/intl.dart';
 
+import '../ride/ride_kind.dart';
 import '../social/person_ref.dart';
+import 'trip_checklist.dart';
 
 /// v3.64 planned trips (docs/trip_plans_api_v364.md). Pure Dart: models, labels and rules for My trips, the
 /// trip page, the Home section and trip push actions. A planned trip is NOT the live ride: no cockpit, no
@@ -119,6 +121,12 @@ class TripSummary {
   final int chatUnread;
   final bool chatCanSend;
 
+  /// v3.57.7 the kind of ride (gateway `rideKind`; older gateways send none = together).
+  final RideKind rideKind;
+
+  /// v3.57.7 the meeting point's name (the calendar entry's place); '' when none.
+  final String meetingPointName;
+
   const TripSummary({
     required this.tripId,
     this.name = 'Trip',
@@ -140,6 +148,8 @@ class TripSummary {
     this.chatId = '',
     this.chatUnread = 0,
     this.chatCanSend = false,
+    this.rideKind = RideKind.together,
+    this.meetingPointName = '',
   });
 
   factory TripSummary.fromJson(Map raw) => TripSummary(
@@ -163,6 +173,10 @@ class TripSummary {
         chatId: RegExp(r'^tc_[a-z0-9]{8}$').hasMatch('${raw['chatId'] ?? ''}') ? '${raw['chatId']}' : '',
         chatUnread: _int(raw['chatUnread']).clamp(0, 9999),
         chatCanSend: raw['chatCanSend'] == true,
+        rideKind: rideKindOf(raw['rideKind']),
+        meetingPointName: _str(raw['meetingPointName']).isNotEmpty
+            ? _str(raw['meetingPointName'])
+            : (raw['meetingPoint'] is Map ? _str((raw['meetingPoint'] as Map)['name']) : ''),
       );
 
   Map<String, Object?> toJson() => {
@@ -192,6 +206,8 @@ class TripSummary {
         if (chatId.isNotEmpty) 'chatId': chatId,
         if (chatId.isNotEmpty) 'chatUnread': chatUnread,
         if (chatId.isNotEmpty) 'chatCanSend': chatCanSend,
+        'rideKind': rideKind.wire,
+        if (meetingPointName.isNotEmpty) 'meetingPointName': meetingPointName,
       };
 
   bool get isHostish => myRole == TripRole.host || myRole == TripRole.cohost;
@@ -225,6 +241,8 @@ class TripSummary {
         chatId: chatId,
         chatUnread: chatUnread ?? this.chatUnread,
         chatCanSend: chatCanSend,
+        rideKind: rideKind,
+        meetingPointName: meetingPointName,
       );
 
   /// v3.64 trip chat access for this trip.
@@ -243,8 +261,11 @@ class TripRider {
   final String username;
   final String? avatarUrl;
   final bool unavailable;
+
+  /// v3.57.7 checklist progress (the host sees every rider's, a rider only their own; null = not sent).
+  final ChecklistReadiness? ready;
   const TripRider({required this.userId, this.firstName = 'Rider', this.rsvp = TripRsvp.invited, this.role = TripRole.rider, this.heading = false, this.lateEtaMin,
-      this.username = '', this.avatarUrl, this.unavailable = false});
+      this.username = '', this.avatarUrl, this.unavailable = false, this.ready});
   factory TripRider.fromJson(Map raw) => TripRider(
         userId: _str(raw['userId'], 80),
         firstName: _str(raw['firstName'], 40).isEmpty ? 'Rider' : _str(raw['firstName'], 40),
@@ -255,6 +276,7 @@ class TripRider {
         username: _str(raw['username'], 20),
         avatarUrl: (raw['avatarUrl']?.toString() ?? '').startsWith('/api/avatars/') ? raw['avatarUrl'].toString() : null,
         unavailable: raw['unavailable'] == true,
+        ready: ChecklistReadiness.fromJson(raw['ready']),
       );
 
   /// The rider as every screen shows people (picture, name, opens the profile).
@@ -304,6 +326,10 @@ class TripDetail {
   final List<TripPlace> stopPlaces;
   final TripPlace? meetingPlace;
 
+  /// v3.57.7 the trip's pre-ride checklist and my ticks.
+  final List<ChecklistItem> checklist;
+  final Map<String, bool> myChecks;
+
   const TripDetail({
     required this.summary,
     this.meetingPoint = '',
@@ -322,6 +348,8 @@ class TripDetail {
     this.destinationPlace,
     this.stopPlaces = const [],
     this.meetingPlace,
+    this.checklist = const [],
+    this.myChecks = const {},
   });
 
   factory TripDetail.fromJson(Map raw) {
@@ -346,8 +374,42 @@ class TripDetail {
       destinationPlace: TripPlace.fromJson(raw['destination']),
       stopPlaces: stops is List ? [for (final s in stops.take(25)) TripPlace.fromJson(s)].whereType<TripPlace>().toList() : const [],
       meetingPlace: TripPlace.fromJson(raw['meetingPoint']),
+      checklist: TripChecklist.listFrom(raw['checklist']),
+      myChecks: TripChecklist.checksFrom(raw['myChecks']),
     );
   }
+
+  /// v3.57.7 a copy with my ticks / the list changed (optimistic UI before the gateway answers).
+  TripDetail withChecklist({List<ChecklistItem>? checklist, Map<String, bool>? myChecks}) => TripDetail(
+        summary: summary,
+        meetingPoint: meetingPoint,
+        stops: stops,
+        speedLimitKmh: speedLimitKmh,
+        note: note,
+        riders: riders,
+        prefs: prefs,
+        polyline: polyline,
+        durationS: durationS,
+        headingWindowOpen: headingWindowOpen,
+        goingFirstNames: goingFirstNames,
+        full: full,
+        host: host,
+        startPlace: startPlace,
+        destinationPlace: destinationPlace,
+        stopPlaces: stopPlaces,
+        meetingPlace: meetingPlace,
+        checklist: checklist ?? this.checklist,
+        myChecks: myChecks ?? this.myChecks,
+      );
+
+  /// My readiness against the trip's checklist.
+  ChecklistReadiness get myReadiness => TripChecklist.readinessOf(checklist, myChecks);
+
+  /// Every rider's readiness the gateway sent (host view), by first name; going riders only.
+  Map<String, ChecklistReadiness> get readinessByRider => {
+        for (final r in riders)
+          if (r.rsvp == TripRsvp.going && r.ready != null) r.firstName: r.ready!,
+      };
 
   /// "Heading to the meeting point" may be offered now (the gateway's word wins when it sent one).
   bool headingOpen(DateTime now) => headingWindowOpen ?? TripPlanRules.headingAllowed(summary.scheduledAt, now);
@@ -565,6 +627,7 @@ class TripPush {
     'TRIP_INVITE', 'TRIP_RSVP', 'TRIP_CHANGED', 'TRIP_CANCELLED', 'TRIP_REMINDER_EVE', 'TRIP_REMINDER_HOUR', 'TRIP_MAYBE_NUDGE',
     'TRIP_READY', 'TRIP_LATE_HOST', 'TRIP_NOT_STARTED', 'TRIP_STARTED', 'TRIP_HEADING', 'TRIP_RUNNING_LATE', 'TRIP_MESSAGE',
     'TRIP_CHAT', // v3.64 a trip chat message (or a digest of several): opens the trip's chat
+    'TRIP_CHECKLIST', // v3.57.7 the host asks me to finish the pre-ride checklist
   };
 
   /// Action ids a notification button may carry, and their labels (the native side shows the same words).

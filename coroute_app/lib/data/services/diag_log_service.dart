@@ -12,7 +12,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../domain/diag/diag_log.dart';
 import '../../domain/diag/diag_policy.dart';
 import '../../domain/diag/diag_redact.dart';
+import '../../domain/diag/ride_diag_summary.dart';
 import '../../domain/perf/background_job_gate.dart';
+import '../../domain/perf/perf_stats.dart';
 import 'perf_diag_flusher.dart';
 import 'session_guard.dart';
 import 'api_client.dart';
@@ -23,7 +25,9 @@ import 'safety_native.dart';
 
 /// Why a log bundle is sent (the gateway accepts exactly these).
 /// v3.64 [autoSignout]: sent once after the sign-in that follows an unexpected sign-out (sudden logout).
-enum DiagUploadReason { manual, safetyPrompt, adminRequest, autoSignout }
+/// v3.64 [rideEnd]: the log of a finished ride (>= 10 min), sent by itself when "Send ride diagnostics
+/// automatically" is on (default on), at a good moment (BackgroundJobGate).
+enum DiagUploadReason { manual, safetyPrompt, adminRequest, autoSignout, rideEnd }
 
 extension on DiagUploadReason {
   String get wire => switch (this) {
@@ -31,6 +35,7 @@ extension on DiagUploadReason {
         DiagUploadReason.safetyPrompt => 'safety_prompt',
         DiagUploadReason.adminRequest => 'admin_request',
         DiagUploadReason.autoSignout => 'auto_signout',
+        DiagUploadReason.rideEnd => 'ride_end',
       };
 }
 
@@ -78,6 +83,7 @@ class DiagLogService extends ChangeNotifier {
   static const _kSalt = 'diag.salt';
   static const _kDetailed = 'diag.detailedUntil';
   static const _kAutoSafety = 'diag.autoSendSafety';
+  static const _kAutoRide = 'diag.autoSendRide';
   static const _kLastError = 'diag.lastError';
   static const _kLastErrorAt = 'diag.lastErrorAt';
   static const _kMoment = 'diag.safetyMoment';
@@ -117,6 +123,10 @@ class DiagLogService extends ChangeNotifier {
   int lastErrorAt = 0;
   int lastSentAt = 0;
   bool autoSendSafety = false;
+
+  /// v3.64: send each finished ride's log by itself (numbers and codes only; default on).
+  bool autoSendRide = true;
+  String? _rideUploadQueuedFor;
   DiagSafetyMoment? _moment;
   bool _momentPromptReady = false;
   String? _pendingRequestId;
@@ -152,6 +162,7 @@ class DiagLogService extends ChangeNotifier {
         await prefs.remove(_kDetailed);
       }
       autoSendSafety = prefs.getBool(_kAutoSafety) ?? false;
+      autoSendRide = prefs.getBool(_kAutoRide) ?? true;
       lastError = prefs.getString(_kLastError);
       lastErrorAt = prefs.getInt(_kLastErrorAt) ?? 0;
       lastSentAt = prefs.getInt(_kLastSent) ?? 0;
@@ -413,6 +424,29 @@ class DiagLogService extends ChangeNotifier {
       await (_prefs ?? await SharedPreferences.getInstance()).setBool(_kAutoSafety, on);
     } catch (_) {}
     notifyListeners();
+  }
+
+  Future<void> setAutoSendRide(bool on) async {
+    autoSendRide = on;
+    DiagLog.info(DiagCat.diag, 'auto_send_ride', {'on': on});
+    try {
+      await (_prefs ?? await SharedPreferences.getInstance()).setBool(_kAutoRide, on);
+    } catch (_) {}
+    notifyListeners();
+  }
+
+  /// v3.64 ride diagnostics: a ride of at least 10 minutes ended (DiagRideObserver). Its log window
+  /// ([fromMs] .. 2 min after [toMs]) is sent once with reason ride_end, when the rider allows it,
+  /// at a good moment: never during a ride / SOS, on mobile data only with enough battery (upload auto).
+  void queueRideUpload({required String rideId, required int fromMs, required int toMs}) {
+    if (!autoSendRide || rideId.isEmpty || _rideUploadQueuedFor == rideId) return;
+    _rideUploadQueuedFor = rideId;
+    DiagLog.info(DiagCat.diag, 'ride_upload_queued', {'minutes': ((toMs - fromMs) / 60000).round()});
+    final until = toMs + const Duration(minutes: 2).inMilliseconds;
+    Timer(const Duration(minutes: 2, seconds: 10), () {
+      if (!autoSendRide) return;
+      upload(DiagUploadReason.rideEnd, fromMs: fromMs, toMs: until, rideId: rideId, auto: true).ignore();
+    });
   }
 
   // ------------------------------------------------------------------ safety moments
@@ -776,8 +810,19 @@ class DiagRideObserver {
   bool _riding = false;
   int _startedAt = 0;
 
+  /// v3.64 ride diagnostics: counts this ride's log entries (DiagLog.tap) for the ride summary.
+  RideDiagSummary? _summary;
+
+  /// Rides shorter than this get a summary line but no automatic upload.
+  static const Duration minUploadRide = Duration(minutes: 10);
+
   /// Call on every ConvoyService / SafetyService change (cheap when nothing changed).
   void changed() {
+    final cur = _summary;
+    if (cur != null) {
+      final n = riderCount();
+      if (n > cur.groupSize) cur.groupSize = n;
+    }
     final group = groupRideActive();
     final solo = !group && soloActive();
     final riding = group || solo;
@@ -788,14 +833,44 @@ class DiagRideObserver {
       _startedAt = now;
       DiagLog.rideId = group ? (groupId() ?? 'ride-$now') : 'solo-$now';
       DiagLog.gps.reset();
+      final s = RideDiagSummary(startMs: now)..groupSize = riderCount();
+      _summary = s;
+      DiagLog.tap = (e) {
+        if (identical(_summary, s)) s.add(e);
+      };
       DiagLog.info(DiagCat.ride, 'ride_start', {'kind': group ? 'group' : 'solo', 'riders': riderCount()});
       _battery('ride_start');
       _permissions();
     } else {
       DiagLog.info(DiagCat.ride, 'ride_end', {'minutes': ((now - _startedAt) / 60000).round()});
       _battery('ride_end');
+      final s = _summary;
+      _summary = null;
+      DiagLog.tap = null;
+      final rideId = DiagLog.rideId;
+      if (s != null) _writeSummary(s, now);
       DiagLog.rideId = null;
       DiagLogService.instance.rideEnded();
+      if (s != null && rideId != null && now - _startedAt >= minUploadRide.inMilliseconds) {
+        DiagLogService.instance.queueRideUpload(rideId: rideId, fromMs: _startedAt, toMs: now);
+      }
+    }
+  }
+
+  /// The ride summary lines (numbers and codes only; RideDiagSummary).
+  void _writeSummary(RideDiagSummary s, int now) {
+    try {
+      (int?, int?)? timer(String m) {
+        final r = PerfStats.instance[m];
+        if (r == null || r.isEmpty) return null;
+        return (r.percentile(50), r.percentile(95));
+      }
+
+      for (final (cat, event, fields) in s.entries(endMs: now, rtt: timer('link_rtt'), reconnect: timer('reconnect'))) {
+        DiagLog.info(cat, event, fields);
+      }
+    } catch (e) {
+      DiagLog.warn(DiagCat.diag, 'ride_summary_failed', {'type': e.runtimeType.toString()});
     }
   }
 

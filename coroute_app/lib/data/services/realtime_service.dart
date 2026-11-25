@@ -304,6 +304,8 @@ class RealtimeService extends ChangeNotifier {
     if (supports(ProtocolFeatures.safetyNet)) msg['caps'] = List<String>.of(NetworkConstants.clientCaps);
     // Round 8: RU2 position batches only from a gateway that offers 'pos2' (older gateways never see the cap).
     if (pos2Active) msg['caps'] = <String>[...((msg['caps'] as List<String>?) ?? const <String>[]), Pos2Codec.feature];
+    // v3.57.4: this app confirms a group SOS it received (SOS_SEEN) and understands SOS_SEEN_BY.
+    if (supports(ProtocolFeatures.sosSeen)) msg['caps'] = <String>[...((msg['caps'] as List<String>?) ?? const <String>[]), ProtocolFeatures.sosSeen];
     if (_send(msg)) _joinExtras = null;
   }
 
@@ -749,6 +751,25 @@ class RealtimeService extends ChangeNotifier {
   /// to the front): a socket waiting out its backoff is opened now. A no-op while connecting
   /// or connected (never a second socket) and during a move the server asked for; at most
   /// once every 2 s.
+  /// v3.64 (4G / Wi-Fi handover): a sign the network changed or broke (an HTTP call failed) while this socket
+  /// still looks connected. One PING now; no frame back within 8 s means a dead connection: reconnect at once
+  /// instead of waiting for the 50 s keep-alive. At most one probe at a time; only in a ride.
+  Timer? _probeTimer;
+  void probeLinkNow() {
+    if (!isConnected || _groupId == null || _probeTimer != null) return;
+    final at = DateTime.now();
+    _lastKeepAlivePingAt = at;
+    _sendPing();
+    _probeTimer = Timer(const Duration(seconds: 8), () {
+      _probeTimer = null;
+      if (!isConnected) return;
+      if (!_lastMessageAt.isAfter(at)) {
+        DiagLog.warn(DiagCat.realtime, 'probe_dead_link');
+        _scheduleReconnect();
+      }
+    });
+  }
+
   void retryNow() {
     if (!_wantConnection || _refused || _token == null || _serverMovePending) return;
     if (_state != RealtimeState.disconnected) return;
@@ -779,6 +800,8 @@ class RealtimeService extends ChangeNotifier {
 
   @override
   void dispose() {
+    _probeTimer?.cancel();
+    _probeTimer = null;
     disconnect();
     _events.close();
     _voice.close();

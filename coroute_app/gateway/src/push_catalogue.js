@@ -65,6 +65,7 @@ const CATALOGUE = Object.freeze({
   TRIP_HEADING: t('rides', 'normal', HOUR, { ownQuiet: true }),
   TRIP_RUNNING_LATE: t('rides', 'normal', HOUR, { ownQuiet: true }),
   TRIP_MESSAGE: t('rides', 'normal', DAY, { ownQuiet: true }),
+  TRIP_CHECKLIST: t('rides', 'normal', 6 * HOUR, { ownQuiet: true }), // v3.57.7 the host's checklist nudge
 
   // ---- messages
   CHAT_MESSAGE: t('messages', 'high', DAY),

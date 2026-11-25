@@ -89,6 +89,9 @@ class PhoneCheckFix {
   static const String sound = 'sound';
   static const String appSettings = 'appSettings';
 
+  /// v3.57.4: a safety notification channel is muted or off: opens CoRoute's notification settings page.
+  static const String notificationChannels = 'notificationChannels';
+
   /// Background use blocked for CoRoute: opens the app's battery page (not the app settings root).
   static const String backgroundUse = 'backgroundUse';
   static const String crashDetection = 'crashDetection';
@@ -99,6 +102,9 @@ class PhoneCheckFix {
   /// Android 12+ "Nearby devices" (scan, advertise, connect) for the offline mesh and the crash rescue beacon.
   static const String nearbyDevices = 'nearbyDevices';
   static const String retry = 'retry';
+
+  /// v3.57.4: no usable emergency contact: opens the profile's safety details.
+  static const String emergencyContact = 'emergencyContact';
 }
 
 /// Pre-ride item "Nearby devices" (Android 12+ only). A warning, never a blocker: without it the offline mesh and

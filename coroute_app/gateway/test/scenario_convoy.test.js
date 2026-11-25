@@ -205,6 +205,16 @@ test('REQ-13: Sweeper distress detection when sweeper stops while pack is riding
   advance(5000);
   await setPosition(C.room, sweeper, 17.1501, 78.0, 0);
 
+  // v3.57.4 staged rule: the phone still reports, so the sweeper is asked first ("Are you OK? You stopped suddenly");
+  // the Lead is paged only when there is no answer for INCIDENT_ASK_S (90 s) and the sweeper stays put.
+  const asked = await listEvents(C.gid, 'INCIDENT_CHECK');
+  assert.ok(asked.some((e) => e.userId === uid(sweeper)), 'the sweeper is asked first');
+  advance(95000);
+  await setPosition(C.room, sweeper, 17.1501, 78.0, 0);
+  await setPosition(C.room, C.lead, 17.25, 78.0, 80);
+  await setPosition(C.room, scout, 17.24, 78.0, 80);
+  await setPosition(C.room, priya, 17.23, 78.0, 80);
+
   // Check POSSIBLE_INCIDENT generated for Sweeper
   const incidents = await listEvents(C.gid, 'POSSIBLE_INCIDENT');
   assert.ok(incidents.length >= 1, 'Possible incident opened for distressed sweeper');

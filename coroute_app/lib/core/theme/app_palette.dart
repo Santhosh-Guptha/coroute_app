@@ -189,7 +189,7 @@ class AppPalette {
       Color(0xFF3D7BC8), // blue
       Color(0xFF7A62B0), // violet
       Color(0xFF2E8F86), // sea green
-      Color(0xFFD9822B), // amber
+      Color(0xFFC8701E), // amber (v3.57.6: ≥ 3:1 on the light page and cards; was D9822B, 2.9:1)
       Color(0xFF7D8A2E), // olive
       Color(0xFF4F6FA8), // slate blue
     ],

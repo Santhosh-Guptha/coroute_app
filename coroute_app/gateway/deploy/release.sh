@@ -72,7 +72,9 @@ if [ "$SKIP_TESTS" = 0 ] && [ -d node_modules ]; then
   echo "    running the gateway tests (npm test; --skip-tests to skip)"
   run npm test --silent >/dev/null 2>&1 && note "npm test passed" || { [ "$DRY" = 1 ] || { echo "npm test failed: fix before releasing" >&2; exit 1; }; }
 fi
-HOSTS="$VM4_SSH $VM2_SSH $VM1_SSH"; { [ "$WITH_DR" = 1 ] || [ "$ONLY" = "$VM3_SSH" ]; } && HOSTS="$HOSTS $VM3_SSH"
+# v3.57.8 Raspberry Pi web nodes (docs/PI_SERVERS_PLAN.md): PI_WEB_SSH="pi8 pi4" in the inventory (optional).
+PI_WEB_SSH="${PI_WEB_SSH:-}"
+HOSTS="$VM4_SSH $VM2_SSH $PI_WEB_SSH $VM1_SSH"; { [ "$WITH_DR" = 1 ] || [ "$ONLY" = "$VM3_SSH" ]; } && HOSTS="$HOSTS $VM3_SSH"
 for h in $HOSTS; do
   [ -n "$ONLY" ] && [ "$ONLY" != "$h" ] && continue
   if [ "$DRY" = 0 ]; then rssh "$h" "sudo -n true && command -v node >/dev/null && systemctl is-enabled coroute-gateway >/dev/null" || { echo "cannot use $h (ssh / sudo / gateway unit)" >&2; exit 2; }; fi
@@ -136,6 +138,15 @@ if [ -z "$ONLY" ] || [ "$ONLY" = "$VM2_SSH" ]; then
   deploy_one "$VM2_SSH"
   public_check "$PUBLIC_HOST" "production after $VM2_SSH" || { note "public check failed after $VM2_SSH: roll back with --rollback vm2. STOP."; printf '%s\n' "${SUMMARY[@]}"; exit 1; }
 fi
+
+# v3.57.8 Pi web nodes after vm2, before vm1. A Pi is extra capacity: Caddy on vm1 sends web traffic to vm2 / vm1
+# when a Pi is down, so a failed Pi gate rolls that Pi back (remote_release.sh) and the release goes on.
+for pi in $PI_WEB_SSH; do
+  if [ -z "$ONLY" ] || [ "$ONLY" = "$pi" ]; then
+    say "4b/6 $pi (Raspberry Pi web node)"
+    if ! ( deploy_one "$pi" ); then note "WARNING: $pi did not pass its gate and was rolled back; web traffic stays on $VM2_SSH / $VM1_SSH"; fi
+  fi
+done
 
 if [ -z "$ONLY" ] || [ "$ONLY" = "$VM1_SSH" ]; then
   if [ "$YES" = 0 ] && [ "$DRY" = 0 ] && [ -z "$ONLY" ]; then read -r -p "    Deploy to $VM1_SSH (LIVE: riders move to $VM2_SSH for ~30 s and back)? [y/N] " a; [ "$a" = y ] || { note "stopped before $VM1_SSH"; printf '%s\n' "${SUMMARY[@]}"; exit 0; }; fi

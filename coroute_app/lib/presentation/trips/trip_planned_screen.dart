@@ -6,6 +6,7 @@ import '../../core/ui/ui.dart';
 import '../../data/services/trip_plans_service.dart';
 import '../../domain/trips/trip_plan.dart';
 import 'trip_invite_sheet.dart';
+import 'trip_calendar_prompt.dart';
 import 'trip_page_screen.dart';
 import 'trip_widgets.dart';
 
@@ -28,7 +29,11 @@ class _TripPlannedScreenState extends State<TripPlannedScreen> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => context.read<TripPlansService>().loadDetail(widget.tripId));
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      final d = await context.read<TripPlansService>().loadDetail(widget.tripId);
+      // v3.57.7: the host's own trip with a date goes in the calendar (asked once).
+      if (d != null && mounted) await TripCalendarPrompt.maybeAsk(context, d.summary);
+    });
   }
 
   void _done() => Navigator.of(context).popUntil((r) => r.isFirst);

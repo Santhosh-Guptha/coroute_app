@@ -17,19 +17,66 @@ import 'group_safety_rider.dart';
 
 enum SilentStep { none, quiet, escalate }
 
+/// v3.57.4 places where MY phone had no link to the server (pure). The lead or sweep usually rides the same road a
+/// few minutes before or after the rider who went quiet: if my own phone lost its link near the rider's last
+/// position, that stretch has no network and the rider is most likely just inside it. The watch then waits twice
+/// as long and says so, instead of telling the lead to stop the group at every valley without coverage.
+/// Bounded ([maxPoints]); points older than [keepFor] are dropped.
+class DeadZoneMemory {
+  DeadZoneMemory({this.nearM = 2500, this.keepFor = const Duration(minutes: 90), this.maxPoints = 200, this.minGapM = 300});
+
+  final double nearM;
+  final Duration keepFor;
+  final int maxPoints;
+  final double minGapM;
+  final List<(int, double, double)> _pts = [];
+
+  int get length => _pts.length;
+  void reset() => _pts.clear();
+
+  /// My position while my link has been down (call every tick while offline during a ride).
+  void note(double lat, double lng, int nowMs) {
+    if (!lat.isFinite || !lng.isFinite || (lat == 0 && lng == 0)) return;
+    _pts.removeWhere((p) => nowMs - p.$1 > keepFor.inMilliseconds);
+    if (_pts.isNotEmpty && SilentRiderWatch.distanceM(_pts.last.$2, _pts.last.$3, lat, lng) < minGapM) {
+      _pts[_pts.length - 1] = (nowMs, _pts.last.$2, _pts.last.$3);
+      return;
+    }
+    _pts.add((nowMs, lat, lng));
+    if (_pts.length > maxPoints) _pts.removeAt(0);
+  }
+
+  /// True when ([lat], [lng]) is within [nearM] of a place where my link was down in the last [keepFor].
+  bool near(double lat, double lng, int nowMs) {
+    for (final p in _pts) {
+      if (nowMs - p.$1 > keepFor.inMilliseconds) continue;
+      if (SilentRiderWatch.distanceM(p.$2, p.$3, lat, lng) <= nearM) return true;
+    }
+    return false;
+  }
+}
+
 class SilentRiderHit {
   final String userId;
   final String firstName;
   final SilentStep step;
   final int silentForMs;
   final double distanceM; // from me (0 when unknown)
-  const SilentRiderHit({required this.userId, required this.firstName, required this.step, required this.silentForMs, required this.distanceM});
+
+  /// v3.57.4: the rider's last position is on a stretch where my own phone had no network.
+  final bool deadZone;
+  const SilentRiderHit({required this.userId, required this.firstName, required this.step, required this.silentForMs, required this.distanceM, this.deadZone = false});
 
   String get title => step == SilentStep.escalate ? 'Still no update from $firstName' : "$firstName's phone has gone quiet";
 
   String message() {
     final mins = (silentForMs / 60000).round();
     final where = distanceM >= 100 ? ', last seen ${(distanceM / 1000).toStringAsFixed(1)} km away' : '';
+    if (deadZone) {
+      return step == SilentStep.escalate
+          ? 'No update for $mins min$where. That stretch has no network, but it has been long: stop at a safe place and call them.'
+          : 'Last update $mins min ago$where. That stretch has no network (your phone lost signal there too).';
+    }
     return step == SilentStep.escalate
         ? 'No update for $mins min$where. Stop the group and call them.'
         : 'Last update $mins min ago$where. Their phone may be off or out of signal.';
@@ -57,6 +104,11 @@ class SilentRiderWatch {
   final Duration escalateAfter;
   final Duration repeatAfter;
 
+  /// A rider last seen on a stretch without network ([DeadZoneMemory]) is given this many times the usual
+  /// silence before each step (3-6 min becomes 6-12 min, the escalation 4 min becomes 8). Never unlimited: a
+  /// crash inside a dead zone must still reach the lead.
+  static const int deadZoneFactor = 2;
+
   final Map<String, int> _quietShownAt = {};
   final Map<String, int> _escalatedAt = {};
 
@@ -66,7 +118,8 @@ class SilentRiderWatch {
   }
 
   /// One hit at most per call (the most urgent). [others]: everyone but me. [me]: my rider record.
-  SilentRiderHit? update({required int nowMs, required GroupSafetyRider me, required List<GroupSafetyRider> others, bool emergencyOpen = false}) {
+  /// [deadZones]: where my own phone had no link (the rider's silence there waits [deadZoneFactor] times longer).
+  SilentRiderHit? update({required int nowMs, required GroupSafetyRider me, required List<GroupSafetyRider> others, bool emergencyOpen = false, DeadZoneMemory? deadZones}) {
     if (emergencyOpen) return null;
     // Clear riders heard again.
     for (final r in others) {
@@ -89,12 +142,14 @@ class SilentRiderWatch {
       // The rider's phone said why (fuel, flat tyre, battery shut-down note...): that has its own card.
       if (r.statusReason.trim().isNotEmpty) continue;
       final gap = nowMs - r.lastSeenMs;
-      if (gap < limit.inMilliseconds) continue;
+      final dead = deadZones != null && deadZones.near(r.lat, r.lng, nowMs);
+      final k = dead ? deadZoneFactor : 1;
+      if (gap < limit.inMilliseconds * k) continue;
       final quietAt = _quietShownAt[r.userId];
       SilentStep step;
       if (quietAt == null) {
         step = SilentStep.quiet;
-      } else if (_escalatedAt[r.userId] == null && nowMs - quietAt >= escalateAfter.inMilliseconds) {
+      } else if (_escalatedAt[r.userId] == null && nowMs - quietAt >= escalateAfter.inMilliseconds * k) {
         step = SilentStep.escalate;
       } else {
         // Already told; again only after repeatAfter.
@@ -102,7 +157,7 @@ class SilentRiderWatch {
         if (nowMs - last < repeatAfter.inMilliseconds) continue;
         step = SilentStep.escalate;
       }
-      final hit = SilentRiderHit(userId: r.userId, firstName: _first(r.name), step: step, silentForMs: gap, distanceM: me.hasPosition ? _dist(me, r) : 0);
+      final hit = SilentRiderHit(userId: r.userId, firstName: _first(r.name), step: step, silentForMs: gap, distanceM: me.hasPosition ? _dist(me, r) : 0, deadZone: dead);
       if (best == null || (hit.step == SilentStep.escalate && best.step != SilentStep.escalate) || (hit.step == best.step && hit.silentForMs > best.silentForMs)) best = hit;
     }
     if (best == null) return null;
@@ -119,10 +174,12 @@ class SilentRiderWatch {
     return f.isEmpty ? 'A rider' : f;
   }
 
-  static double _dist(GroupSafetyRider a, GroupSafetyRider b) {
+  static double _dist(GroupSafetyRider a, GroupSafetyRider b) => distanceM(a.lat, a.lng, b.lat, b.lng);
+
+  static double distanceM(double aLat, double aLng, double bLat, double bLng) {
     const r = 6371000.0;
-    final dLat = (b.lat - a.lat) * math.pi / 180, dLng = (b.lng - a.lng) * math.pi / 180;
-    final la1 = a.lat * math.pi / 180, la2 = b.lat * math.pi / 180;
+    final dLat = (bLat - aLat) * math.pi / 180, dLng = (bLng - aLng) * math.pi / 180;
+    final la1 = aLat * math.pi / 180, la2 = bLat * math.pi / 180;
     final h = math.sin(dLat / 2) * math.sin(dLat / 2) + math.cos(la1) * math.cos(la2) * math.sin(dLng / 2) * math.sin(dLng / 2);
     return 2 * r * math.asin(math.min(1, math.sqrt(h)));
   }

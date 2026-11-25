@@ -38,6 +38,7 @@ final List<(String, RegExp, String)> _allow = [
   ('lib/data/services/realtime_service.dart', RegExp(r'^not upgraded$'), 'matches the WebSocket library error "not upgraded" (HTTP upgrade), never shown'),
   ('lib/domain/diag/diag_redact.dart', RegExp(r'payment|card', caseSensitive: false), 'key names redacted from diagnostics logs, never shown'),
   ('lib/domain/diag/diag_redact.dart', RegExp(r'^coupons$'), 'URL path segment redacted from diagnostics logs, never shown'),
+  ('lib/domain/net/offline_policy.dart', RegExp(r'coupon|payment', caseSensitive: false), 'offline read cache deny-list regex, never shown'),
   ('lib/data/services/ride_analytics_service.dart', RegExp(r'^coroute_analytics_fuel_price_v1$'), 'local storage key of the FUEL price the rider typed'),
   // Fuel money is about fuel the rider buys at a pump, never about CoRoute (allowed by the policy).
   ('lib/presentation/analytics/ride_analytics_screen.dart', RegExp(r'^(Fuel price|Add fuel price|Change fuel price|Fuel price per .*fuel cost.*)$'), 'FUEL price the rider typed (not CoRoute)'),

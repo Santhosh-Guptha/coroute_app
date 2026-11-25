@@ -43,6 +43,7 @@ import '../widgets/feature_switch.dart';
 import '../../domain/ride/ride_lifecycle.dart'; // v3.64 plan / schedule / start
 import '../home/ride_start_view.dart' show RideStartView;
 import '../account/email_verify_banner.dart';
+import '../../domain/ride/ride_kind.dart'; // v3.57.7 ride kinds
 
 /// Plan a ride on one screen, map first: name, start, destination, stops
 /// (picked on the map or by long-pressing it), then Review and Start Ride.
@@ -58,7 +59,10 @@ class TripPlannerScreen extends StatefulWidget {
   /// v3.64 route editing: a saved plan to edit (prefilled; "Save route" sends PATCH /trips/:id). Null = a new trip.
   final TripDetail? editPlan;
 
-  const TripPlannerScreen({super.key, this.sharedText, this.editPlan});
+  /// v3.57.7 the kind of ride picked on the New ride screen (a saved plan keeps its own kind).
+  final RideKind rideKind;
+
+  const TripPlannerScreen({super.key, this.sharedText, this.editPlan, this.rideKind = RideKind.together});
 
   /// The planner in edit mode for [plan]; pops true when the route was saved.
   static Route<bool> editRoute(TripDetail plan) =>
@@ -103,6 +107,10 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
   String? _loadingMessage;
 
   bool get _editing => widget.editPlan != null;
+
+  /// v3.57.7 the kind of this ride: a destination ride has no start point (each rider starts where they are), a
+  /// meet-up's start is the meeting point riders come to from their own places.
+  RideKind get _kind => widget.editPlan?.summary.rideKind ?? widget.rideKind;
 
   static PickedPlace _picked(TripPlace p) => PickedPlace(lat: p.lat, lng: p.lng, name: p.name, category: p.category);
   static TripPlace _place(PickedPlace p) => TripPlace(lat: p.lat, lng: p.lng, name: p.name, category: p.category);
@@ -172,7 +180,8 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
       });
       return;
     }
-    WidgetsBinding.instance.addPostFrameCallback((_) => _useCurrentLocationAsStart());
+    if (_kind.gathers) _gather = true;
+    if (_kind.asksStart) WidgetsBinding.instance.addPostFrameCallback((_) => _useCurrentLocationAsStart());
     final shared = widget.sharedText;
     if (shared != null && shared.trim().isNotEmpty) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -311,6 +320,7 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
   }
 
   Future<void> _addStop() async {
+    if (!_kind.hasStops) return;
     if (_isPicking || _launching) return;
     _isPicking = true;
     try {
@@ -332,6 +342,7 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
 
   /// Long-press on the map: name the place, choose its type, add it.
   Future<void> _addStopAt(LatLng point) async {
+    if (!_kind.hasStops) return;
     if (_launching || _isAddingStopSheet) return;
     if (_stops.length >= _maxStops) {
       _snack('A trip can have up to $_maxStops stops.');
@@ -387,6 +398,14 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
     if (name.length < 2) {
       setState(() => _nameError = 'Give the trip a name.');
       _nameFocus.requestFocus();
+      return;
+    }
+    if (_kind == RideKind.destination && _destination == null) {
+      _snack('Pick where everyone meets.');
+      return;
+    }
+    if (_kind.gathers && _start == null) {
+      _snack('Pick the meeting point.');
       return;
     }
     setState(() {
@@ -472,20 +491,21 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
         name: name,
         creatorId: auth.currentUserId ?? '',
         creatorName: auth.currentUserName ?? 'Trip owner',
-        startPoint: _start?.name ?? '',
+        startPoint: _kind.asksStart ? (_start?.name ?? '') : '',
         destination: _destination?.name ?? '',
         destLat: _destination?.lat ?? 0,
         destLng: _destination?.lng ?? 0,
         vehicleType: auth.vehicleType ?? 'Motorcycle',
         vehicleNo: auth.vehicleNo ?? '',
         phone: auth.phone ?? '',
-        start: _start,
-        stops: List.of(_stops),
+        start: _kind.asksStart ? _start : null,
+        stops: _kind.hasStops ? List.of(_stops) : const [],
         speedLimitKmh: _speedLimit,
-        gatherAtStart: _gather,
+        gatherAtStart: _gather || _kind.gathers,
+        rideKind: _kind,
         startMode: _startNow ? 'now' : 'later',
         scheduledAt: _startNow ? null : RideLifecycle.cleanSchedule(_scheduledAt, DateTime.now()),
-        roundTrip: _roundTrip,
+        roundTrip: _roundTrip && _kind.hasStops,
         polyline: _route?.polyline ?? '',
         durationS: _route?.durationS ?? 0,
       );
@@ -551,6 +571,7 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
           myRole: TripRole.host,
           myRsvp: TripRsvp.going,
           joinCode: convoy.joinCode,
+          rideKind: _kind,
         ),
       );
       return;
@@ -682,8 +703,8 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
     final pill = r != null
         ? 'Route · ${formatDistance(r.distanceM)}'
         : _destination != null
-            ? 'Plan a ride · finding route'
-            : 'Plan a ride';
+            ? '${_kind.label} · finding route'
+            : _kind.label;
     return Positioned(
       left: 16,
       right: 16,
@@ -878,7 +899,7 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
             Expanded(child: _form()),
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 10, 20, 12),
-              child: FitRow(gap: 10, children: [DsButton(
+              child: FitRow(gap: 10, children: [if (_kind.hasStops) DsButton(
                       tone: DsButtonTone.outline,
                       icon: Icons.add_rounded,
                       fontSize: 15,
@@ -926,7 +947,12 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
           },
           decoration: InputDecoration(
             labelText: 'Trip name',
-            hintText: 'For example: Sunday ride to Srisailam',
+            hintText: switch (_kind) {
+              RideKind.destination => 'For example: Movie night',
+              RideKind.meetup => 'For example: Breakfast ride, meet at the toll plaza',
+              RideKind.long => 'For example: Hyderabad to Gokarna, 3 days',
+              _ => 'For example: Sunday ride to Srisailam',
+            },
             errorText: _nameError,
             prefixIcon: Icon(Icons.edit_rounded, color: AppTheme.accentText),
           ),
@@ -1016,17 +1042,41 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
           ),
         ],
         const SizedBox(height: 16),
-        _TimelineRow(
-          ring: AppTheme.accentText,
-          title: startName != null && startName.isNotEmpty ? startName : 'Finding your location',
-          titleColor: startName != null && startName.isNotEmpty ? null : AppTheme.accentText,
-          subtitle: 'Start',
-          onTap: _pickStart,
-          trailing: Icon(Icons.edit_location_alt_outlined, size: 22, color: AppTheme.muted),
-          semanticsLabel: 'Start: ${startName ?? 'not set'}. Pick on the map',
-        ),
+        // v3.57.7 a destination ride has no start point: each rider starts from wherever they are.
+        if (!_kind.asksStart)
+          DsCard(
+            key: const ValueKey('planner_no_start'),
+            tinted: true,
+            padding: const EdgeInsets.all(14),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Icon(Icons.info_outline_rounded, color: AppTheme.accentText),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  'No start point needed. Everyone starts from wherever they are when they tap Start, and each rider gets their own route. '
+                  'No fallen-behind alerts in this kind of ride.',
+                  style: AppText.label.copyWith(color: AppTheme.text),
+                ),
+              ),
+            ]),
+          )
+        else
+          _TimelineRow(
+            ring: AppTheme.accentText,
+            title: startName != null && startName.isNotEmpty ? startName : (_kind.gathers ? 'Pick the meeting point' : 'Finding your location'),
+            titleColor: startName != null && startName.isNotEmpty ? null : AppTheme.accentText,
+            subtitle: _kind.gathers ? 'Meeting point' : 'Start',
+            onTap: _pickStart,
+            trailing: Icon(Icons.edit_location_alt_outlined, size: 22, color: AppTheme.muted),
+            semanticsLabel: '${_kind.gathers ? 'Meeting point' : 'Start'}: ${startName ?? 'not set'}. Pick on the map',
+          ),
+        if (_kind.gathers && !_editing)
+          Padding(
+            padding: const EdgeInsets.only(top: 6, bottom: 4),
+            child: Text('Each rider gets their own route here. Group alerts start once you ride together from it.', style: AppText.caption),
+          ),
         // v3.60 meet first (not in route editing: the meeting point is edited on the trip page).
-        if (!_editing) DsSwitchRow(
+        if (!_editing && _kind.asksStart && !_kind.gathers) DsSwitchRow(
           key: const ValueKey('planner_meet_first'),
           label: 'Riders meet at the start first',
           subtitle: _gather
@@ -1037,7 +1087,7 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
           onChanged: (v) => setState(() => _gather = v),
         ),
         // v3.64 round trip: the ride comes back to the start (the destination is the turnaround point).
-        DsSwitchRow(
+        if (_kind.hasStops) DsSwitchRow(
           key: const ValueKey('planner_round_trip'),
           label: 'Round trip',
           subtitle: _roundTrip ? 'Out to the destination and back to the start.' : 'Come back to where you started.',

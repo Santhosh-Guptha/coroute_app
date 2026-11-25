@@ -185,8 +185,11 @@ class MissingRiderCheck {
   void _track(int nowMs, GroupSafetyRider me) {
     final silent = me.lastSeenMs > 0 && nowMs - me.lastSeenMs >= stoppedFor.inMilliseconds;
     if (silent) {
-      // No fix progress for the whole hold time: count it as stopped since the last fix.
-      _stoppedSince ??= me.lastSeenMs;
+      // No fix progress for the whole hold time. v3.64 field fix ("fake alerts while riding"): only a phone whose
+      // last fix was slow counts as stopped since that fix. A phone last seen MOVING that stops getting fixes
+      // (GPS throttled in the background, tunnel) is not "stopped": no "Are you OK?" and no "no answer" to the lead
+      // (the lead's silent-rider watch and the server's no-signal rules cover a phone that really went quiet).
+      if (me.speedKmh < stoppedKmh) _stoppedSince ??= me.lastSeenMs;
       return;
     }
     if (!me.hasPosition) return;

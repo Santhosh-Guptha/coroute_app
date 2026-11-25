@@ -15,7 +15,7 @@ const HOUR = 3600000;
 let env; let admin; let rider; let now; const sent = [];
 before(async () => {
   env = await boot({ mailTransport: { sendMail: async (m) => { sent.push(m); return { messageId: `m${sent.length}` }; } } });
-  now = Date.now();
+  now = Date.UTC(2026, 10, 22, 12, 0, 0); // Fixed anchor (Sunday 22 Nov) so all seeded days fall in 16-22 Nov week
   admin = await env.register('Owner One', 'owner.one@coroute.test');
   rider = await env.register('Some Rider', 'some.rider@coroute.test');
   const seed = seeder(env.soda, now);

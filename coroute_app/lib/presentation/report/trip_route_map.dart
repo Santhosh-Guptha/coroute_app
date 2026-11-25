@@ -7,8 +7,11 @@ import '../../core/theme/map_tiles.dart';
 import '../../core/ui/ui.dart';
 import '../../data/models/timeline_event_model.dart';
 import '../../data/models/trip_plan_model.dart';
+import '../../domain/journey/journey_colors.dart';
+import '../../domain/journey/journey_insights.dart';
 import '../../domain/ride/bike_markers.dart';
 import '../../domain/tracking/replay_math.dart';
+import '../journey/journey_map.dart' show NumberedStopsLayer;
 import '../rider/widgets/bike_rider_marker.dart';
 
 /// The map of a finished trip: every rider's route in their own colour, where
@@ -96,7 +99,34 @@ class TripRouteMap extends StatefulWidget {
   }
 
   /// Readable text colour on a filled [c].
-  static Color onColor(Color c) => c.computeLuminance() > 0.4 ? Colors.black : Colors.white;
+  static Color onColor(Color c) => Color(JourneyColors.inkOn(c.toARGB32()));
+
+  /// STOPPED entries with a place, of the riders [shown], at least [minWait] long (an open wait counts up to
+  /// now), merged into numbered stops; each stop keeps its first entry (for taps / the timeline).
+  static List<({JourneyStop stop, TimelineEventModel event})> numberedWaits(
+    List<TimelineEventModel> events, {
+    required bool Function(String userId) shown,
+    Duration minWait = const Duration(minutes: 2),
+    int? nowMs,
+  }) {
+    final now = nowMs ?? DateTime.now().millisecondsSinceEpoch;
+    final used = [
+      for (final e in events)
+        if (e.type == 'STOPPED' && e.hasPlace && e.userId != null && shown(e.userId!)) e,
+    ];
+    final ins = [
+      for (final e in used)
+        StopIn(userId: e.userId!, lat: e.lat!, lng: e.lng!, startMs: e.startedAt, endMs: e.open ? now : e.startedAt + e.durationMs),
+    ];
+    final stops = JourneyStops.merge(ins, minMs: minWait.inMilliseconds);
+    return [
+      for (final st in stops)
+        (
+          stop: st,
+          event: used.firstWhere((e) => e.startedAt == st.startMs && st.riders.contains(e.userId), orElse: () => used.first),
+        ),
+    ];
+  }
 
   /// The planned route as straight legs: start, the stops that were not
   /// skipped (in order), destination. Empty when fewer than two points.
@@ -280,10 +310,10 @@ class TripRouteMapState extends State<TripRouteMap> {
                 color: _color(p.track.userId),
               ),
         ]),
+        _waitLayer(),
         MarkerLayer(markers: [
           ..._planMarkers(),
           ..._deviationMarkers(),
-          ..._waitMarkers(),
           ..._riderEnds(shown),
           if (widget.pin != null)
             Marker(
@@ -407,56 +437,21 @@ class TripRouteMapState extends State<TripRouteMap> {
     return out;
   }
 
-  List<Marker> _waitMarkers() {
-    final out = <Marker>[];
-    for (final e in widget.stops) {
-      if (e.type != 'STOPPED' || !e.hasPlace || e.userId == null || !_shown(e.userId!)) continue;
-      if (!e.open && e.durationMs < widget.minWait.inMilliseconds) continue;
-      final c = _color(e.userId!);
-      final dur = e.open ? (DateTime.now().millisecondsSinceEpoch - e.startedAt) : e.durationMs;
-      final long = dur >= widget.longRest.inMilliseconds;
-      final who = e.userName.isEmpty ? 'A rider' : e.userName;
-      out.add(Marker(
-        point: LatLng(e.lat!, e.lng!),
-        width: 76,
-        height: 32,
-        child: Semantics(
-          button: widget.onStopTap != null,
-          label: '$who ${long ? 'rested' : 'waited'} ${formatDuration(Duration(milliseconds: dur))}',
-          excludeSemantics: true,
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: widget.onStopTap == null ? null : () => widget.onStopTap!(e),
-            child: Center(
-              child: Container(
-                height: long ? 30 : 26,
-                padding: const EdgeInsets.symmetric(horizontal: Space.s4),
-                decoration: BoxDecoration(
-                  color: c,
-                  borderRadius: Radii.smAll,
-                  border: Border.all(color: long ? AppTheme.text : AppTheme.card, width: long ? 2 : 1.5),
-                ),
-                child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  Icon(long ? Icons.hotel_rounded : Icons.pause_rounded, size: 14, color: TripRouteMap.onColor(c)),
-                  const SizedBox(width: 2),
-                  Flexible(
-                    child: Text(
-                      TripRouteMap.shortDuration(dur),
-                      maxLines: 1,
-                      softWrap: false,
-                      overflow: TextOverflow.clip,
-                      textScaler: TextScaler.noScaling,
-                      style: TextStyle(color: TripRouteMap.onColor(c), fontSize: 12, fontWeight: FontWeight.bold),
-                    ),
-                  ),
-                ]),
-              ),
-            ),
-          ),
-        ),
-      ));
-    }
-    return out;
+  /// v3.57.6 Route tab: the riders' waits as numbered stops (1..n by time). Waits of several riders at the
+  /// same place and time are one stop ([JourneyStops.merge], the journey's own rule); on screen, stops
+  /// closer than a marker's width join one marker ("3-5", [NumberedStopsLayer] / [MarkerClusters]) and
+  /// split again when zoomed in. So a group stop never piles up as one pin per rider.
+  List<({JourneyStop stop, TimelineEventModel event})> _numberedWaits() =>
+      TripRouteMap.numberedWaits(widget.stops, shown: _shown, minWait: widget.minWait);
+
+  Widget _waitLayer() {
+    final waits = _numberedWaits();
+    if (waits.isEmpty) return const SizedBox.shrink();
+    final byNumber = {for (final w in waits) w.stop.number: w.event};
+    return NumberedStopsLayer(
+      stops: [for (final w in waits) w.stop],
+      onTap: widget.onStopTap == null ? null : (s) => widget.onStopTap!(byNumber[s.number]!),
+    );
   }
 
   /// Each rider's own start (filled dot) and finish (flag) in their colour.

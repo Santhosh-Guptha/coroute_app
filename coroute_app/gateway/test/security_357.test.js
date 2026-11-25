@@ -742,6 +742,7 @@ test('round 4: ADMIN_MFA_ENFORCE=all (default) by build: app >= 10025 admin call
   if (!doc) { await rider('admin'); doc = await env.gw.repo.findUserByEmail('sec.admin@coroute.test'); }
   const secret = totp.newSecret();
   await env.gw.repo.updateUser(doc.key, { mfaEnabled: true, mfaSecret: secret, mfaLastStep: -1, mfaRecovery: totp.newRecoveryCodes().hashes });
+  await env.gw.rawSoda.removeWhere('mfa_used', {}).catch(() => {});
   env.gw.gate.invalidate(doc.userId);
   const app = await login('sec.admin@coroute.test', 'Password#123', { ...APP2, 'X-CoRoute-Build': '10025' });
   assert.equal(app.status, 200, 'the app sign-in itself never asks for a code (an admin is also a rider)');

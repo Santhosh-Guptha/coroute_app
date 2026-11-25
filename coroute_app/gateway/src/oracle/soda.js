@@ -80,17 +80,41 @@ class SodaClient {
     this.authHeader = 'Basic ' + Buffer.from(`${opts.user}:${opts.password}`).toString('base64');
     this.timeoutMs = opts.timeoutMs || 6000;
     this.fetch = opts.fetchImpl || globalThis.fetch;
+    this.logger = opts.logger || null;
+    this.sleep = opts.sleep || ((ms) => new Promise((r) => { const t = setTimeout(r, ms); if (t.unref) t.unref(); }));
     // v3.56 connection budget: at most maxInFlight requests to ORDS at a time from this node (the Always Free
-    // database has a small session pool shared by every node); the rest wait in a FIFO queue (bounded, and never
-    // longer than timeoutMs). Safety-critical collections (SOS alerts, sessions = sign-in / refresh, job leases)
-    // never wait: they bypass the budget. 0 = unlimited (the old behaviour).
+    // database has a small session pool shared by every node); the rest wait (bounded, and never longer than
+    // timeoutMs). 0 = unlimited (the old behaviour).
+    // v3.57.3 (field report 2026-11-21: HTTP 429 storms from ORDS during a 5-rider ride, SOS text checks failed):
+    //  - lanes: SAFETY collections (SOS alerts, SOS texts, safety audit, emergency outbox) never wait (bypass);
+    //    HIGH (ORACLE_PRIORITY_COLLECTIONS: sign-in/refresh sessions, job leases) are served before NORMAL; BACKGROUND
+    //    (timeline, snapshots, intel, logs) may use at most half of the budget and are served last;
+    //  - adaptive budget: a 429 halves this node's budget for a few seconds (AIMD), successes grow it back;
+    //  - 429 (ORDS refused the call before running it, so it is safe for every method) is retried with exponential
+    //    backoff + jitter, honouring Retry-After; 5xx keeps the old rule (only callers' idempotent retries);
+    //  - identical reads in flight at the same moment share one database call (each caller gets its own copy);
+    //  - 429 counters by collection, logged once a minute instead of once per failed call.
     const envInt = (k, d) => { const n = parseInt(process.env[k] || '', 10); return Number.isFinite(n) && n >= 0 ? n : d; };
+    const envSet = (k, d) => new Set(String(process.env[k] || d).split(',').map((x) => x.trim()).filter(Boolean));
     this.maxInFlight = opts.maxInFlight ?? envInt('ORACLE_MAX_INFLIGHT', 16);
     this.maxQueue = opts.maxQueue ?? envInt('ORACLE_MAX_QUEUE', 2000);
-    this.priority = new Set(opts.priorityCollections || String(process.env.ORACLE_PRIORITY_COLLECTIONS || 'alerts,auth_sessions,leases').split(',').map((x) => x.trim()).filter(Boolean));
+    this.rateRetries = opts.rateRetries ?? envInt('ORACLE_RATE_RETRIES', 3);
+    this.safety = new Set(opts.safetyCollections || envSet('ORACLE_SAFETY_COLLECTIONS', 'alerts,sos_sms,sms_settings,safety_audit,emergency_outbox'));
+    this.priority = new Set(opts.priorityCollections || envSet('ORACLE_PRIORITY_COLLECTIONS', 'auth_sessions,leases,users'));
+    for (const c of this.safety) this.priority.delete(c);
+    this.background = new Set(opts.backgroundCollections || envSet('ORACLE_BACKGROUND_COLLECTIONS',
+      'trip_events,room_snapshots,track_chunks,push_log,diag_logs,diag_log_chunks,pageviews,voice_log,mail_log,geo_cache,intel_raw,intel_cells,intel_meta,intel_insights,business_agg,business_riders,business_obs,road_risk,road_hazards,device_diagnostics,intel_export_state,rider_stops'));
     this.inFlight = 0;
-    this.waiting = [];
-    this.stats = { requests: 0, queued: 0, rejected: 0, maxQueue: 0, bypass: 0 };
+    this.bgInFlight = 0;
+    this.lanes = [[], [], []]; // HIGH, NORMAL, BACKGROUND
+    this.limit = this.maxInFlight; // adaptive (<= maxInFlight)
+    this.coolUntil = 0;
+    this.lastGrowAt = 0;
+    this.reads = new Map(); // in-flight identical reads
+    this.stats = { requests: 0, queued: 0, rejected: 0, maxQueue: 0, bypass: 0, rateLimited: 0, rateRetried: 0, rateFailed: 0, sharedReads: 0, budgetCuts: 0 };
+    this.rate429 = {}; // collection -> count since the last summary
+    this.rate429Total = {}; // collection -> count since start
+    this._summaryTimer = null;
     // Round 6: collections whose documents carry a casRev (see REV_FIELD above).
     this.revCollections = new Set(opts.revCollections || CAS_COLLECTIONS);
   }
@@ -111,57 +135,154 @@ class SodaClient {
   }
 
   /** Database calls waiting for a slot now (load shedding reads it). */
-  queueLength() { return this.waiting.length; }
+  queueLength() { return this.lanes[0].length + this.lanes[1].length + this.lanes[2].length; }
+
+  /** v3.57.3: budget and 429 counters for /metrics and the health page. */
+  budgetStatus() {
+    return { maxInFlight: this.maxInFlight, limit: this.limit, inFlight: this.inFlight, queued: this.queueLength(), rateLimited: this.stats.rateLimited, rate429ByCollection: { ...this.rate429Total } };
+  }
 
   _collectionOf(path) {
     const seg = String(path || '').split('?')[0].split('/')[1] || '';
     try { return decodeURIComponent(seg); } catch { return seg; }
   }
 
-  /** Resolves to a release function once a slot is free (or at once for priority collections / no budget). */
+  _laneOf(collection) {
+    if (this.safety.has(collection)) return -1;
+    if (this.priority.has(collection)) return 0;
+    if (this.background.has(collection)) return 2;
+    return 1;
+  }
+
+  _bgCap() { return Math.max(1, Math.floor(this.limit / 2)); }
+
+  _canStart(lane) {
+    if (this.inFlight >= this.limit) return false;
+    if (lane === 2 && this.bgInFlight >= this._bgCap()) return false;
+    return true;
+  }
+
+  /** Resolves to a release function once a slot is free (or at once for safety collections / no budget). */
   _acquire(path) {
     this.stats.requests++;
-    if (!this.maxInFlight || !path || this.priority.has(this._collectionOf(path))) {
+    const lane = path ? this._laneOf(this._collectionOf(path)) : -1;
+    if (!this.maxInFlight || lane < 0) {
       if (this.maxInFlight) this.stats.bypass++;
       return Promise.resolve(() => {});
     }
-    const grant = () => { this.inFlight++; let done = false; return () => { if (done) return; done = true; this.inFlight--; this._next(); }; };
-    if (this.inFlight < this.maxInFlight && !this.waiting.length) return Promise.resolve(grant());
-    if (this.waiting.length >= this.maxQueue) {
+    this._grow();
+    const grant = () => {
+      this.inFlight++; if (lane === 2) this.bgInFlight++;
+      let done = false;
+      return () => { if (done) return; done = true; this.inFlight--; if (lane === 2) this.bgInFlight--; this._next(); };
+    };
+    const ahead = this.lanes.slice(0, lane + 1).some((q) => q.length);
+    if (!ahead && this._canStart(lane)) return Promise.resolve(grant());
+    if (this.queueLength() >= this.maxQueue) {
       this.stats.rejected++;
       return Promise.reject(new SodaError('SODA busy: too many database calls queued', 503, null));
     }
     this.stats.queued++;
     return new Promise((resolve, reject) => {
-      const w = { resolve: () => resolve(grant()), timer: null };
+      const w = { lane, resolve: () => resolve(grant()), timer: null };
       w.timer = setTimeout(() => {
-        const i = this.waiting.indexOf(w);
-        if (i >= 0) this.waiting.splice(i, 1);
+        const q = this.lanes[lane];
+        const i = q.indexOf(w);
+        if (i >= 0) q.splice(i, 1);
         this.stats.rejected++;
         reject(new SodaError('SODA busy: timed out waiting for a database slot', 503, null));
       }, this.timeoutMs);
       if (w.timer.unref) w.timer.unref();
-      this.waiting.push(w);
-      if (this.waiting.length > this.stats.maxQueue) this.stats.maxQueue = this.waiting.length;
+      this.lanes[lane].push(w);
+      const ql = this.queueLength();
+      if (ql > this.stats.maxQueue) this.stats.maxQueue = ql;
     });
   }
 
   _next() {
-    while (this.inFlight < this.maxInFlight && this.waiting.length) {
-      const w = this.waiting.shift();
-      clearTimeout(w.timer);
-      w.resolve();
+    for (let lane = 0; lane < 3; lane++) {
+      const q = this.lanes[lane];
+      while (q.length && this._canStart(lane)) {
+        const w = q.shift();
+        clearTimeout(w.timer);
+        w.resolve();
+      }
+      if (q.length && this.inFlight >= this.limit) return; // lower lanes wait behind this one
     }
   }
 
+  /** AIMD: a 429 halves this node's budget (not below 2) for 5 s. */
+  _cut() {
+    if (!this.maxInFlight) return;
+    const next = Math.max(Math.min(2, this.maxInFlight), Math.floor(this.limit / 2));
+    if (next < this.limit) { this.limit = next; this.stats.budgetCuts++; }
+    this.coolUntil = Date.now() + 5000;
+  }
+
+  /** Grows the budget back by one slot every 2 s once the cool-down is over. */
+  _grow() {
+    if (!this.maxInFlight || this.limit >= this.maxInFlight) return;
+    const t = Date.now();
+    if (t < this.coolUntil || t - this.lastGrowAt < 2000) return;
+    this.lastGrowAt = t;
+    this.limit++;
+    this._next();
+  }
+
+  _note429(collection) {
+    this.stats.rateLimited++;
+    this.rate429[collection] = (this.rate429[collection] || 0) + 1;
+    this.rate429Total[collection] = (this.rate429Total[collection] || 0) + 1;
+    if (this.logger && !this._summaryTimer) {
+      this._summaryTimer = setTimeout(() => this._summary(), 60000);
+      if (this._summaryTimer.unref) this._summaryTimer.unref();
+    }
+  }
+
+  _summary() {
+    this._summaryTimer = null;
+    const entries = Object.entries(this.rate429).sort((a, b) => b[1] - a[1]);
+    this.rate429 = {};
+    if (!entries.length || !this.logger) return;
+    const total = entries.reduce((n, [, v]) => n + v, 0);
+    this.logger.warn?.(`[soda] database rate limit (429) in the last minute: ${total} (${entries.slice(0, 8).map(([k, v]) => `${k}=${v}`).join(' ')}); budget ${this.limit}/${this.maxInFlight}`);
+  }
+
   async _request(method, path, body, opts = {}) {
+    // Identical reads at the same moment share one call (GET, or a query POST).
+    const isRead = method === 'GET' || (method === 'POST' && /[?&]action=query(&|$)/.test(String(path)));
+    if (isRead && opts.share !== false) {
+      const k = `${method} ${path} ${body === undefined ? '' : JSON.stringify(body)}`;
+      const running = this.reads.get(k);
+      if (running) {
+        this.stats.sharedReads++;
+        const v = await running;
+        return v == null ? v : structuredClone(v);
+      }
+      const p = this._requestBudgeted(method, path, body, opts);
+      this.reads.set(k, p);
+      try { const v = await p; return v == null ? v : structuredClone(v); } finally { if (this.reads.get(k) === p) this.reads.delete(k); }
+    }
+    return this._requestBudgeted(method, path, body, opts);
+  }
+
+  async _requestBudgeted(method, path, body, opts) {
     const release = await this._acquire(path);
     try { return await this._requestNow(method, path, body, opts); } finally { release(); }
   }
 
+  _backoffMs(attempt, retryAfter) {
+    const ra = Number(retryAfter);
+    if (Number.isFinite(ra) && ra > 0) return Math.min(5000, Math.round(ra * 1000));
+    return Math.min(4000, 250 * Math.pow(2, attempt) + Math.floor(Math.random() * 250));
+  }
+
   async _requestNow(method, path, body, { retries = 2, contentType = 'application/json' } = {}) {
     const url = `${this.baseUrl}${path}`;
+    const collection = this._collectionOf(path);
+    const rateMax = this._laneOf(collection) < 0 ? Math.max(this.rateRetries, 4) : this.rateRetries;
     let lastErr;
+    let rateAttempt = 0;
     for (let attempt = 0; attempt <= retries; attempt++) {
       try {
         const res = await this.fetch(url, {
@@ -179,21 +300,36 @@ class SodaClient {
         if (text) {
           try { json = JSON.parse(text); } catch { json = { raw: text }; }
         }
-        const retryable = (res.status >= 500 || res.status === 429);
+        if (res.status === 429) {
+          // ORDS refused the call before running it: safe to send again, for every method.
+          this._note429(collection);
+          this._cut();
+          lastErr = new SodaError(`SODA ${method} ${path} -> 429`, 429, json);
+          if (rateAttempt < rateMax) {
+            const ra = res.headers && typeof res.headers.get === 'function' ? res.headers.get('retry-after') : null;
+            await this.sleep(this._backoffMs(rateAttempt, ra));
+            rateAttempt++;
+            this.stats.rateRetried++;
+            attempt--; // a 429 does not use up the caller's retries
+            continue;
+          }
+          this.stats.rateFailed++;
+          throw lastErr;
+        }
+        const retryable = res.status >= 500;
         if (retryable && attempt < retries) {
           lastErr = new SodaError(`SODA ${method} ${path} -> ${res.status}`, res.status, json);
-          const backoffMs = Math.min(1000, 100 * Math.pow(2, attempt) + Math.floor(Math.random() * 50));
-          await new Promise((r) => setTimeout(r, backoffMs));
+          await this.sleep(this._backoffMs(attempt, null));
           continue;
         }
         if (!res.ok) throw new SodaError(`SODA ${method} ${path} -> ${res.status}`, res.status, json);
         return json;
       } catch (err) {
         lastErr = err;
+        if (err instanceof SodaError) throw err;
         const transient = err.name === 'TimeoutError' || err.name === 'AbortError' || err.code === 'ECONNRESET' || err.code === 'UND_ERR_SOCKET';
         if (!transient || attempt >= retries) throw err;
-        const backoffMs = Math.min(1000, 100 * Math.pow(2, attempt) + Math.floor(Math.random() * 50));
-        await new Promise((r) => setTimeout(r, backoffMs));
+        await this.sleep(this._backoffMs(attempt, null));
       }
     }
     throw lastErr;

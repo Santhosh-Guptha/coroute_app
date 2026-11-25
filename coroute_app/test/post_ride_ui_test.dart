@@ -115,29 +115,39 @@ void main() {
       final trips = TripStorageService(api);
       await tester.pumpWidget(harness(api: api, trips: trips, child: TripReportScreen(trip: TripHistoryModel.fromJson(tripJson()))));
 
-      // Before the report arrives.
+      // Before the report arrives. v3.65: the summary is the ride journey (design "CoRoute Ride Journey").
       expect(find.byType(CircularProgressIndicator), findsNothing);
-      expect(find.text('Distance'), findsOneWidget);
-      expect(find.text('142 km'), findsOneWidget);
-      expect(find.text('Duration'), findsOneWidget);
-      expect(find.text('4 h'), findsOneWidget);
-      expect(find.text('Riding time'), findsOneWidget);
-      expect(find.text('3 h 10 min'), findsOneWidget);
-      expect(find.text('Rest time'), findsOneWidget);
-      expect(find.text('50 min'), findsOneWidget);
-      expect(find.text('Stops'), findsOneWidget);
-      expect(find.text('Average speed'), findsOneWidget);
-      expect(find.text('45 km/h'), findsOneWidget);
-      expect(find.text('Longest stop'), findsOneWidget);
+      expect(find.byKey(const Key('journey_summary')), findsOneWidget);
+      expect(find.text('Gachibowli to Srisailam'), findsOneWidget);
+      expect(find.text('142'), findsOneWidget);
+      expect(find.text('km ridden'), findsOneWidget);
+      expect(find.text('4:00'), findsOneWidget);
+      expect(find.text('hours on the road'), findsOneWidget);
+      expect(find.text('45'), findsOneWidget);
+      expect(find.text('km/h average'), findsOneWidget);
+      // Riding vs stopped.
+      expect(find.textContaining('3 h 10 min', findRichText: true), findsWidgets);
+      expect(find.textContaining('50 min', findRichText: true), findsWidgets);
       expect(find.text('Summary'), findsOneWidget);
       expect(find.text('Route'), findsOneWidget);
       expect(find.text('Timeline'), findsNothing);
-      // The rest waits behind "More details".
-      expect(find.text('More details'), findsOneWidget);
+      // The existing details wait behind "More details" at the end.
       expect(find.text('Top speed'), findsNothing);
 
       await tester.pump(const Duration(milliseconds: 50));
       await tester.pump(const Duration(milliseconds: 50));
+      final list = find.descendant(of: find.byKey(const Key('journey_summary')), matching: find.byType(Scrollable)).first;
+      // Real data only: top speed 96 km/h is a highlight; the 100 km club is earned, 200 km is the next goal.
+      await tester.scrollUntilVisible(find.text('Top speed 96 km/h'), 200, scrollable: list);
+      expect(find.text('Top speed 96 km/h'), findsOneWidget);
+      await tester.scrollUntilVisible(find.text('100 km club'), 200, scrollable: list);
+      expect(find.text('200 km club'), findsOneWidget);
+      expect(find.text('Crew of 3'), findsOneWidget);
+      await tester.scrollUntilVisible(find.byKey(const Key('journey_relive')), 200, scrollable: list);
+      expect(find.text('Relive the ride'), findsOneWidget);
+      await tester.drag(list, const Offset(0, -600));
+      await tester.pumpAndSettle();
+      expect(find.text('More details'), findsOneWidget);
       await tester.tap(find.text('More details'));
       await tester.pumpAndSettle();
       expect(find.text('Top speed'), findsOneWidget);

@@ -1,0 +1,20 @@
+# /etc/systemd/system/coroute-node-agent.service (v3.57.9 cluster placement, docs/CLUSTER_PLACEMENT.md)
+# /etc/coroute/agent.env (root:root 600): CLUSTER_URL=https://coroute.devmonks.space  CLUSTER_TOKEN=...  NODE_NAME=pi8
+[Unit]
+Description=CoRoute node agent (reports this machine to the cluster)
+Wants=network-online.target
+After=network-online.target
+[Service]
+Type=simple
+EnvironmentFile=/etc/coroute/agent.env
+ExecStart=/usr/bin/node /opt/coroute/gateway/deploy/agent/coroute_node_agent.js
+Restart=always
+RestartSec=10
+DynamicUser=yes
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+MemoryMax=80M
+[Install]
+WantedBy=multi-user.target

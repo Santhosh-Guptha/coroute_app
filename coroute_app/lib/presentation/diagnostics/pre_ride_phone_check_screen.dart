@@ -17,6 +17,7 @@ import '../../data/services/safety_service.dart';
 import '../../domain/safety/emergency_texts.dart';
 import '../../data/services/safety_native.dart';
 import '../../data/services/settings_service.dart';
+import '../account/edit_profile_screen.dart';
 import '../safety/oem_battery_guide.dart';
 import '../safety/emergency_texts_disclosure.dart';
 import '../safety/mount_check_line.dart';
@@ -112,6 +113,11 @@ class _PreRidePhoneCheckScreenState extends State<PreRidePhoneCheckScreen> with 
         riderId: auth?.currentUserId,
         riderEmail: auth?.currentUserEmail,
         micTest: !inRide,
+        // v3.57.4: someone outside the ride must be reachable by the SOS / crash text.
+        checkEmergencyContact: auth != null,
+        emergencyContact: auth?.emergencyContact,
+        emergencyContactName: auth?.emergencyContactName,
+        ownPhone: auth?.phone,
       );
       if (!mounted) return;
       setState(() {
@@ -145,7 +151,10 @@ class _PreRidePhoneCheckScreenState extends State<PreRidePhoneCheckScreen> with 
         return 'Battery settings';
       case PhoneCheckFix.appSettings:
       case PhoneCheckFix.fullScreen:
+      case PhoneCheckFix.notificationChannels:
         return 'Open settings';
+      case PhoneCheckFix.emergencyContact:
+        return 'Set contact';
       default:
         return 'Allow';
     }
@@ -172,6 +181,11 @@ class _PreRidePhoneCheckScreenState extends State<PreRidePhoneCheckScreen> with 
           rerunNow = false;
           _rerunOnResume = true;
           await SafetyNative.openSoundSettings();
+        case PhoneCheckFix.notificationChannels:
+          // v3.57.4: "SOS alerts" / "Group alerts" muted in Android settings: the app's notification page.
+          rerunNow = false;
+          _rerunOnResume = true;
+          if (!await SafetyNative.openNotificationSettings()) await Geolocator.openAppSettings();
         case PhoneCheckFix.backgroundUse:
           // The app's battery page ("Allow background usage"), not the app settings root.
           rerunNow = false;
@@ -189,6 +203,9 @@ class _PreRidePhoneCheckScreenState extends State<PreRidePhoneCheckScreen> with 
           await _askPrecise();
         case PhoneCheckFix.oemBattery:
           await OemBatteryGuide.show(context);
+        case PhoneCheckFix.emergencyContact:
+          // v3.57.4: the profile form holds the emergency contact; the check runs again on return.
+          await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const EditProfileScreen()));
         case PhoneCheckFix.crashDetection:
           await Provider.of<SettingsService?>(context, listen: false)?.setCrashDetection(true);
         case PhoneCheckFix.sms:

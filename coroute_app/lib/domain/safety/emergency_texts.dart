@@ -214,8 +214,9 @@ class EmergencyTexts {
     required DateTime at,
     String? liveLink,
     String? convoyName,
+    DateTime? fixAt,
   }) =>
-      SmsText.sos(name: name, auto: crash, lat: lat, lng: lng, at: at, liveLink: liveLink, convoyName: convoyName);
+      SmsText.sos(name: name, auto: crash, lat: lat, lng: lng, at: at, liveLink: liveLink, convoyName: convoyName, fixAt: fixAt);
 
   /// "I'm safe now", sent to the same contacts when the SOS is closed after texts went out.
   static String safeNow({required String name, required DateTime at}) {

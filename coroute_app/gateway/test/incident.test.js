@@ -8,6 +8,9 @@ process.env.TIMELINE_TICK_MS = '3600000'; // ticks are driven by the test
 process.env.RIDER_PERSIST_INTERVAL_MS = '20';
 process.env.INCIDENT_STILL_S = '1';
 process.env.INCIDENT_STOP_WITHIN_S = '15';
+// v3.57.4: the ask stage (the rider is asked before the lead is paged) has its own tests in
+// test/incident_staged_3574.test.js; this file keeps the 3.14 behaviour (INCIDENT_ASK_S=0: no ask stage).
+process.env.INCIDENT_ASK_S = '0';
 process.env.WS_ALARMS_PER_10S = '20';
 
 const { test, before, after, mock } = require('node:test');

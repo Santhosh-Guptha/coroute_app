@@ -26,7 +26,15 @@ class _PendingDiag extends DeviceDiagnosticService {
   Future<DeviceDiagnosticReport?> loadCachedReport() async => null;
 
   @override
-  Future<DeviceDiagnosticReport> runFullDiagnostic({String? riderId, String? riderEmail, bool micTest = true}) =>
+  Future<DeviceDiagnosticReport> runFullDiagnostic({
+    String? riderId,
+    String? riderEmail,
+    bool micTest = true,
+    String? emergencyContact,
+    String? emergencyContactName,
+    String? ownPhone,
+    bool checkEmergencyContact = false,
+  }) =>
       Completer<DeviceDiagnosticReport>().future;
 }
 

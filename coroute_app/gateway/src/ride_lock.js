@@ -89,7 +89,9 @@ class RideLock {
       const same = s.ride && s.ride.groupId === groupId;
       await this.sessions._save(s, { ride: same ? s.ride : { groupId: String(groupId).slice(0, 64), since: t }, rideSeenAt: t, ...(same ? {} : { rideLockReleased: '' }) });
     } catch (e) {
-      this.touched.delete(sid);
+      // v3.57.3: retry in about 20 s, not on the very next position (the 2026-11-21 ride: every position after a
+      // failed write tried again, turning one database 429 into a storm of them).
+      this.touched.set(sid, t - this.touchMs + Math.min(this.touchMs, 20000));
       this.log.warn?.(`[ride-lock] mark failed: ${String(e && e.message).slice(0, 80)}`);
     }
   }

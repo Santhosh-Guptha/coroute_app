@@ -4,6 +4,7 @@ import '../../data/models/sos_alert_model.dart';
 import '../../data/models/timeline_event_model.dart';
 import '../../domain/notify/alert_policy.dart';
 import '../../domain/notify/alert_priority.dart';
+import '../../domain/ride/group_stop_rule.dart';
 
 /// How urgent an alert from [AlertPolicy] is in the app.
 ///
@@ -48,6 +49,9 @@ AlertViewer? alertViewerFor(ConvoyModel? convoy, String? userId) {
   if (convoy == null || userId == null || userId.isEmpty) return null;
   final me = convoy.riders[userId];
   final role = me?.role ?? 'PACK';
+  // v3.64 field fix: paused / resume grace / stopped together with the group (same gate as the notifications).
+  final now = DateTime.now().millisecondsSinceEpoch;
+  final g = RideAlertGate.shared.observeConvoy(convoy, now);
   return AlertViewer(
     userId: userId,
     isLead: convoy.createdByUserId == userId || role == 'LEAD',
@@ -55,6 +59,28 @@ AlertViewer? alertViewerFor(ConvoyModel? convoy, String? userId) {
     lat: me?.lat,
     lng: me?.lng,
     route: convoy.routeLine,
+    quietAll: g.quietAll(now),
+    quietRiders: g.quietRiders(),
+    groupStoppedWithoutMe: g.groupStoppedWithoutMe(userId),
+    mySpeedKmh: me?.speedKmh,
+  );
+}
+
+/// v3.64: [v] with the active ride's alert gate (RideAlertGate.shared) applied, for callers without the convoy.
+AlertViewer withRideGate(AlertViewer v, {int? nowMs}) {
+  final now = nowMs ?? DateTime.now().millisecondsSinceEpoch;
+  final g = RideAlertGate.shared;
+  return AlertViewer(
+    userId: v.userId,
+    isLead: v.isLead,
+    isSweeper: v.isSweeper,
+    lat: v.lat,
+    lng: v.lng,
+    route: v.route,
+    quietAll: g.quietAll(now),
+    quietRiders: g.quietRiders(),
+    groupStoppedWithoutMe: g.groupStoppedWithoutMe(v.userId),
+    mySpeedKmh: v.mySpeedKmh,
   );
 }
 

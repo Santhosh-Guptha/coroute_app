@@ -3,11 +3,16 @@ import '../../domain/tracking/ride_power_policy.dart';
 import '../../domain/tracking/battery_saver.dart';
 import '../../domain/tracking/location_cadence.dart';
 import '../../domain/tracking/gps_watchdog.dart'; // v3.64
+import '../../domain/tracking/tracking_watchdog.dart'; // v3.57.4
+import 'ride_keep_alive.dart';
+import '../../domain/net/outbox_eviction.dart';
+import '../../domain/ride/offline_ride_restore.dart';
 import '../../domain/tracking/adaptive_position_rate.dart'; // round 8 adaptive position rate
 import '../../domain/tracking/speed_estimator.dart';
 import 'solo_fix_source.dart' show speedFixOf;
 import '../../domain/tracking/battery_performance_monitor.dart';
 import '../../domain/safety/accel_bucket.dart';
+import '../../domain/safety/cancelled_sos.dart';
 import '../../domain/tracking/dead_reckoning_engine.dart';
 import '../../domain/tracking/fix_gate.dart';
 import 'accel_source.dart';
@@ -70,6 +75,7 @@ import '../../domain/diag/diag_log.dart'; // 3.55 diagnostics log (no personal d
 import 'diag_log_service.dart';
 import '../../domain/privacy/private_places.dart'; // v3.63 privacy zones
 import '../../domain/trips/legacy_plan.dart'; // v3.64 older plans (PLANNING rooms of build 10036)
+import '../../domain/ride/ride_kind.dart'; // v3.57.7 ride kinds
 import 'private_places_store.dart';
 
 /// Convoy state for the signed-in rider.
@@ -202,6 +208,7 @@ class ConvoyService extends ChangeNotifier {
     );
     if (on == _heatSaver) return;
     _heatSaver = on;
+    DiagLog.info(DiagCat.battery, 'heat_saver', {'on': on, 'thermal': _thermalStatus});
     tilePrefetcher?.handleLowBattery(on || isLowBattery || (settings?.batterySaver ?? false));
     if (_isRealGpsActive) _subscribeGps();
     if (!_disposed) notifyListeners();
@@ -282,6 +289,33 @@ class ConvoyService extends ChangeNotifier {
   double? _lastFixAccuracyM;
   bool _adminWatching = false;
   PendingSos? _pendingSos;
+
+  /// v3.57.4: SOS cancelled before the server confirmed it (clientId -> reason); closed as soon as the server shows it.
+  final CancelledSosMemory _cancelledSos = CancelledSosMemory();
+  static const String _kCancelledSos = 'coroute_cancelled_sos_v1';
+
+  /// v3.57.4 SOS delivery receipts: alerts of other riders this phone confirmed (SOS_SEEN) on this connection,
+  /// the gateway's count per alert (SOS_SEEN_BY), and when the server confirmed my own SOS.
+  final Set<String> _sosSeenSent = <String>{};
+  final Map<String, (int, int)> _sosSeenBy = <String, (int, int)>{};
+  int _mySosDeliveredAt = 0;
+
+  /// True when the gateway counts SOS delivery receipts.
+  bool get sosReceiptsSupported => _rt.supports(ProtocolFeatures.sosSeen);
+
+  /// (phones that confirmed, riders the SOS is for) of an alert, or null before the gateway's first count.
+  (int, int)? sosSeenBy(String alertId) => _sosSeenBy[alertId];
+
+  /// When the server confirmed my open SOS (ms), 0 when unknown.
+  int get mySosDeliveredAt => _mySosDeliveredAt;
+
+  /// Tells the gateway this phone received another rider's open alert and raised its alarm. Once per alert and
+  /// connection (the gateway ignores repeats); only to a gateway that counts receipts.
+  void _confirmSosSeen(SosAlertModel alert) {
+    if (alert.resolved || alert.alertId.isEmpty || alert.userId == _myUserId) return;
+    if (!_rt.supports(ProtocolFeatures.sosSeen) || _sosSeenSent.contains(alert.alertId)) return;
+    if (_rt.send({'type': 'SOS_SEEN', 'alertId': alert.alertId})) _sosSeenSent.add(alert.alertId);
+  }
   String? _deliveredSosAlertId;
   String? _sosOkNotice;
   Timer? _sosOkClear;
@@ -431,15 +465,62 @@ class ConvoyService extends ChangeNotifier {
 
   /// Called when location permission or GPS service is revoked/disabled during an active trip.
   /// Stops real GPS tracking immediately without terminating the active trip.
-  void onLocationRevoked() {
+  void onLocationRevoked({String reason = 'perm'}) {
     _locationRevoked = true;
+    _noteLocationLost(reason);
     stopRealGpsTracking();
+  }
+
+  // v3.57.4 tracking watchdog: why and since when this phone has no location (for the beat to the ride service).
+  String _locationLostReason = ''; // '' | 'off' | 'perm'
+  int _locationLostSinceMs = 0;
+  int _trackingSinceMs = 0;
+
+  void _noteLocationLost(String reason) {
+    final r = reason == 'off' ? 'off' : 'perm';
+    if (_locationLostReason != r) DiagLog.warn(DiagCat.location, 'location_lost', {'why': r});
+    if (_locationLostReason.isEmpty) _locationLostSinceMs = _clock();
+    _locationLostReason = r;
+  }
+
+  void _noteLocationBack() {
+    if (_locationLostReason.isEmpty) return;
+    DiagLog.info(DiagCat.location, 'location_back', {'afterS': (_clock() - _locationLostSinceMs) ~/ 1000});
+    _locationLostReason = '';
+    _locationLostSinceMs = 0;
+  }
+
+  /// v3.57.4: the beat for the ride service's watchdog (BackgroundService.trackingBeat): is a ride live, and
+  /// for how long has this phone had no GPS while it should have (location off, permission lost, or a silent
+  /// stream while moving). A parked rider (idle GPS profile) gets no fixes by design: not judged.
+  TrackingBeat trackingBeat() {
+    final now = _clock();
+    final convoy = activeConvoy;
+    final live = convoy != null && (convoy.tripStatus == 'STARTED' || convoy.tripStatus == 'PAUSED');
+    final lost = live && _locationLostReason.isNotEmpty;
+    final lastAny = _lastRawFixMs > _lastGpsFixTime ? _lastRawFixMs : _lastGpsFixTime;
+    return TrackingBeat(
+      atMs: now,
+      live: live,
+      gpsSilentS: !live
+          ? -1
+          : TrackingWatchdog.gpsSilentSeconds(
+              nowMs: now,
+              expectFixes: _isRealGpsActive && !_gpsIdleProfile && convoy.tripStatus == 'STARTED',
+              locationLost: lost,
+              lastFixMs: lastAny,
+              trackingSinceMs: _trackingSinceMs,
+              lostSinceMs: _locationLostSinceMs,
+            ),
+      reason: lost ? _locationLostReason : '',
+    );
   }
 
   /// Called when location permission and GPS service are restored during an active trip.
   void onLocationRestored() {
     if (!_locationRevoked) return;
     _locationRevoked = false;
+    _noteLocationBack();
     final uid = _myUserId;
     if (uid != null && activeConvoy != null) {
       startRealGpsTracking(uid).ignore();
@@ -684,6 +765,12 @@ class ConvoyService extends ChangeNotifier {
   /// The app is closing on purpose: say BYE so the group sees "App closed", not "No signal".
   void _onDetach() {
     if (_activeGroupId == null) return;
+    // v3.57.4: with the keep-alive patch the screen closed but the ride goes on in this engine: no BYE (the
+    // group keeps seeing positions) and the ride stays marked alive.
+    if (RideKeepAlive.engineKept) {
+      DiagLog.info(DiagCat.lifecycle, 'screen_closed_ride_kept');
+      return;
+    }
     _rt.sendBye('APP_CLOSED');
     _writeRideAlive(false);
   }
@@ -694,10 +781,13 @@ class ConvoyService extends ChangeNotifier {
     if (_activeGroupId != null) _rt.sendBye('SIGN_OUT');
     _writeRideAlive(false);
     _clearPendingSos(); // never carried over to the next account on this phone
+    _cancelledSos.clear();
+    _saveCancelledSos();
     _clearOutbox();
     _clearRoster();
     _clearNetwork();
     _deliveredSosAlertId = null;
+    _clearRideSnapshot();
     _stopStatus();
     recorder?.stop().ignore();
     timeline?.detach();
@@ -715,6 +805,61 @@ class ConvoyService extends ChangeNotifier {
   /// Without this an offline restart dropped the ride, its SMS roster and the re-join for good.
   String? _unconfirmedRideGid;
   bool _restoringRide = false;
+
+  // v3.57.4 offline restart (lib/domain/ride/offline_ride_restore.dart): the last snapshot of the live ride is
+  // kept on the phone, so a restart with no signal resumes the ride locally (crash detection, SOS by text, track)
+  // instead of waiting on "Reconnecting to your ride...". Confirmed with the server when the link is back.
+  static const String _keyRideSnapshot = 'coroute_ride_snapshot_v1';
+  int _snapshotSavedMs = 0;
+  String _snapshotStatus = '';
+  bool _provisionalRide = false;
+
+  /// The ride was resumed from the phone's own copy and the server has not confirmed it yet.
+  bool get rideIsProvisional => _provisionalRide;
+
+  void _saveRideSnapshot(ConvoyModel convoy) {
+    if (convoy.tripStatus != 'STARTED' && convoy.tripStatus != 'PAUSED') return;
+    final now = _clock();
+    if (!OfflineRideRestore.dueToSave(lastSavedMs: _snapshotSavedMs, nowMs: now, stateChanged: convoy.tripStatus != _snapshotStatus)) return;
+    _snapshotSavedMs = now;
+    _snapshotStatus = convoy.tripStatus;
+    try {
+      final json = OfflineRideRestore.trim(convoy.toJson(), sizeOf: (m) => jsonEncode(m).length);
+      final text = jsonEncode({'at': now, 'user': _myUserId ?? '', 'convoy': json});
+      SharedPreferences.getInstance().then((p) => p.setString(_keyRideSnapshot, text)).catchError((Object _) => false);
+    } catch (_) {
+      // A snapshot that cannot be written only means "no offline resume".
+    }
+  }
+
+  void _clearRideSnapshot() {
+    _snapshotSavedMs = 0;
+    _snapshotStatus = '';
+    _provisionalRide = false;
+    SharedPreferences.getInstance().then((p) => p.remove(_keyRideSnapshot)).catchError((Object _) => false);
+  }
+
+  /// No answer from the server at start-up: resume the ride this phone was on from its own copy.
+  Future<void> _resumeRideOffline(String savedGid) async {
+    if (_activeGroupId != null || _disposed) return;
+    try {
+      final raw = (await SharedPreferences.getInstance()).getString(_keyRideSnapshot);
+      if (raw == null || raw.isEmpty) return;
+      final m = jsonDecode(raw);
+      if (m is! Map || m['convoy'] is! Map) return;
+      // Never another account's ride (sign-out clears it too).
+      if ((m['user'] ?? '') != (_myUserId ?? '')) return;
+      final convoy = ConvoyModel.fromJson(Map<String, dynamic>.from(m['convoy'] as Map));
+      final at = m['at'] is int ? m['at'] as int : 0;
+      if (!OfflineRideRestore.usable(savedGroupId: savedGid, snapshotGroupId: convoy.groupId, tripStatus: convoy.tripStatus, snapshotAtMs: at, nowMs: _clock())) return;
+      if (_activeGroupId != null || _disposed) return;
+      _provisionalRide = true;
+      DiagLog.warn(DiagCat.ride, 'ride_resumed_offline', {'ageMin': (_clock() - at) ~/ 60000, 'status': convoy.tripStatus});
+      _activate(convoy);
+    } catch (e) {
+      debugPrint('offline ride resume note: $e');
+    }
+  }
 
   Future<void> _restoreActiveConvoy() async {
     if (_restoringRide) return;
@@ -754,18 +899,30 @@ class ConvoyService extends ChangeNotifier {
         _clearOutbox();
         if (_activeGroupId == null && _roster != null) _clearRoster();
         if (_killedLastTime) _writeRideAlive(false);
+        if (_activeGroupId == null) {
+          // v3.57.4: the ride ended while the app was closed. Its copy on the phone goes, and so does a ride
+          // service (and its "Position sharing is active" notification) left running by the closed app.
+          _clearRideSnapshot();
+          BackgroundService.stopOrphan().ignore();
+        }
       }
     } on ApiException catch (e) {
       debugPrint('restore active convoy note: ${e.message}');
       // No answer from the gateway (offline, timeout, outage, rate limit): not "no ride".
       if (e.isOffline || e.statusCode >= 500 || e.statusCode == 429) {
-        if (saved != null && saved.isNotEmpty && _activeGroupId == null) _unconfirmedRideGid = saved;
+        if (saved != null && saved.isNotEmpty && _activeGroupId == null) {
+          _unconfirmedRideGid = saved;
+          await _resumeRideOffline(saved); // v3.57.4: the ride goes on locally until the server answers
+        }
         if (!_disposed) notifyListeners();
         return;
       }
     } catch (e) {
       debugPrint('restore active convoy note: $e');
-      if (saved != null && saved.isNotEmpty && _activeGroupId == null) _unconfirmedRideGid = saved;
+      if (saved != null && saved.isNotEmpty && _activeGroupId == null) {
+        _unconfirmedRideGid = saved;
+        await _resumeRideOffline(saved);
+      }
       if (!_disposed) notifyListeners();
       return;
     } finally {
@@ -806,6 +963,7 @@ class ConvoyService extends ChangeNotifier {
     }
     _writeRideAlive(true);
     SharedPreferences.getInstance().then((p) => p.setString(AppConstants.keyActiveGroupId, convoy.groupId)).ignore();
+    if (!_provisionalRide) _saveRideSnapshot(convoy); // v3.57.4 offline restart
     _initCompassTracking();
     // Every member's route is recorded on their own phone and uploaded for the group timeline.
     recorder?.start(convoy.groupId, minStop: Duration(seconds: convoy.stopThresholdSeconds));
@@ -858,8 +1016,23 @@ class ConvoyService extends ChangeNotifier {
       if (res is Map && res['convoy'] is Map) {
         final serverConvoy = ConvoyModel.fromJson(Map<String, dynamic>.from(res['convoy'] as Map));
         if (serverConvoy.groupId == gid) {
+          _provisionalRide = false; // v3.57.4: the server confirmed the ride resumed from the phone's copy
           _mergeServerConvoy(serverConvoy);
+        } else if (_provisionalRide) {
+          // The phone resumed an old ride offline, but the account is on another ride now: that one wins.
+          _provisionalRide = false;
+          _dropActiveConvoyLocally();
+          _activate(serverConvoy);
+          return;
         }
+      } else if (res is Map && _provisionalRide && _activeGroupId == gid) {
+        // v3.57.4: resumed offline from the phone's copy, and the server says the ride is over (ended, or this
+        // rider was taken out while the phone was away): closed here too, with the "ride ended" notice.
+        DiagLog.info(DiagCat.ride, 'ride_offline_resume_ended');
+        _provisionalRide = false;
+        _rideEndedNotice = true;
+        _dropActiveConvoyLocally();
+        return;
       }
     } catch (e) {
       debugPrint('restoreServerState API note: $e');
@@ -1236,6 +1409,17 @@ class ConvoyService extends ChangeNotifier {
         // then the outbox in order (the server ignores repeats by clientId).
         _sendPendingSos();
         _sendPendingResolves();
+        // v3.57.4 receipts: a new connection confirms the open alerts of other riders again (idempotent).
+        _sosSeenSent.clear();
+        for (final a in List<SosAlertModel>.of(_allConvoys[gid]?.activeAlerts ?? const <SosAlertModel>[])) {
+          _confirmSosSeen(a);
+        }
+        // v3.57.4: an SOS I cancelled while it was still "waiting" may be open on the server: close it now.
+        if (!_cancelledSos.isEmpty) {
+          for (final a in List<SosAlertModel>.of(_allConvoys[gid]?.activeAlerts ?? const <SosAlertModel>[])) {
+            _closeIfCancelledBefore(a);
+          }
+        }
         _resetSendingItems();
         _flushOutbox();
         _maybeFetchRoadHistory();
@@ -1353,8 +1537,10 @@ class ConvoyService extends ChangeNotifier {
           DiagLog.warn(DiagCat.sos, 'ack', {'sinceRaiseMs': _clock() - pending.createdAt, 'sinceSendMs': _sosSentAt == 0 ? -1 : _clock() - _sosSentAt, 'type': pending.type});
           _pendingSos = null;
           _deliveredSosAlertId = alert.alertId;
+          _mySosDeliveredAt = _clock();
           PendingSosStore.clear().ignore();
         }
+        _confirmSosSeen(alert); // v3.57.4: this phone has it (another rider's alert only)
         final others = convoy.activeAlerts.where((a) =>
             a.alertId != alert.alertId &&
             (alert.clientId.isEmpty || a.clientId != alert.clientId));
@@ -1363,6 +1549,7 @@ class ConvoyService extends ChangeNotifier {
         _allConvoys[gid] = convoy.copyWith(activeAlerts: alerts);
         _networkRevision++;
         _resubscribeIfPreStartChanged(); // v3.64: an alert before the start gets the full GPS cadence at once
+        _closeIfCancelledBefore(alert); // v3.57.4: cancelled on the phone before this echo -> closed now
         break;
       case 'ALERT_RESOLVED':
         if (convoy == null) return;
@@ -1377,11 +1564,21 @@ class ConvoyService extends ChangeNotifier {
         final mineResolved = resolvedId != null &&
             (resolvedId == _deliveredSosAlertId || convoy.activeAlerts.any((a) => a.alertId == resolvedId && a.userId == _myUserId));
         if (resolvedId != null && resolvedId == _deliveredSosAlertId) _deliveredSosAlertId = null;
+        _sosSeenBy.remove(resolvedId);
+        _sosSeenSent.remove(resolvedId);
         if (mineResolved) _mySosClosed();
         if (_pendingResolves.remove(resolvedId) != null) _savePendingResolves();
         _liveLinks.remove(resolvedId);
         _allConvoys[gid] = convoy.copyWith(activeAlerts: convoy.activeAlerts.where((a) => a.alertId != resolvedId).toList());
         _networkRevision++;
+        break;
+      case 'SOS_SEEN_BY':
+        // v3.57.4: how many riders' phones confirmed an alert (shown to the rider in trouble).
+        final seenId = e['alertId']?.toString();
+        final seenN = (e['seen'] as num?)?.toInt();
+        final seenOf = (e['total'] as num?)?.toInt();
+        if (seenId == null || seenN == null || seenOf == null || seenN < 0 || seenOf < 0) return;
+        _sosSeenBy[seenId] = (seenN, seenOf);
         break;
       case 'EMERGENCY_UPDATE':
         if (convoy == null) return;
@@ -1508,6 +1705,17 @@ class ConvoyService extends ChangeNotifier {
         final newOwner = e['tripOwnerUserId']?.toString();
         if (convoy != null && newOwner != null && newOwner.isNotEmpty) {
           _allConvoys[gid] = convoy.copyWith(tripOwnerUserId: newOwner);
+          // v3.57.4 owner cover: the Trip owner's phone could not be reached for a while, so the gateway lets
+          // another rider look after the ride (pause, regroup, let riders in, end) until the owner is back.
+          final reason = e['reason']?.toString() ?? '';
+          final prev = e['previousOwnerUserId']?.toString() ?? '';
+          final prevName = convoy.riders[prev]?.name.split(' ').first ?? 'The Trip owner';
+          if (reason == 'OWNER_UNREACHABLE' && newOwner == _myUserId) {
+            DiagLog.info(DiagCat.ride, 'owner_cover_me');
+            _say("$prevName's phone cannot be reached. You are looking after the ride until they are back.", 'owner_cover:$gid');
+          } else if (reason == 'OWNER_BACK' && prev == _myUserId) {
+            _say('${convoy.riders[newOwner]?.name.split(' ').first ?? 'The Trip owner'} is back and has the ride again.', 'owner_back:$gid');
+          }
         }
         break;
       case 'TRIP_STATUS':
@@ -1629,11 +1837,15 @@ class ConvoyService extends ChangeNotifier {
 
   void _dropActiveConvoyLocally() {
     final gid = _activeGroupId;
+    // v3.57.4 audit: an SOS still waiting for the group when the ride is gone can no longer reach riders. The
+    // emergency texts went from the phone on their own path; this is logged so the ride report shows it.
+    if (_pendingSos != null) DiagLog.warn(DiagCat.sos, 'pending_sos_dropped_ride_gone', {'gid': gid ?? ''});
     _clearPendingSos();
     _clearOutbox();
     _clearRoster();
     _clearNetwork();
     _writeRideAlive(false);
+    _clearRideSnapshot();
     _stopStatus();
     recorder?.stop().ignore();
     timeline?.detach();
@@ -1658,6 +1870,7 @@ class ConvoyService extends ChangeNotifier {
     _clearRoster();
     _clearNetwork();
     _writeRideAlive(false);
+    _clearRideSnapshot();
     if (_myUserId != null && convoy.riders.containsKey(_myUserId)) {
       _saveEndedTrip(convoy, _myUserId).ignore();
     }
@@ -1778,6 +1991,8 @@ class ConvoyService extends ChangeNotifier {
     // v3.64 planned trips: the planner's route, kept with the plan (weather along the route on the trip page).
     String polyline = '',
     int durationS = 0,
+    // v3.57.7 ride kinds (together / meetup / destination / commute / long).
+    RideKind rideKind = RideKind.together,
   }) async {
     // 3.56 audit L-01: a second tap on "Start ride" while the first request is on its way gets the
     // same ride (two requests could create two rides and leave the rider in both).
@@ -1794,7 +2009,7 @@ class ConvoyService extends ChangeNotifier {
         stopThresholdSeconds: stopThresholdSeconds, voiceGuidanceEnabled: voiceGuidanceEnabled,
         speedLimitKmh: speedLimitKmh, start: start, stops: stops, gatherAtStart: gatherAtStart,
         startMode: startMode, scheduledAt: scheduledAt, roundTrip: roundTrip,
-        polyline: polyline, durationS: durationS,
+        polyline: polyline, durationS: durationS, rideKind: rideKind,
       );
       done.complete(convoy);
       return convoy;
@@ -1843,6 +2058,7 @@ class ConvoyService extends ChangeNotifier {
     bool roundTrip = false,
     String polyline = '',
     int durationS = 0,
+    RideKind rideKind = RideKind.together,
   }) async {
     final pos = await _getCurrentPosition();
     await _refreshBatteryLevel();
@@ -1857,7 +2073,9 @@ class ConvoyService extends ChangeNotifier {
         'start': {'lat': pos.latitude, 'lng': pos.longitude, 'name': startPoint},
       if (stops.isNotEmpty) 'stops': stops.map((p) => p.toJson()).toList(),
       // v3.60 meet first: riders come from different places and gather at the start.
-      if (gatherAtStart && start != null) 'gathering': true,
+      if ((gatherAtStart || rideKind == RideKind.meetup) && start != null && rideKind.asksStart) 'gathering': true,
+      // v3.57.7 ride kinds: the gateway decides the alerts by it (older gateways ignore it).
+      'rideKind': rideKind.wire,
       // v3.64 lifecycle (older gateways ignore these and start the ride at once).
       'startMode': startMode == 'later' ? 'later' : 'now',
       if (scheduledAt != null && scheduledAt > 0) 'scheduledAt': scheduledAt,
@@ -2052,6 +2270,7 @@ class ConvoyService extends ChangeNotifier {
     _clearRoster();
     _clearNetwork();
     _writeRideAlive(false);
+    _clearRideSnapshot();
     final convoy = _allConvoys[gid];
     if (convoy != null && convoy.riders.isNotEmpty) {
       _saveEndedTrip(convoy, userId).ignore();
@@ -2323,10 +2542,20 @@ class ConvoyService extends ChangeNotifier {
   /// Starts adaptive GPS tracking: fine + frequent while moving, coarse + sparse when stopped.
   Future<bool> startRealGpsTracking(String userId) async {
     _myUserId = userId;
-    if (!await Geolocator.isLocationServiceEnabled()) return false;
+    // v3.57.4: a ride that cannot start GPS (location off, or no permission, e.g. a ride restored in the
+    // background) used to fail silently here. The reason is kept so the ride service's watchdog can tell the rider.
+    if (!await Geolocator.isLocationServiceEnabled()) {
+      _noteLocationLost('off');
+      return false;
+    }
     var permission = await Geolocator.checkPermission();
     if (permission == LocationPermission.denied) permission = await Geolocator.requestPermission();
-    if (permission == LocationPermission.denied || permission == LocationPermission.deniedForever) return false;
+    if (permission == LocationPermission.denied || permission == LocationPermission.deniedForever) {
+      _noteLocationLost('perm');
+      return false;
+    }
+    _noteLocationBack();
+    _trackingSinceMs = _clock();
 
     _gpsIdleProfile = false;
     _stationarySince = null;
@@ -2688,10 +2917,12 @@ class ConvoyService extends ChangeNotifier {
       DiagLog.warn(DiagCat.location, 'gps_mock_provider', const {});
     }
     // Every fix, even a degraded one, goes through the estimator (it weighs and rejects by itself).
-    final est = _speedEst.update(speedFixOf(position));
+    final speedFix = speedFixOf(position);
+    final est = _speedEst.update(speedFix);
     final speedKmh = est.kmh.clamp(0.0, 300.0).toDouble();
     // 3.55 diagnostics: fix cadence / accuracy every 30 s; speed outliers (sampled).
-    DiagLog.gpsFix(tMs: now, accuracyM: position.accuracy, rejected: est.rejected, kmh: speedKmh, lat: position.latitude, lng: position.longitude);
+    // v3.64 ride summary: also how many fixes came without a phone speed (Doppler).
+    DiagLog.gpsFix(tMs: now, accuracyM: position.accuracy, rejected: est.rejected, kmh: speedKmh, lat: position.latitude, lng: position.longitude, noSpeed: speedFix.dopplerMps == null);
     if (est.rejected && DiagLog.sampler.take('speed_outlier', now)) {
       DiagLog.info(DiagCat.speed, 'speed_outlier', {'filtered': est.filteredKmh, 'source': est.source, 'acc': position.accuracy, 'gpsSpeed': position.speed * 3.6});
     }
@@ -3006,6 +3237,8 @@ class ConvoyService extends ChangeNotifier {
     _posRate.noteSent(now, speedKmh: r.speedKmh, headingDeg: r.heading, ownSos: ownSos, leadOrSweep: r.role == 'LEAD' || r.role == 'SWEEPER');
     if (_activeGroupId != null && now - _lastAliveStampMs >= NetConstants.aliveStampEvery.inMilliseconds) {
       _lastAliveStampMs = now;
+      final live = activeConvoy;
+      if (live != null && !_provisionalRide) _saveRideSnapshot(live); // v3.57.4: at most every 5 min (dueToSave)
       SharedPreferences.getInstance().then((p) => p.setInt(NetConstants.keyLastAliveAt, now)).catchError((Object _) => false);
       // Same once-a-minute beat: renew the SMS roster before it expires (no extra timer).
       if (_rt.isConnected && _rosterWanted && _rosterStale) refreshEmergencyRoster(force: true).ignore();
@@ -4101,8 +4334,11 @@ class ConvoyService extends ChangeNotifier {
     }
     _outbox.add(item);
     while (_outbox.length > NetConstants.outboxMaxItems) {
-      final chat = _outbox.indexWhere((i) => i.type == 'CHAT');
-      _outbox.removeAt(chat >= 0 ? chat : 0);
+      // v3.57.4: the least important kind goes first; a rider-down report, a check-in or an answer to a call
+      // for help is only dropped when nothing else is left (OutboxEviction).
+      final drop = OutboxEviction.indexToDrop([for (final i in _outbox) i.type]);
+      final gone = _outbox.removeAt(drop < 0 ? 0 : drop);
+      if (OutboxEviction.isSafety(gone.type)) DiagLog.warn(DiagCat.network, 'outbox_safety_dropped', {'type': gone.type});
     }
     _persistOutbox();
     _flushOutbox();
@@ -4448,6 +4684,10 @@ class ConvoyService extends ChangeNotifier {
   }
 
   Future<void> _loadPendingSos() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (_cancelledSos.isEmpty) _cancelledSos.decode(prefs.getString(_kCancelledSos), _clock());
+    } catch (_) {}
     final stored = await PendingSosStore.load();
     if (stored == null || _pendingSos != null) return;
     _pendingSos = stored;
@@ -4463,6 +4703,25 @@ class ConvoyService extends ChangeNotifier {
     if (_pendingSos == null) return;
     _pendingSos = null;
     PendingSosStore.clear().ignore();
+  }
+
+  void _saveCancelledSos() {
+    SharedPreferences.getInstance().then((prefs) {
+      if (_cancelledSos.isEmpty) return prefs.remove(_kCancelledSos);
+      return prefs.setString(_kCancelledSos, _cancelledSos.encode());
+    }).catchError((Object _) => false);
+  }
+
+  /// v3.57.4: an open alert of mine whose SOS I cancelled before the server confirmed it is closed at once
+  /// (with the reason I gave), so the group never keeps an alarm for a rider who said they are fine.
+  /// Called for an ALERT echo and after every SNAPSHOT. True when [alert] was such a leftover.
+  bool _closeIfCancelledBefore(SosAlertModel alert) {
+    if (alert.resolved || alert.userId != _myUserId || alert.alertId.isEmpty) return false;
+    final wire = _cancelledSos.reasonFor(alert.clientId, _clock());
+    if (wire == null) return false;
+    DiagLog.warn(DiagCat.sos, 'close_cancelled_leftover', {'reason': wire});
+    resolveSosAlert(alert.alertId, reason: ResolveReason.fromWire(wire) ?? ResolveReason.falseAlarm);
+    return true;
   }
 
   void _showSosOk(String text) {
@@ -4495,6 +4754,10 @@ class ConvoyService extends ChangeNotifier {
     DiagLog.warn(DiagCat.sos, 'cancel', {'reason': reason, 'stillWaiting': waiting != null});
     if (reason == ResolveReason.falseAlarm) DiagLogService.instance.noteSafetyMoment('sos_false_alarm');
     if (waiting != null) {
+      // v3.57.4: its frame (or HTTP copy) may already have reached the server without the echo getting back.
+      // Remembered, so the alert is closed the moment the server shows it (ALERT / SNAPSHOT).
+      _cancelledSos.remember(waiting.clientId, reason.wire, _clock());
+      _saveCancelledSos();
       _clearPendingSos();
       notifyListeners();
     }

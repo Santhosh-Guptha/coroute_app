@@ -67,6 +67,12 @@
     <!-- 3.55: lets the rider allow CoRoute's "Critical ride alerts" channel through Do Not Disturb
          (Settings > Do Not Disturb access; normal permission, nothing is asked at install). -->
     <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY"/>
+    <!-- v3.57.7 trips in the phone calendar: a trip the rider accepts (or hosts) is written to their calendar
+         (CalendarChannel.kt). Asked once in the app with an explanation; only CoRoute's own events are written,
+         READ_CALENDAR is needed to find the rider's primary calendar (other events are never read). Denied: the
+         trip page offers "Add to calendar" (.ics share) instead. -->
+    <uses-permission android:name="android.permission.READ_CALENDAR"/>
+    <uses-permission android:name="android.permission.WRITE_CALENDAR"/>
     <!-- v3.57 build health (docs/release/PLAY_BUILD_HEALTH_PLAN_v3.57.md section 4): permissions CoRoute
          never uses, removed if any library's manifest adds them (no effect when none does). Decisions:
          docs/release/R8_KEEP_RULES_v3.57.md "Permissions".

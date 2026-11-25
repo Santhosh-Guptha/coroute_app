@@ -155,7 +155,7 @@ const FEATURES_314 = ['ack', 'sos2', 'respond', 'presence', 'checkin', 'roster']
 /** Round 8 'pos2': compact P2 position frames from the phone and RU2 batches to sockets with the 'pos2' cap
  *  (src/pos2.js). WS_POS2=off stops advertising it (apps then keep TELEMETRY JSON; P2 frames are still accepted). */
 const POS2_ON = String(process.env.WS_POS2 || 'on').toLowerCase() !== 'off';
-const FEATURES = [...FEATURES_314, ...(config.safetyNetEnabled ? ['net1'] : []), ...(config.discoveryEnabled ? ['discovery1'] : []), ...(config.publicRideEnabled ? ['pubride1'] : []), 'ride316', 'featurePolicy1', 'bin1', 'ride355', 'vehicle1', 'pillion2', ...(POS2_ON ? [POS2_CAP] : []), VOICE_FEATURE /* Round 8 voice: VOICE_CAPS / VOICE_CODEC */, MESH_CAP /* Round 10: MESH_HELLO / MESH_KEY / MESH_BRIDGE */];
+const FEATURES = [...FEATURES_314, ...(config.safetyNetEnabled ? ['net1'] : []), ...(config.discoveryEnabled ? ['discovery1'] : []), ...(config.publicRideEnabled ? ['pubride1'] : []), 'ride316', 'featurePolicy1', 'bin1', 'ride355', 'vehicle1', 'pillion2', ...(POS2_ON ? [POS2_CAP] : []), VOICE_FEATURE /* Round 8 voice: VOICE_CAPS / VOICE_CODEC */, MESH_CAP /* Round 10: MESH_HELLO / MESH_KEY / MESH_BRIDGE */, 'seen1' /* v3.57.4: SOS_SEEN / SOS_SEEN_BY (src/sos_receipts.js) */];
 /** Client capabilities a 3.15 app sends with JOIN. Server-to-client types added in 3.15 go only to sockets with 'net1'. */
 const CAP = /^[a-z0-9]{1,16}$/;
 const INCIDENT_ID = /^NET-[0-9A-F]{12}$/;
@@ -951,6 +951,19 @@ class Hub {
    * socket in that room. A BYE before the close means the app was closed; no BYE means no signal
    * (heartbeat timeout, network drop, process killed). LEFT: nothing (LEAVE handles it).
    */
+  /**
+   * v3.57.4: a BYE (APP_CLOSED / SIGN_OUT) says "this close is on purpose". A socket that keeps sending positions
+   * well after its BYE did not close (the app's screen was closed but the ride kept running): the BYE is withdrawn,
+   * so a later real loss of signal is "No signal" (which escalates for a fast rider) and not "App closed" (which
+   * never does). LEFT stays. 5 s: a position already on its way when the app closed does not undo the BYE.
+   */
+  _byeWithdrawn(ws) {
+    if (!ws.byeReason || ws.byeReason === 'LEFT') return;
+    if (Date.now() - (ws.byeAt || 0) < 5000) return;
+    ws.byeReason = null;
+    ws.byeAt = 0;
+  }
+
   _presenceOnClose(ws, gid) {
     if (this.closing || !ws.user || !ws.allowed) return;
     const uid = ws.user.userId;
@@ -1195,7 +1208,7 @@ class Hub {
       }
       case 'BYE': {
         // Recorded only; presence changes when the socket closes. Repeats are ignored.
-        if (!ws.byeReason) ws.byeReason = BYE_REASONS.has(msg.reason) ? msg.reason : 'APP_CLOSED';
+        if (!ws.byeReason) { ws.byeReason = BYE_REASONS.has(msg.reason) ? msg.reason : 'APP_CLOSED'; ws.byeAt = Date.now(); }
         return;
       }
       case 'LEAVE': {
@@ -1211,6 +1224,7 @@ class Hub {
         const room = await this._liveRoom(ws, gid);
         if (!room) return;
         if (this.rideLock && ws.sid && !ws.safetyOnly) this.rideLock.noteRide(ws.sid, u.userId, gid).catch(() => {});
+        this._byeWithdrawn(ws);
         // Only telemetry fields are applied (never role or profile); see ConvoyManager.patchRider.
         const rider = this.convoys.patchRider(room, u.userId, msg, { emit: false });
         this._fanoutPosition(gid, ws, rider);
@@ -1228,6 +1242,7 @@ class Hub {
         const room = await this._liveRoom(ws, gid);
         if (!room) return;
         if (this.rideLock && ws.sid && !ws.safetyOnly) this.rideLock.noteRide(ws.sid, u.userId, gid).catch(() => {});
+        this._byeWithdrawn(ws);
         // v3.63: a P2 frame always carries a real position (the app sends hidden positions as JSON TELEMETRY).
         dec.patch.zoneHidden = false;
         const rider = this.convoys.patchRider(room, u.userId, dec.patch, { emit: false });
@@ -1296,6 +1311,13 @@ class Hub {
         const gid = this._requireRoom(ws);
         if (!this.timeline) throw new ConvoyError('Check-in is not available.', 503);
         return this._once(ws, cid, 'CHECK_IN', () => this.timeline.checkIn(gid, u, msg));
+      }
+      // v3.57.4 SOS delivery receipt: this phone received the ALERT and raised its alarm (src/sos_receipts.js).
+      // Idempotent, memory only, never an error back (an unknown or closed alert is simply ignored).
+      case 'SOS_SEEN': {
+        const gid = this._requireRoom(ws);
+        if (this.sosReceipts) this.sosReceipts.seen(gid, u, typeof msg.alertId === 'string' ? msg.alertId : '');
+        return;
       }
       case 'SOS_RESOLVE': return void await this.convoys.resolveSos(this._requireRoom(ws), u, String(msg.alertId || ''), msg.reason);
       // ---- Round 10 rescue beacon: "Ping the phone" (only the victim's sockets hear it; src/rescue_beacon.js) ----

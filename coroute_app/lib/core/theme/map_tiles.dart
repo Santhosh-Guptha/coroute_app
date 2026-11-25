@@ -12,7 +12,21 @@ import 'app_theme.dart';
 /// dark map is made on the phone: [softDarkTileBuilder] turns the tile into
 /// a low-contrast, slightly warm charcoal map instead of the stark
 /// black-and-white of a plain colour inversion.
-Widget Function(BuildContext, Widget, TileImage)? get mapTileBuilder => AppTheme.isLight ? null : softDarkTileBuilder;
+Widget Function(BuildContext, Widget, TileImage)? get mapTileBuilder => AppTheme.isLight ? _scopedTileBuilder : softDarkTileBuilder;
+
+/// v3.57.5: forces the soft dark map below it in the light theme too (the ride replay is always a night map,
+/// so the riders' glowing trails stand out).
+class DarkMapScope extends InheritedWidget {
+  const DarkMapScope({super.key, required super.child});
+
+  static bool of(BuildContext context) => context.getInheritedWidgetOfExactType<DarkMapScope>() != null;
+
+  @override
+  bool updateShouldNotify(DarkMapScope oldWidget) => false;
+}
+
+Widget _scopedTileBuilder(BuildContext context, Widget tileWidget, TileImage tile) =>
+    DarkMapScope.of(context) ? ColorFiltered(colorFilter: softDarkTileFilter, child: tileWidget) : tileWidget;
 
 /// Luminance-inverted grey with a compressed range: white land becomes
 /// about #23272C (close to the dark surface token) and black labels become

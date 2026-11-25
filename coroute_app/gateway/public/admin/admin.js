@@ -475,6 +475,7 @@
       ['#/settings/summary', 'Weekly summary', 'The Monday e-mail to administrators.']] },
     servers: { title: 'Servers & audit', tabs: [
       ['#/servers', 'Servers', 'Both gateway nodes, scheduled jobs and backups.'],
+      ['#/cluster', 'Cluster', 'Every VM and Raspberry Pi: what it has and which features it handles.'],
       ['#/audit', 'Audit log', 'Every admin change, who and when.']] },
   };
   CR.HUBS = HUBS;

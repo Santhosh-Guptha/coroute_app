@@ -114,6 +114,10 @@ function buildRouter({ auth, convoys, repo, soda, hub, startedAt, tracks, timeli
       intel: intel ? await intel.health().catch(() => null) : null,
       // Round 7: road cells cache (memory bytes, upstream budget, backoff) and limit votes.
       roads: roadCells ? roadCells.health() : null,
+      // v3.57.3: 'phone_only' = no server SMS provider (emergency texts go from the rider's phone, the primary path).
+      serverSms: emergencyGateway && typeof emergencyGateway.serverSmsMode === 'function' ? emergencyGateway.serverSmsMode() : null,
+      // v3.57.3: database budget (lowered for a while after an ORDS 429) and 429s since start (by collection: /metrics).
+      dbBudget: soda && typeof soda.budgetStatus === 'function' ? (({ limit, maxInFlight, rateLimited }) => ({ limit, maxInFlight, rateLimited }))(soda.budgetStatus()) : null,
     });
   }));
 
@@ -776,9 +780,22 @@ function buildRouter({ auth, convoys, repo, soda, hub, startedAt, tracks, timeli
     res.json({ acked, rejected });
   }));
 
+  // v3.57.5: a finished ride whose report predates version 2 (destination from the track, SOS recap, partly
+  // recorded routes) is rebuilt once in the background from its stored tracks; the next open shows it.
+  const staleRebuilt = new Set();
+  const staleReport = (meta) => {
+    if (!timeline || !meta || meta.tripStatus !== 'ENDED' || !meta.report) return;
+    if ((Number(meta.report.version) || 1) >= require('./report').REPORT_VERSION) return;
+    if (staleRebuilt.has(meta.groupId)) return;
+    if (staleRebuilt.size > 5000) staleRebuilt.clear();
+    staleRebuilt.add(meta.groupId);
+    timeline.scheduleRebuild(meta.groupId);
+  };
+
   // Everything the trip report screen needs for one convoy, for any viewer allowed to see it (members within their window, admins).
   r.get('/convoys/:groupId/summary', wrap(async (req, res) => {
     const v = await viewWindow(req, res); if (!v) return;
+    staleReport(v.meta);
     const events = (await repo.listEvents(v.meta.groupId, { limit: 20000 })).filter((e) => eventVisible(e, v.win, req.user.userId)).map(publicEvent);
     res.json({
       groupId: v.meta.groupId, name: v.meta.name, tripStatus: v.meta.tripStatus,
@@ -790,6 +807,7 @@ function buildRouter({ auth, convoys, repo, soda, hub, startedAt, tracks, timeli
   }));
   r.get('/convoys/:groupId/report', wrap(async (req, res) => {
     const v = await viewWindow(req, res); if (!v) return;
+    staleReport(v.meta);
     res.json({ groupId: v.meta.groupId, tripStatus: v.meta.tripStatus, report: v.meta.report || null });
   }));
 
@@ -812,6 +830,7 @@ function buildRouter({ auth, convoys, repo, soda, hub, startedAt, tracks, timeli
     const meta = await repo.getConvoyMeta(trip.groupId);
     const win = visibleWindow(meta, req.user);
     if (!win) return res.json({ trip, report: null, events: [] });
+    staleReport(meta);
     const events = (await repo.listEvents(trip.groupId, { limit: 20000 })).filter((e) => eventVisible(e, win, req.user.userId)).map(publicEvent);
     res.json({ trip, report: meta.report || null, events, plan: publicPlan(meta), members: Object.values(meta.members || {}).map((m) => ({ userId: m.userId, name: m.name, role: m.role })) });
   }));

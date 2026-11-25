@@ -3,6 +3,9 @@
   "target": {
     "namespace": "android_app",
     "package_name": "space.devmonks.coroute_app",
-    "sha256_cert_fingerprints": ["EC:87:7C:44:CD:5C:DA:E0:00:F3:E4:F0:B8:C4:D9:07:35:07:5C:09:29:B3:71:10:73:E9:21:12:2B:3B:B1:F8"]
+    "sha256_cert_fingerprints": [
+      "EC:87:7C:44:CD:5C:DA:E0:00:F3:E4:F0:B8:C4:D9:07:35:07:5C:09:29:B3:71:10:73:E9:21:12:2B:3B:B1:F8",
+      "A3:74:43:EC:22:49:14:9B:A4:CE:D9:C9:B5:85:30:AE:17:25:EE:AE:E2:F2:9A:A3:47:B8:57:0B:70:40:32:BC"
+    ]
   }
 }]

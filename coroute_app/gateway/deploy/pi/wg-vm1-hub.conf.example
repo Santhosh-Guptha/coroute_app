@@ -1,0 +1,26 @@
+# /etc/wireguard/wg0.conf on vm1 (the hub). Copy, fill in, chmod 600. NEVER commit the filled-in file.
+# docs/PI_SERVERS_PLAN.md, phase 1. The Pis dial OUT to this hub (works behind home NAT / CGNAT: no port forwarding
+# at home). vm1 also gives the Pis a fixed egress address (NAT below) so the Autonomous DB access list, FCM, SMTP and
+# SMS providers see vm1's public IP, never the changing home IP.
+[Interface]
+Address = 10.77.0.1/24
+ListenPort = 51820
+PrivateKey = <vm1-wireguard-private-key>
+# Forward + NAT the Pis' internet traffic out of vm1's public interface (ens3 on OCI Ubuntu; check `ip route`).
+PostUp   = sysctl -w net.ipv4.ip_forward=1; iptables -t nat -A POSTROUTING -s 10.77.0.0/24 -o ens3 -j MASQUERADE; iptables -A FORWARD -i wg0 -j ACCEPT; iptables -A FORWARD -o wg0 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT
+PostDown = iptables -t nat -D POSTROUTING -s 10.77.0.0/24 -o ens3 -j MASQUERADE; iptables -D FORWARD -i wg0 -j ACCEPT; iptables -D FORWARD -o wg0 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT
+
+[Peer]
+# pi8 (Raspberry Pi 8 GB): web node, workers, routing engine
+PublicKey = <pi8-public-key>
+PresharedKey = <pi8-preshared-key>
+AllowedIPs = 10.77.0.18/32
+
+[Peer]
+# pi4 (Raspberry Pi 4 GB): monitoring, outside SOS probe, backup copy, staging
+PublicKey = <pi4-public-key>
+PresharedKey = <pi4-preshared-key>
+AllowedIPs = 10.77.0.14/32
+
+# OCI: open UDP 51820 in the vm1 security list AND in iptables (setup_node.sh only opens 80/443):
+#   iptables -I INPUT -p udp --dport 51820 -j ACCEPT && netfilter-persistent save

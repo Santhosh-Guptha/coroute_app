@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/constants/safety_constants.dart';
 import '../../core/l10n/l10n.dart';
 import '../../core/ui/ride_alert.dart';
+import '../../domain/safety/sensor_stall_watch.dart';
 import '../../domain/safety/accel_bucket.dart';
 import '../../domain/safety/crash_detector.dart';
 import '../../domain/safety/overspeed_gate.dart';
@@ -624,6 +625,9 @@ class SafetyService extends ChangeNotifier {
 
   StreamSubscription<TrackPoint>? _fixSub;
   StreamSubscription<AccelBucket>? _accelSub;
+
+  /// v3.57.4: restarts a sensor stream that silently stopped delivering (lib/domain/safety/sensor_stall_watch.dart).
+  final SensorStallWatch _accelStall = SensorStallWatch();
 
   // 3.55: road surface events (pothole, speed breaker, rough road) from the same 1 s buckets,
   // and engine care from the garage bike's details.
@@ -1441,6 +1445,14 @@ class SafetyService extends ChangeNotifier {
       alarmImOk(); // also learns the false alarm and asks "Still okay?" at the next stop
       _voice?.speak(alarmRideOnCancelled, priority: VoicePriority.important, key: 'crash_alarm_ride_on');
     }
+    // v3.57.4: fixes keep coming but the sensor stream went silent (some phones stop sensors with the screen
+    // off): restart it, at most once a minute, and say so in diagnostics. Without buckets there is no crash detection.
+    if (_accelStall.shouldRestart(_now(), subscribed: _accelSub != null)) {
+      DiagLog.warn(DiagCat.crash, 'accel_stalled', {'silentMs': _accelStall.silentMs(_now()), 'stalls': _accelStall.stalls, 'armed': _detector.armedAt(p.ts)});
+      _accelSub?.cancel();
+      _accelSub = null;
+      _updateSensor();
+    }
     if (_settings.crashDetection) {
       final ev = _detector.onFix(p);
       // Hard stops are judged only while the detector is armed (the sensor runs then anyway).
@@ -1676,6 +1688,7 @@ class SafetyService extends ChangeNotifier {
 
   void _onAccel(AccelBucket b) {
     if (_disposed) return;
+    _accelStall.onBucket(_now());
     final armed = _detector.armedAt(b.tMs);
     if (armed) {
       _brakes.onAccel(b);
@@ -1714,6 +1727,7 @@ class SafetyService extends ChangeNotifier {
 
   void _resetRide() {
     silenceSiren();
+    _accelStall.reset();
     _detector.reset();
     _surface.reset();
     sensorSafety.resetRide(_detector);
@@ -1790,6 +1804,7 @@ class SafetyService extends ChangeNotifier {
         _rideOn &&
         (_detector.wantsSensor || counting || sensorSafety.wantsSensor);
     if (want && _accelSub == null) {
+      _accelStall.onSubscribed(_now());
       _accelSub = _accel.buckets().listen(_onAccel, onError: (Object e) {
         // No accelerometer (or the sensor failed): stop asking for it during this ride.
         _accelUnavailable = true;
@@ -2919,6 +2934,15 @@ class SafetyService extends ChangeNotifier {
     await EmergencyTextStore.save(ledger);
   }
 
+  /// v3.57.4: when the position that goes into an emergency text was taken: the time of my last GPS fix when
+  /// the text carries that fix (within ~30 m), else unknown (null: the text then says nothing about its age).
+  DateTime? _fixTimeFor(double lat, double lng) {
+    final f = _lastFix;
+    if (f == null || f.ts <= 0 || (lat == 0 && lng == 0)) return null;
+    if ((f.lat - lat).abs() > 0.0003 || (f.lng - lng).abs() > 0.0003) return null;
+    return DateTime.fromMillisecondsSinceEpoch(f.ts);
+  }
+
   void _maybeAutoText(PendingSos p) {
     final texts = _texts;
     if (texts == null || _disposed || _autoTextFor == p.clientId) return;
@@ -2973,6 +2997,7 @@ class SafetyService extends ChangeNotifier {
       at: DateTime.fromMillisecondsSinceEpoch(p.createdAt > 0 ? p.createdAt : now),
       liveLink: SmsText.liveLinkFor(AppConfig.apiBaseUrl, p.linkToken),
       convoyName: _port.activeConvoy?.name,
+      fixAt: _fixTimeFor(p.lat, p.lng),
     );
     final jobs = ledger.planAlert(
       incident: p.clientId,

@@ -488,7 +488,10 @@ class EmergencySmsGateway {
         }
       } catch (err) {
         errors.push(`${prov}: ${err.message}`);
-        this.log.warn(`[emergency_gateway] SMS dispatch via ${prov} failed: ${redactPhones(err.message)}, attempting fallback...`);
+        // v3.57.3: an unconfigured provider is not a failure worth a warning per text (the rider's phone sends the
+        // emergency texts; the server path is optional). Real provider errors still warn.
+        if (/not configured/i.test(String(err && err.message))) this._noteUnconfigured();
+        else this.log.warn(`[emergency_gateway] SMS dispatch via ${prov} failed: ${redactPhones(err.message)}, attempting fallback...`);
       }
     }
 
@@ -537,7 +540,8 @@ class EmergencySmsGateway {
       }
     } catch (err) {
       errors.push(`whatsapp_cloud_api: ${err.message}`);
-      this.log.warn(`[emergency_gateway] WhatsApp Cloud API failed: ${redactPhones(err.message)}, attempting webhook fallback...`);
+      if (/not configured/i.test(String(err && err.message))) this._noteUnconfigured();
+      else this.log.warn(`[emergency_gateway] WhatsApp Cloud API failed: ${redactPhones(err.message)}, attempting webhook fallback...`);
     }
 
     // 2. Try Telephony Webhook as WhatsApp secondary provider
@@ -583,6 +587,21 @@ class EmergencySmsGateway {
   }
 
   // ================= Telephony Provider Drivers =================
+
+  /** v3.57.3: logged once per process: no server SMS / WhatsApp provider, the phone's own SMS is the emergency path. */
+  _noteUnconfigured() {
+    if (this._unconfiguredNoted) return;
+    this._unconfiguredNoted = true;
+    this.log.info?.('[emergency_gateway] no server SMS/WhatsApp provider is configured: emergency texts are sent by the rider\'s phone (primary path); server copies stay in the outbox (QUEUED) only');
+  }
+
+  /** v3.57.3 health flag: 'provider' when a server SMS/WhatsApp provider is configured, else 'phone_only'. */
+  serverSmsMode() {
+    const c = this.config || {};
+    const any = !!(c.telephonyWebhookUrl || (c.twilioAccountSid && c.twilioAuthToken) || c.whatsappApiToken || c.infobipApiKey || c.awsAccessKeyId
+      || process.env.TWILIO_ACCOUNT_SID || process.env.TELEPHONY_WEBHOOK_URL || process.env.WHATSAPP_API_TOKEN || process.env.INFOBIP_API_KEY || process.env.AWS_ACCESS_KEY_ID);
+    return any ? 'provider' : 'phone_only';
+  }
 
   async _sendTwilioSms({ to, body }) {
     const sid = this.config.twilioAccountSid;

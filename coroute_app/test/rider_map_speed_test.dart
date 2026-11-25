@@ -18,9 +18,13 @@ void main() {
     for (final sample in [rider(40).copyWith(lastSeenEpochMs: 0), rider(40).copyWith(lastSeenEpochMs: now - 300000), rider(40).copyWith(lastSeenEpochMs: now + 1), rider(double.nan), rider(double.infinity), rider(-1)]) {
       expect(riderMapSpeedLabel(sample, status: RiderStatus.emergency, nowMs: now), 'Speed unavailable');
     }
-    for (final status in [RiderStatus.offline, RiderStatus.disconnected, RiderStatus.lowGps]) {
+    for (final status in [RiderStatus.offline, RiderStatus.disconnected]) {
       expect(riderMapSpeedLabel(rider(40), status: status, nowMs: now), 'Speed unavailable');
     }
+  });
+
+  test('v3.64: low GPS shows the speed as approximate instead of unavailable', () {
+    expect(riderMapSpeedLabel(rider(40), status: RiderStatus.lowGps, nowMs: now), '~40 km/h');
   });
 
   testWidgets('marker updates speed, preserves zero, and opens rider details', (tester) async {

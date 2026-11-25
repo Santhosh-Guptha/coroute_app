@@ -37,11 +37,11 @@ class _CockpitTalkButtonState extends State<CockpitTalkButton> {
   Offset? _downPos;
   DateTime? _downTime;
 
-  void _note(String text) {
+  void _note(String text, {Duration duration = const Duration(seconds: 2)}) {
     if (!mounted) return;
     final m = ScaffoldMessenger.maybeOf(context);
     m?.clearSnackBars();
-    m?.showSnackBar(SnackBar(content: Text(text), duration: const Duration(seconds: 2)));
+    m?.showSnackBar(SnackBar(content: Text(text), duration: duration));
   }
 
   @override
@@ -49,6 +49,14 @@ class _CockpitTalkButtonState extends State<CockpitTalkButton> {
     final ic = context.watch<IntercomService?>();
     if (ic == null || !context.featureOn('intercom') || !widget.convoy.allowsGroupFeature('intercom')) return const SizedBox.shrink();
     final vox = ic.mode == IntercomMode.vox;
+    // v3.64: hands-free could not open in the wind while riding: suggest holding to talk, once.
+    if (vox && ic.windyHandsFree) {
+      ic.clearWindyHint();
+      WidgetsBinding.instance.addPostFrameCallback((_) => _note(
+            'Too windy for hands-free. Hold the talk button (or your helmet button) to talk.',
+            duration: const Duration(seconds: 6),
+          ));
+    }
     final st = TalkButtonState.of(
       transmitting: ic.isTransmitting,
       receiving: ic.isReceiving,

@@ -13,6 +13,7 @@ import '../../domain/auth/session_policy.dart';
 import '../../domain/garage/bike_sync.dart';
 import '../local/sensitive_prefs.dart';
 import 'api_client.dart';
+import '../../domain/net/offline_policy.dart'; // v3.57.8 offline sync
 import 'ride_chat_store.dart';
 import 'safety_native.dart';
 import 'session_guard.dart';
@@ -384,6 +385,26 @@ class AuthService extends ChangeNotifier {
     _keepAssistOn();
   }
 
+  /// v3.57.8 offline sync: a profile change that waits in the offline queue is applied on the phone now (the
+  /// gateway's answer replaces it after the sync). Only the fields that were sent change.
+  Future<void> _applyQueued(Map<String, dynamic> payload) async {
+    final now = <String, dynamic>{
+      'userId': _userId,
+      'email': _email,
+      'role': _role,
+      'name': _name,
+      'vehicleType': _vehicleType,
+      'phone': _phone,
+      'vehicleNo': _vehicleNo,
+      'emergencyContact': _emergencyContact,
+      'emergencyContactName': _emergencyContactName,
+      'mustChangePassword': _mustChangePassword,
+      'provider': _provider,
+      'username': _username,
+    };
+    await _applyUser({...now, ...payload});
+  }
+
   /// "Help nearby riders" and "Ask nearby riders to help me" are always on (Nov 11). When the
   /// gateway still has one of them off (set by an older app), write both back on once per signed-in
   /// rider and app run. Skipped while the admin switch `assistNetwork` is off (the feature is
@@ -623,7 +644,7 @@ class AuthService extends ChangeNotifier {
     _bikeSyncing = true;
     try {
       final res = await _api.patch('/me', changed);
-      if (res is Map) {
+      if (res is Map && !OfflinePolicy.isQueued(res)) {
         await _applyUser(Map<String, dynamic>.from(res));
       } else {
         _bikeOnServer = {...known, ...changed};
@@ -692,7 +713,12 @@ class AuthService extends ChangeNotifier {
       if (netConsent == true) payload['netConsent'] = true;
       _lastProfileError = null;
       final res = await _api.patch('/me', payload);
-      if (res is Map) await _applyUser(Map<String, dynamic>.from(res));
+      // v3.57.8 offline sync: saved on the phone, sent when the internet is back; shown at once.
+      if (OfflinePolicy.isQueued(res)) {
+        await _applyQueued(payload);
+      } else if (res is Map) {
+        await _applyUser(Map<String, dynamic>.from(res));
+      }
       return true;
     } on ApiException catch (e) {
       debugPrint('updateProfile note: $e');
@@ -733,7 +759,7 @@ class AuthService extends ChangeNotifier {
     try {
       _lastProfileError = null;
       final res = await _api.patch('/me', payload);
-      if (res is Map) await _applyUser(Map<String, dynamic>.from(res));
+      if (res is Map && !OfflinePolicy.isQueued(res)) await _applyUser(Map<String, dynamic>.from(res));
       if (netConsent && _netConsentAt == 0) {
         // An older gateway does not echo the consent time: remember it for this session.
         _netConsentAt = DateTime.now().millisecondsSinceEpoch;

@@ -199,6 +199,12 @@ const config = {
   // v3.56 'standby' (DR node, vm3): boots and answers /api/health, never runs scheduled jobs, /api/health/live 503.
   // Promote it by setting GATEWAY_ROLE=all (single node) and restarting (deploy/dr/promote_vm3.sh).
   gatewayRole: oneOf('GATEWAY_ROLE', ['live', 'web', 'all', 'standby'], 'all'),
+  // v3.57.9 cluster placement (src/cluster/, docs/CLUSTER_PLACEMENT.md). CLUSTER_TOKEN: node agents' heartbeat and the
+  // entrance's Caddy applier (secret; empty = no agent / applier may call in). CLUSTER_WEB_FALLBACK: the upstreams Caddy
+  // keeps after the placed nodes (vm1: "<vm2-private-ip>:3000 127.0.0.1:3000").
+  clusterToken: (process.env.CLUSTER_TOKEN || '').trim(),
+  clusterWebFallback: (process.env.CLUSTER_WEB_FALLBACK || '').trim(),
+  clusterEnabled: process.env.CLUSTER_ENABLED !== 'false',
   // v3.56 performance and operations (docs/infra/INFRASTRUCTURE_PLAN_v3.56.md).
   metricsAllow: list('METRICS_ALLOW', ['loopback']),
   metricsToken: (process.env.METRICS_TOKEN || '').trim(),
@@ -227,8 +233,8 @@ const config = {
   liveRiderCap: int('LIVE_RIDER_CAP', 0),
   // Job leases: lease life, renew/poll period, and how long a lease must have been expired before a node
   // of the non-preferred role takes it over.
-  jobLeaseTtlMs: int('JOB_LEASE_TTL_MS', 60000),
-  jobLeaseHeartbeatMs: int('JOB_LEASE_HEARTBEAT_MS', 15000),
+  jobLeaseTtlMs: int('JOB_LEASE_TTL_MS', 120000), // v3.57.3: was 60 s; renewals every TTL/3 were a steady database load
+  jobLeaseHeartbeatMs: int('JOB_LEASE_HEARTBEAT_MS', 20000),
   jobLeaseGraceMs: int('JOB_LEASE_GRACE_MS', 120000),
   // Proxies whose X-Forwarded-For is believed (comma list of IPs, CIDRs or loopback/linklocal/uniquelocal).
   // VM1: loopback (its own Caddy). VM2: loopback,10.0.0.70 (VM1's Caddy forwards web routes over the VCN).
@@ -289,6 +295,11 @@ const config = {
   overspeedRenotifyMs: int('OVERSPEED_RENOTIFY_MS', 180000),
   stationaryAlertMinutes: int('STATIONARY_ALERT_MIN', 20),
   reachRadiusM: int('REACH_RADIUS_M', 150),
+  // v3.57.5 destination arrival: the destination is often a town or temple area, not a pin; the live check uses
+  // a wider radius than planned stops, and the report also judges arrival from the recorded track.
+  destReachRadiusM: int('DEST_REACH_RADIUS_M', 600),
+  reportDestRadiusM: int('REPORT_DEST_RADIUS_M', 1500),
+  reportDestEndM: int('REPORT_DEST_END_M', 3000),
   // 3.55 alert latency review: 2 s (was 30 s). The tick judges what no fix can trigger (OFFLINE, a
   // stale rider, a parked rider's possible incident, sweeper distress, regroup arrival, the end of
   // an overspeed episode); it only compares timestamps, about 4 ms per 1,000 riders
@@ -314,8 +325,26 @@ const config = {
   // toll queue or a jam, not a lone rider down. The still time is then INCIDENT_STILL_GROUP_S.
   incidentGroupNearM: int('INCIDENT_GROUP_NEAR_M', 150),
   incidentStillGroupS: int('INCIDENT_STILL_GROUP_S', 300),
+  // v3.57.4 staged, corroborated possible incident (src/timeline.js _maybeOpenIncident; one place for every number):
+  //  * the rider's phone still reports (an update in the last INCIDENT_SILENT_S): the RIDER is asked first
+  //    (INCIDENT_CHECK on their own phone: "You stopped suddenly. Tap I'm OK"); only INCIDENT_ASK_S without an
+  //    answer, a stop reason or riding on makes it a POSSIBLE_INCIDENT for the lead. 0 = no ask stage (3.14 rule).
+  //    90 s: the same answer time as the phone's own "Are you OK?" (MissingRiderCheck.answerWithin).
+  //  * the phone went silent after the hard stop (the case the phone's own crash alarm cannot cover: phone dead or
+  //    crushed): POSSIBLE_INCIDENT with reason SILENT_AFTER_STOP ("No signal from X after a sudden stop") when another
+  //    rider reports from within INCIDENT_NET_NEAR_M of the stop in the last 2 min (the place has network), else the
+  //    stretch is probably a dead zone and the still time is INCIDENT_STILL_DEADZONE_S (the no-signal escalation,
+  //    NO_SIGNAL_ESCALATE_MIN, is the same 10 min).
+  //    45 s silent: a healthy phone sends every 1-15 s even at a standstill; 5 km: riders of one group share a cell.
+  incidentAskS: int('INCIDENT_ASK_S', 90),
+  incidentSilentS: int('INCIDENT_SILENT_S', 45),
+  incidentNetNearM: int('INCIDENT_NET_NEAR_M', 5000),
+  incidentStillDeadzoneS: int('INCIDENT_STILL_DEADZONE_S', 600),
   // No signal for NO_SIGNAL_ESCALATE_MIN after riding at NO_SIGNAL_MIN_KMH or more: escalated to the lead.
   noSignalEscalateMin: int('NO_SIGNAL_ESCALATE_MIN', 10),
+  // v3.57.4 owner cover: minutes without any update from the Trip owner of a live ride before another online rider
+  // looks after the ride (the owner gets it back when their phone is heard again). src/convoys.js _ownerWatch.
+  ownerAwayMin: int('OWNER_AWAY_MIN', 15),
   noSignalMinKmh: int('NO_SIGNAL_MIN_KMH', 30),
   // Emergency SMS roster (phone numbers for the phone's own SMS fallback).
   rosterPerMin: int('ROSTER_PER_MIN', 6),

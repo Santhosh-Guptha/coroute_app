@@ -57,13 +57,14 @@ const backupModule = (() => {
 
 function createSoda() {
   if (config.sodaUrl === 'memory' || config.sodaUrl === 'http://mock') return new MemorySoda();
-  return new SodaClient({ baseUrl: config.sodaUrl, user: config.oracleUser, password: config.oraclePassword, timeoutMs: config.oracleTimeoutMs });
+  // v3.57.3: logger = the once-a-minute database rate-limit (429) summary.
+  return new SodaClient({ baseUrl: config.sodaUrl, user: config.oracleUser, password: config.oraclePassword, timeoutMs: config.oracleTimeoutMs, logger: console });
 }
 
 function createIntelSoda() {
   if (!config.intelSodaUrl) return null;
   if (config.intelSodaUrl === 'memory') return new MemorySoda();
-  return new SodaClient({ baseUrl: config.intelSodaUrl, user: config.intelOracleUser || config.oracleUser, password: config.intelOraclePassword || config.oraclePassword, timeoutMs: config.oracleTimeoutMs });
+  return new SodaClient({ baseUrl: config.intelSodaUrl, user: config.intelOracleUser || config.oracleUser, password: config.intelOraclePassword || config.oraclePassword, timeoutMs: config.oracleTimeoutMs, logger: console });
 }
 
 async function createApp({ soda = createSoda(), intelSoda = null, logger = console, migrate = true, googleVerifier, geoFetch, clock, emergencyFetch, lease, mirror: mirrorOpts, pushTransport, diagObjectStore, mailTransport, smsProviders, smsFetch, pushImageStore, tileFetch } = {}) {
@@ -259,6 +260,9 @@ async function createApp({ soda = createSoda(), intelSoda = null, logger = conso
     res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=(self "https://checkout.razorpay.com" "https://api.razorpay.com")');
     next();
   });
+  // v3.57.8 offline sync: a write replayed from the app's offline queue (Idempotency-Key) never runs twice.
+  const idem = require('./idempotency').idempotency({ soda, logger });
+  app.use('/api', idem);
   // CORS_ORIGINS, when set, always includes every site origin (PUBLIC_ORIGIN and the legacy hosts).
   const corsOrigins = config.corsOrigins.length ? [...new Set([...config.corsOrigins, ...siteOriginsOf(config)])] : [];
   // v3.62 security: query values are strings (or arrays of strings), never objects (`?id[$ne]=` stays a literal key).
@@ -295,6 +299,10 @@ async function createApp({ soda = createSoda(), intelSoda = null, logger = conso
   // 3.57: browsers may open the socket only from this site (the app sends no Origin).
   hub.allowedOrigins = new Set([...siteOriginsOf(config), ...config.corsOrigins].map((o) => String(o).toLowerCase()));
   network.attach(hub);
+  // v3.57.4: SOS delivery receipts, the push fallback for riders whose socket only looks open, and the re-alert when
+  // nobody confirmed (src/sos_receipts.js). Memory only; never in the way of the ALERT or the first push.
+  const sosReceipts = new (require('./sos_receipts').SosReceipts)({ convoys, hub, pushOf: () => convoys.push, logger }).attach();
+  hub.sosReceipts = sosReceipts;
   discovery.attach(hub);
   publicRides.attach(hub);
   // 3.55 platform: a report's WARN reaches the rider (stored until acknowledged, pushed when online).
@@ -345,6 +353,14 @@ async function createApp({ soda = createSoda(), intelSoda = null, logger = conso
   };
   sessions.onRevoke = (ev) => {
     kickRevoked(ev);
+    // v3.57.3: a signed-out phone gets no more pushes, even when its app could not unregister (offline / killed).
+    // REPLACED = the same phone signed in again (its new session registers the token again): kept.
+    if (ev && ev.userId && ev.reason !== 'REPLACED' && push && typeof push.forgetSessions === 'function') {
+      push.forgetSessions(ev.userId, ev.sids || [], {
+        all: !!ev.all, exceptSid: ev.exceptSid || null,
+        hasLiveSession: async (uid) => !!(await repo.soda.findOne('auth_sessions', { userId: uid, revokedAt: 0 })),
+      }).catch((e) => logger.warn?.(`[push] token clean-up after sign-out failed: ${e.message}`));
+    }
     try { mirror.ext('ss', { op: 'REVOKE', sids: (ev.sids || []).slice(0, 1000), userId: ev.userId, all: !!ev.all, exceptSid: ev.exceptSid || null, reason: ev.reason }); } catch { /* the peer's cache expires within USER_GATE_TTL_MS */ }
   };
   sessions.onRemoteRevoke = (ev) => kickRevoked(ev);
@@ -613,6 +629,21 @@ async function createApp({ soda = createSoda(), intelSoda = null, logger = conso
     mailer: notifications.mailer, templates: notifications.templates, node: nodeName, ...(clock ? { clock } : {}) });
   // "Send at each rider's best time" in the e-mail wizard reads the riders' preferred hour from the business brain.
   notifications.studio.sendTimes = business.brain;
+  // v3.57.9 cluster placement (src/cluster/, docs/CLUSTER_PLACEMENT.md): nodes report in, the admin places services on
+  // them (web routes via the entrance's Caddy, jobs via the lease preference, intercom via the voice node).
+  const { Cluster } = require('./cluster/cluster');
+  const cluster = new Cluster({ soda, config: { ...config, version: require('../package.json').version }, metrics, hub, nodeName, role: config.gatewayRole, logger, ...(clock ? { clock } : {}) });
+  if (config.clusterEnabled) {
+    lease.placement = (name) => cluster.jobPreference(name);
+    if (process.env.NODE_ENV !== 'test') cluster.start();
+  }
+  {
+    const adminAudit = (req, action, target, details) => (typeof repo.addAuditEntry === 'function'
+      ? repo.addAuditEntry({ at: Date.now(), by: (req.user && (req.user.email || req.user.userId)) || 'admin', byUserId: req.user ? req.user.userId : null, action, target, details }).catch(() => {}) : null);
+    const cr = require('./cluster/routes').clusterRouters({ cluster, config, requireAuth, requireAdmin, gate, audit: adminAudit });
+    app.use('/api/cluster', cr.node);
+    app.use('/api/admin/cluster', cr.admin);
+  }
   // ---------------------------------------------------------------------------------------------------------
   // ROUND 6 app-agent mounts go here
   // (routes reported by the Flutter / account / avatar / weather / risky-stretch agent are mounted in this block by
@@ -709,10 +740,17 @@ async function createApp({ soda = createSoda(), intelSoda = null, logger = conso
     // v3.64 route weather of live rides (reads rooms: the live node). Checks are spaced per ride by ROUTE_WEATHER_EVERY_MIN.
     lease.run('route-weather-live', 5 * min, () => routeWeather.tick(), { prefer: 'live', firstDelayMs: 2 * min });
     lease.run('db-keepalive', config.keepAliveEveryMinutes * min, () => retention.keepAlive());
+    // v3.57.9 cluster placement: auto mode (off unless the admin turned it on).
+    if (config.clusterEnabled) lease.run('cluster-auto', 5 * min, () => cluster.autoTick(), { firstDelayMs: 3 * min });
+    // v3.57.8 offline sync: stored replay answers older than IDEMPOTENCY_TTL_MS (72 h) go (database only).
+    lease.run('idempotency-sweep', 60 * min, () => idem.sweep(), { firstDelayMs: 7 * min });
     // v3.64 planned trips: reminders, host prompts, NOT_STARTED, RSVP digests and pushes held by quiet hours (database only).
     lease.run('trip-plans', min, () => tripPlans.tick(), { firstDelayMs: 2 * min });
     // v3.64 e-mail confirmation reminders (push_events.js; database only, once per rider and step).
     lease.run('push-reminders', 60 * min, () => pushEvents.tick(), { firstDelayMs: 5 * min });
+    // v3.64 push log rows older than 14 days (src/push_log.js); one node, small batches.
+    if (push.pushLog) lease.run('push-log-purge', 6 * 60 * min, () => push.pushLog.purge(), { firstDelayMs: 25 * min });
+    lease.run('push-dedup-purge', 60 * min, () => push.purgeDedup(), { firstDelayMs: 30 * min });
     lease.run('subscriptions', subscriptions.everyMs, () => subscriptions.runOnce(), { firstDelayMs: 90000 });
     lease.run('rider-score-daily', 24 * 60 * min, ({ signal } = {}) => riderScore.recomputeAll({ signal }), { firstDelayMs: 10 * min });
     // 3.57: ended session records are removed 30 days after their last activity.
@@ -758,6 +796,12 @@ async function createApp({ soda = createSoda(), intelSoda = null, logger = conso
       out.push({ name: 'coroute_db_queue_length', help: 'Database calls waiting for a slot (ORACLE_MAX_INFLIGHT).', values: [[null, rawSoda.queueLength()]] });
       out.push({ name: 'coroute_db_inflight', help: 'Database calls in flight (budgeted collections).', values: [[null, rawSoda.inFlight || 0]] });
       out.push({ name: 'coroute_db_budget_total', help: 'Database budget counters.', type: 'counter', values: Object.entries(rawSoda.stats).map(([k, v]) => [{ kind: k }, v]) });
+      if (typeof rawSoda.budgetStatus === 'function') {
+        const b = rawSoda.budgetStatus();
+        out.push({ name: 'coroute_db_budget_limit', help: 'Adaptive database budget now (lowered for a while after a 429).', values: [[null, b.limit]] });
+        out.push({ name: 'coroute_db_rate_limited_total', help: 'Database rate-limit (HTTP 429) answers by collection.', type: 'counter',
+          values: Object.entries(b.rate429ByCollection).map(([k, v]) => [{ collection: k }, v]) });
+      }
     }
     return out;
   });
@@ -770,6 +814,7 @@ async function createApp({ soda = createSoda(), intelSoda = null, logger = conso
       await new Promise((r) => { const t = setTimeout(r, config.shutdownDrainMs); if (t.unref) t.unref(); });
     }
     metrics.stop();
+    cluster.stop();
     guardianPush?.stop();
     notifications.stop();
     business.stop();
@@ -781,7 +826,9 @@ async function createApp({ soda = createSoda(), intelSoda = null, logger = conso
     timeline.stop();
     routeWeather.stop();
     try { pushEvents.detach(); push.stopDigests?.(); } catch { /* best effort */ }
+    try { if (push.pushLog) await push.pushLog.stop(); } catch { /* best effort */ }
     network.stop();
+    sosReceipts.stop();
     discovery.stop();
     publicRides.stop();
     audit.stop();
@@ -799,7 +846,7 @@ async function createApp({ soda = createSoda(), intelSoda = null, logger = conso
     await new Promise((resolve) => server.close(resolve));
   }
 
-  return { notificationPrefs, pushEvents, tripPlans, intelDb, business, metrics, shedder, intel, roadCells, rideLock, sessions, fieldCrypto, rawSoda, notifications, riderAdmin, diagLogs, push, riderScore, leaderboard, publicStats, featureFlags, accessMode, app, server, hub, mirror, repo, soda, auth, gate, convoys, retention, subscriptions, lease, tracks, timeline, geo, network, discovery, publicRides, audit, routes, emergencyGateway, shutdown };
+  return { cluster, notificationPrefs, pushEvents, tripPlans, intelDb, business, metrics, shedder, intel, roadCells, rideLock, sessions, fieldCrypto, rawSoda, notifications, riderAdmin, diagLogs, push, riderScore, leaderboard, publicStats, featureFlags, accessMode, app, server, hub, mirror, repo, soda, auth, gate, convoys, retention, subscriptions, lease, tracks, timeline, geo, network, discovery, publicRides, audit, routes, emergencyGateway, sosReceipts, shutdown };
 }
 
 /**

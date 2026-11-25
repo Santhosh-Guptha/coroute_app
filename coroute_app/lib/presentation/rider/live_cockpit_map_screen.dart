@@ -15,6 +15,7 @@ import 'package:battery_plus/battery_plus.dart';
 import '../ride/navigate_to.dart';
 import 'package:flutter/material.dart';
 import '../../data/models/sos_alert_model.dart';
+import '../../domain/tracking/rider_speed_display.dart';
 import '../../domain/perf/perf_stats.dart'; // v3.64 B18
 import '../../domain/ride/ride_end_guard.dart';
 import 'package:flutter/scheduler.dart' show SchedulerBinding, SchedulerPhase;
@@ -185,6 +186,9 @@ import '../trip_planner/stop_weather_list.dart';
 import '../weather/route_weather_widgets.dart'; // v3.64 route weather (#53)
 import '../../data/services/route_weather_service.dart';
 import 'widgets/gathering_card.dart';
+import 'widgets/arrival_board_card.dart'; // v3.57.7 who's on the way
+import '../../domain/ride/arrival_board.dart';
+import '../../domain/ride/ride_kind.dart';
 import 'widgets/ride_not_started_card.dart'; // v3.64 plan / start
 import '../../domain/perf/power_save_tip.dart';
 import 'cockpit/layer_memo.dart'; // v3.64 B3: reuse unchanged map layers between rebuilds // v3.64 B10 battery saver on during a ride
@@ -369,6 +373,7 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
 
   /// v3.60 meet first: the group I already routed to its meeting point (once per ride).
   String? _gatherRoutedFor;
+  String? _destRoutedFor; // v3.57.7 destination ride: each rider routed to the destination on their own
   void _setChromeHidden(bool hidden) {
     if (_chromeHidden == hidden || !mounted) return;
     if (hidden) _sheetKey.currentState?.collapse();
@@ -3317,6 +3322,38 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
         if (mounted) _guide.routeToGroup(lat: gather.lat, lng: gather.lng, name: name).ignore();
       });
     }
+    // v3.57.7 ride kinds: a destination ride routes each rider to the destination on their own, and the cockpit shows
+    // who's on the way (also while a meet-up gathers, instead of the one-line gathering card).
+    final destRide = convoy.rideKind == RideKind.destination && (convoy.destinationLat != 0 || convoy.destinationLng != 0);
+    if (destRide && _destRoutedFor != convoy.groupId && RideFacts.hasPosition(me) &&
+        GeoMath.haversine(me.lat, me.lng, convoy.destinationLat, convoy.destinationLng) > 300) {
+      _destRoutedFor = convoy.groupId;
+      final name = convoy.destinationName.isEmpty ? 'Destination' : convoy.destinationName;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _guide.routeToGroup(lat: convoy.destinationLat, lng: convoy.destinationLng, name: name).ignore();
+      });
+    }
+    final boardTarget = gather != null ? (gather.lat, gather.lng) : (destRide ? (convoy.destinationLat, convoy.destinationLng) : null);
+    final boardRows = boardTarget == null || convoy.riders.length < 2
+        ? null
+        : ArrivalBoard.rows(
+            [
+              for (final r in convoy.riders.values)
+                ArrivalInput(
+                  userId: r.userId,
+                  name: r.name,
+                  lat: RideFacts.hasPosition(r) ? r.lat : null,
+                  lng: RideFacts.hasPosition(r) ? r.lng : null,
+                  speedKmh: r.speedKmh,
+                  lastSeenMs: r.lastSeenEpochMs,
+                  arrivedAtMs: destRide ? (convoy.destinationArrivals[r.userId]?.arrivedAt ?? 0) : 0,
+                ),
+            ],
+            targetLat: boardTarget.$1,
+            targetLng: boardTarget.$2,
+            myId: me.userId,
+            nowMs: now,
+          );
     // A new important / critical card (off-route, regroup, hazard...) brings the full cockpit back from the AOD.
     if (topSlot?.key != _lastAlertKey) {
       _lastAlertKey = topSlot?.key;
@@ -3544,7 +3581,27 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
                           ),
                   ),
                   HudSafetyStrip(view: _roadCareSafety?.roadCare.roadView),
-                  if (gather != null)
+                  if (boardRows != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: Space.s8),
+                      child: ArrivalBoardCard(
+                        title: gather != null
+                            ? (gather.name.isEmpty ? 'Meeting point' : 'Meet at ${gather.name}')
+                            : (convoy.destinationName.isEmpty ? 'Destination' : convoy.destinationName),
+                        badge: gather != null ? 'MEET UP' : 'DESTINATION',
+                        rows: boardRows,
+                        note: RideKindPolicy.boardNote(gather != null ? RideKind.meetup : RideKind.destination),
+                        canStart: gather != null && lead,
+                        onStart: gather == null
+                            ? null
+                            : () async {
+                                final err = await service.startFromMeetingPoint();
+                                if (!mounted) return;
+                                _showHudToast(err ?? 'Riding together: group alerts are on', err == null ? Icons.groups_rounded : Icons.error_outline_rounded, err == null ? AppTheme.accentText : AppTheme.sos);
+                              },
+                      ),
+                    )
+                  else if (gather != null)
                     Padding(
                       padding: const EdgeInsets.only(top: Space.s8),
                       child: GatheringCard(
@@ -5131,7 +5188,7 @@ class RiderMapMarker extends StatelessWidget {
     final pillionFirst = pillion == null ? '' : (mePillion ? 'You' : pillion!.name.split(' ').first);
     final isTunnel = rider.isTunnelCoasting;
     final isMesh = rider.isMeshPeer;
-    final speedBadge = riderMapSpeedLabel(rider, status: status, nowMs: nowMs);
+    final speedBadge = riderMapSpeedLabel(rider, status: status, nowMs: nowMs, smoother: RiderSpeedDisplay.shared);
     final isMoving = speedBadge.endsWith('km/h') && rider.speedKmh >= 5;
     final isLead = rider.role == 'LEAD';
     final whoOne = isMe && !mePillion ? 'You' : (isLead ? 'LEAD · $first' : first);
@@ -5241,16 +5298,22 @@ class RiderMapMarker extends StatelessWidget {
   }
 }
 
-/// Never present a disconnected, estimated or invalid reading as live speed.
-String riderMapSpeedLabel(RiderModel rider, {required RiderStatus status, required int nowMs}) {
+/// Never present a disconnected or invalid reading as live speed.
+///
+/// v3.64 field fix ("speed unavailable, speed fluctuating"): low GPS accuracy and tunnel coasting show the last speed
+/// as approximate ("~42 km/h") instead of "Speed unavailable"; with [smoother] (the map markers pass
+/// [RiderSpeedDisplay.shared]) small changes of 2 km/h or less keep the number steady and below 3 km/h shows 0.
+String riderMapSpeedLabel(RiderModel rider, {required RiderStatus status, required int nowMs, RiderSpeedDisplay? smoother}) {
   final age = nowMs - rider.lastSeenEpochMs;
   if (rider.lastSeenEpochMs <= 0 || age < 0 || age >= RideThresholds.staleAfter.inMilliseconds || status.isStale) {
     return 'Speed unavailable';
   }
-  if (rider.isTunnelCoasting || status == RiderStatus.lowGps || !rider.speedKmh.isFinite || rider.speedKmh < 0) {
-    return 'Speed unavailable';
-  }
-  return '${rider.speedKmh.round()} km/h';
+  final shown = smoother != null
+      ? smoother.kmh(rider.userId, rider.speedKmh, nowMs: nowMs)
+      : (rider.speedKmh.isFinite && rider.speedKmh >= 0 ? rider.speedKmh.round() : null);
+  if (shown == null) return 'Speed unavailable';
+  if (rider.isTunnelCoasting || status == RiderStatus.lowGps) return '~$shown km/h';
+  return '$shown km/h';
 }
 
 /// The ride's SOS button: hold for 1.5 s to send (a tap does nothing).

@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 import '../../domain/chat/chat_rules.dart';
 import '../../domain/notify/notice_dedupe.dart';
 import 'api_client.dart';
+import '../../domain/net/offline_policy.dart'; // v3.57.8 offline sync
 import 'feature_flags_service.dart';
 import 'realtime_service.dart';
 
@@ -226,6 +227,8 @@ class ChatService extends ChangeNotifier {
     _hadToken = _api.hasToken;
     _sub = _rt?.events.listen(_onEvent);
     _api.addListener(_onApiChanged);
+    // v3.57.8 offline sync: queued messages were sent: reload the lists.
+    _offlineSub = _api.offline?.reconnected.listen((_) => refresh());
     try {
       _lifecycle = AppLifecycleListener(onResume: () => refresh());
     } catch (_) {}
@@ -311,6 +314,16 @@ class ChatService extends ChangeNotifier {
     final m = res is Map ? res : const {};
     final meta = ChatMeta.fromJson(m['chat'] is Map ? m['chat'] as Map : {'chatId': chatId});
     final list = m['messages'] is List ? (m['messages'] as List).whereType<Map>().map(ChatMessage.fromJson).toList() : <ChatMessage>[];
+    // v3.57.8 offline sync: my messages still waiting on the phone are shown at the end, marked as pending.
+    if (before == 0) {
+      final have = {for (final x in list) if (x.clientId != null) x.clientId};
+      for (final w in _api.offline?.pendingFor('/chats/${Uri.encodeComponent(chatId)}/messages') ?? const []) {
+        final b = w.body ?? const {};
+        final cid = '${b['clientId'] ?? ''}';
+        if (cid.isNotEmpty && have.contains(cid)) continue;
+        list.add(ChatMessage(messageId: 'local_$cid', chatId: chatId, text: '${b['text'] ?? ''}', at: w.createdAt, mine: true, clientId: cid.isEmpty ? null : cid, pending: true));
+      }
+    }
     return (meta, list, m['more'] == true);
   }
 
@@ -319,6 +332,10 @@ class ChatService extends ChangeNotifier {
   /// Sends a text. Returns the confirmed message, or throws ApiException.
   Future<ChatMessage> send(String chatId, String text, {required String clientId}) async {
     final res = await _api.post('/chats/${Uri.encodeComponent(chatId)}/messages', {'text': text, 'clientId': clientId});
+    // v3.57.8 offline sync: no internet: the message waits on the phone (shown as pending) and is sent later.
+    if (OfflinePolicy.isQueued(res)) {
+      return ChatMessage(messageId: 'local_$clientId', chatId: chatId, text: text, at: DateTime.now().millisecondsSinceEpoch, mine: true, clientId: clientId, pending: true);
+    }
     final m = res is Map && res['message'] is Map ? res['message'] as Map : const {};
     refresh();
     return ChatMessage.fromJson(m);
@@ -360,10 +377,13 @@ class ChatService extends ChangeNotifier {
     }
   }
 
+  StreamSubscription<void>? _offlineSub;
+
   @override
   void dispose() {
     _disposed = true;
     _sub?.cancel();
+    _offlineSub?.cancel();
     _lifecycle?.dispose();
     _incoming.close();
     _deleted.close();

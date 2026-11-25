@@ -266,7 +266,7 @@ class PermissionRevocationSafetyService extends ChangeNotifier with WidgetsBindi
       case TripPermission.location:
       case TripPermission.locationService:
         // Immediate action: Stop real GPS tracking without terminating the active trip
-        convoyService?.onLocationRevoked();
+        convoyService?.onLocationRevoked(reason: perm == TripPermission.locationService ? 'off' : 'perm');
         break;
       case TripPermission.microphone:
         // Immediate action: Stop recording stream & abort active intercom transmission

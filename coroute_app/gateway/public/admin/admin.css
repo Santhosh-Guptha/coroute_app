@@ -716,3 +716,28 @@ details.es-more[open] summary { margin-bottom: 6px; }
 .hub__body > .cc-hero:first-child, .hub__body > .page-head:first-child { margin-top: 4px; }
 @media (max-width: 640px) { .hub-tab { padding: 8px 11px; font-size: 14px; } }
 .hub__body .cc-eyebrow { display: none; } /* the tab group name above already says where you are */
+
+/* v3.57.9 cluster placement (public/admin/cluster.js) */
+.cl-tiles { margin-bottom: 12px; }
+.cl-nodes { grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); }
+.cl-node.is-off { opacity: 0.75; }
+.cl-specs { display: grid; gap: 8px; margin: 8px 0 10px; }
+.cl-bar__head { display: flex; justify-content: space-between; gap: 8px; font-size: 0.85rem; color: var(--c-text-2); }
+.cl-bar__track { height: 8px; border-radius: 4px; background: var(--c-surface-2); overflow: hidden; }
+.cl-bar__fill { height: 100%; border-radius: 4px; background: var(--c-success); }
+.cl-bar__fill.is-warn { background: var(--c-safety); }
+.cl-bar__fill.is-bad { background: var(--c-sos); }
+.cl-facts { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; margin: 0 0 10px; font-size: 0.88rem; }
+.cl-facts dt { color: var(--c-text-3); }
+.cl-facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.cl-actions { flex-wrap: wrap; gap: 6px; }
+.cl-slot { display: flex; align-items: center; gap: 6px; margin: 2px 0; }
+.cl-slot select { min-width: 160px; max-width: 100%; }
+.cl-tag { margin-left: 6px; }
+.cl-fit { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 0.8rem; white-space: nowrap; }
+.cl-fit.is-fits { background: var(--c-green-soft); color: var(--c-success); }
+.cl-fit.is-tight { background: var(--c-safety-light); color: var(--c-safety); }
+.cl-fit.is-no { background: var(--c-surface-2); color: var(--c-text-3); }
+.cl-matrix td, .cl-matrix th { text-align: left; }
+.cl-hist { justify-content: space-between; gap: 8px; padding: 4px 0; border-bottom: 1px solid var(--c-border); }
+@media (max-width: 640px) { .cl-nodes { grid-template-columns: 1fr; } .cl-slot select { min-width: 0; flex: 1; } }

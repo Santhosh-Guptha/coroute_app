@@ -159,7 +159,7 @@ test('SodaClient: at most ORACLE_MAX_INFLIGHT calls at once; alerts / sessions /
   const { f, state } = fakeFetch({ delayMs: 40 });
   const soda = new SodaClient({ baseUrl: 'https://adb.example/ords/x/soda/latest', user: 'u', password: 'p', fetchImpl: f, maxInFlight: 2 });
   const jobs = [];
-  for (let i = 0; i < 6; i++) jobs.push(soda.query('trips', {}));
+  for (let i = 0; i < 6; i++) jobs.push(soda.query('trips', { i })); // distinct reads (identical ones share a call, v3.57.3)
   await sleep(5);
   assert.equal(soda.queueLength(), 4);
   const t0 = Date.now();
@@ -174,12 +174,12 @@ test('SodaClient: at most ORACLE_MAX_INFLIGHT calls at once; alerts / sessions /
 test('SodaClient: a full queue fails fast with 503 instead of piling up; 0 = unlimited', async () => {
   const { f } = fakeFetch({ delayMs: 30 });
   const soda = new SodaClient({ baseUrl: 'https://adb.example/x', user: 'u', password: 'p', fetchImpl: f, maxInFlight: 1, maxQueue: 1 });
-  const a = soda.query('trips', {}); const b = soda.query('trips', {});
-  await assert.rejects(soda.query('trips', {}), (e) => e.status === 503);
+  const a = soda.query('trips', { i: 1 }); const b = soda.query('trips', { i: 2 });
+  await assert.rejects(soda.query('trips', { i: 3 }), (e) => e.status === 503);
   await Promise.all([a, b]);
   const { f: f2, state } = fakeFetch({ delayMs: 20 });
   const free = new SodaClient({ baseUrl: 'https://adb.example/x', user: 'u', password: 'p', fetchImpl: f2, maxInFlight: 0 });
-  await Promise.all(Array.from({ length: 10 }, () => free.query('trips', {})));
+  await Promise.all(Array.from({ length: 10 }, (_, i) => free.query('trips', { i })));
   assert.equal(state.max, 10);
 });
 

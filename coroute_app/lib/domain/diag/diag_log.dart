@@ -49,6 +49,10 @@ class DiagLog {
   /// Called for every warn / error entry (the service remembers the last error).
   static void Function(DiagEntry e)? onProblem;
 
+  /// v3.64 ride diagnostics: every written entry is also handed here (the ride summary counter,
+  /// DiagRideObserver). Must be cheap and never throw (errors are swallowed).
+  static void Function(DiagEntry e)? tap;
+
   static final List<DiagEntry> _ring = [];
   static final List<DiagEntry> _early = [];
   static int _seq = 0;
@@ -111,6 +115,12 @@ class DiagLog {
         s(e);
       }
       if (level.atLeast(DiagLevel.warn)) onProblem?.call(e);
+      final t = tap;
+      if (t != null) {
+        try {
+          t(e);
+        } catch (_) {}
+      }
       return e;
     } catch (_) {
       return null;
@@ -145,8 +155,8 @@ class DiagLog {
   static String userHash(String? userId) => (userId == null || userId.isEmpty || salt.isEmpty) ? '' : DiagRedact.hashId(userId, salt);
 
   /// One GPS fix for the 30 s summary (location: rounded, ride only; see [log]).
-  static void gpsFix({required int tMs, required double accuracyM, required bool rejected, required double kmh, double? lat, double? lng}) {
-    final s = gps.add(tMs: tMs, accuracyM: accuracyM, rejected: rejected, kmh: kmh);
+  static void gpsFix({required int tMs, required double accuracyM, required bool rejected, required double kmh, double? lat, double? lng, bool noSpeed = false}) {
+    final s = gps.add(tMs: tMs, accuracyM: accuracyM, rejected: rejected, kmh: kmh, noSpeed: noSpeed);
     if (s == null) return;
     info(DiagCat.location, 'gps_summary', {...s, 'lat': ?lat, 'lng': ?lng});
   }
@@ -169,6 +179,7 @@ class DiagLog {
     _seq = 0;
     sink = null;
     onProblem = null;
+    tap = null;
     rideId = null;
     detailedUntilMs = 0;
     salt = '';

@@ -1,3 +1,4 @@
+import '../../domain/ride/ride_kind.dart';
 import 'network_wire.dart';
 import 'ride_feature_policy.dart';
 import 'rider_model.dart';
@@ -97,6 +98,13 @@ class ConvoyModel {
   /// v3.60 meet first: riders start from different places and gather at the meeting point; each rider is routed
   /// there on their own; the host starts the ride from it. Null when the ride does not gather.
   final RideGathering? gathering;
+
+  /// v3.57.7 the kind of ride (gateway `rideKind`; older rides: meetup when they gather, else together).
+  final RideKind rideKind;
+
+  /// v3.57.7 the group-shape alerts (fallen behind, separated, regroup, stretch, missing rider) apply right now:
+  /// not in a destination ride or commute, not while a meet-up gathers. Safety features are never affected.
+  bool get groupAlertsActive => RideKindPolicy.groupAlertsActive(rideKind, gathering: gathering != null, gatheringStarted: gathering != null && !gathering!.active);
   final RideFeaturePolicy featurePolicy;
   final Map<String, dynamic> featureAnalytics;
 
@@ -178,6 +186,7 @@ class ConvoyModel {
     this.assistDefault = true,
     this.townLimitKmh = 0,
     this.gathering,
+    this.rideKind = RideKind.together,
     this.featurePolicy = const RideFeaturePolicy(),
     this.featureAnalytics = const {},
     this.capacity = 0,
@@ -225,6 +234,7 @@ class ConvoyModel {
     bool? assistDefault,
     int? townLimitKmh,
     RideGathering? gathering,
+    RideKind? rideKind,
     RideFeaturePolicy? featurePolicy,
     Map<String, dynamic>? featureAnalytics,
     int? capacity,
@@ -270,6 +280,7 @@ class ConvoyModel {
       assistDefault: assistDefault ?? this.assistDefault,
       townLimitKmh: townLimitKmh ?? this.townLimitKmh,
       gathering: gathering ?? this.gathering,
+      rideKind: rideKind ?? this.rideKind,
       featurePolicy: featurePolicy ?? this.featurePolicy,
       featureAnalytics: featureAnalytics ?? this.featureAnalytics,
       capacity: capacity ?? this.capacity,
@@ -317,6 +328,7 @@ class ConvoyModel {
       'assistDefault': assistDefault,
       'townLimitKmh': townLimitKmh,
       if (gathering != null) 'gathering': gathering!.toJson(),
+      'rideKind': rideKind.wire,
       'featurePolicy': featurePolicy.toJson(),
       'featureAnalytics': featureAnalytics,
       if (capacity > 0) 'capacity': capacity,
@@ -409,6 +421,7 @@ class ConvoyModel {
       autoRoles: json['autoRoles'] == true,
       townLimitKmh: (json['townLimitKmh'] as num?)?.toInt() ?? 0,
       gathering: RideGathering.fromJson(json['gathering']),
+      rideKind: rideKindOf(json['rideKind'], gathering: json['gathering'] is Map),
       featurePolicy: RideFeaturePolicy.fromJson(json['featurePolicy']),
       featureAnalytics: json['featureAnalytics'] is Map ? Map<String, dynamic>.from(json['featureAnalytics']) : const {},
       capacity: (json['capacity'] as num?)?.toInt() ?? 0,
