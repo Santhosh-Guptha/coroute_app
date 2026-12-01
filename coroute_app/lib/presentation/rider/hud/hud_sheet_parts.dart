@@ -54,7 +54,7 @@ class HudMetric extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 2),
-          Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.caption),
+          FittedBox(fit: BoxFit.scaleDown, child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.caption)),
         ],
       ),
     );
@@ -111,35 +111,38 @@ class HudCollapsedRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: onTap,
-      child: Row(
-        children: [
-          if (talk != null && controlsLeft) ...[talk!, const SizedBox(width: Space.s8)],
-          HudSpeedDial(key: const Key('hud_speed_dial'), speedKmh: speedKmh, limitKmh: limitKmh, hasFix: hasFix, size: dialSize),
-          const SizedBox(width: Space.s8),
-          Expanded(child: HudMetric(value: eta, label: etaLabel, valueColor: etaLabel == 'ETA' ? AppTheme.primary : null, big: groupValue == null)),
-          Container(width: 1, height: 32, color: AppTheme.border),
-          Expanded(child: HudMetric(value: leftValue, unit: leftUnit, label: leftLabel, big: groupValue == null)),
-          if (groupValue != null) ...[
-            Container(width: 1, height: 32, color: AppTheme.border),
-            Expanded(
-              child: HudMetric(
-                key: const Key('hud_group_metric'),
-                value: groupValue!,
-                label: groupWarn ? 'Check' : 'Riding',
-                valueColor: groupWarn ? AppTheme.accentStrong : null,
-                big: false,
-              ),
-            ),
-          ],
-          if (onHoldEnd != null) ...[
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(Radii.md),
+        child: Row(
+          children: [
+            if (talk != null && controlsLeft) ...[talk!, const SizedBox(width: Space.s8)],
+            HudSpeedDial(key: const Key('hud_speed_dial'), speedKmh: speedKmh, limitKmh: limitKmh, hasFix: hasFix, size: dialSize),
             const SizedBox(width: Space.s8),
-            HudHoldButton(key: const Key('hud_end_ride'), label: endLabel, onHeld: onHoldEnd!),
+            Expanded(child: HudMetric(value: eta, label: etaLabel, valueColor: etaLabel == 'ETA' ? AppTheme.primary : null, big: groupValue == null)),
+            Container(width: 1, height: 32, color: AppTheme.border),
+            Expanded(child: HudMetric(value: leftValue, unit: leftUnit, label: leftLabel, big: groupValue == null)),
+            if (groupValue != null) ...[
+              Container(width: 1, height: 32, color: AppTheme.border),
+              Expanded(
+                child: HudMetric(
+                  key: const Key('hud_group_metric'),
+                  value: groupValue!,
+                  label: groupWarn ? 'Check' : 'Riding',
+                  valueColor: groupWarn ? AppTheme.accentStrong : null,
+                  big: false,
+                ),
+              ),
+            ],
+            if (onHoldEnd != null) ...[
+              const SizedBox(width: Space.s8),
+              HudHoldButton(key: const Key('hud_end_ride'), label: endLabel, onHeld: onHoldEnd!),
+            ],
+            if (talk != null && !controlsLeft) ...[const SizedBox(width: Space.s8), talk!],
           ],
-          if (talk != null && !controlsLeft) ...[const SizedBox(width: Space.s8), talk!],
-        ],
+        ),
       ),
     );
   }

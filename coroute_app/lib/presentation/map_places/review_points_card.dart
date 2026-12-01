@@ -110,8 +110,9 @@ class PlaceSuggestionsStrip extends StatelessWidget {
           separatorBuilder: (_, _) => const SizedBox(width: Space.s8),
           itemBuilder: (context, i) {
             final s = suggestions[i];
+            final cardWidth = (MediaQuery.sizeOf(context).width * 0.60).clamp(196.0, 240.0);
             return SizedBox(
-              width: 220,
+              width: cardWidth,
               child: Card(
                 key: ValueKey('placeSuggestion_${s.placeId}'),
                 margin: EdgeInsets.zero,

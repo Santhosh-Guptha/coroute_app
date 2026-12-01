@@ -189,34 +189,37 @@ class _MembershipDashboardScreenState extends State<MembershipDashboardScreen> {
           ),
         ],
       ),
-      body: RefreshIndicator(
-        onRefresh: () async {
-          await ms.fetchMyMembership();
-          await ms.fetchCatalog();
-        },
-        child: ListView(
-          // Pull-to-refresh works even when the content is short; the bottom
-          // inset keeps the last card above the system nav bar.
-          physics: const AlwaysScrollableScrollPhysics(),
-          // Round 7: on tablets / landscape the cards stay a readable 640 dp column in the middle.
-          padding: Adaptive.of(context).pagePadding(top: 16, bottom: 16 + MediaQuery.paddingOf(context).bottom),
-          children: [
-            if (activeTrip != null) ...[
-              _buildActiveTripLockBanner(activeTrip),
-              const SizedBox(height: 16),
+      body: SafeArea(
+        top: false,
+        child: RefreshIndicator(
+          onRefresh: () async {
+            await ms.fetchMyMembership();
+            await ms.fetchCatalog();
+          },
+          child: ListView(
+            // Pull-to-refresh works even when the content is short; the bottom
+            // inset keeps the last card above the system nav bar.
+            physics: const AlwaysScrollableScrollPhysics(),
+            // Round 7: on tablets / landscape the cards stay a readable 640 dp column in the middle.
+            padding: Adaptive.of(context).pagePadding(top: 16, bottom: 16 + MediaQuery.paddingOf(context).bottom),
+            children: [
+              if (activeTrip != null) ...[
+                _buildActiveTripLockBanner(activeTrip),
+                const SizedBox(height: 16),
+              ],
+              if (ms.isLoading && overview == null)
+                _buildVerificationState()
+              else
+                YourPlanCard(summary: summary),
+              if (ownsGroupPlan) ...[
+                const SizedBox(height: 16),
+                _buildSeatCapacityCard(owned),
+                const SizedBox(height: 16),
+                _buildMemberListCard(owned),
+              ],
+              const SizedBox(height: 24),
             ],
-            if (ms.isLoading && overview == null)
-              _buildVerificationState()
-            else
-              YourPlanCard(summary: summary),
-            if (ownsGroupPlan) ...[
-              const SizedBox(height: 16),
-              _buildSeatCapacityCard(owned),
-              const SizedBox(height: 16),
-              _buildMemberListCard(owned),
-            ],
-            const SizedBox(height: 24),
-          ],
+          ),
         ),
       ),
     );

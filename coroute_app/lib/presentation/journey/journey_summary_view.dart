@@ -177,7 +177,7 @@ class _JourneySummaryViewState extends State<JourneySummaryView> {
 
   Widget _hero(JourneyData d) {
     return SizedBox(
-      height: 300,
+      height: (MediaQuery.sizeOf(context).height * 0.36).clamp(190.0, 300.0),
       child: Stack(children: [
         Positioned.fill(
           child: d.hasRoute
@@ -311,40 +311,49 @@ class _JourneySummaryViewState extends State<JourneySummaryView> {
         HighlightKind.firstVisit => JP.green,
       };
 
-  Widget _highlights(JourneyData d) => SizedBox(
-        height: 148,
-        child: ListView.separated(
-          scrollDirection: Axis.horizontal,
-          itemCount: d.highlights.length,
-          separatorBuilder: (_, _) => const SizedBox(width: 12),
-          itemBuilder: (_, i) {
-            final h = d.highlights[i];
-            final c = _hColor(h.kind);
-            return Container(
-              width: 236,
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-              decoration: JP.cardBox(),
-              child: Semantics(
-                label: '${h.title}. ${h.subtitle}',
-                child: ExcludeSemantics(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Container(
-                      width: 40,
-                      height: 40,
-                      decoration: BoxDecoration(color: c.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(Radii.md)),
-                      child: Icon(_hIcon(h.kind), color: c, size: 22),
+  Widget _highlights(JourneyData d) {
+    final cardWidth = (MediaQuery.sizeOf(context).width * 0.64).clamp(196.0, 260.0);
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (var i = 0; i < d.highlights.length; i++) ...[
+              if (i > 0) const SizedBox(width: 12),
+              Builder(builder: (_) {
+                final h = d.highlights[i];
+                final c = _hColor(h.kind);
+                return Container(
+                  width: cardWidth,
+                  constraints: const BoxConstraints(minHeight: 148),
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                  decoration: JP.cardBox(),
+                  child: Semantics(
+                    label: '${h.title}. ${h.subtitle}',
+                    child: ExcludeSemantics(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Container(
+                          width: 40,
+                          height: 40,
+                          decoration: BoxDecoration(color: c.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(Radii.md)),
+                          child: Icon(_hIcon(h.kind), color: c, size: 22),
+                        ),
+                        const Spacer(),
+                        Text(h.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: JP.bodyStrong),
+                        const SizedBox(height: 2),
+                        Text(h.subtitle, maxLines: 2, overflow: TextOverflow.ellipsis, style: JP.caption),
+                      ]),
                     ),
-                    const Spacer(),
-                    Text(h.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: JP.bodyStrong),
-                    const SizedBox(height: 2),
-                    Text(h.subtitle, maxLines: 2, overflow: TextOverflow.ellipsis, style: JP.caption),
-                  ]),
-                ),
-              ),
-            );
-          },
+                  ),
+                );
+              }),
+            ],
+          ],
         ),
-      );
+      ),
+    );
+  }
 
   Widget _badges(JourneyData d) => LayoutBuilder(builder: (context, c) {
         final w = (c.maxWidth - 12) / 2;

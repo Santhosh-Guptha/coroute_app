@@ -1068,7 +1068,7 @@ class _AdminDrawer extends StatelessWidget {
                       ],
                     ),
                   ),
-                  IconButton(
+                  IconButton(tooltip: 'Close', 
                     icon: Icon(Icons.close_rounded, color: AppTheme.muted),
                     onPressed: () => Navigator.pop(context),
                   ),

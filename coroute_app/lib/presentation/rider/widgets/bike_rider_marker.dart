@@ -5,6 +5,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 
+import '../../../core/theme/app_theme.dart';
 import '../../../core/ui/rider_status.dart';
 import '../../../domain/garage/bike_type.dart';
 import '../../../domain/ride/bike_markers.dart';
@@ -38,7 +39,7 @@ class BikeMarkerBadge extends StatelessWidget {
     this.me = false,
     this.selected = false,
     this.roleLetter = '',
-    this.roleColor = const Color(0xFF0E7C86),
+    this.roleColor = CockpitPalette.roleTeal,
     this.upright = true,
     this.showStatusDot = true,
   });
@@ -72,9 +73,9 @@ class BikeMarkerBadge extends StatelessWidget {
   /// The marker box for a size class [height].
   static double widthFor(double height) => height * 1.42;
 
-  static const Color sosRed = Color(0xFFE53935);
-  static const Color amber = Color(0xFFF59E0B);
-  static const Color meBlue = Color(0xFF2F7CF6);
+  static const Color sosRed = CockpitPalette.markerSosRed;
+  static const Color amber = CockpitPalette.markerAmber;
+  static const Color meBlue = CockpitPalette.markerMeBlue;
 
   @override
   Widget build(BuildContext context) {
@@ -117,8 +118,8 @@ class BikeMarkerBadge extends StatelessWidget {
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   color: statusColor,
-                  border: Border.all(color: const Color(0xFFFFFFFF), width: 2),
-                  boxShadow: const [BoxShadow(color: Color(0x40000000), blurRadius: 2, offset: Offset(0, 1))],
+                  border: Border.all(color: Colors.white, width: 2),
+                  boxShadow: const [BoxShadow(color: AppScrims.shadow25, blurRadius: 2, offset: Offset(0, 1))],
                 ),
               ),
             ),
@@ -133,13 +134,13 @@ class BikeMarkerBadge extends StatelessWidget {
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(6),
                   color: roleColor,
-                  border: Border.all(color: const Color(0xFFFFFFFF), width: 1.5),
-                  boxShadow: const [BoxShadow(color: Color(0x4D000000), blurRadius: 3, offset: Offset(0, 1))],
+                  border: Border.all(color: Colors.white, width: 1.5),
+                  boxShadow: const [BoxShadow(color: AppScrims.shadow30, blurRadius: 3, offset: Offset(0, 1))],
                 ),
                 child: Text(
                   roleLetter,
                   textScaler: TextScaler.noScaling,
-                  style: const TextStyle(color: Color(0xFFFFFFFF), fontSize: 9, fontWeight: FontWeight.w900, height: 1),
+                  style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w900, height: 1),
                 ),
               ),
             ),
@@ -221,7 +222,13 @@ class _Bike3dState extends State<Bike3d> {
                 offset: Offset(BikeSprites.shadowDx * k, BikeSprites.shadowDy * k),
                 child: Transform.rotate(
                   angle: angle,
-                  child: Opacity(opacity: 0.9, child: RawImage(image: sprites.shadow, fit: BoxFit.fill, filterQuality: FilterQuality.medium)),
+                  child: RawImage(
+                    image: sprites.shadow,
+                    fit: BoxFit.fill,
+                    filterQuality: FilterQuality.medium,
+                    color: Colors.white.withValues(alpha: 0.9),
+                    colorBlendMode: BlendMode.modulate,
+                  ),
                 ),
               ),
               Transform.rotate(
@@ -351,8 +358,8 @@ class HaloPainter extends CustomPainter {
         ringAt(ring, 0.7, 2, r);
     }
     if (selected) {
-      ringAt(const Color(0x2E000000), 1, 1, r + 4.6);
-      ringAt(const Color(0xFFFFFFFF), 1, 2.5, r + 3);
+      ringAt(AppScrims.shadow18, 1, 1, r + 4.6);
+      ringAt(Colors.white, 1, 2.5, r + 3);
     }
   }
 

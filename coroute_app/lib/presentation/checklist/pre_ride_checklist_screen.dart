@@ -88,10 +88,12 @@ class _PreRideChecklistScreenState extends State<PreRideChecklistScreen> {
           TextButton(key: const Key('checklist_edit'), onPressed: () => setState(() => _editing = !_editing), child: Text(_editing ? 'Done' : 'Edit list')),
         ],
       ),
-      body: c == null
-          ? const Center(child: CircularProgressIndicator())
-          : ListView(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+      body: SafeArea(
+        top: false,
+        child: c == null
+            ? const Padding(padding: EdgeInsets.all(16), child: SkeletonRows(count: 4))
+            : ListView(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
               children: [
                 DsCard(
                   child: Row(children: [
@@ -139,6 +141,7 @@ class _PreRideChecklistScreenState extends State<PreRideChecklistScreen> {
                 ],
               ],
             ),
+      ),
     );
   }
 

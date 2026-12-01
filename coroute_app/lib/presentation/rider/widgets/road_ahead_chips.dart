@@ -81,9 +81,9 @@ class RoadLimitSign extends StatelessWidget {
   Widget build(BuildContext context) {
     final strong = level == OverspeedLevel.strong, over = level != OverspeedLevel.none;
     final est = limit.estimated;
-    final ring = over ? AppTheme.danger : (est ? AppTheme.warnText : const Color(0xFFD32F2F));
+    final ring = over ? AppTheme.danger : (est ? AppTheme.warnText : CockpitPalette.signRed);
     final fill = strong ? AppTheme.danger : Colors.white;
-    final ink = strong ? Colors.white : const Color(0xFF111111);
+    final ink = strong ? Colors.white : CockpitPalette.signInk;
     final what = est ? 'Estimated speed limit about ${limit.kmh}' : 'Speed limit ${limit.kmh}';
     final zone = limit.school ? ', school zone' : (limit.hospital ? ', hospital zone' : '');
     final state = strong ? ', you are well over it' : (over ? ', you are over it' : '');
@@ -95,7 +95,7 @@ class RoadLimitSign extends StatelessWidget {
         color: fill,
         shape: BoxShape.circle,
         border: Border.all(color: ring, width: est ? size * 0.07 : size * 0.11),
-        boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 4, offset: Offset(0, 1))],
+        boxShadow: const [BoxShadow(color: AppScrims.shadow20, blurRadius: 4, offset: Offset(0, 1))],
       ),
       child: FittedBox(
         fit: BoxFit.scaleDown,
@@ -121,11 +121,22 @@ class RoadLimitSign extends StatelessWidget {
           ),
       ],
     );
-    return Semantics(
-      label: '$what km/h$zone$state',
-      button: onTap != null,
-      child: onTap == null ? body : GestureDetector(behavior: HitTestBehavior.opaque, onTap: onTap, child: ConstrainedBox(constraints: const BoxConstraints(minWidth: 48, minHeight: 48), child: body)),
-    );
+    return onTap == null
+        ? Semantics(label: '$what km/h$zone$state', child: body)
+        : Semantics(
+            label: '$what km/h$zone$state',
+            button: true,
+            excludeSemantics: true,
+            child: Material(
+              type: MaterialType.transparency,
+              child: InkResponse(
+                onTap: onTap,
+                customBorder: const CircleBorder(),
+                radius: 26,
+                child: ConstrainedBox(constraints: const BoxConstraints(minWidth: 48, minHeight: 48), child: body),
+              ),
+            ),
+          );
   }
 }
 
@@ -163,7 +174,7 @@ class CurveChip extends StatelessWidget {
           color: AppTheme.card,
           borderRadius: BorderRadius.circular(14),
           border: Border.all(color: color, width: 2),
-          boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 4, offset: Offset(0, 1))],
+          boxShadow: const [BoxShadow(color: AppScrims.shadow20, blurRadius: 4, offset: Offset(0, 1))],
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,

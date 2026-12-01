@@ -61,7 +61,7 @@ class JourneyStoryCard extends StatelessWidget {
           height: baseH,
           child: DecoratedBox(
             decoration: const BoxDecoration(
-              gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF1F2C45), JPShare.bg, JPShare.bgDeep]),
+              gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [ShareCardPalette.journeyStoryTop, JPShare.bg, JPShare.bgDeep]),
             ),
             child: Padding(
               padding: const EdgeInsets.fromLTRB(24, 26, 24, 22),

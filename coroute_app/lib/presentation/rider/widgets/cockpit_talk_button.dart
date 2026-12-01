@@ -53,8 +53,8 @@ class _CockpitTalkButtonState extends State<CockpitTalkButton> {
       privateName: ic.talkTargetName ?? (ic.isPrivateTalk ? 'one rider' : null),
       speakerName: ic.activeSpeakerName,
     );
-    final privateFill = AppTheme.isLight ? AppTheme.infoBlue : const Color(0xFF35679F);
-    final talkFill = AppTheme.isLight ? AppTheme.warnText : const Color(0xFF8A5A1C);
+    final privateFill = AppTheme.isLight ? AppTheme.infoBlue : CockpitPalette.friendsVisorBlue;
+    final talkFill = AppTheme.isLight ? AppTheme.warnText : CockpitPalette.leadAmberDark;
     final (Color bg, Color fg) = switch (st.look) {
       TalkButtonLook.talking => (st.private ? privateFill : talkFill, Colors.white),
       TalkButtonLook.muted => (AppTheme.accentSoft, AppTheme.warnText),

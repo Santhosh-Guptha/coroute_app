@@ -4,6 +4,15 @@ import '../ui/app_motion.dart' show appPageTransitionsTheme;
 import '../ui/ui_tokens.dart';
 import 'app_palette.dart';
 
+export 'app_palette.dart'
+    show
+        AppScrims,
+        BikeSwatches,
+        PoiPalette,
+        ShareCardPalette,
+        SafetyPalette,
+        CockpitPalette;
+
 /// The app's colours and Material theme.
 ///
 /// The colour names are getters over the active [AppPalette], so every screen
@@ -180,6 +189,8 @@ class AppTheme {
       cardColor: p.surface,
       dividerColor: p.border,
       hintColor: p.textFaint,
+      hoverColor: p.primary.withValues(alpha: 0.06),
+      focusColor: p.primary.withValues(alpha: 0.14),
       splashFactory: InkRipple.splashFactory,
       // Round 7: iOS-style slide + parallax + edge-swipe back on every page; safety routes appear at once
       // (lib/core/ui/app_motion.dart).

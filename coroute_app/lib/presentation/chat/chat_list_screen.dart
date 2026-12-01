@@ -190,8 +190,8 @@ class _ChatListScreenState extends State<ChatListScreen> {
                 if (loading)
                   const SkeletonRows(count: 3)
                 else if (empty)
-                  SizedBox(
-                    height: 420,
+                  ConstrainedBox(
+                    constraints: BoxConstraints(minHeight: 280, maxHeight: MediaQuery.sizeOf(context).height * 0.6),
                     child: EmptyState(
                       key: const Key('chat_empty'),
                       icon: Icons.forum_outlined,

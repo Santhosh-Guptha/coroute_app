@@ -59,29 +59,34 @@ class CockpitDualStateBanner extends StatelessWidget {
       button: onTap != null || onPrefetch != null,
       label: semanticText,
       excludeSemantics: true,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: isPackActive ? onTap : (onPrefetch ?? onTap),
-        child: Container(
-          margin: margin ?? const EdgeInsets.symmetric(horizontal: Space.s12, vertical: Space.s4),
-          constraints: const BoxConstraints(minHeight: 48),
-          padding: const EdgeInsets.symmetric(horizontal: Space.s16, vertical: Space.s12),
-          decoration: BoxDecoration(
-            color: AppTheme.card,
+      child: Container(
+        margin: margin ?? const EdgeInsets.symmetric(horizontal: Space.s12, vertical: Space.s4),
+        constraints: const BoxConstraints(minHeight: 48),
+        decoration: BoxDecoration(
+          color: AppTheme.card,
+          borderRadius: BorderRadius.circular(Radii.md),
+          border: Border.all(color: outlineColor, width: 2.0),
+          boxShadow: [
+            BoxShadow(
+              color: glowColor,
+              blurRadius: 10,
+              spreadRadius: 1,
+              offset: const Offset(0, 2),
+            ),
+          ],
+        ),
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
             borderRadius: BorderRadius.circular(Radii.md),
-            border: Border.all(color: outlineColor, width: 2.0),
-            boxShadow: [
-              BoxShadow(
-                color: glowColor,
-                blurRadius: 10,
-                spreadRadius: 1,
-                offset: const Offset(0, 2),
-              ),
-            ],
+            onTap: isPackActive ? onTap : (onPrefetch ?? onTap),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: Space.s16, vertical: Space.s12),
+              child: isPackActive
+                  ? _buildPackActiveContent(context)
+                  : _buildUncachedContent(context),
+            ),
           ),
-          child: isPackActive
-              ? _buildPackActiveContent(context)
-              : _buildUncachedContent(context),
         ),
       ),
     );

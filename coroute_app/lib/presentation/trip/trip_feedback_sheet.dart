@@ -799,7 +799,7 @@ class _TripFeedbackSheetState extends State<TripFeedbackSheet> {
             child: IconButton(
               tooltip: 'Remove photo',
               onPressed: _submitting ? null : onRemove,
-              constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
               icon: Container(
                 padding: const EdgeInsets.all(3),
                 decoration: const BoxDecoration(color: Colors.black54, shape: BoxShape.circle),

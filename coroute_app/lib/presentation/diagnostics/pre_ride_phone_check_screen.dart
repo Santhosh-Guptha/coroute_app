@@ -788,9 +788,11 @@ class _PreRidePhoneCheckScreenState extends State<PreRidePhoneCheckScreen> with 
       context, // round 7: app motion (spring scale + fade, reduce-motion aware)
       builder: (ctx) => AlertDialog(
         title: const Text('What is sent'),
-        content: SizedBox(
-          width: double.maxFinite,
-          height: 400,
+        content: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxWidth: double.maxFinite,
+            maxHeight: MediaQuery.sizeOf(context).height * 0.55,
+          ),
           child: SingleChildScrollView(
             child: SelectableText(jsonStr, style: const TextStyle(fontSize: 11, fontFamily: 'monospace')),
           ),

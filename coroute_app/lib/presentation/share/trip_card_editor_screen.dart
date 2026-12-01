@@ -132,13 +132,13 @@ class _TripCardEditorScreenState extends State<TripCardEditorScreen> {
                 child: Row(
                   children: [
                     IconButton(
+                      tooltip: 'Close',
                       onPressed: () => Navigator.of(context).maybePop(),
                       style: IconButton.styleFrom(
                         backgroundColor: AppTheme.card,
-                        fixedSize: const Size(44, 44),
+                        fixedSize: const Size(48, 48),
                       ),
                       icon: Icon(Icons.close_rounded, color: AppTheme.textPrimary),
-                      tooltip: 'Close',
                     ),
                     const SizedBox(width: 10),
                     Expanded(

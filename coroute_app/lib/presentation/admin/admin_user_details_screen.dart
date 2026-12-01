@@ -601,7 +601,8 @@ class _ActionButton extends StatelessWidget {
         bg = AppTheme.card;
         border = AppTheme.sos;
     }
-    return Opacity(
+    return AnimatedOpacity(
+      duration: AppMotion.fast,
       opacity: enabled ? 1 : 0.45,
       child: Material(
         color: bg,

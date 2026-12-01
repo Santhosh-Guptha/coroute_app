@@ -6,6 +6,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart' show LatLng;
 
+import '../../../core/theme/app_theme.dart';
 import '../../../domain/tracking/nav_motion.dart';
 import '../map/nav_camera_controller.dart';
 
@@ -45,7 +46,7 @@ class SmoothMarker {
     this.heading = 0.0,
     this.showHeading = false,
     this.headingRadius = 22.0,
-    this.headingColor = const Color(0xFF0E7C86),
+    this.headingColor = CockpitPalette.roleTeal,
     this.width = 144.0,
     this.height = 140.0,
     this.compact,
@@ -86,7 +87,7 @@ class SmoothMarkerLayer extends StatefulWidget {
     this.focus,
     this.simplifyAbove = 15,
     this.nearRadiusM = 600.0,
-    this.clusterColor = const Color(0xFF0E7C86),
+    this.clusterColor = CockpitPalette.roleTeal,
     this.onClusterTap,
   });
 
@@ -382,7 +383,7 @@ class _ArrowPainter extends CustomPainter {
     canvas.drawPath(
       path,
       Paint()
-        ..color = const Color(0xFFFFFFFF)
+        ..color = Colors.white
         ..style = PaintingStyle.stroke
         ..strokeWidth = 3
         ..strokeJoin = StrokeJoin.round,
@@ -419,13 +420,13 @@ class _ClusterBubble extends StatelessWidget {
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               color: color,
-              border: Border.all(color: const Color(0xFFFFFFFF), width: 3),
-              boxShadow: const [BoxShadow(color: Color(0x40000000), blurRadius: 6, offset: Offset(0, 2))],
+              border: Border.all(color: Colors.white, width: 3),
+              boxShadow: const [BoxShadow(color: AppScrims.shadow25, blurRadius: 6, offset: Offset(0, 2))],
             ),
             child: Text(
               count > 99 ? '99+' : '$count',
               textScaler: TextScaler.noScaling,
-              style: const TextStyle(color: Color(0xFFFFFFFF), fontSize: 14, fontWeight: FontWeight.w800),
+              style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w800),
             ),
           ),
         ),
@@ -463,13 +464,13 @@ class CompactRiderDot extends StatelessWidget {
           decoration: BoxDecoration(
             shape: BoxShape.circle,
             color: color,
-            border: Border.all(color: const Color(0xFFFFFFFF), width: 2),
+            border: Border.all(color: Colors.white, width: 2),
           ),
           child: Text(
             initials,
             maxLines: 1,
             textScaler: TextScaler.noScaling,
-            style: const TextStyle(color: Color(0xFFFFFFFF), fontSize: 10, fontWeight: FontWeight.w800),
+            style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800),
           ),
         ),
       ),

@@ -460,8 +460,8 @@ class _GhatArtPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final w = size.width;
     final h = size.height;
-    canvas.drawRect(Rect.fromLTWH(0, 0, w, h), Paint()..color = const Color(0xFFE9B67A));
-    canvas.drawCircle(Offset(w * 0.70, h * 0.26), w * 0.13, Paint()..color = const Color(0xFFF6DDB0));
+    canvas.drawRect(Rect.fromLTWH(0, 0, w, h), Paint()..color = ShareCardPalette.skyAmber);
+    canvas.drawCircle(Offset(w * 0.70, h * 0.26), w * 0.13, Paint()..color = ShareCardPalette.sunCream);
 
     final ridge1 = Path()
       ..moveTo(0, h * 0.44)
@@ -472,7 +472,7 @@ class _GhatArtPainter extends CustomPainter {
       ..lineTo(w, h)
       ..lineTo(0, h)
       ..close();
-    canvas.drawPath(ridge1, Paint()..color = const Color(0xFF8FA9A3));
+    canvas.drawPath(ridge1, Paint()..color = ShareCardPalette.ridgeMist);
 
     final ridge2 = Path()
       ..moveTo(0, h * 0.54)
@@ -483,7 +483,7 @@ class _GhatArtPainter extends CustomPainter {
       ..lineTo(w, h)
       ..lineTo(0, h)
       ..close();
-    canvas.drawPath(ridge2, Paint()..color = const Color(0xFF557F7B));
+    canvas.drawPath(ridge2, Paint()..color = ShareCardPalette.ridgeMid);
 
     final ridge3 = Path()
       ..moveTo(0, h * 0.67)
@@ -493,7 +493,7 @@ class _GhatArtPainter extends CustomPainter {
       ..lineTo(w, h)
       ..lineTo(0, h)
       ..close();
-    canvas.drawPath(ridge3, Paint()..color = const Color(0xFF2F4B49));
+    canvas.drawPath(ridge3, Paint()..color = ShareCardPalette.ridgeDeep);
 
     final road = Path()
       ..moveTo(w * 0.46, h)
@@ -502,7 +502,7 @@ class _GhatArtPainter extends CustomPainter {
     canvas.drawPath(
       road,
       Paint()
-        ..color = const Color(0xFF3B3F45)
+        ..color = ShareCardPalette.asphalt
         ..strokeWidth = w * 0.12
         ..style = PaintingStyle.stroke,
     );
@@ -534,7 +534,7 @@ class _PhotoFullCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      color: const Color(0xFF2F4B49),
+      color: ShareCardPalette.ridgeDeep,
       child: Stack(
         fit: StackFit.expand,
         children: [
@@ -691,8 +691,8 @@ class _PhotoStatsCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final bg = dark ? CoRouteBrand.ink : CoRouteBrand.paper;
     final fg = dark ? CoRouteBrand.paper : CoRouteBrand.ink;
-    final sub = dark ? const Color(0xFFB9BEC4) : AppPalette.light.text2;
-    final rule = dark ? const Color(0xFF2B3138) : const Color(0xFFE3DED5);
+    final sub = dark ? ShareCardPalette.darkSub : AppPalette.light.text2;
+    final rule = dark ? ShareCardPalette.darkRule : ShareCardPalette.lightRule;
     final photoH = baseH > 600 ? 450.0 : 210.0;
 
     return Container(
@@ -847,7 +847,7 @@ class _RouteSketchCard extends StatelessWidget {
     final bg = dark ? CoRouteBrand.ink : CoRouteBrand.paper;
     final fg = dark ? CoRouteBrand.paper : CoRouteBrand.ink;
     final eyebrowColor = dark ? CoRouteBrand.tealLight : CoRouteBrand.teal;
-    final sub = dark ? const Color(0xFFB9BEC4) : AppPalette.light.text2;
+    final sub = dark ? ShareCardPalette.darkSub : AppPalette.light.text2;
 
     return Container(
       color: bg,
@@ -1101,7 +1101,7 @@ class InviteRideCardArtwork extends StatelessWidget {
                                           fontFamily: AppTheme.fontFamily,
                                           fontSize: 13,
                                           fontWeight: FontWeight.w700,
-                                          color: const Color(0xFFB9BEC4),
+                                          color: ShareCardPalette.darkSub,
                                         ),
                                       ),
                                       Text(
@@ -1171,7 +1171,7 @@ class _InviteRoadBgPainter extends CustomPainter {
     canvas.drawPath(
       p,
       Paint()
-        ..color = const Color(0xFF256C7C)
+        ..color = ShareCardPalette.waterTeal
         ..strokeWidth = 64
         ..style = PaintingStyle.stroke,
     );
@@ -1418,7 +1418,7 @@ class BadgeShareCardArtwork extends StatelessWidget {
                       style: TextStyle(
                         fontFamily: AppTheme.fontFamily,
                         fontSize: 15,
-                        color: const Color(0xFFB9BEC4),
+                        color: ShareCardPalette.darkSub,
                       ),
                     ),
                   ),

@@ -127,7 +127,7 @@ class _CommuteScreenState extends State<CommuteScreen> {
           ),
           Expanded(
             child: !store.loaded
-                ? const Center(child: CircularProgressIndicator())
+                ? const Padding(padding: EdgeInsets.all(16), child: SkeletonRows(count: 4))
                 : ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 16), children: [
                     if (first != null) _featured(first, isReturn: _isReturnFromHere(first, places)) else _emptyCard(),
                     for (final p in rest) ...[const SizedBox(height: 10), _row(p, isReturn: _isReturnFromHere(p, places))],

@@ -218,9 +218,18 @@ class SeatChangeResultLine extends StatelessWidget {
           ),
           if (onDismiss != null) ...[
             const SizedBox(width: 4),
-            GestureDetector(
-              onTap: onDismiss,
-              child: Icon(Icons.close_rounded, size: 18, color: AppTheme.muted),
+            Semantics(
+              button: true,
+              label: 'Dismiss',
+              child: Material(
+                type: MaterialType.transparency,
+                child: InkResponse(
+                  onTap: onDismiss,
+                  customBorder: const CircleBorder(),
+                  radius: 24,
+                  child: Icon(Icons.close_rounded, size: 18, color: AppTheme.muted),
+                ),
+              ),
             ),
           ],
         ],

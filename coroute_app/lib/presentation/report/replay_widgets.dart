@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/ui/app_motion.dart';
 import '../../domain/journey/journey_colors.dart';
 import '../../domain/report/replay_board.dart';
 
@@ -86,7 +87,8 @@ class _Row extends StatelessWidget {
           borderRadius: BorderRadius.circular(12),
           border: Border.all(color: row.leader ? ReplayPalette.gold.withValues(alpha: 0.7) : (focus ? color.withValues(alpha: 0.7) : ReplayPalette.line)),
         ),
-        child: Opacity(
+        child: AnimatedOpacity(
+          duration: AppMotion.fast,
           opacity: dim ? 0.55 : 1,
           child: Row(children: [
             SizedBox(
@@ -166,7 +168,7 @@ class ReplayPhaseChip extends StatelessWidget {
           color: ReplayPalette.card.withValues(alpha: 0.95),
           borderRadius: BorderRadius.circular(20),
           border: Border.all(color: color.withValues(alpha: 0.6)),
-          boxShadow: const [BoxShadow(color: Color(0x26000000), blurRadius: 6, offset: Offset(0, 1))],
+          boxShadow: const [BoxShadow(color: AppScrims.shadow15, blurRadius: 6, offset: Offset(0, 1))],
         ),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           Icon(icon, size: 16, color: color),

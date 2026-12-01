@@ -60,28 +60,33 @@ class YourPlanCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
+          SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 10,
+              runSpacing: 6,
+              children: [
+                Text(
                   s.planName,
                   key: const Key('your_plan_name'),
                   style: TextStyle(color: AppTheme.text, fontSize: 20, fontWeight: FontWeight.bold),
                 ),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                  color: accent.withValues(alpha: 0.15),
-                  borderRadius: BorderRadius.circular(20),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: accent.withValues(alpha: 0.15),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Text(
+                    s.status,
+                    key: const Key('your_plan_status'),
+                    style: TextStyle(color: accent, fontWeight: FontWeight.bold, fontSize: 12),
+                  ),
                 ),
-                child: Text(
-                  s.status,
-                  key: const Key('your_plan_status'),
-                  style: TextStyle(color: accent, fontWeight: FontWeight.bold, fontSize: 12),
-                ),
-              ),
-            ],
+              ],
+            ),
           ),
           if (s.dateLine != null) ...[
             const SizedBox(height: 8),

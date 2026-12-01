@@ -162,7 +162,9 @@ class _GarageScreenState extends State<GarageScreen> {
           ),
         ],
       ),
-      body: ValueListenableBuilder<List<BikeProfile>>(
+      body: SafeArea(
+        top: false,
+        child: ValueListenableBuilder<List<BikeProfile>>(
         valueListenable: _garageService.bikesNotifier,
         builder: (context, bikes, _) {
           return ValueListenableBuilder<BikeProfile?>(
@@ -220,6 +222,7 @@ class _GarageScreenState extends State<GarageScreen> {
             },
           );
         },
+      ),
       ),
     );
   }
@@ -610,15 +613,15 @@ class _AddBikeSheet extends StatefulWidget {
 
 /// Quick colour chips (3.55): the name is what the group sees; the swatch only helps pick.
 const List<(String, Color)> _quickColours = [
-  ('Black', Color(0xFF111111)),
-  ('White', Color(0xFFF5F5F5)),
-  ('Red', Color(0xFFD32F2F)),
-  ('Blue', Color(0xFF1E63D6)),
-  ('Grey', Color(0xFF7A7A7A)),
-  ('Silver', Color(0xFFC0C0C0)),
-  ('Green', Color(0xFF2E7D32)),
-  ('Yellow', Color(0xFFF9C80E)),
-  ('Orange', Color(0xFFF57C00)),
+  ('Black', BikeSwatches.blackChip),
+  ('White', BikeSwatches.whiteChip),
+  ('Red', BikeSwatches.red),
+  ('Blue', BikeSwatches.blue),
+  ('Grey', BikeSwatches.grey),
+  ('Silver', BikeSwatches.silver),
+  ('Green', BikeSwatches.green),
+  ('Yellow', BikeSwatches.yellow),
+  ('Orange', BikeSwatches.orange),
 ];
 
 class _AddBikeSheetState extends State<_AddBikeSheet> {

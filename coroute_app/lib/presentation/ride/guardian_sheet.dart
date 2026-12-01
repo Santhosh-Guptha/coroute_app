@@ -193,7 +193,7 @@ class _GuardianSheetState extends State<_GuardianContent> {
                 Container(
                   width: 84,
                   height: 84,
-                  decoration: const BoxDecoration(shape: BoxShape.circle, color: Color(0x24FFFFFF)),
+                  decoration: const BoxDecoration(shape: BoxShape.circle, color: AppScrims.whiteGlass14),
                   child: const Icon(Icons.verified_user_outlined, size: 44, color: Colors.white),
                 ),
                 const SizedBox(height: 12),

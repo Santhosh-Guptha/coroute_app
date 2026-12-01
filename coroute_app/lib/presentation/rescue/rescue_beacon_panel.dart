@@ -60,8 +60,8 @@ class RescueBeaconPanel extends StatelessWidget {
         padding: const EdgeInsets.all(Space.s16),
         decoration: BoxDecoration(
           color: AppTheme.isLight
-              ? const Color(0xFFFFECEC)
-              : const Color(0xFF2A0606),
+              ? SafetyPalette.alertCardLightBg
+              : SafetyPalette.alertCardDarkBg,
           borderRadius: BorderRadius.circular(16),
           border: Border.all(color: AppTheme.sos, width: 2),
         ),

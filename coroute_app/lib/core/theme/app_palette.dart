@@ -237,3 +237,112 @@ class AppPalette {
     ],
   );
 }
+
+/// Exact alpha scrim and elevation shadow tokens shared across presentation widgets.
+class AppScrims {
+  AppScrims._();
+
+  static const Color shadow15 = Color(0x26000000);
+  static const Color shadow18 = Color(0x2E000000);
+  static const Color shadow20 = Color(0x33000000);
+  static const Color shadow25 = Color(0x40000000);
+  static const Color shadow30 = Color(0x4D000000);
+  static const Color shadow33 = Color(0x55000000);
+  static const Color cropOverlay = Color(0xA6000000);
+  static const Color whiteGlass14 = Color(0x24FFFFFF);
+}
+
+/// Fixed bike paint swatches and silhouette accent tokens (independent of app theme).
+class BikeSwatches {
+  BikeSwatches._();
+
+  static const Color outlineDark = Color(0xFF1F2328);
+  static const Color outlineLight = Color(0xFF6B7280);
+  static const Color headlightGlow = Color(0xFFFFF3C4);
+  static const Color riderBody = Color(0xFF263238);
+  static const Color fallbackGrey = Color(0xFF7A7A7A);
+
+  static const Color blackSheet = Color(0xFF1B1B1B);
+  static const Color blackChip = Color(0xFF111111);
+  static const Color whiteSheet = Color(0xFFF4F4F4);
+  static const Color whiteChip = Color(0xFFF5F5F5);
+  static const Color red = Color(0xFFD32F2F);
+  static const Color blue = Color(0xFF1E63D6);
+  static const Color grey = Color(0xFF7A7A7A);
+  static const Color silver = Color(0xFFC0C0C0);
+  static const Color green = Color(0xFF2E7D32);
+  static const Color yellow = Color(0xFFF9C80E);
+  static const Color orange = Color(0xFFF57C00);
+}
+
+/// Fixed POI category badge colors used on map markers and place sheets.
+class PoiPalette {
+  PoiPalette._();
+
+  static const Color fuel = Color(0xFF2E7D32);
+  static const Color ev = Color(0xFF00897B);
+  static const Color food = Color(0xFFE65100);
+  static const Color hospital = Color(0xFFC62828);
+  static const Color police = Color(0xFF283593);
+  static const Color pharmacy = Color(0xFF8E24AA);
+  static const Color mechanic = Color(0xFF5D4037);
+  static const Color atm = Color(0xFF455A64);
+  static const Color stay = Color(0xFF0277BD);
+  static const Color toilet = Color(0xFF546E7A);
+  static const Color viewpoint = Color(0xFF558B2F);
+  static const Color heritage = Color(0xFF9C6B00);
+}
+
+/// Editorial artwork and backdrop tokens for share cards and journey story cards.
+class ShareCardPalette {
+  ShareCardPalette._();
+
+  static const Color skyAmber = Color(0xFFE9B67A);
+  static const Color sunCream = Color(0xFFF6DDB0);
+  static const Color ridgeMist = Color(0xFF8FA9A3);
+  static const Color ridgeMid = Color(0xFF557F7B);
+  static const Color ridgeDeep = Color(0xFF2F4B49);
+  static const Color asphalt = Color(0xFF3B3F45);
+  static const Color waterTeal = Color(0xFF256C7C);
+  static const Color darkSub = Color(0xFFB9BEC4);
+  static const Color darkRule = Color(0xFF2B3138);
+  static const Color lightRule = Color(0xFFE3DED5);
+  static const Color journeyOnAccent = Color(0xFF1E1A14);
+  static const Color journeyStoryTop = Color(0xFF1F2C45);
+}
+
+/// High-contrast safety, SOS, crash alarm, and rescue surface tokens.
+class SafetyPalette {
+  SafetyPalette._();
+
+  static const Color sosPale = Color(0xFFFFD0D7);
+  static const Color alertCardLightBg = Color(0xFFFFECEC);
+  static const Color alertCardDarkBg = Color(0xFF2A0606);
+  static const Color sirenPillLightBg = Color(0xFFFBEBE8);
+  static const Color sirenPillDarkBg = Color(0xFF351F1E);
+  static const Color hrElevated = Color(0xFFB45309);
+  static const Color hrCriticalText = Color(0xFFFFD1D1);
+  static const Color hrCriticalIcon = Color(0xFFFF4B4B);
+  static const Color hrNormalIcon = Color(0xFFFF6B6B);
+  static const Color warmAmberBg = Color(0xFF8A4B08);
+}
+
+/// Riding cockpit HUD, intercom channels, speed signs, AOD, and marker tokens.
+class CockpitPalette {
+  CockpitPalette._();
+
+  static const Color calmGreenFgLight = Color(0xFF0E6F3A);
+  static const Color roleTeal = Color(0xFF0E7C86);
+  static const Color markerSosRed = Color(0xFFE53935);
+  static const Color markerAmber = Color(0xFFF59E0B);
+  static const Color markerMeBlue = Color(0xFF2F7CF6);
+  static const Color friendsVisorBlue = Color(0xFF35679F);
+  static const Color nearbyInk = Color(0xFF14181F);
+  static const Color nearbyUnselected = Color(0xFF0E1116);
+  static const Color leadAmberDark = Color(0xFF8A5A1C);
+  static const Color signRed = Color(0xFFD32F2F);
+  static const Color signInk = Color(0xFF111111);
+  static const Color aodFg = Color(0xFFD0D0D0);
+  static const Color aodDim = Color(0xFF8A8A8A);
+  static const Color aodSos = Color(0xFFE53935);
+}

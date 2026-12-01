@@ -409,33 +409,36 @@ class _JoinRequestsScreenState extends State<JoinRequestsScreen> {
     final list = _list;
     return Scaffold(
       appBar: AppBar(title: Text('Join requests · ${widget.name}', maxLines: 1, overflow: TextOverflow.ellipsis)),
-      body: list == null
-          ? (_error != null ? ErrorState(title: _error!, onRetry: _load) : const Padding(padding: EdgeInsets.all(20), child: SkeletonRows(count: 3)))
-          : list.isEmpty
-              ? const EmptyState(icon: Icons.how_to_reg_outlined, title: 'No requests', message: 'Riders who ask to join show here.')
-              : ListView.separated(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
-                  itemCount: list.length,
-                  separatorBuilder: (_, _) => const SizedBox(height: 8),
-                  itemBuilder: (_, i) {
-                    final r = list[i].$1;
-                    return DsCard(
-                      key: Key('join_request_${r.username}'),
-                      child: Row(children: [
-                        InkWell(onTap: () => RiderProfileScreen.open(context, r.username), child: UserAvatar(label: r.username, avatarUrl: r.avatarUrl, size: 44)),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                            Text(r.username, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.title.copyWith(fontSize: 15)),
-                            if (r.displayName.isNotEmpty) Text(r.displayName, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.label),
-                          ]),
-                        ),
-                        TextButton(key: Key('decline_${r.username}'), style: TextButton.styleFrom(minimumSize: const Size(56, 48)), onPressed: () => _decide(r, false), child: const Text('Decline')),
-                        FilledButton(key: Key('approve_${r.username}'), style: FilledButton.styleFrom(minimumSize: const Size(64, 48)), onPressed: () => _decide(r, true), child: const Text('Add')),
-                      ]),
-                    );
-                  },
-                ),
+      body: SafeArea(
+        top: false,
+        child: list == null
+            ? (_error != null ? ErrorState(title: _error!, onRetry: _load) : const Padding(padding: EdgeInsets.all(20), child: SkeletonRows(count: 3)))
+            : list.isEmpty
+                ? const EmptyState(icon: Icons.how_to_reg_outlined, title: 'No requests', message: 'Riders who ask to join show here.')
+                : ListView.separated(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+                    itemCount: list.length,
+                    separatorBuilder: (_, _) => const SizedBox(height: 8),
+                    itemBuilder: (_, i) {
+                      final r = list[i].$1;
+                      return DsCard(
+                        key: Key('join_request_${r.username}'),
+                        child: Row(children: [
+                          InkWell(onTap: () => RiderProfileScreen.open(context, r.username), child: UserAvatar(label: r.username, avatarUrl: r.avatarUrl, size: 44)),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                              Text(r.username, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.title.copyWith(fontSize: 15)),
+                              if (r.displayName.isNotEmpty) Text(r.displayName, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.label),
+                            ]),
+                          ),
+                          TextButton(key: Key('decline_${r.username}'), style: TextButton.styleFrom(minimumSize: const Size(56, 48)), onPressed: () => _decide(r, false), child: const Text('Decline')),
+                          FilledButton(key: Key('approve_${r.username}'), style: FilledButton.styleFrom(minimumSize: const Size(64, 48)), onPressed: () => _decide(r, true), child: const Text('Add')),
+                        ]),
+                      );
+                    },
+                  ),
+      ),
     );
   }
 }
@@ -487,7 +490,9 @@ class _FindCommunitiesScreenState extends State<FindCommunitiesScreen> {
     final list = _list;
     return Scaffold(
       appBar: AppBar(title: const Text('Find communities')),
-      body: Column(children: [
+      body: SafeArea(
+        top: false,
+        child: Column(children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
           child: TextField(
@@ -518,6 +523,7 @@ class _FindCommunitiesScreenState extends State<FindCommunitiesScreen> {
                     ),
         ),
       ]),
+      ),
     );
   }
 }
@@ -619,7 +625,9 @@ class _CommunityPreviewScreenState extends State<CommunityPreviewScreen> {
     final c = v?.summary;
     return Scaffold(
       appBar: AppBar(title: Text(c?.name ?? 'Community', maxLines: 1, overflow: TextOverflow.ellipsis)),
-      body: v == null
+      body: SafeArea(
+        top: false,
+        child: v == null
           ? (_error != null ? ErrorState(title: _error!, onRetry: _load) : const Padding(padding: EdgeInsets.all(20), child: SkeletonProfile(cards: 2)))
           : ListView(
               padding: const EdgeInsets.fromLTRB(20, 12, 20, 40),
@@ -683,6 +691,7 @@ class _CommunityPreviewScreenState extends State<CommunityPreviewScreen> {
                 ],
               ],
             ),
+      ),
     );
   }
 }

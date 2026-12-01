@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/theme/app_theme.dart';
 import '../../domain/places/poi_category.dart';
 
 /// Map icon and colour per place category (same in light and dark: white icon on a coloured disc).
@@ -20,17 +21,17 @@ extension PoiCategoryStyle on PoiCategory {
       };
 
   Color get color => switch (this) {
-        PoiCategory.fuel => const Color(0xFF2E7D32),
-        PoiCategory.ev => const Color(0xFF00897B),
-        PoiCategory.food => const Color(0xFFE65100),
-        PoiCategory.hospital => const Color(0xFFC62828),
-        PoiCategory.police => const Color(0xFF283593),
-        PoiCategory.pharmacy => const Color(0xFF8E24AA),
-        PoiCategory.mechanic => const Color(0xFF5D4037),
-        PoiCategory.atm => const Color(0xFF455A64),
-        PoiCategory.stay => const Color(0xFF0277BD),
-        PoiCategory.toilet => const Color(0xFF546E7A),
-        PoiCategory.viewpoint => const Color(0xFF558B2F),
-        PoiCategory.heritage => const Color(0xFF9C6B00), // 3.55: bronze, distinct from mechanic brown
+        PoiCategory.fuel => PoiPalette.fuel,
+        PoiCategory.ev => PoiPalette.ev,
+        PoiCategory.food => PoiPalette.food,
+        PoiCategory.hospital => PoiPalette.hospital,
+        PoiCategory.police => PoiPalette.police,
+        PoiCategory.pharmacy => PoiPalette.pharmacy,
+        PoiCategory.mechanic => PoiPalette.mechanic,
+        PoiCategory.atm => PoiPalette.atm,
+        PoiCategory.stay => PoiPalette.stay,
+        PoiCategory.toilet => PoiPalette.toilet,
+        PoiCategory.viewpoint => PoiPalette.viewpoint,
+        PoiCategory.heritage => PoiPalette.heritage, // 3.55: bronze, distinct from mechanic brown
       };
 }

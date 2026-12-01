@@ -336,7 +336,7 @@ class IncidentBanner extends StatelessWidget {
 }
 
 /// Pale rose for secondary text on the red banner.
-const Color sosPaleRose = Color(0xFFFFD0D7);
+const Color sosPaleRose = SafetyPalette.sosPale;
 
 /// White button with red text on the red banner.
 ButtonStyle _onRedFilled({double height = 48}) => FilledButton.styleFrom(

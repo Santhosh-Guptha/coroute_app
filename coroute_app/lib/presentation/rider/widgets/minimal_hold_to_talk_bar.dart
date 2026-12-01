@@ -80,11 +80,11 @@ class _MinimalHoldToTalkBarState extends State<MinimalHoldToTalkBar>
     final Color bgColor;
     if (tx) {
       // Deep fills that always carry the white label (light and dark).
-      bgColor = private ? (AppTheme.isLight ? AppTheme.infoBlue : const Color(0xFF35679F)) : (AppTheme.isLight ? AppTheme.warnText : const Color(0xFF8A5A1C));
+      bgColor = private ? (AppTheme.isLight ? AppTheme.infoBlue : CockpitPalette.friendsVisorBlue) : (AppTheme.isLight ? AppTheme.warnText : CockpitPalette.leadAmberDark);
     } else if (rx) {
       bgColor = AppTheme.brand;
     } else if (micOn) {
-      bgColor = leadChannel ? (AppTheme.isLight ? AppTheme.warnText : const Color(0xFF8A5A1C)) : AppTheme.brand;
+      bgColor = leadChannel ? (AppTheme.isLight ? AppTheme.warnText : CockpitPalette.leadAmberDark) : AppTheme.brand;
     } else {
       bgColor = AppTheme.card;
     }
@@ -114,92 +114,104 @@ class _MinimalHoldToTalkBarState extends State<MinimalHoldToTalkBar>
     final bar = Semantics(
       button: true,
       label: micOn ? 'Voice mic on. Tap to turn off.' : 'Voice mic off. Tap to turn on.',
-      child: GestureDetector(
-        onTap: () async {
-          HapticFeedback.lightImpact();
-          final wantOn = !ic.isVoiceOn;
-          final ok = await ic.toggleMic();
-          if (wantOn && !ok && context.mounted) {
-            ScaffoldMessenger.of(context).clearSnackBars();
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text('Cannot turn voice mic on: check microphone permission and connection.'),
-                duration: Duration(seconds: 2),
-              ),
-            );
-          }
-        },
-        child: AnimatedContainer(
-          duration: Motion.button,
-          curve: Motion.curve,
-          // At least 56 dp (gloves), growing with large text instead of clipping it.
-          constraints: const BoxConstraints(minHeight: 56),
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-          decoration: BoxDecoration(
-            color: bgColor,
+      child: AnimatedContainer(
+        duration: Motion.button,
+        curve: Motion.curve,
+        // At least 56 dp (gloves), growing with large text instead of clipping it.
+        constraints: const BoxConstraints(minHeight: 56),
+        decoration: BoxDecoration(
+          color: bgColor,
+          borderRadius: BorderRadius.circular(16),
+          border: !micOn && !rx
+              ? Border.all(color: AppTheme.warnBorder, width: 2)
+              : (tx
+                  ? Border.all(color: Colors.white.withValues(alpha: 0.4), width: 1.5)
+                  : null),
+          boxShadow: !micOn && !rx ? null : dsFloatingShadow(),
+        ),
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
             borderRadius: BorderRadius.circular(16),
-            border: !micOn && !rx
-                ? Border.all(color: AppTheme.warnBorder, width: 2)
-                : (tx
-                    ? Border.all(color: Colors.white.withOpacity(0.4), width: 1.5)
-                    : null),
-            boxShadow: !micOn && !rx ? null : dsFloatingShadow(),
-          ),
-          child: Row(
-            children: [
-              Icon(icon, size: 24, color: !micOn && !rx ? AppTheme.warnText : Colors.white),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: !micOn && !rx ? AppTheme.warnText : Colors.white,
-                    fontWeight: FontWeight.w600,
-                    fontSize: 15,
-                    letterSpacing: 0.5,
+            onTap: () async {
+              HapticFeedback.lightImpact();
+              final wantOn = !ic.isVoiceOn;
+              final ok = await ic.toggleMic();
+              if (wantOn && !ok && context.mounted) {
+                ScaffoldMessenger.of(context).clearSnackBars();
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('Cannot turn voice mic on: check microphone permission and connection.'),
+                    duration: Duration(seconds: 2),
                   ),
-                ),
-              ),
-              if (context.featureOn('threeWayVoice')) ...[
-                const SizedBox(width: 8),
-                _PathChip(chip: ic.barChip, clipRemainingSec: ic.meshClipRemainingSec),
-              ],
-              if (micOn) ...[
-                const SizedBox(width: 8),
-                GestureDetector(
-                  key: const Key('minimal_bar_disable_hands_free'),
-                  onTap: () async {
-                    HapticFeedback.lightImpact();
-                    await ic.setMicOn(false);
-                  },
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withOpacity(0.2),
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: Colors.white.withOpacity(0.4)),
-                    ),
-                    child: const Text(
-                      'OFF',
+                );
+              }
+            },
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+              child: Row(
+                children: [
+                  Icon(icon, size: 24, color: !micOn && !rx ? AppTheme.warnText : Colors.white),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w700,
-                        fontSize: 12,
+                        color: !micOn && !rx ? AppTheme.warnText : Colors.white,
+                        fontWeight: FontWeight.w600,
+                        fontSize: 15,
                         letterSpacing: 0.5,
                       ),
                     ),
                   ),
-                ),
-              ],
-              const SizedBox(width: 8),
-              _AudioWaveformVisualizer(
-                controller: _waveController,
-                active: tx || rx,
-                color: !micOn && !rx ? AppTheme.muted : Colors.white,
+                  if (context.featureOn('threeWayVoice')) ...[
+                    const SizedBox(width: 8),
+                    _PathChip(chip: ic.barChip, clipRemainingSec: ic.meshClipRemainingSec),
+                  ],
+                  if (micOn) ...[
+                    const SizedBox(width: 8),
+                    Container(
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.2),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: Colors.white.withValues(alpha: 0.4)),
+                      ),
+                      child: Material(
+                        type: MaterialType.transparency,
+                        child: InkWell(
+                          key: const Key('minimal_bar_disable_hands_free'),
+                          borderRadius: BorderRadius.circular(10),
+                          onTap: () async {
+                            HapticFeedback.lightImpact();
+                            await ic.setMicOn(false);
+                          },
+                          child: const Padding(
+                            padding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                            child: Text(
+                              'OFF',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w700,
+                                fontSize: 12,
+                                letterSpacing: 0.5,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                  const SizedBox(width: 8),
+                  _AudioWaveformVisualizer(
+                    controller: _waveController,
+                    active: tx || rx,
+                    color: !micOn && !rx ? AppTheme.muted : Colors.white,
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
         ),
       ),

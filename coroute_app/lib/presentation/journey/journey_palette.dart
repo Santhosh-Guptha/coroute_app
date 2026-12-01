@@ -53,7 +53,7 @@ class JP {
   static Color get goldText => amber;
 
   /// Ink on [gold] fills.
-  static const Color onAccent = Color(0xFF1E1A14);
+  static const Color onAccent = ShareCardPalette.journeyOnAccent;
 
   /// Halo under coloured lines and markers on the map, so night blue and day gold both read on light and
   /// dark tiles.

@@ -232,7 +232,7 @@ class _TripPageScreenState extends State<TripPageScreen> {
         appBar: AppBar(title: const Text('Trip')),
         body: _loaded
             ? const EmptyState(icon: Icons.event_busy_rounded, title: 'This trip is not available', message: 'It may have been cancelled, or you are no longer part of it.')
-            : const Center(child: CircularProgressIndicator()),
+            : const Padding(padding: EdgeInsets.all(16), child: SkeletonProfile(cards: 3)),
       );
     }
     final now = DateTime.now();

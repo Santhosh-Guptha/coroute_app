@@ -395,7 +395,7 @@ class _AdminDeviceCompatibilityScreenState extends State<AdminDeviceCompatibilit
               hintStyle: TextStyle(color: AppTheme.palette.textFaint, fontSize: 13),
               prefixIcon: Icon(Icons.search_rounded, color: AppTheme.palette.textFaint, size: 20),
               suffixIcon: _searchCtrl.text.isNotEmpty
-                  ? IconButton(
+                  ? IconButton(tooltip: 'Clear', 
                       icon: Icon(Icons.clear_rounded, color: AppTheme.palette.textFaint, size: 18),
                       onPressed: () {
                         _searchCtrl.clear();
@@ -486,21 +486,30 @@ class _AdminDeviceCompatibilityScreenState extends State<AdminDeviceCompatibilit
   }) {
     return Padding(
       padding: const EdgeInsets.only(right: 6),
-      child: GestureDetector(
-        onTap: onSelected,
-        child: Container(
-          padding: EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-          decoration: BoxDecoration(
-            color: isSelected ? AppTheme.palette.primarySoft : AppTheme.palette.background,
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: isSelected ? AppTheme.palette.primary : AppTheme.palette.border),
-          ),
-          child: Text(
-            label,
-            style: TextStyle(
-              color: isSelected ? AppTheme.palette.primary : AppTheme.palette.textMuted,
-              fontSize: 11,
-              fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
+      child: Material(
+        color: isSelected ? AppTheme.palette.primarySoft : AppTheme.palette.background,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(8),
+          side: BorderSide(color: isSelected ? AppTheme.palette.primary : AppTheme.palette.border),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onSelected,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              child: Center(
+                widthFactor: 1,
+                child: Text(
+                  label,
+                  style: TextStyle(
+                    color: isSelected ? AppTheme.palette.primary : AppTheme.palette.textMuted,
+                    fontSize: 12,
+                    fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
+                  ),
+                ),
+              ),
             ),
           ),
         ),
@@ -594,7 +603,7 @@ class _AdminDeviceCompatibilityScreenState extends State<AdminDeviceCompatibilit
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        IconButton(
+        IconButton(tooltip: 'Previous', 
           icon: Icon(Icons.arrow_back_ios_rounded, size: 16, color: AppTheme.palette.textMuted),
           onPressed: _page > 1 ? () => _loadDashboardData(page: _page - 1) : null,
         ),
@@ -602,7 +611,7 @@ class _AdminDeviceCompatibilityScreenState extends State<AdminDeviceCompatibilit
           '$_page / $_totalPages',
           style: TextStyle(color: AppTheme.palette.text, fontSize: 13, fontWeight: FontWeight.w600),
         ),
-        IconButton(
+        IconButton(tooltip: 'Next', 
           icon: Icon(Icons.arrow_forward_ios_rounded, size: 16, color: AppTheme.palette.textMuted),
           onPressed: _page < _totalPages ? () => _loadDashboardData(page: _page + 1) : null,
         ),
@@ -725,17 +734,17 @@ class _ReportDetailSheetState extends State<_ReportDetailSheet> {
   @override
   Widget build(BuildContext context) {
     if (_loading) {
-      return SizedBox(
-        height: 350,
+      return ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.45),
         child: const ClipRect(child: SkeletonList(padding: EdgeInsets.zero)), // round 7
       );
     }
 
     final r = _report;
     if (r == null) {
-      return SizedBox(
-        height: 250,
-        child: Center(child: Text('Report details unavailable.', style: TextStyle(color: AppTheme.palette.textMuted))),
+      return ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 160, maxHeight: 240),
+        child: Center(child: Text('Report details unavailable.', style: TextStyle(color: AppTheme.textMuted))),
       );
     }
 
@@ -772,7 +781,7 @@ class _ReportDetailSheetState extends State<_ReportDetailSheet> {
                     style: TextStyle(color: AppTheme.palette.text, fontWeight: FontWeight.w600, fontSize: 18),
                   ),
                 ),
-                IconButton(
+                IconButton(tooltip: 'Close', 
                   icon: Icon(Icons.close_rounded, color: AppTheme.palette.textMuted),
                   onPressed: () => Navigator.pop(context),
                 ),
@@ -1198,7 +1207,7 @@ class _DeviceCompatRulesSheetState extends State<_DeviceCompatRulesSheet> {
       builder: (_, ctrl) => Padding(
         padding: EdgeInsets.fromLTRB(16, 14, 16, MediaQuery.of(context).viewInsets.bottom + 16),
         child: _loading
-            ? const Center(child: CircularProgressIndicator())
+            ? const Padding(padding: EdgeInsets.all(16), child: SkeletonRows(count: 4))
             : ListView(
                 controller: ctrl,
                 children: [
@@ -1210,7 +1219,7 @@ class _DeviceCompatRulesSheetState extends State<_DeviceCompatRulesSheet> {
                           style: TextStyle(color: AppTheme.palette.text, fontSize: 16, fontWeight: FontWeight.w700),
                         ),
                       ),
-                      IconButton(icon: const Icon(Icons.close_rounded), onPressed: () => Navigator.pop(context)),
+                      IconButton(tooltip: 'Close', icon: const Icon(Icons.close_rounded), onPressed: () => Navigator.pop(context)),
                     ],
                   ),
                   if (_error != null) ...[
@@ -1308,7 +1317,7 @@ class _DeviceCompatRulesSheetState extends State<_DeviceCompatRulesSheet> {
                         '${rule.manufacturer} ${rule.brand} ${rule.model} ${rule.quirks.isNotEmpty ? "• ${rule.quirks.join(', ')}" : ''}',
                         style: TextStyle(color: AppTheme.palette.textMuted, fontSize: 11),
                       ),
-                      trailing: IconButton(
+                      trailing: IconButton(tooltip: 'Delete rule', 
                         icon: Icon(Icons.delete_outline_rounded, color: AppTheme.palette.danger),
                         onPressed: _saving ? null : () => _deleteRule(rule.id),
                       ),

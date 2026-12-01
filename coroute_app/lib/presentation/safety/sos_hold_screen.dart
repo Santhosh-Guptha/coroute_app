@@ -10,7 +10,7 @@ import '../../data/services/safety_service.dart';
 import '../../domain/security/lock_screen_cockpit_policy.dart';
 
 /// Pale rose used for secondary text on the solid red SOS screens.
-const Color sosPale = Color(0xFFFFD0D7);
+const Color sosPale = SafetyPalette.sosPale;
 
 /// "12.93°N 77.68°E" for the top row of the red screens.
 String sosPositionWords(double lat, double lng) {
@@ -32,26 +32,27 @@ class SosTopRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final la = lat, ln = lng;
     final hasPos = la != null && ln != null && !(la == 0 && ln == 0);
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Expanded(
-          child: Text(
+    return SizedBox(
+      width: double.infinity,
+      child: Wrap(
+        spacing: 12,
+        runSpacing: 4,
+        alignment: WrapAlignment.spaceBetween,
+        children: [
+          Text(
             overline,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
             style: const TextStyle(color: sosPale, fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: 2, height: 1.3),
           ),
-        ),
-        if (hasPos) ...[
-          const SizedBox(width: 12),
-          Text(
-            sosPositionWords(la, ln),
-            maxLines: 1,
-            style: const TextStyle(color: sosPale, fontSize: 12, fontWeight: FontWeight.w700, fontFeatures: [FontFeature.tabularFigures()]),
-          ),
+          if (hasPos)
+            Text(
+              sosPositionWords(la, ln),
+              maxLines: 1,
+              style: const TextStyle(color: sosPale, fontSize: 12, fontWeight: FontWeight.w700, fontFeatures: [FontFeature.tabularFigures()]),
+            ),
         ],
-      ],
+      ),
     );
   }
 }
@@ -355,31 +356,41 @@ class SosHoldScreen extends StatelessWidget {
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 840),
                   child: Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+                    padding: const EdgeInsets.fromLTRB(20, 12, 20, 14),
                     child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         Expanded(
-                          child: SingleChildScrollView(
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                top,
-                                const SizedBox(height: 14),
-                                heading,
-                                const SizedBox(height: 8),
-                                help,
-                                const SizedBox(height: 16),
-                                list,
-                                const SizedBox(height: 16),
-                                bottom,
-                              ],
+                          child: Center(
+                            child: SingleChildScrollView(
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  top,
+                                  const SizedBox(height: 10),
+                                  heading,
+                                  const SizedBox(height: 6),
+                                  help,
+                                  const SizedBox(height: 12),
+                                  list,
+                                ],
+                              ),
                             ),
                           ),
                         ),
                         const SizedBox(width: 16),
-                        // The hold button shrinks on a very low landscape screen instead of overflowing.
-                        Expanded(child: FittedBox(fit: BoxFit.scaleDown, child: hold)),
+                        Expanded(
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Flexible(child: FittedBox(fit: BoxFit.scaleDown, child: hold)),
+                              const SizedBox(height: 14),
+                              bottom,
+                            ],
+                          ),
+                        ),
                       ],
                     ),
                   ),
@@ -389,33 +400,36 @@ class SosHoldScreen extends StatelessWidget {
             return Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 600),
-                child: SingleChildScrollView(
-                  padding: dsScreenPadding,
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(minHeight: box.maxHeight > 44 ? box.maxHeight - 44 : 0),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            top,
-                            const SizedBox(height: 24),
-                            hold,
-                            const SizedBox(height: 14),
-                            heading,
-                            const SizedBox(height: 10),
-                            help,
-                            const SizedBox(height: 20),
-                            list,
-                          ],
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(
+                      child: LayoutBuilder(
+                        builder: (_, inner) => SingleChildScrollView(
+                          padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                          child: ConstrainedBox(
+                            constraints: BoxConstraints(minHeight: inner.maxHeight > 24 ? inner.maxHeight - 24 : 0),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                top,
+                                const SizedBox(height: 20),
+                                hold,
+                                const SizedBox(height: 14),
+                                heading,
+                                const SizedBox(height: 10),
+                                help,
+                                const SizedBox(height: 16),
+                                list,
+                              ],
+                            ),
+                          ),
                         ),
-                        Padding(padding: const EdgeInsets.only(top: 20), child: bottom),
-                      ],
+                      ),
                     ),
-                  ),
+                    Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 14), child: bottom),
+                  ],
                 ),
               ),
             );

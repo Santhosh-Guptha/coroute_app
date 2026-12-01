@@ -145,21 +145,25 @@ class MinimalCockpitTopBar extends StatelessWidget {
                   ),
                 )
               else
-                GestureDetector(
-                  key: const Key('top_bar_navigation_action'),
-                  onTap: onNavigationTap,
-                  child: Container(
-                    width: 40,
-                    height: 40,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: emergencyRoute ? AppTheme.sos : AppTheme.brand,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Icon(
-                      emergencyRoute ? Icons.emergency_rounded : Icons.navigation_rounded,
-                      color: Colors.white,
-                      size: 22,
+                Semantics(
+                  button: onNavigationTap != null,
+                  label: emergencyRoute ? 'Emergency route' : 'Navigation action',
+                  child: Material(
+                    color: emergencyRoute ? AppTheme.sos : AppTheme.brand,
+                    borderRadius: BorderRadius.circular(12),
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      key: const Key('top_bar_navigation_action'),
+                      onTap: onNavigationTap,
+                      child: SizedBox(
+                        width: 48,
+                        height: 48,
+                        child: Icon(
+                          emergencyRoute ? Icons.emergency_rounded : Icons.navigation_rounded,
+                          color: Colors.white,
+                          size: 22,
+                        ),
+                      ),
                     ),
                   ),
                 ),

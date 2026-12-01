@@ -305,27 +305,30 @@ class _MasterAdminDashboardState extends State<MasterAdminDashboard> {
           backgroundColor: AppTheme.bg,
           title: const Text('Access denied'),
         ),
-        body: Center(
-          child: Padding(
-            padding: const EdgeInsets.all(24.0),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(Icons.gavel_rounded, size: 64, color: AppTheme.sos),
-                const SizedBox(height: 16),
-                Text('Master Admin Access Required', style: AppText.headline),
-                const SizedBox(height: 8),
-                Text(
-                  'Regular riders cannot access the Master Admin Console.',
-                  textAlign: TextAlign.center,
-                  style: AppText.caption,
-                ),
-                const SizedBox(height: 24),
-                DsButton(
-                  label: 'Return to Safety',
-                  onPressed: () => Navigator.maybePop(context),
-                ),
-              ],
+        body: SafeArea(
+          top: false,
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24.0),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.gavel_rounded, size: 64, color: AppTheme.sos),
+                  const SizedBox(height: 16),
+                  Text('Master Admin Access Required', style: AppText.headline),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Regular riders cannot access the Master Admin Console.',
+                    textAlign: TextAlign.center,
+                    style: AppText.caption,
+                  ),
+                  const SizedBox(height: 24),
+                  DsButton(
+                    label: 'Return to Safety',
+                    onPressed: () => Navigator.maybePop(context),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -412,17 +415,28 @@ class _MasterAdminDashboardState extends State<MasterAdminDashboard> {
 
     final header = Padding(
       padding: const EdgeInsets.fromLTRB(2, 18, 0, 12),
-      child: Row(
-        children: [
-          Expanded(child: Semantics(header: true, child: Text('Overview', style: AppText.title))),
-          const _InfoDot(
-            message: 'Active today: riders who opened the app today.\n'
-                'Rides: group rides finished. Km: distance riders recorded.\n'
-                'Arrows compare with the period before. Staff accounts are never counted.',
-          ),
-          const SizedBox(width: 8),
-          _PeriodSelector(value: _days, onChanged: _setDays),
-        ],
+      child: SizedBox(
+        width: double.infinity,
+        child: Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Semantics(header: true, child: Text('Overview', style: AppText.title)),
+                const _InfoDot(
+                  message: 'Active today: riders who opened the app today.\n'
+                      'Rides: group rides finished. Km: distance riders recorded.\n'
+                      'Arrows compare with the period before. Staff accounts are never counted.',
+                ),
+              ],
+            ),
+            _PeriodSelector(value: _days, onChanged: _setDays),
+          ],
+        ),
       ),
     );
 
@@ -551,7 +565,7 @@ class _MasterAdminDashboardState extends State<MasterAdminDashboard> {
         for (final r in c.riders.values)
           if (r.lat != 0.0 || r.lng != 0.0) LatLng(r.lat, r.lng),
     ];
-    final map = points.isEmpty ? null : SizedBox(height: 280, child: _fleetMap(convoys, points, now));
+    final map = points.isEmpty ? null : SizedBox(height: Adaptive.of(context).shortHeight ? 180.0 : 280.0, child: _fleetMap(convoys, points, now));
 
     // 6. Everything else from the server, folded away.
     final more = _MoreNumbers(overview: _overview, days: _days, open: _moreOpen, onToggle: () => setState(() => _moreOpen = !_moreOpen));
@@ -834,22 +848,26 @@ class _PeriodSelector extends StatelessWidget {
               selected: d == value,
               label: 'Last $d days',
               excludeSemantics: true,
-              child: GestureDetector(
-                onTap: () => onChanged(d),
-                child: AnimatedContainer(
-                  duration: Motion.tab,
-                  curve: Motion.curve,
-                  constraints: const BoxConstraints(minHeight: 34, minWidth: 44),
-                  padding: const EdgeInsets.symmetric(horizontal: 10),
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: d == value ? p.surface : Colors.transparent,
-                    borderRadius: BorderRadius.circular(9),
-                    boxShadow: d == value ? [BoxShadow(color: p.shadow, blurRadius: 4, offset: const Offset(0, 1))] : null,
-                  ),
-                  child: Text(
-                    '${d}d',
-                    style: AppText.label.copyWith(color: d == value ? p.text : p.textMuted, fontWeight: d == value ? FontWeight.w600 : FontWeight.w500),
+              child: Material(
+                color: d == value ? p.surface : Colors.transparent,
+                borderRadius: BorderRadius.circular(9),
+                elevation: d == value ? 1 : 0,
+                shadowColor: p.shadow,
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: () => onChanged(d),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      child: Center(
+                        widthFactor: 1,
+                        child: Text(
+                          '${d}d',
+                          style: AppText.label.copyWith(color: d == value ? p.text : p.textMuted, fontWeight: d == value ? FontWeight.w600 : FontWeight.w500),
+                        ),
+                      ),
+                    ),
                   ),
                 ),
               ),

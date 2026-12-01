@@ -644,7 +644,7 @@ class _TripReplayDetailScreenState extends State<TripReplayDetailScreen> {
           ),
         ]);
         if (c.maxWidth > c.maxHeight && c.maxWidth > 700) {
-          return Row(children: [Expanded(child: mapArea), SizedBox(width: 360, child: SingleChildScrollView(child: details))]);
+          return Row(children: [Expanded(child: mapArea), SizedBox(width: AdaptiveSpec.listPaneWidth(c.maxWidth), child: SingleChildScrollView(child: details))]);
         }
         return Column(children: [
           Expanded(child: mapArea),

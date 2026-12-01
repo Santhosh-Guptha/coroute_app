@@ -150,16 +150,19 @@ class _OperatorApplyScreenState extends State<OperatorApplyScreen> {
     final showForm = !_loading && _error == null && (app == null || _editing);
     return Scaffold(
       appBar: AppBar(title: const Text('Clubs and tours')),
-      body: _loading
-          ? const Padding(padding: EdgeInsets.all(20), child: SkeletonRows(count: 4))
-          : ListView(
-              padding: const EdgeInsets.fromLTRB(20, 12, 20, 40),
-              children: [
-                if (_error != null && !showForm) ErrorState(title: _error!, onRetry: _load),
-                if (app != null && !_editing) _statusCard(app, status),
-                if (showForm) ..._form(),
-              ],
-            ),
+      body: SafeArea(
+        top: false,
+        child: _loading
+            ? const Padding(padding: EdgeInsets.all(20), child: SkeletonRows(count: 4))
+            : ListView(
+                padding: const EdgeInsets.fromLTRB(20, 12, 20, 40),
+                children: [
+                  if (_error != null && !showForm) ErrorState(title: _error!, onRetry: _load),
+                  if (app != null && !_editing) _statusCard(app, status),
+                  if (showForm) ..._form(),
+                ],
+              ),
+      ),
     );
   }
 

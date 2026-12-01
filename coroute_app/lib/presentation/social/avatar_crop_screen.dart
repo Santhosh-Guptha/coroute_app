@@ -168,7 +168,7 @@ class _AvatarCropScreenState extends State<AvatarCropScreen> {
                         if (_failed) {
                           return Center(child: Text('This picture could not be opened. Please choose another one.', style: AppText.body, textAlign: TextAlign.center));
                         }
-                        if (img == null) return const Center(child: CircularProgressIndicator());
+                        if (img == null) return Center(child: SkeletonBox(width: side * 0.72, height: side * 0.72, circle: true));
                         return Center(
                           child: Semantics(
                             label: 'Picture preview. Drag to move, pinch to zoom, double tap to reset.',
@@ -322,7 +322,7 @@ class _MaskPainter extends CustomPainter {
       ..fillType = PathFillType.evenOdd
       ..addRect(rect)
       ..addOval(circle);
-    canvas.drawPath(outside, Paint()..color = const Color(0xA6000000));
+    canvas.drawPath(outside, Paint()..color = AppScrims.cropOverlay);
     canvas.drawOval(
       circle,
       Paint()

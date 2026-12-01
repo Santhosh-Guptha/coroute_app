@@ -75,7 +75,7 @@ class CrashAlarmScreen extends StatelessWidget {
                             margin: const EdgeInsets.only(bottom: 16),
                             padding: const EdgeInsets.all(16),
                             decoration: BoxDecoration(
-                              color: AppTheme.isLight ? const Color(0xFFFFECEC) : const Color(0xFF2A0606),
+                              color: AppTheme.isLight ? SafetyPalette.alertCardLightBg : SafetyPalette.alertCardDarkBg,
                               borderRadius: BorderRadius.circular(16),
                               border: Border.all(color: AppTheme.sos, width: 2),
                               boxShadow: [
@@ -343,7 +343,7 @@ class CrashAlarmView extends StatelessWidget {
                 Flexible(
                   child: Text(
                     L10n.t('crash.checkingOnYou', {'name': checker}),
-                    maxLines: 1,
+                    maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w700),
                   ),
@@ -364,8 +364,8 @@ class CrashAlarmView extends StatelessWidget {
       final isElevated = traumaLevel == BiometricTraumaLevel.elevatedTrauma;
       final bg = isCrit
           ? Colors.black.withValues(alpha: 0.45)
-          : (isElevated ? const Color(0xFFB45309).withValues(alpha: 0.45) : Colors.black.withValues(alpha: 0.25));
-      final textColor = isCrit ? const Color(0xFFFFD1D1) : Colors.white;
+          : (isElevated ? SafetyPalette.hrElevated.withValues(alpha: 0.45) : Colors.black.withValues(alpha: 0.25));
+      final textColor = isCrit ? SafetyPalette.hrCriticalText : Colors.white;
       final label = currentBpm == 0
           ? '0 BPM · CRITICAL PULSELESSNESS'
           : '$currentBpm BPM · ${traumaLevel?.label ?? "Live Pulse"}';
@@ -388,7 +388,7 @@ class CrashAlarmView extends StatelessWidget {
           children: [
             Icon(
               currentBpm == 0 ? Icons.heart_broken_rounded : Icons.favorite_rounded,
-              color: isCrit ? const Color(0xFFFF4B4B) : const Color(0xFFFF6B6B),
+              color: isCrit ? SafetyPalette.hrCriticalIcon : SafetyPalette.hrNormalIcon,
               size: 16,
             ),
             const SizedBox(width: 8),
@@ -410,7 +410,7 @@ class CrashAlarmView extends StatelessWidget {
       );
     }
 
-    final warmAmberBg = Color.lerp(AppTheme.warning, Colors.black, 0.48) ?? const Color(0xFF8A4B08);
+    final warmAmberBg = Color.lerp(AppTheme.warning, Colors.black, 0.48) ?? SafetyPalette.warmAmberBg;
     return Scaffold(
       backgroundColor: warmAmberBg,
       body: SafeArea(
@@ -423,41 +423,46 @@ class CrashAlarmView extends StatelessWidget {
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 840),
                   child: Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+                    padding: const EdgeInsets.fromLTRB(20, 12, 20, 14),
                     child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         Expanded(
-                          child: SingleChildScrollView(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                top,
-                                const SizedBox(height: 14),
-                                heading,
-                                const SizedBox(height: 8),
-                                countdown,
-                                const SizedBox(height: 4),
-                                hint,
-                                if (checkerBadge != null) Center(child: checkerBadge),
-                                const SizedBox(height: 16),
-                                list,
-                              ],
+                          child: Center(
+                            child: SingleChildScrollView(
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  top,
+                                  const SizedBox(height: 10),
+                                  heading,
+                                  const SizedBox(height: 6),
+                                  countdown,
+                                  const SizedBox(height: 4),
+                                  hint,
+                                  if (checkerBadge != null) Center(child: checkerBadge),
+                                  const SizedBox(height: 12),
+                                  list,
+                                ],
+                              ),
                             ),
                           ),
                         ),
                         const SizedBox(width: 16),
                         Expanded(
-                          child: SingleChildScrollView(
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                Center(child: count),
-                                if (pulseBadge != null) Center(child: pulseBadge),
-                                const SizedBox(height: 16),
-                                buttons,
-                              ],
+                          child: Center(
+                            child: SingleChildScrollView(
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  Center(child: FittedBox(fit: BoxFit.scaleDown, child: count)),
+                                  if (pulseBadge != null) Center(child: pulseBadge),
+                                  const SizedBox(height: 12),
+                                  buttons,
+                                ],
+                              ),
                             ),
                           ),
                         ),
@@ -468,6 +473,44 @@ class CrashAlarmView extends StatelessWidget {
               );
             }
             final compact = box.maxHeight < 800;
+            final pinButtons = box.maxHeight < 760 || MediaQuery.textScalerOf(context).scale(1) >= 1.5;
+            if (pinButtons) {
+              return Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 600),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(
+                        child: SingleChildScrollView(
+                          padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              top,
+                              const SizedBox(height: 8),
+                              Center(child: count),
+                              if (pulseBadge != null) Center(child: pulseBadge),
+                              if (checkerBadge != null) Center(child: checkerBadge),
+                              const SizedBox(height: 8),
+                              heading,
+                              const SizedBox(height: 6),
+                              countdown,
+                              const SizedBox(height: 4),
+                              hint,
+                              const SizedBox(height: 10),
+                              list,
+                            ],
+                          ),
+                        ),
+                      ),
+                      Padding(padding: const EdgeInsets.fromLTRB(16, 6, 16, 12), child: buttons),
+                    ],
+                  ),
+                ),
+              );
+            }
             return Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 600),

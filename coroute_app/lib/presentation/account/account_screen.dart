@@ -237,7 +237,7 @@ class _AccountScreenState extends State<AccountScreen> {
       backgroundColor: AppTheme.bg,
       body: SingleChildScrollView(
         physics: AppScrollBehavior.physics,
-        padding: const EdgeInsets.only(bottom: 96),
+        padding: EdgeInsets.only(bottom: 96 + MediaQuery.paddingOf(context).bottom),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -644,33 +644,37 @@ class _ProfileHeader extends StatelessWidget {
                 child: Semantics(
                   button: onCover != null,
                   label: cover == null ? 'Add a cover photo' : 'Change cover photo',
-                  child: GestureDetector(
-                    onTap: onCover,
-                    child: Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        if (cover != null && api != null)
-                          AppNetworkImage(api.apiUrlOf(cover.substring(4)), headers: api.authHeaders, width: w, height: top + coverHeight, fallback: PlaceArt(seed: name, borderRadius: BorderRadius.zero))
-                        else
-                          PlaceArt(seed: name, borderRadius: BorderRadius.zero),
-                        if (cover == null && onCover != null)
-                          Align(
-                            alignment: const Alignment(0, -0.25),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                              decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.35), borderRadius: BorderRadius.circular(999)),
-                              child: Row(mainAxisSize: MainAxisSize.min, children: [
-                                if (coverBusy)
-                                  const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                                else
-                                  const Icon(Icons.photo_camera_outlined, color: Colors.white, size: 18),
-                                const SizedBox(width: 8),
-                                const Text('Add a cover photo', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
-                              ]),
-                            ),
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      if (cover != null && api != null)
+                        AppNetworkImage(api.apiUrlOf(cover.substring(4)), headers: api.authHeaders, width: w, height: top + coverHeight, fallback: PlaceArt(seed: name, borderRadius: BorderRadius.zero))
+                      else
+                        PlaceArt(seed: name, borderRadius: BorderRadius.zero),
+                      if (cover == null && onCover != null)
+                        Align(
+                          alignment: const Alignment(0, -0.25),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                            decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.35), borderRadius: BorderRadius.circular(999)),
+                            child: Row(mainAxisSize: MainAxisSize.min, children: [
+                              if (coverBusy)
+                                const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                              else
+                                const Icon(Icons.photo_camera_outlined, color: Colors.white, size: 18),
+                              const SizedBox(width: 8),
+                              const Text('Add a cover photo', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
+                            ]),
                           ),
-                      ],
-                    ),
+                        ),
+                      if (onCover != null)
+                        Positioned.fill(
+                          child: Material(
+                            type: MaterialType.transparency,
+                            child: InkWell(onTap: onCover),
+                          ),
+                        ),
+                    ],
                   ),
                 ),
               ),

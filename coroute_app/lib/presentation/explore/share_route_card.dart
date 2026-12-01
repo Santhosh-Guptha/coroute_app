@@ -223,37 +223,40 @@ class _MySharedRoutesScreenState extends State<MySharedRoutesScreen> {
     final list = _routes;
     return Scaffold(
       appBar: AppBar(title: const Text('My shared routes')),
-      body: list == null
-          ? (_error != null ? ErrorState(title: _error!, onRetry: _load) : const Padding(padding: EdgeInsets.all(20), child: SkeletonRows(count: 3)))
-          : list.isEmpty
-              ? const EmptyState(icon: Icons.alt_route_rounded, title: 'No shared routes', message: 'After a ride to an Explore place, the trip report lets you share your route to guide other riders.')
-              : ListView.separated(
-                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
-                  itemCount: list.length,
-                  separatorBuilder: (_, _) => const SizedBox(height: 10),
-                  itemBuilder: (_, i) {
-                    final r = list[i];
-                    return DsCard(
-                      child: Row(
-                        children: [
-                          SizedBox(width: 64, child: RouteSparkline(points: r.points, height: 52)),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(_names[r.destId] ?? 'Explore place', maxLines: 2, overflow: TextOverflow.ellipsis, style: AppText.title),
-                                Text([r.dayLabel, '${r.distanceKm.toStringAsFixed(1)} km', if (r.status == 'hidden') 'hidden by a moderator'].where((s) => s.isNotEmpty).join(' · '),
-                                    maxLines: 2, overflow: TextOverflow.ellipsis, style: AppText.label),
-                              ],
+      body: SafeArea(
+        top: false,
+        child: list == null
+            ? (_error != null ? ErrorState(title: _error!, onRetry: _load) : const Padding(padding: EdgeInsets.all(20), child: SkeletonRows(count: 3)))
+            : list.isEmpty
+                ? const EmptyState(icon: Icons.alt_route_rounded, title: 'No shared routes', message: 'After a ride to an Explore place, the trip report lets you share your route to guide other riders.')
+                : ListView.separated(
+                    padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+                    itemCount: list.length,
+                    separatorBuilder: (_, _) => const SizedBox(height: 10),
+                    itemBuilder: (_, i) {
+                      final r = list[i];
+                      return DsCard(
+                        child: Row(
+                          children: [
+                            SizedBox(width: 64, child: RouteSparkline(points: r.points, height: 52)),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(_names[r.destId] ?? 'Explore place', maxLines: 2, overflow: TextOverflow.ellipsis, style: AppText.title),
+                                  Text([r.dayLabel, '${r.distanceKm.toStringAsFixed(1)} km', if (r.status == 'hidden') 'hidden by a moderator'].where((s) => s.isNotEmpty).join(' · '),
+                                      maxLines: 2, overflow: TextOverflow.ellipsis, style: AppText.label),
+                                ],
+                              ),
                             ),
-                          ),
-                          IconButton(tooltip: 'Delete route', onPressed: () => _delete(r), constraints: const BoxConstraints(minWidth: 48, minHeight: 48), icon: Icon(Icons.delete_outline_rounded, color: AppTheme.text2)),
-                        ],
-                      ),
-                    );
-                  },
-                ),
+                            IconButton(tooltip: 'Delete route', onPressed: () => _delete(r), constraints: const BoxConstraints(minWidth: 48, minHeight: 48), icon: Icon(Icons.delete_outline_rounded, color: AppTheme.text2)),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
+      ),
     );
   }
 }

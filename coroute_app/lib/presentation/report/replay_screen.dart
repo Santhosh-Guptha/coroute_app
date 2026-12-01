@@ -229,7 +229,7 @@ class _ReplayScreenState extends State<ReplayScreen> with SingleTickerProviderSt
         final wide = c.maxWidth > c.maxHeight && c.maxWidth > 700;
         final map = _map();
         final panel = _panel();
-        if (wide) return Row(children: [Expanded(flex: 3, child: map), SizedBox(width: 380, child: SingleChildScrollView(child: panel))]);
+        if (wide) return Row(children: [Expanded(flex: 3, child: map), SizedBox(width: AdaptiveSpec.listPaneWidth(c.maxWidth), child: SingleChildScrollView(child: panel))]);
         // The panel never takes more than half the height, so the map stays usable.
         return Column(children: [
           Expanded(child: map),

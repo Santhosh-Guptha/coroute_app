@@ -83,7 +83,7 @@ class _MyTripsScreenState extends State<MyTripsScreen> {
                   ? ListView(children: [
                       const SizedBox(height: 48),
                       if (svc.loading && !svc.loadedOnce)
-                        const Center(child: CircularProgressIndicator())
+                        const Padding(padding: EdgeInsets.symmetric(horizontal: 16), child: SkeletonRows(count: 4))
                       else
                         EmptyState(
                           icon: Icons.event_note_rounded,

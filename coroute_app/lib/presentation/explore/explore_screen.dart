@@ -166,12 +166,12 @@ class _ExploreScreenState extends State<ExploreScreen> {
     if (all == null && _loading) {
       sections.add(const Column(key: Key('explore_skeleton'), children: [SkeletonCard(media: true, lines: 2), SizedBox(height: 12), SkeletonRows(count: 4, trailing: true)]));
     } else if (all == null && _failed) {
-      sections.add(SizedBox(height: 360, child: ErrorState(title: 'Could not load rides', onRetry: _load)));
+      sections.add(ConstrainedBox(constraints: const BoxConstraints(minHeight: 260), child: ErrorState(title: 'Could not load rides', onRetry: _load)));
     } else if (filtering) {
       // Searching or a chip: one list of matching places, nearest first.
       if (ranked.isEmpty) {
-        sections.add(SizedBox(
-          height: 320,
+        sections.add(ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 240),
           child: EmptyState(
             icon: Icons.travel_explore_rounded,
             title: query.isNotEmpty ? 'No place matches "$query"' : 'No ${cfg.labelOf(_cat).toLowerCase()} yet',
@@ -202,8 +202,11 @@ class _ExploreScreenState extends State<ExploreScreen> {
             gap(Space.s12);
             final isFirstHero = !heroUsed;
             heroUsed = true;
+            final a = Adaptive.of(context);
+            final cardWidth = (a.width * 0.62).clamp(196.0, 260.0);
+            final listHeight = (248.0 * (1 + (a.textScale - 1) * 0.65)).clamp(248.0, 320.0);
             sections.add(SizedBox(
-              height: 248,
+              height: listHeight,
               child: ListView.separated(
                 key: const Key('explore_featured'),
                 scrollDirection: Axis.horizontal,
@@ -211,7 +214,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                 itemCount: picks.length,
                 separatorBuilder: (_, _) => const SizedBox(width: Space.s12),
                 itemBuilder: (_, i) => SizedBox(
-                  width: 220,
+                  width: cardWidth,
                   child: DestinationPostcard(
                     key: isFirstHero && i == 0 ? const Key('explore_hero') : null,
                     ranked: picks[i],
@@ -570,7 +573,15 @@ class _ExploreMapScreenState extends State<ExploreMapScreen> {
                     child: Semantics(
                       button: true,
                       label: p.destination.name,
-                      child: GestureDetector(onTap: () => setState(() => _sel = p), child: Center(child: SizedBox(width: 22, height: 22, child: const _Pin()))),
+                      child: Material(
+                        type: MaterialType.transparency,
+                        child: InkResponse(
+                          onTap: () => setState(() => _sel = p),
+                          customBorder: const CircleBorder(),
+                          radius: 24,
+                          child: const Center(child: SizedBox(width: 22, height: 22, child: _Pin())),
+                        ),
+                      ),
                     ),
                   ),
                 if (widget.from != null) Marker(point: LatLng(widget.from!.$1, widget.from!.$2), width: 20, height: 20, child: const _YouDot()),

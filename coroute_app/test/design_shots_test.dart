@@ -1,19 +1,40 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:ui' as ui;
 
+import 'package:coroute_app/core/constants/app_constants.dart';
 import 'package:coroute_app/core/l10n/l10n.dart';
 import 'package:coroute_app/core/theme/app_palette.dart';
 import 'package:coroute_app/core/theme/app_theme.dart';
+import 'package:coroute_app/core/theme/theme_controller.dart';
 import 'package:coroute_app/core/ui/ui.dart';
+import 'package:coroute_app/data/local/track_queue.dart';
 import 'package:coroute_app/data/models/convoy_model.dart';
 import 'package:coroute_app/data/models/rider_model.dart';
+import 'package:coroute_app/data/models/trip_history_model.dart';
 import 'package:coroute_app/data/services/api_client.dart';
+import 'package:coroute_app/data/services/app_lock_service.dart';
+import 'package:coroute_app/data/services/auth_service.dart';
+import 'package:coroute_app/data/services/convoy_service.dart';
+import 'package:coroute_app/data/services/crews_service.dart';
+import 'package:coroute_app/data/services/device_diagnostic_service.dart';
 import 'package:coroute_app/data/services/feature_flags_service.dart';
+import 'package:coroute_app/data/services/friends_service.dart';
 import 'package:coroute_app/data/services/intercom_service.dart';
+import 'package:coroute_app/data/services/membership_service.dart';
+import 'package:coroute_app/data/services/meta_service.dart';
 import 'package:coroute_app/data/services/realtime_service.dart';
+import 'package:coroute_app/data/services/ride_invites_service.dart';
+import 'package:coroute_app/data/services/safety_service.dart';
+import 'package:coroute_app/data/services/saved_places_store.dart';
 import 'package:coroute_app/data/services/settings_service.dart';
 import 'package:coroute_app/data/services/share_kit_service.dart';
+import 'package:coroute_app/data/services/timeline_service.dart';
+import 'package:coroute_app/data/services/track_recorder.dart';
+import 'package:coroute_app/data/services/track_uploader.dart';
+import 'package:coroute_app/data/services/trip_plans_service.dart';
+import 'package:coroute_app/data/services/trip_storage_service.dart';
 import 'package:coroute_app/data/services/voice/direct_voice_service.dart';
 import 'package:coroute_app/data/services/voice/nearby_channel_service.dart';
 import 'package:coroute_app/data/services/voice_command_service.dart';
@@ -23,31 +44,63 @@ import 'package:coroute_app/domain/places/poi_category.dart';
 import 'package:coroute_app/domain/ride/arrival_board.dart';
 import 'package:coroute_app/domain/ride/ride_together.dart';
 import 'package:coroute_app/domain/ride/seat_change.dart';
+import 'package:coroute_app/domain/route/next_turn.dart';
 import 'package:coroute_app/domain/share/share_kit_models.dart';
 import 'package:coroute_app/domain/voice/channels_policy.dart';
 import 'package:coroute_app/domain/voice/road_report_policy.dart';
 import 'package:coroute_app/domain/voice/voice_path_picker.dart';
+import 'package:coroute_app/presentation/account/account_screen.dart';
+import 'package:coroute_app/presentation/account/edit_profile_screen.dart';
+import 'package:coroute_app/presentation/admin/admin_device_compatibility_screen.dart';
+import 'package:coroute_app/presentation/admin/admin_emergencies_panel.dart';
+import 'package:coroute_app/presentation/admin/master_admin_dashboard.dart';
+import 'package:coroute_app/presentation/chat/chat_list_screen.dart';
+import 'package:coroute_app/presentation/checklist/pre_ride_checklist_screen.dart';
+import 'package:coroute_app/presentation/commute/commute_screen.dart';
+import 'package:coroute_app/presentation/diagnostics/pre_ride_phone_check_screen.dart';
+import 'package:coroute_app/presentation/expenses/expenses_screen.dart';
+import 'package:coroute_app/presentation/explore/explore_screen.dart';
+import 'package:coroute_app/presentation/garage/garage_screen.dart';
+import 'package:coroute_app/presentation/home/home_screen.dart';
+import 'package:coroute_app/presentation/report/replay_screen.dart';
 import 'package:coroute_app/presentation/report/ride_share_card.dart';
+import 'package:coroute_app/presentation/report/trip_report_screen.dart';
 import 'package:coroute_app/presentation/ride/incident_sheet.dart';
 import 'package:coroute_app/presentation/ride/seat_change_sheets.dart';
+import 'package:coroute_app/presentation/rider/hud/hud_sheet_parts.dart';
 import 'package:coroute_app/presentation/rider/widgets/calm_alert_cards.dart';
 import 'package:coroute_app/presentation/rider/widgets/channel_pills.dart';
+import 'package:coroute_app/presentation/rider/widgets/cockpit_dual_state_banner.dart';
 import 'package:coroute_app/presentation/rider/widgets/cockpit_talk_button.dart';
 import 'package:coroute_app/presentation/rider/widgets/minimal_hold_to_talk_bar.dart';
+import 'package:coroute_app/presentation/rider/widgets/ride_aod_view.dart';
 import 'package:coroute_app/presentation/rider/widgets/ride_together_cards.dart';
 import 'package:coroute_app/presentation/rider/widgets/seat_change_cards.dart';
 import 'package:coroute_app/presentation/rider/widgets/voice_cards.dart';
 import 'package:coroute_app/presentation/safety/crash_alarm_screen.dart';
+import 'package:coroute_app/presentation/safety/sos_hold_screen.dart';
+import 'package:coroute_app/presentation/score/leaderboard_screen.dart';
+import 'package:coroute_app/presentation/settings/diagnostics_screen.dart';
+import 'package:coroute_app/presentation/settings/features_guide_screen.dart';
+import 'package:coroute_app/presentation/settings/settings_screen.dart';
 import 'package:coroute_app/presentation/settings/voice_settings_screen.dart';
 import 'package:coroute_app/presentation/share/share_card_renderers.dart';
 import 'package:coroute_app/presentation/share/share_kit_sheet.dart';
 import 'package:coroute_app/presentation/share/trip_card_editor_screen.dart';
+import 'package:coroute_app/presentation/social/people_screen.dart';
+import 'package:coroute_app/presentation/subscription/membership_dashboard_screen.dart';
+import 'package:coroute_app/presentation/trips/my_trips_screen.dart';
 import 'package:coroute_app/presentation/widgets/intercom_dock.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:latlong2/latlong.dart' hide Path;
 import 'package:provider/provider.dart';
+import 'package:provider/single_child_widget.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 RealtimeService _makeRealtime({bool connected = true}) {
@@ -1487,4 +1540,405 @@ void main() {
       });
     }
   });
+
+  group('U1 · Responsive, scale, locale & screenshot matrix', () {
+    const phoneSizes = <String, Size>{
+      '360x640': Size(360, 640),
+      '393x852': Size(393, 852),
+      '412x915': Size(412, 915),
+      '600x960': Size(600, 960),
+    };
+    const landscapeRide = Size(852, 393);
+
+    Future<_U1Env> makeEnv() async {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(const MethodChannel('dev.fluttercommunity.plus/battery'), (_) async => 82);
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(const MethodChannel('dev.fluttercommunity.plus/charging'), (_) async => 'discharging');
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(const MethodChannel('flutter.baseflow.com/permissions/methods'), (_) async => 1);
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(const MethodChannel('plugins.flutter.io/path_provider'), (_) async => Directory.systemTemp.path);
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(SystemChannels.platform, (_) async => null);
+
+      SharedPreferences.setMockInitialValues({
+        AppConstants.keyUserId: 'u_ravi',
+        AppConstants.keyUserRole: AppConstants.adminRole,
+        AppConstants.keyUserName: 'Ravi Kumar',
+        AppConstants.keyUserEmail: 'ravi@coroute.in',
+      });
+      FlutterSecureStorage.setMockInitialValues({'coroute_jwt': 'u1_mock_jwt'});
+
+      final api = ApiClient(
+        httpClient: MockClient((req) async {
+          final p = req.url.path;
+          if (p.endsWith('/me')) {
+            return http.Response(jsonEncode({'userId': 'u_ravi', 'role': AppConstants.adminRole, 'name': 'Ravi Kumar', 'email': 'ravi@coroute.in'}), 200);
+          }
+          if (p.contains('/membership')) {
+            return http.Response(jsonEncode({'tier': 'pro', 'status': 'active', 'expiresAt': '2027-12-31T23:59:59Z'}), 200);
+          }
+          return http.Response('{}', 200);
+        }),
+        storage: const FlutterSecureStorage(),
+      );
+      await api.init();
+      final rt = RealtimeService();
+      final trips = TripStorageService(api);
+      final timeline = TimelineService(api, rt);
+      final queue = MemoryTrackQueue();
+      final recorder = TrackRecorder(queue, TrackUploader(api, queue));
+      final convoy = ConvoyService(api, rt, trips, recorder: recorder, timeline: timeline);
+      final auth = AuthService(api);
+      final settings = SettingsService();
+      final safety = SafetyService(convoy, settings, auth);
+      final meta = MetaService(api);
+      final membership = MembershipService(api);
+      final theme = ThemeController();
+      final intercom = IntercomService(rt, settings: settings);
+      final diag = DeviceDiagnosticService(apiClient: api);
+      final places = SavedPlacesStore();
+      final plans = TripPlansService(api, convoy, realtime: rt);
+      final crews = CrewsService(api, realtime: rt, autoStart: false);
+      final friends = FriendsService(api, realtime: rt, autoStart: false);
+      final invites = RideInvitesService(api, realtime: rt, autoStart: false);
+      final lock = AppLockService(signedIn: () => false);
+      return _U1Env(
+        providers: [
+          ChangeNotifierProvider<ApiClient>.value(value: api),
+          ChangeNotifierProvider<AuthService>.value(value: auth),
+          ChangeNotifierProvider<ConvoyService>.value(value: convoy),
+          ChangeNotifierProvider<RealtimeService>.value(value: rt),
+          ChangeNotifierProvider<TripStorageService>.value(value: trips),
+          ChangeNotifierProvider<TimelineService>.value(value: timeline),
+          ChangeNotifierProvider<MetaService>.value(value: meta),
+          ChangeNotifierProvider<SettingsService>.value(value: settings),
+          ChangeNotifierProvider<MembershipService>.value(value: membership),
+          ChangeNotifierProvider<ThemeController>.value(value: theme),
+          ChangeNotifierProvider<SafetyService>.value(value: safety),
+          ChangeNotifierProvider<IntercomService>.value(value: intercom),
+          ChangeNotifierProvider<DeviceDiagnosticService>.value(value: diag),
+          ChangeNotifierProvider<SavedPlacesStore>.value(value: places),
+          ChangeNotifierProvider<TripPlansService>.value(value: plans),
+          ChangeNotifierProvider<CrewsService>.value(value: crews),
+          ChangeNotifierProvider<FriendsService>.value(value: friends),
+          ChangeNotifierProvider<RideInvitesService>.value(value: invites),
+          ChangeNotifierProvider<AppLockService>.value(value: lock),
+        ],
+        onDispose: () {
+          plans.dispose();
+          crews.dispose();
+          friends.dispose();
+          invites.dispose();
+          lock.dispose();
+          convoy.dispose();
+          safety.dispose();
+          intercom.dispose();
+          places.dispose();
+        },
+      );
+    }
+
+    Future<bool> pumpCheck(
+      WidgetTester tester, {
+      required _U1Env env,
+      required Widget screen,
+      required Size size,
+      required double scale,
+      required bool dark,
+      required AppLanguage lang,
+      required String label,
+      List<String>? failures,
+      String? captureFile,
+    }) async {
+      final errors = <String>[];
+      final prevOnError = FlutterError.onError;
+      FlutterError.onError = (details) {
+        final msg = details.exceptionAsString();
+        if (msg.contains('MissingPluginException')) return;
+        errors.add(msg);
+      };
+      try {
+        L10n.setLanguage(lang);
+        _setViewport(tester, size);
+        final theme = _themeFor(dark);
+        final key = captureFile == null ? null : GlobalKey();
+        Widget app = MaterialApp(
+          key: UniqueKey(),
+          debugShowCheckedModeBanner: false,
+          theme: theme,
+          builder: (ctx, child) => MediaQuery(
+            data: MediaQuery.of(ctx).copyWith(textScaler: TextScaler.linear(scale), disableAnimations: true),
+            child: child!,
+          ),
+          home: screen,
+        );
+        if (key != null) {
+          app = RepaintBoundary(key: key, child: app);
+        }
+        await tester.pumpWidget(MultiProvider(providers: env.providers, child: app));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 80));
+
+        final ex = tester.takeException();
+        if (ex != null) errors.add('takeException: $ex');
+        if (errors.isNotEmpty) {
+          final desc = '$label (${size.width.toInt()}x${size.height.toInt()}, scale $scale, ${dark ? "dark" : "light"}, ${lang.code}): ${errors.join(" | ")}';
+          if (failures != null) {
+            failures.add(desc);
+            return false;
+          }
+          expect(errors, isEmpty, reason: desc);
+        }
+
+        if (captureFile != null && key != null) {
+          await tester.runAsync(() async {
+            final boundary = key.currentContext!.findRenderObject() as RenderRepaintBoundary;
+            final image = await boundary.toImage(pixelRatio: 1.0);
+            final bytes = (await image.toByteData(format: ui.ImageByteFormat.png))!.buffer.asUint8List();
+            final out = File('docs/quality/u1_shots/$captureFile');
+            await out.parent.create(recursive: true);
+            await out.writeAsBytes(bytes);
+          });
+        }
+        return errors.isEmpty;
+      } finally {
+        FlutterError.onError = prevOnError;
+      }
+    }
+
+    testWidgets('Ride and safety screens pass portrait, landscape, scale 2.0 and locale matrix', (tester) async {
+      final env = await makeEnv();
+      try {
+        final matrix = <({String tag, Widget Function() build, List<Size> sizes, List<AppLanguage> langs, List<double> scales, String? shotTag})>[
+          (
+            tag: 'CrashAlarmView',
+            build: () => CrashAlarmView(
+              secondsLeft: 24,
+              lat: 13.3702,
+              lng: 77.6835,
+              checkerName: 'Vikram',
+              currentBpm: 94,
+              onImOk: () {},
+              onSendNow: () {},
+            ),
+            sizes: [...phoneSizes.values, landscapeRide],
+            langs: [AppLanguage.en, AppLanguage.te, AppLanguage.hi],
+            scales: [1.0, 1.3, 2.0],
+            shotTag: 'crash_alarm',
+          ),
+          (
+            tag: 'SosHoldScreen',
+            build: () => SosHoldScreen(onSend: () {}, onCancel: () {}),
+            sizes: [...phoneSizes.values, landscapeRide],
+            langs: [AppLanguage.en, AppLanguage.te],
+            scales: [1.0, 1.3, 2.0],
+            shotTag: 'sos_hold',
+          ),
+          (
+            tag: 'RideAodView',
+            build: () => RideAodView(
+              speedKmh: 78,
+              limitKmh: 80,
+              turn: const NextTurn(direction: TurnDirection.right, distanceM: 450, road: 'Nandi Hills Rd'),
+              leaderDistanceM: 320,
+              leaderRelativeBearing: 18,
+              groupLine: '4 riders · all moving',
+              batteryPercent: 72,
+              onWake: () {},
+              onHoldSos: () {},
+            ),
+            sizes: [const Size(360, 640), const Size(393, 852), const Size(600, 960), landscapeRide],
+            langs: [AppLanguage.en, AppLanguage.te],
+            scales: [1.0, 1.3, 2.0],
+            shotTag: 'ride_aod',
+          ),
+          (
+            tag: 'CockpitDualStateBanner',
+            build: () => Scaffold(
+              backgroundColor: AppTheme.map,
+              body: SafeArea(
+                child: Center(
+                  child: CockpitDualStateBanner(isPackActive: true, peerCount: 4, isOffline: true, onTap: () {}),
+                ),
+              ),
+            ),
+            sizes: [...phoneSizes.values, landscapeRide],
+            langs: [AppLanguage.en],
+            scales: [1.0, 1.3, 2.0],
+            shotTag: null,
+          ),
+          (
+            tag: 'HudCollapsedRow',
+            build: () => Scaffold(
+              backgroundColor: AppTheme.bg,
+              body: SafeArea(
+                child: Align(
+                  alignment: Alignment.bottomCenter,
+                  child: Container(
+                    color: AppTheme.card,
+                    padding: const EdgeInsets.all(12),
+                    child: HudCollapsedRow(
+                      speedKmh: 62,
+                      limitKmh: 80,
+                      hasFix: true,
+                      eta: '18:45',
+                      leftValue: '24',
+                      leftUnit: 'km',
+                      groupValue: '4/4',
+                      onHoldEnd: () {},
+                      onTap: () {},
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            sizes: [...phoneSizes.values, landscapeRide],
+            langs: [AppLanguage.en],
+            scales: [1.0, 1.3, 2.0],
+            shotTag: 'hud_collapsed',
+          ),
+        ];
+
+        final failures = <String>[];
+        for (final item in matrix) {
+          for (final size in item.sizes) {
+            for (final dark in [true, false]) {
+              for (final scale in item.scales) {
+                for (final lang in item.langs) {
+                  // Capture focused visual review shots at small portrait + high scale, Telugu, tablet, and landscape.
+                  String? shot;
+                  final isPortraitSmallMax = size == const Size(360, 640) && scale == 2.0 && dark && lang == AppLanguage.en;
+                  final isLandscape = size == landscapeRide && scale == 1.3 && dark && lang == AppLanguage.en;
+                  final isTelugu = size == const Size(360, 640) && scale == 2.0 && !dark && lang == AppLanguage.te;
+                  final isLightStd = size == const Size(393, 852) && scale == 1.0 && !dark && lang == AppLanguage.en;
+                  if (item.shotTag != null) {
+                    if (isPortraitSmallMax) shot = '${item.shotTag}_360_s2_dark.png';
+                    if (isLandscape) shot = '${item.shotTag}_land_s13_dark.png';
+                    if (isTelugu) shot = '${item.shotTag}_360_s2_te_light.png';
+                    if (isLightStd) shot = '${item.shotTag}_393_s1_light.png';
+                  }
+                  await pumpCheck(
+                    tester,
+                    env: env,
+                    screen: item.build(),
+                    size: size,
+                    scale: scale,
+                    dark: dark,
+                    lang: lang,
+                    label: item.tag,
+                    failures: failures,
+                    captureFile: shot,
+                  );
+                }
+              }
+            }
+          }
+        }
+        expect(failures, isEmpty, reason: failures.join('\n'));
+      } finally {
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump();
+        env.onDispose();
+      }
+    });
+
+    testWidgets('App screens pass 360x640, 393x852, 412x915, 600x960, light/dark and text scale 1.0/1.3/2.0 matrix', (tester) async {
+      final env = await makeEnv();
+      try {
+        final sampleTrip = TripHistoryModel(
+          tripId: 'trip_u1_01',
+          groupId: 'trip_u1_01',
+          tripName: 'Bengaluru to Nandi Hills Morning Ride',
+          startLocationName: 'Hebbal',
+          destinationName: 'Nandi Hills',
+          startTimeEpochMs: 1700000000000,
+          endTimeEpochMs: 1700010800000,
+          totalDistanceKm: 124.4,
+          topSpeedKmh: 98.2,
+          avgSpeedKmh: 58.6,
+          userId: 'u_ravi',
+          createdByUserName: 'Ravi Kumar',
+        );
+        final screens = <({String tag, Widget Function() build, bool shotSmallMax, bool shotTablet})>[
+          (tag: 'HomeScreen', build: () => const HomeScreen(), shotSmallMax: true, shotTablet: true),
+          (tag: 'ExploreScreen', build: () => const ExploreScreen(), shotSmallMax: true, shotTablet: false),
+          (tag: 'AccountScreen', build: () => const AccountScreen(), shotSmallMax: true, shotTablet: false),
+          (tag: 'EditProfileScreen', build: () => const EditProfileScreen(), shotSmallMax: false, shotTablet: false),
+          (tag: 'SettingsScreen', build: () => const SettingsScreen(), shotSmallMax: true, shotTablet: true),
+          (tag: 'FeaturesGuideScreen', build: () => const FeaturesGuideScreen(), shotSmallMax: false, shotTablet: false),
+          (tag: 'DiagnosticsScreen', build: () => const DiagnosticsScreen(), shotSmallMax: false, shotTablet: false),
+          (tag: 'GarageScreen', build: () => const GarageScreen(), shotSmallMax: true, shotTablet: false),
+          (tag: 'PreRideChecklistScreen', build: () => const PreRideChecklistScreen(), shotSmallMax: true, shotTablet: false),
+          (tag: 'PreRidePhoneCheckScreen', build: () => const PreRidePhoneCheckScreen(autoRun: false), shotSmallMax: true, shotTablet: false),
+          (tag: 'ExpensesScreen', build: () => const ExpensesScreen(groupId: 'trip_u1_01', rideName: 'Nandi Run'), shotSmallMax: true, shotTablet: false),
+          (tag: 'CommuteScreen', build: () => const CommuteScreen(), shotSmallMax: false, shotTablet: false),
+          (tag: 'MyTripsScreen', build: () => const MyTripsScreen(), shotSmallMax: false, shotTablet: false),
+          (tag: 'MembershipDashboardScreen', build: () => const MembershipDashboardScreen(), shotSmallMax: true, shotTablet: false),
+          (tag: 'PeopleScreen', build: () => const PeopleScreen(), shotSmallMax: true, shotTablet: false),
+          (tag: 'ChatListScreen', build: () => const ChatListScreen(), shotSmallMax: false, shotTablet: false),
+          (tag: 'LeaderboardScreen', build: () => const LeaderboardScreen(), shotSmallMax: false, shotTablet: false),
+          (tag: 'TripReportScreen', build: () => TripReportScreen(trip: sampleTrip), shotSmallMax: true, shotTablet: false),
+          (tag: 'ReplayScreen', build: () => const ReplayScreen(groupId: 'trip_u1_01', title: 'Nandi Hills Replay'), shotSmallMax: false, shotTablet: false),
+          (tag: 'AdminDeviceCompatibilityScreen', build: () => const AdminDeviceCompatibilityScreen(), shotSmallMax: false, shotTablet: false),
+          (
+            tag: 'MasterAdminDashboard',
+            build: () => MasterAdminDashboard(alarm: _U1FakeAdminAlarm(), autoRefresh: const Duration(hours: 1)),
+            shotSmallMax: true,
+            shotTablet: false,
+          ),
+        ];
+
+        final failures = <String>[];
+        for (final s in screens) {
+          for (final entry in phoneSizes.entries) {
+            for (final dark in [true, false]) {
+              for (final scale in [1.0, 1.3, 2.0]) {
+                // Capture light/dark small scale 2.0 & tablet scale 1.3 for visual inspection.
+                String? shot;
+                if (s.shotSmallMax && entry.key == '360x640' && scale == 2.0 && !dark) {
+                  shot = '${s.tag}_360_s2_light.png';
+                } else if (s.shotSmallMax && entry.key == '393x852' && scale == 1.0 && dark) {
+                  shot = '${s.tag}_393_s1_dark.png';
+                } else if (s.shotTablet && entry.key == '600x960' && scale == 1.3 && !dark) {
+                  shot = '${s.tag}_600_s13_light.png';
+                }
+                await pumpCheck(
+                  tester,
+                  env: env,
+                  screen: s.build(),
+                  size: entry.value,
+                  scale: scale,
+                  dark: dark,
+                  lang: AppLanguage.en,
+                  label: s.tag,
+                  failures: failures,
+                  captureFile: shot,
+                );
+              }
+            }
+          }
+        }
+        expect(failures, isEmpty, reason: failures.join('\n'));
+      } finally {
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump();
+        env.onDispose();
+      }
+    });
+  });
+}
+
+class _U1Env {
+  final List<SingleChildWidget> providers;
+  final VoidCallback onDispose;
+  const _U1Env({required this.providers, required this.onDispose});
+}
+
+class _U1FakeAdminAlarm implements AdminAlarm {
+  @override
+  Future<void> start({required String title, required String body}) async {}
+  @override
+  Future<void> stop() async {}
 }

@@ -436,6 +436,7 @@ class _Stars extends StatelessWidget {
               selected: i <= value,
               label: '$i star${i == 1 ? '' : 's'}',
               child: IconButton(
+                tooltip: '$i star${i == 1 ? '' : 's'}',
                 key: ValueKey('wrapup_star_$i'),
                 iconSize: 40,
                 constraints: const BoxConstraints(minWidth: 52, minHeight: 52),

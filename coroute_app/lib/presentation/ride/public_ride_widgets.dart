@@ -140,14 +140,19 @@ class PublicRideMarkerLayer extends StatelessWidget {
       for (final w in warnings)
         Marker(
           point: LatLng(w.lat, w.lng),
-          width: 40,
-          height: 40,
+          width: 48,
+          height: 48,
           child: Semantics(
             label: w.bannerText,
             button: onTapWarning != null,
-            child: GestureDetector(
-              onTap: onTapWarning == null ? null : () => onTapWarning!(w),
-              child: Icon(Icons.warning_rounded, size: 34, color: w.confirmed ? StatusColors.critical : StatusColors.warning),
+            child: Material(
+              type: MaterialType.transparency,
+              child: InkResponse(
+                onTap: onTapWarning == null ? null : () => onTapWarning!(w),
+                customBorder: const CircleBorder(),
+                radius: 24,
+                child: Center(child: Icon(Icons.warning_rounded, size: 34, color: w.confirmed ? StatusColors.critical : StatusColors.warning)),
+              ),
             ),
           ),
         ),
@@ -174,24 +179,28 @@ class PublicRideChip extends StatelessWidget {
     return Semantics(
       label: ride.markerLabel,
       button: onTap != null,
-      child: GestureDetector(
-        onTap: onTap,
-        child: Center(
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-            decoration: BoxDecoration(
-              color: color,
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: Colors.white, width: 2),
-              boxShadow: dsFloatingShadow(),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(ride.riders > 1 ? Icons.groups_rounded : Icons.two_wheeler_rounded, size: 16, color: Colors.white),
-                const SizedBox(width: 4),
-                Text('${ride.distanceKm} km', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 13)),
-              ],
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(18),
+          child: Center(
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              decoration: BoxDecoration(
+                color: color,
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: Colors.white, width: 2),
+                boxShadow: dsFloatingShadow(),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(ride.riders > 1 ? Icons.groups_rounded : Icons.two_wheeler_rounded, size: 16, color: Colors.white),
+                  const SizedBox(width: 4),
+                  Text('${ride.distanceKm} km', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 13)),
+                ],
+              ),
             ),
           ),
         ),

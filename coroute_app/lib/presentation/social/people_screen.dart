@@ -450,7 +450,9 @@ class _PeopleScreenState extends State<PeopleScreen> {
         ],
         const SizedBox(height: Space.s24),
         if (svc.friends.isEmpty)
-          _EmptyHint(line: svc.listsLoaded ? 'No friends yet' : 'Loading...', button: 'Share your invite link', onPressed: _shareInvite)
+          svc.listsLoaded
+              ? _EmptyHint(line: 'No friends yet', button: 'Share your invite link', onPressed: _shareInvite)
+              : const Padding(padding: EdgeInsets.symmetric(vertical: 8), child: SkeletonRows(count: 4, trailing: true))
         else ...[
           DsSectionHeader('Friends (${svc.friends.length})'),
           const SizedBox(height: Space.s12),
@@ -630,18 +632,24 @@ class _SegmentBar extends StatelessWidget {
                   child: InkWell(
                     borderRadius: BorderRadius.circular(Radii.sm),
                     onTap: () => onChanged(s),
-                    child: SizedBox(
-                      height: 44,
-                      child: Center(
-                        child: Badge(
-                          isLabelVisible: _count(s) > 0,
-                          offset: const Offset(14, -6),
-                          label: Text(PeopleBadges.label(_count(s))),
-                          child: Text(
-                            _label(s),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(color: s == selected ? AppTheme.onPrimary : AppTheme.text, fontSize: 15, fontWeight: FontWeight.w600),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 48),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 6),
+                        child: Center(
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Badge(
+                              isLabelVisible: _count(s) > 0,
+                              offset: const Offset(14, -6),
+                              label: Text(PeopleBadges.label(_count(s))),
+                              child: Text(
+                                _label(s),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(color: s == selected ? AppTheme.onPrimary : AppTheme.text, fontSize: 15, fontWeight: FontWeight.w600),
+                              ),
+                            ),
                           ),
                         ),
                       ),
@@ -812,11 +820,25 @@ class _RequestTileState extends State<_RequestTile> {
         children: [
           Row(
             children: [
-              GestureDetector(
-                onTap: widget.onProfile,
-                child: crewOrRide && r.username.isEmpty
-                    ? DsAvatar(avatarInitials(r.title), size: 44, filled: true)
-                    : UserAvatar(label: r.username, avatarUrl: r.avatarUrl, size: 44, heroTag: crewOrRide ? null : AppHero.avatar(r.username)), // round 7: a rider's picture flies to the profile (riders are unique in the results)
+              Semantics(
+                button: true,
+                label: 'Open ${r.title}',
+                child: Material(
+                  type: MaterialType.transparency,
+                  child: InkResponse(
+                    onTap: widget.onProfile,
+                    customBorder: const CircleBorder(),
+                    radius: 24,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                      child: Center(
+                        child: crewOrRide && r.username.isEmpty
+                            ? DsAvatar(avatarInitials(r.title), size: 44, filled: true)
+                            : UserAvatar(label: r.username, avatarUrl: r.avatarUrl, size: 44, heroTag: crewOrRide ? null : AppHero.avatar(r.username)), // round 7: a rider's picture flies to the profile (riders are unique in the results)
+                      ),
+                    ),
+                  ),
+                ),
               ),
               const SizedBox(width: 12),
               Expanded(

@@ -209,11 +209,23 @@ class _LockedChipState extends State<LockedChip> {
               Icon(Icons.lock_rounded, size: 18, color: fg),
               const SizedBox(width: 8),
               Expanded(child: Text(LockScreenCockpitPolicy.chipText, style: AppText.label.copyWith(color: fg, fontWeight: FontWeight.w600))),
-              IconButton(
-                key: const Key('locked_cockpit_chip_close'),
-                tooltip: null,
-                icon: Icon(Icons.close_rounded, color: fg),
-                onPressed: () => setState(() => _open = false),
+              Semantics(
+                button: true,
+                label: 'Close',
+                excludeSemantics: true,
+                child: Material(
+                  type: MaterialType.transparency,
+                  child: InkResponse(
+                    key: const Key('locked_cockpit_chip_close'),
+                    radius: 24,
+                    customBorder: const CircleBorder(),
+                    onTap: () => setState(() => _open = false),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                      child: Icon(Icons.close_rounded, color: fg),
+                    ),
+                  ),
+                ),
               ),
             ],
           ),

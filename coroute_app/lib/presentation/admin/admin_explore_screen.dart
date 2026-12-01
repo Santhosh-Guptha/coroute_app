@@ -220,7 +220,7 @@ class _AdminExploreScreenState extends State<AdminExploreScreen> {
                     Expanded(child: Text('${sections[i]['title']}', maxLines: 2, overflow: TextOverflow.ellipsis, style: AppText.body)),
                     IconButton(
                       tooltip: 'Move up',
-                      constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+                      constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
                       onPressed: i == 0
                           ? null
                           : () => setState(() {
@@ -252,7 +252,7 @@ class _AdminExploreScreenState extends State<AdminExploreScreen> {
                     Expanded(child: Text('${cats[i]['label']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.body)),
                     IconButton(
                       tooltip: 'Move up',
-                      constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+                      constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
                       onPressed: i == 0
                           ? null
                           : () => setState(() {

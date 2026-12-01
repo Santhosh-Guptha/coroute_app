@@ -257,60 +257,66 @@ class _HomeHeader extends StatelessWidget {
     final theme = Provider.of<ThemeController?>(context);
     final alerts = ShellBadges.alerts(context);
     final dark = !AppTheme.isLight;
-    return Row(
+    return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
       children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(RideStartView.greetingFor(DateTime.now().hour), style: AppText.label),
-              const SizedBox(height: 2),
-              Semantics(
-                header: true,
-                child: Text(first, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.headline.copyWith(fontSize: 26, color: AppTheme.accentText)),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(RideStartView.greetingFor(DateTime.now().hour), style: AppText.label),
+                  const SizedBox(height: 2),
+                  Semantics(
+                    header: true,
+                    child: Text(first, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.headline.copyWith(fontSize: 26, color: AppTheme.accentText)),
+                  ),
+                ],
               ),
-              const SizedBox(height: 6),
-              const MembershipStatusChip(),
+            ),
+            const SizedBox(width: Space.s8),
+            Badge(
+              isLabelVisible: alerts > 0,
+              label: Text(alerts > 9 ? '9+' : '$alerts'),
+              child: DsRoundButton(
+                key: const Key('home_alerts'),
+                icon: Icons.notifications_none_rounded,
+                label: alerts > 0 ? 'Alerts, $alerts need attention' : 'Alerts',
+                size: 48,
+                onTap: () => RiderHomeScreen.selectTab(context, HomeTab.alerts),
+              ),
+            ),
+            if (theme != null) ...[
+              const SizedBox(width: Space.s8),
+              DsRoundButton(
+                key: const Key('home_theme'),
+                icon: dark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
+                label: dark ? 'Switch to light theme' : 'Switch to dark theme',
+                size: 48,
+                onTap: () {
+                  AppHaptics.selection();
+                  theme.setPreference(dark ? ThemePreference.light : ThemePreference.dark);
+                },
+              ),
             ],
-          ),
+            const SizedBox(width: Space.s8),
+            Semantics(
+              button: true,
+              label: 'Profile and settings',
+              excludeSemantics: true,
+              child: Pressable(
+                key: const Key('home_avatar'),
+                onTap: () => RiderHomeScreen.selectTab(context, HomeTab.profile),
+                child: UserAvatar(label: full.isEmpty ? 'Rider' : full, avatarUrl: photosOn ? social?.profile?.avatarUrl : null, size: 48, filled: true),
+              ),
+            ),
+          ],
         ),
-        const SizedBox(width: Space.s8),
-        Badge(
-          isLabelVisible: alerts > 0,
-          label: Text(alerts > 9 ? '9+' : '$alerts'),
-          child: DsRoundButton(
-            key: const Key('home_alerts'),
-            icon: Icons.notifications_none_rounded,
-            label: alerts > 0 ? 'Alerts, $alerts need attention' : 'Alerts',
-            size: 48,
-            onTap: () => RiderHomeScreen.selectTab(context, HomeTab.alerts),
-          ),
-        ),
-        if (theme != null) ...[
-          const SizedBox(width: Space.s8),
-          DsRoundButton(
-            key: const Key('home_theme'),
-            icon: dark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
-            label: dark ? 'Switch to light theme' : 'Switch to dark theme',
-            size: 48,
-            onTap: () {
-              AppHaptics.selection();
-              theme.setPreference(dark ? ThemePreference.light : ThemePreference.dark);
-            },
-          ),
-        ],
-        const SizedBox(width: Space.s8),
-        Semantics(
-          button: true,
-          label: 'Profile and settings',
-          excludeSemantics: true,
-          child: Pressable(
-            key: const Key('home_avatar'),
-            onTap: () => RiderHomeScreen.selectTab(context, HomeTab.profile),
-            child: UserAvatar(label: full.isEmpty ? 'Rider' : full, avatarUrl: photosOn ? social?.profile?.avatarUrl : null, size: 48, filled: true),
-          ),
-        ),
+        const SizedBox(height: 6),
+        const MembershipStatusChip(),
       ],
     );
   }
@@ -565,53 +571,61 @@ class _SafetyStrip extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text('Ride safety', maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.overline.copyWith(color: AppTheme.accentText)),
-                              const SizedBox(height: 2),
-                              Text(ready ? 'Ready to ride' : 'Check before you ride', maxLines: 2, overflow: TextOverflow.ellipsis, style: AppText.title.copyWith(fontSize: 18)),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Semantics(
-                          button: true,
-                          label: 'Emergency: call your contact or 112, share your location',
-                          excludeSemantics: true,
-                          child: Material(
-                            key: const Key('home_emergency'),
-                            color: AppTheme.sos,
-                            borderRadius: BorderRadius.circular(16),
-                            clipBehavior: Clip.antiAlias,
-                            child: InkWell(
-                              onTap: () {
-                                AppHaptics.medium();
-                                onEmergency();
-                              },
-                              child: ConstrainedBox(
-                                constraints: const BoxConstraints(minWidth: 64, minHeight: 56),
-                                child: const Padding(
-                                  padding: EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                                  child: Column(
-                                    mainAxisSize: MainAxisSize.min,
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    children: [
-                                      Icon(Icons.sos_rounded, color: Colors.white, size: 24),
-                                      Text('Emergency', maxLines: 1, style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 12)),
-                                    ],
-                                  ),
+                    Builder(builder: (context) {
+                      final emergencyButton = Semantics(
+                        button: true,
+                        label: 'Emergency: call your contact or 112, share your location',
+                        excludeSemantics: true,
+                        child: Material(
+                          key: const Key('home_emergency'),
+                          color: AppTheme.sos,
+                          borderRadius: BorderRadius.circular(16),
+                          clipBehavior: Clip.antiAlias,
+                          child: InkWell(
+                            onTap: () {
+                              AppHaptics.medium();
+                              onEmergency();
+                            },
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(minWidth: 64, minHeight: 56),
+                              child: const Padding(
+                                padding: EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Icon(Icons.sos_rounded, color: Colors.white, size: 24),
+                                    Text('Emergency', maxLines: 1, style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 12)),
+                                  ],
                                 ),
                               ),
                             ),
                           ),
                         ),
-                      ],
-                    ),
+                      );
+                      final headerCol = Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('Ride safety', maxLines: 2, overflow: TextOverflow.ellipsis, style: AppText.overline.copyWith(color: AppTheme.accentText)),
+                          const SizedBox(height: 2),
+                          Text(ready ? 'Ready to ride' : 'Check before you ride', maxLines: 3, overflow: TextOverflow.ellipsis, style: AppText.title.copyWith(fontSize: 18)),
+                        ],
+                      );
+                      if (MediaQuery.textScalerOf(context).scale(1) >= 1.6) {
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [headerCol, const SizedBox(height: 10), emergencyButton],
+                        );
+                      }
+                      return Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(child: headerCol),
+                          const SizedBox(width: 10),
+                          emergencyButton,
+                        ],
+                      );
+                    }),
                     const SizedBox(height: 10),
                     for (final c in checks)
                       Padding(

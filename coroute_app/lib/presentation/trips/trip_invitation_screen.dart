@@ -82,7 +82,7 @@ class _TripInvitationScreenState extends State<TripInvitationScreen> {
             ),
             const SizedBox(height: 12),
             if (_loading)
-              const Expanded(child: Center(child: CircularProgressIndicator()))
+              const Expanded(child: Padding(padding: EdgeInsets.all(16), child: SkeletonProfile(cards: 2)))
             else if (d == null)
               const Expanded(
                 child: EmptyState(icon: Icons.event_busy_rounded, title: 'This invitation is not available', message: 'The trip may have been cancelled, or the code is wrong.'),

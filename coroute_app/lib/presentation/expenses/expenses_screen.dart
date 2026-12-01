@@ -169,26 +169,35 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
     return Scaffold(
       backgroundColor: AppTheme.bg,
       appBar: AppBar(title: Text(widget.rideName.isEmpty ? 'Ride expenses' : 'Expenses · ${widget.rideName}', maxLines: 1, overflow: TextOverflow.ellipsis)),
-      floatingActionButton: book != null && book.canEdit
-          ? FloatingActionButton.extended(
-              key: const Key('expenses_add'),
-              onPressed: _busy.contains('add') ? null : () => _edit(),
-              icon: const Icon(Icons.add_rounded),
-              label: const Text('Add expense'),
+      bottomNavigationBar: book != null && book.canEdit
+          ? SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                child: DsButton(
+                  key: const Key('expenses_add'),
+                  icon: Icons.add_rounded,
+                  label: 'Add expense',
+                  onPressed: _busy.contains('add') ? null : () => _edit(),
+                ),
+              ),
             )
           : null,
-      body: _loading && book == null
-          ? const Center(child: CircularProgressIndicator())
-          : RefreshIndicator(
-              onRefresh: () => _load(quiet: true),
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
-                children: [
-                  if (_error != null && book == null) DsCard(child: Text(_error!, style: AppText.body)),
-                  if (book != null) ..._content(book),
-                ],
+      body: SafeArea(
+        top: false,
+        child: _loading && book == null
+            ? const Padding(padding: EdgeInsets.all(16), child: SkeletonRows(count: 4))
+            : RefreshIndicator(
+                onRefresh: () => _load(quiet: true),
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+                  children: [
+                    if (_error != null && book == null) DsCard(child: Text(_error!, style: AppText.body)),
+                    if (book != null) ..._content(book),
+                  ],
+                ),
               ),
-            ),
+      ),
     );
   }
 
@@ -213,13 +222,18 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
         Text(head, style: AppText.body.copyWith(color: color, fontWeight: FontWeight.w700)),
         if (amt > 0) Text(formatAmount(amt), style: AppText.title.copyWith(fontSize: 30, color: color, fontWeight: FontWeight.w800)),
         const SizedBox(height: 10),
-        Row(children: [
-          Expanded(child: DsStatCell(label: 'Spent on this ride', value: formatAmount(book.totalSpent))),
-          const SizedBox(width: 8),
-          Expanded(child: DsStatCell(label: 'Your share', value: formatAmount(myShareOf(book.expenses, book.me)))),
-          const SizedBox(width: 8),
-          Expanded(child: DsStatCell(label: 'You paid', value: formatAmount(iPaidOf(book.expenses, book.me)))),
-        ]),
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(child: DsStatCell(label: 'Spent on this ride', value: formatAmount(book.totalSpent))),
+              const SizedBox(width: 8),
+              Expanded(child: DsStatCell(label: 'Your share', value: formatAmount(myShareOf(book.expenses, book.me)))),
+              const SizedBox(width: 8),
+              Expanded(child: DsStatCell(label: 'You paid', value: formatAmount(iPaidOf(book.expenses, book.me)))),
+            ],
+          ),
+        ),
       ]),
     );
   }

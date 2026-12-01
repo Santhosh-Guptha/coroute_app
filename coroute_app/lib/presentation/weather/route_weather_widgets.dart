@@ -241,7 +241,7 @@ class RouteWeatherBadgeLayer extends StatelessWidget {
                 color: AppTheme.surface.withOpacity(0.92),
                 borderRadius: BorderRadius.circular(15),
                 border: Border.all(color: s.notable ? AppTheme.warnText : AppTheme.border, width: s.notable ? 1.5 : 1),
-                boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 3, offset: Offset(0, 1))],
+                boxShadow: const [BoxShadow(color: AppScrims.shadow20, blurRadius: 3, offset: Offset(0, 1))],
               ),
               child: Row(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, children: [
                 Icon(routeWeatherIcon(s.icon), size: 16, color: _iconColor(s.icon)),

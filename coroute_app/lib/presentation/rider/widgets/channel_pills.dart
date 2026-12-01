@@ -19,8 +19,8 @@ class ChannelPillsRow extends StatelessWidget {
     this.onStoppedRequired,
   });
 
-  static const Color friendsVisorBlue = Color(0xFF35679F);
-  static const Color nearbyInk = Color(0xFF14181F);
+  static const Color friendsVisorBlue = CockpitPalette.friendsVisorBlue;
+  static const Color nearbyInk = CockpitPalette.nearbyInk;
 
   final TalkChannel activeChannel;
   final bool friendsVisible;
@@ -88,7 +88,7 @@ class _ChannelPill extends StatelessWidget {
         textColor = Colors.white;
         break;
       case TalkChannel.nearby:
-        fill = selected ? ChannelPillsRow.nearbyInk : const Color(0xFF0E1116);
+        fill = selected ? ChannelPillsRow.nearbyInk : CockpitPalette.nearbyUnselected;
         border = selected ? AppTheme.primary : AppTheme.primary.withValues(alpha: 0.45);
         textColor = selected ? AppTheme.primary : Colors.white70;
         break;
@@ -234,10 +234,10 @@ class NearbyIncomingBanner extends StatelessWidget {
             },
             child: const Text('Report'),
           ),
-          IconButton(
+          IconButton(tooltip: 'Dismiss', 
             icon: const Icon(Icons.close, size: 18, color: Colors.white70),
             onPressed: onDismiss,
-            constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
           ),
         ],
       ),

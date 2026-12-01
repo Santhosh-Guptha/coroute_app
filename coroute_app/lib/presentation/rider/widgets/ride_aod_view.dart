@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../../../core/theme/app_theme.dart';
 import '../../../domain/notify/status_text.dart';
 import '../../../domain/route/next_turn.dart';
 import '../../../domain/tracking/screen_awake_policy.dart';
@@ -56,9 +57,9 @@ class RideAodView extends StatefulWidget {
   /// True while a finger is on the SOS hint: the cockpit's "any touch wakes the screen" route lets it be held.
   static bool sosPointerDown = false;
 
-  static const Color _fg = Color(0xFFD0D0D0);
-  static const Color _dim = Color(0xFF8A8A8A);
-  static const Color _sos = Color(0xFFE53935);
+  static const Color _fg = CockpitPalette.aodFg;
+  static const Color _dim = CockpitPalette.aodDim;
+  static const Color _sos = CockpitPalette.aodSos;
 
   static IconData turnIcon(TurnDirection d) => switch (d) {
         TurnDirection.straight => Icons.straight,
@@ -114,7 +115,7 @@ class _RideAodViewState extends State<RideAodView> {
     final w = widget;
     final turn = w.turn;
     final speed = w.speedKmh.isFinite && w.speedKmh > 0 ? w.speedKmh.round() : 0;
-    const label = TextStyle(color: RideAodView._dim, fontSize: 16, fontWeight: FontWeight.w500, decoration: TextDecoration.none);
+    const label = TextStyle(fontFamily: AppTheme.fontFamily, color: RideAodView._dim, fontSize: 16, fontWeight: FontWeight.w500, decoration: TextDecoration.none);
     return Semantics(
       label: 'Ride screen resting. Tap to show the full ride screen.',
       container: true,
@@ -146,65 +147,83 @@ class _RideAodViewState extends State<RideAodView> {
                           ),
                       ],
                     ),
-                    const Spacer(),
-                    Text(
-                      '$speed',
-                      key: const Key('ride_aod_speed'),
-                      style: const TextStyle(color: RideAodView._fg, fontSize: 112, fontWeight: FontWeight.w300, height: 1.0, decoration: TextDecoration.none),
-                    ),
-                    const Text('km/h'),
-                    if (w.limitKmh > 0)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 6),
-                        child: Text(
-                          speed > w.limitKmh ? 'Over limit ${w.limitKmh}' : 'Limit ${w.limitKmh}',
-                          key: const Key('ride_aod_limit'),
-                          style: TextStyle(
-                            color: speed > w.limitKmh ? RideAodView._sos : RideAodView._dim,
-                            fontSize: 18,
-                            fontWeight: FontWeight.w600,
-                            decoration: TextDecoration.none,
-                          ),
-                        ),
-                      ),
-                    const SizedBox(height: 28),
-                    if (turn != null)
-                      Row(
-                        key: const Key('ride_aod_turn'),
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(RideAodView.turnIcon(turn.direction), size: 44, color: RideAodView._fg),
-                          const SizedBox(width: 12),
-                          Flexible(
+                    Expanded(
+                      child: LayoutBuilder(
+                        builder: (context, constraints) => SingleChildScrollView(
+                          child: ConstrainedBox(
+                            constraints: BoxConstraints(minHeight: constraints.maxHeight),
                             child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              mainAxisSize: MainAxisSize.min,
+                              mainAxisAlignment: MainAxisAlignment.center,
                               children: [
-                                Text(turn.distanceText,
-                                    style: const TextStyle(color: RideAodView._fg, fontSize: 28, fontWeight: FontWeight.w500, decoration: TextDecoration.none)),
-                                if (turn.road.isNotEmpty) Text(turn.road, maxLines: 1, overflow: TextOverflow.ellipsis),
+                                FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Text(
+                                    '$speed',
+                                    key: const Key('ride_aod_speed'),
+                                    style: const TextStyle(fontFamily: AppTheme.fontFamily, color: RideAodView._fg, fontSize: 104, fontWeight: FontWeight.w300, height: 1.0, decoration: TextDecoration.none),
+                                  ),
+                                ),
+                                const Text('km/h'),
+                                if (w.limitKmh > 0)
+                                  Padding(
+                                    padding: const EdgeInsets.only(top: 4),
+                                    child: Text(
+                                      speed > w.limitKmh ? 'Over limit ${w.limitKmh}' : 'Limit ${w.limitKmh}',
+                                      key: const Key('ride_aod_limit'),
+                                      textAlign: TextAlign.center,
+                                      style: TextStyle(
+                                        fontFamily: AppTheme.fontFamily,
+                                        color: speed > w.limitKmh ? RideAodView._sos : RideAodView._dim,
+                                        fontSize: 18,
+                                        fontWeight: FontWeight.w600,
+                                        decoration: TextDecoration.none,
+                                      ),
+                                    ),
+                                  ),
+                                const SizedBox(height: 12),
+                                if (turn != null)
+                                  Row(
+                                    key: const Key('ride_aod_turn'),
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(RideAodView.turnIcon(turn.direction), size: 40, color: RideAodView._fg),
+                                      const SizedBox(width: 12),
+                                      Flexible(
+                                        child: Column(
+                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Text(turn.distanceText,
+                                                style: const TextStyle(fontFamily: AppTheme.fontFamily, color: RideAodView._fg, fontSize: 24, fontWeight: FontWeight.w500, decoration: TextDecoration.none)),
+                                            if (turn.road.isNotEmpty) Text(turn.road, maxLines: 1, overflow: TextOverflow.ellipsis),
+                                          ],
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                const SizedBox(height: 10),
+                                if (w.leaderDistanceM != null)
+                                  Row(
+                                    key: const Key('ride_aod_leader'),
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Transform.rotate(
+                                        angle: (w.leaderRelativeBearing ?? 0) * math.pi / 180.0,
+                                        child: const Icon(Icons.navigation_rounded, size: 24, color: RideAodView._fg),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Flexible(child: Text('Leader ${StatusText.roundedDistance(w.leaderDistanceM!)}', maxLines: 1, overflow: TextOverflow.ellipsis)),
+                                    ],
+                                  )
+                                else if (w.groupLine != null)
+                                  Text(w.groupLine!, key: const Key('ride_aod_group'), textAlign: TextAlign.center),
                               ],
                             ),
                           ),
-                        ],
+                        ),
                       ),
-                    const SizedBox(height: 20),
-                    if (w.leaderDistanceM != null)
-                      Row(
-                        key: const Key('ride_aod_leader'),
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Transform.rotate(
-                            angle: (w.leaderRelativeBearing ?? 0) * math.pi / 180.0,
-                            child: const Icon(Icons.navigation_rounded, size: 24, color: RideAodView._fg),
-                          ),
-                          const SizedBox(width: 8),
-                          Text('Leader ${StatusText.roundedDistance(w.leaderDistanceM!)}'),
-                        ],
-                      )
-                    else if (w.groupLine != null)
-                      Text(w.groupLine!, key: const Key('ride_aod_group')),
-                    const Spacer(),
+                    ),
+                    const SizedBox(height: 8),
                     _sosHint(),
                   ],
                 ),
@@ -240,7 +259,7 @@ class _RideAodViewState extends State<RideAodView> {
               children: [
                 Icon(Icons.sos_rounded, size: 18, color: RideAodView._sos),
                 SizedBox(width: 6),
-                Text('Hold SOS', style: TextStyle(color: RideAodView._sos, fontSize: 15, fontWeight: FontWeight.w600, decoration: TextDecoration.none)),
+                Text('Hold SOS', style: TextStyle(fontFamily: AppTheme.fontFamily, color: RideAodView._sos, fontSize: 15, fontWeight: FontWeight.w600, decoration: TextDecoration.none)),
               ],
             ),
           ),

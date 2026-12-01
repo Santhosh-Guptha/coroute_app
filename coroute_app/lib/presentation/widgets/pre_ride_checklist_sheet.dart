@@ -322,7 +322,7 @@ class _PreRideChecklistSheetState extends State<PreRideChecklistSheet> with Widg
 
   @override
   Widget build(BuildContext context) {
-    final maxHeight = MediaQuery.of(context).size.height * 0.9;
+    final maxHeight = MediaQuery.sizeOf(context).height * 0.9;
     return ConstrainedBox(
       constraints: BoxConstraints(maxHeight: maxHeight),
       child: Column(

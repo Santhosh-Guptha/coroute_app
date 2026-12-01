@@ -447,49 +447,56 @@ class _CockpitActionStackState extends State<CockpitActionStack> {
       children: [
         if (count > 0) ...[
           if (count > 1) ...[
-            GestureDetector(
-              onTap: () => _nextCapsule(count),
-              child: Container(
-                margin: const EdgeInsets.only(bottom: 6),
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
+            Semantics(
+              button: true,
+              label: 'Switch alert ($count)',
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: Material(
                   color: isSunlightHud ? AppTheme.card : AppTheme.card.withAlpha(240),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: isSunlightHud ? AppTheme.border.withOpacity(0.9) : AppTheme.border,
-                    width: isSunlightHud ? 2 : 1,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    side: BorderSide(
+                      color: isSunlightHud ? AppTheme.border.withOpacity(0.9) : AppTheme.border,
+                      width: isSunlightHud ? 2 : 1,
+                    ),
                   ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: AppTheme.shadow.withOpacity(0.12),
-                      blurRadius: 4,
-                      offset: const Offset(0, 2),
-                    ),
-                  ],
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      '${activeIdx + 1}/$count',
-                      style: AppText.caption.copyWith(
-                        fontWeight: FontWeight.w600,
-                        color: AppTheme.accentText,
-                        fontSize: 11,
+                  elevation: 2,
+                  shadowColor: AppTheme.shadow.withOpacity(0.12),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    onTap: () => _nextCapsule(count),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 48),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              '${activeIdx + 1}/$count',
+                              style: AppText.caption.copyWith(
+                                fontWeight: FontWeight.w600,
+                                color: AppTheme.accentText,
+                                fontSize: 11,
+                              ),
+                            ),
+                            const SizedBox(width: 5),
+                            Text(
+                              'Next',
+                              style: AppText.caption.copyWith(
+                                fontWeight: FontWeight.w700,
+                                color: AppTheme.text,
+                                fontSize: 11,
+                              ),
+                            ),
+                            const SizedBox(width: 2),
+                            Icon(Icons.chevron_right_rounded, size: 16, color: AppTheme.accentText),
+                          ],
+                        ),
                       ),
                     ),
-                    const SizedBox(width: 5),
-                    Text(
-                      'Next',
-                      style: AppText.caption.copyWith(
-                        fontWeight: FontWeight.w700,
-                        color: AppTheme.text,
-                        fontSize: 11,
-                      ),
-                    ),
-                    const SizedBox(width: 2),
-                    Icon(Icons.chevron_right_rounded, size: 16, color: AppTheme.accentText),
-                  ],
+                  ),
                 ),
               ),
             ),

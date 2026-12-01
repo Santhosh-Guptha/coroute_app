@@ -213,7 +213,7 @@ class PoiMarker extends StatelessWidget {
                 color: color,
                 shape: BoxShape.circle,
                 border: Border.all(color: emergency ? Colors.yellowAccent : Colors.white, width: emergency ? 3 : 2),
-                boxShadow: const [BoxShadow(color: Color(0x40000000), blurRadius: 4, offset: Offset(0, 1))],
+                boxShadow: const [BoxShadow(color: AppScrims.shadow25, blurRadius: 4, offset: Offset(0, 1))],
               ),
               child: Icon(poi.category.icon, size: iconSize, color: Colors.white),
             ),

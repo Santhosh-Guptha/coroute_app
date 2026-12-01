@@ -69,7 +69,7 @@ class PackGreenBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = CalmAlertCopy.packGreenBanner(riderName, checkerName: checkerName);
     final greenBg = AppTheme.success.withValues(alpha: AppTheme.isLight ? 0.14 : 0.22);
-    final greenFg = AppTheme.isLight ? const Color(0xFF0E6F3A) : AppTheme.success;
+    final greenFg = AppTheme.isLight ? CockpitPalette.calmGreenFgLight : AppTheme.success;
     return Semantics(
       liveRegion: true,
       label: text,
@@ -99,10 +99,10 @@ class PackGreenBanner extends StatelessWidget {
               ),
               if (onDismiss != null)
                 IconButton(
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-                  icon: Icon(Icons.close_rounded, size: 16, color: greenFg),
                   tooltip: 'Dismiss',
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                  icon: Icon(Icons.close_rounded, size: 16, color: greenFg),
                   onPressed: onDismiss,
                 ),
             ],

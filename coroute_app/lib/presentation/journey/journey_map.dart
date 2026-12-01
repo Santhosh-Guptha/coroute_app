@@ -163,7 +163,7 @@ class NumberedStopsLayer extends StatelessWidget {
                       color: isSel ? JP.action : JP.card,
                       borderRadius: BorderRadius.circular(15),
                       border: Border.all(color: JP.action, width: 2),
-                      boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 4, offset: Offset(0, 1))],
+                      boxShadow: const [BoxShadow(color: AppScrims.shadow20, blurRadius: 4, offset: Offset(0, 1))],
                     ),
                     child: Text(label, style: JP.bodyStrong.copyWith(fontSize: 13, color: isSel ? JP.onAction : JP.action)),
                   ),

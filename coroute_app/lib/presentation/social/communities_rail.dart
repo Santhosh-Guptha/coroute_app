@@ -105,7 +105,11 @@ class CommunitiesRail extends StatelessWidget {
           child: loading && crews.isEmpty
               ? ListView(
                   scrollDirection: Axis.horizontal,
-                  children: const [SizedBox(width: 220, child: SkeletonCard(lines: 2)), SizedBox(width: 12), SizedBox(width: 220, child: SkeletonCard(lines: 2))],
+                  children: [
+                    SizedBox(width: (MediaQuery.sizeOf(context).width * 0.60).clamp(180.0, 240.0), child: const SkeletonCard(lines: 2)),
+                    const SizedBox(width: 12),
+                    SizedBox(width: (MediaQuery.sizeOf(context).width * 0.60).clamp(180.0, 240.0), child: const SkeletonCard(lines: 2)),
+                  ],
                 )
               : ListView.separated(
                   scrollDirection: Axis.horizontal,

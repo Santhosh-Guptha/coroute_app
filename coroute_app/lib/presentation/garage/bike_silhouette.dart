@@ -2,6 +2,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
+import '../../core/theme/app_theme.dart';
 import '../../domain/garage/bike_type.dart';
 import '../../domain/ride/bike_markers.dart';
 
@@ -153,7 +154,7 @@ class BikeShapes {
   static Path path(String d) => _paths.putIfAbsent(d, () => parseSvgPath(d));
 
   /// Outline colour for a bike colour (a very dark bike gets a grey outline so its parts show).
-  static Color outlineFor(Color c) => _lum(c) < 60 ? const Color(0xFF6B7280) : const Color(0xFF1F2328);
+  static Color outlineFor(Color c) => _lum(c) < 60 ? BikeSwatches.outlineLight : BikeSwatches.outlineDark;
 
   static double _lum(Color c) {
     final v = c.toARGB32();
@@ -174,7 +175,7 @@ class BikeShapes {
     canvas.scale(scale);
     canvas.translate(0, -top);
     final dark = outlineFor(colour);
-    final light = _lum(colour) > 170 ? const Color(0xFF1F2328) : const Color(0xFFFFFFFF);
+    final light = _lum(colour) > 170 ? BikeSwatches.outlineDark : Colors.white;
     final stroke = Paint()
       ..style = PaintingStyle.stroke
       ..strokeCap = StrokeCap.round
@@ -200,7 +201,7 @@ class BikeShapes {
       canvas.drawPath(path(d), fill..color = light);
     }
     for (final (cx, cy, r) in s.rings) {
-      canvas.drawCircle(Offset(cx, cy), r, fill..color = const Color(0xFFFFF3C4));
+      canvas.drawCircle(Offset(cx, cy), r, fill..color = BikeSwatches.headlightGlow);
       canvas.drawCircle(Offset(cx, cy), r, stroke..strokeWidth = 1.4);
     }
     if (people > 0) _people(canvas, s, people);
@@ -208,7 +209,7 @@ class BikeShapes {
   }
 
   static void _people(Canvas canvas, BikeShape s, int people) {
-    const body = Color(0xFF263238), helmet = Color(0xFFFFFFFF);
+    const body = BikeSwatches.riderBody, helmet = Colors.white;
     final line = Paint()
       ..style = PaintingStyle.stroke
       ..strokeCap = StrokeCap.round
@@ -387,7 +388,7 @@ class _BikePainter extends CustomPainter {
 }
 
 /// The colour to draw for a garage colour name / #RRGGBB ([fallback] when unknown).
-Color bikeColourOf(String raw, {Color fallback = const Color(0xFF7A7A7A)}) {
+Color bikeColourOf(String raw, {Color fallback = BikeSwatches.fallbackGrey}) {
   final v = BikeColours.parse(raw);
   return v == null ? fallback : Color(v);
 }

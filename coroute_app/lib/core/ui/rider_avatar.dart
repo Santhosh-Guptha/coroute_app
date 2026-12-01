@@ -97,12 +97,16 @@ class RiderAvatar extends StatelessWidget {
       button: true,
       excludeSemantics: true,
       onTap: tap,
-      child: GestureDetector(
-        onTap: tap,
-        behavior: HitTestBehavior.opaque,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-          child: Center(widthFactor: 1, heightFactor: 1, child: avatar),
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkResponse(
+          onTap: tap,
+          customBorder: const CircleBorder(),
+          radius: math.max(24.0, size / 2 + 4),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+            child: Center(widthFactor: 1, heightFactor: 1, child: avatar),
+          ),
         ),
       ),
     );

@@ -333,7 +333,7 @@ class _RideReplayScreenState extends State<RideReplayScreen> {
                           borderRadius: BorderRadius.circular(14),
                           border: Border.all(color: AppTheme.subtleBorder),
                         ),
-                        child: IconButton(
+                        child: IconButton(tooltip: 'Back', 
                           icon: Icon(Icons.arrow_back, color: AppTheme.textPrimary),
                           onPressed: () => Navigator.pop(context),
                         ),

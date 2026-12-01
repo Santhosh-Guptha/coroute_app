@@ -138,12 +138,24 @@ class SmartAirbagHudPill extends StatelessWidget {
                 ],
                 if (onDismiss != null && !isCritical) ...[
                   const SizedBox(width: 6),
-                  GestureDetector(
-                    onTap: onDismiss,
-                    child: Icon(
-                      Icons.close,
-                      size: 14,
-                      color: AppTheme.textMuted,
+                  Semantics(
+                    button: true,
+                    label: 'Dismiss',
+                    child: Material(
+                      type: MaterialType.transparency,
+                      child: InkResponse(
+                        onTap: onDismiss,
+                        customBorder: const CircleBorder(),
+                        radius: 22,
+                        child: Padding(
+                          padding: const EdgeInsets.all(10),
+                          child: Icon(
+                            Icons.close,
+                            size: 14,
+                            color: AppTheme.textMuted,
+                          ),
+                        ),
+                      ),
                     ),
                   ),
                 ],

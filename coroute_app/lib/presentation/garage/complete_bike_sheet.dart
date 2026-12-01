@@ -130,15 +130,15 @@ Future<BikeGateResult?> showCompleteBikeSheet(BuildContext context, {GarageServi
 }
 
 const List<(String, Color)> _colours = [
-  ('Black', Color(0xFF1B1B1B)),
-  ('White', Color(0xFFF4F4F4)),
-  ('Red', Color(0xFFD32F2F)),
-  ('Blue', Color(0xFF1E63D6)),
-  ('Grey', Color(0xFF7A7A7A)),
-  ('Silver', Color(0xFFC0C0C0)),
-  ('Green', Color(0xFF2E7D32)),
-  ('Yellow', Color(0xFFF9C80E)),
-  ('Orange', Color(0xFFF57C00)),
+  ('Black', BikeSwatches.blackSheet),
+  ('White', BikeSwatches.whiteSheet),
+  ('Red', BikeSwatches.red),
+  ('Blue', BikeSwatches.blue),
+  ('Grey', BikeSwatches.grey),
+  ('Silver', BikeSwatches.silver),
+  ('Green', BikeSwatches.green),
+  ('Yellow', BikeSwatches.yellow),
+  ('Orange', BikeSwatches.orange),
 ];
 
 class _CompleteBikeSheet extends StatefulWidget {
@@ -388,7 +388,7 @@ class _CompleteBikeSheetState extends State<_CompleteBikeSheet> {
 
 /// The bike type chooser: each type with its shape (the rider confirms the guess with one tap).
 class BikeTypePicker extends StatelessWidget {
-  const BikeTypePicker({super.key, required this.selected, required this.onChanged, this.colour = const Color(0xFF7A7A7A)});
+  const BikeTypePicker({super.key, required this.selected, required this.onChanged, this.colour = BikeSwatches.fallbackGrey});
   final BikeType? selected;
   final ValueChanged<BikeType> onChanged;
   final Color colour;

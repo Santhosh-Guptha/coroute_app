@@ -54,14 +54,8 @@ class _SirenHudPillState extends State<SirenHudPill> with SingleTickerProviderSt
       label: alertLabel,
       liveRegion: true,
       hint: 'Emergency vehicle siren close by. Give way.',
-      child: AnimatedBuilder(
-        animation: _glowAnimation,
-        builder: (context, child) {
-          return Opacity(
-            opacity: _glowAnimation.value,
-            child: child,
-          );
-        },
+      child: FadeTransition(
+        opacity: _glowAnimation,
         child: Material(
           color: Colors.transparent,
           child: InkWell(
@@ -71,10 +65,10 @@ class _SirenHudPillState extends State<SirenHudPill> with SingleTickerProviderSt
               constraints: const BoxConstraints(minHeight: 52, maxWidth: 520),
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
               decoration: BoxDecoration(
-                color: AppTheme.isLight ? const Color(0xFFFBEBE8) : const Color(0xFF351F1E),
+                color: AppTheme.isLight ? SafetyPalette.sirenPillLightBg : SafetyPalette.sirenPillDarkBg,
                 borderRadius: BorderRadius.circular(16),
                 border: Border.all(
-                  color: AppTheme.sos.withOpacity(0.85),
+                  color: AppTheme.sos.withValues(alpha: 0.85),
                   width: 2.0,
                 ),
                 boxShadow: dsFloatingShadow(),
@@ -86,7 +80,7 @@ class _SirenHudPillState extends State<SirenHudPill> with SingleTickerProviderSt
                     width: 36,
                     height: 36,
                     decoration: BoxDecoration(
-                      color: AppTheme.sos.withOpacity(0.18),
+                      color: AppTheme.sos.withValues(alpha: 0.18),
                       shape: BoxShape.circle,
                     ),
                     child: Center(
@@ -160,15 +154,15 @@ class _SirenHudPillState extends State<SirenHudPill> with SingleTickerProviderSt
                   if (widget.onDismiss != null) ...[
                     const SizedBox(width: 8),
                     IconButton(
+                      tooltip: 'Dismiss Alert',
                       icon: Icon(
                         Icons.close_rounded,
                         color: AppTheme.muted,
                         size: 20,
                       ),
                       onPressed: widget.onDismiss,
-                      tooltip: 'Dismiss Alert',
                       padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                      constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
                     ),
                   ],
                 ],

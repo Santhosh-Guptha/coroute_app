@@ -160,8 +160,8 @@ class _FeatureAnalyticsViewState extends State<FeatureAnalyticsView> {
               const SizedBox(height: 12),
               Align(
                 alignment: AlignmentDirectional.centerStart,
-                child: SizedBox(
-                  width: 220,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 260),
                   child: DsButton(
                     label: 'Refresh analytics',
                     icon: Icons.refresh_rounded,
