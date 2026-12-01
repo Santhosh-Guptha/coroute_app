@@ -31,10 +31,12 @@
   <link rel="stylesheet" href="/assets/site.css">
   <link rel="stylesheet" href="/assets/home.css">
   <link rel="stylesheet" href="/assets/board.css">
+  <link rel="stylesheet" href="/assets/home-v2.css">
   <script src="/assets/theme-init.js"></script>
   <script src="/assets/site.js" defer></script>
   <script src="/assets/home.js" defer></script>
   <script src="/assets/board.js" defer></script>
+  <script src="/assets/home-v2.js" defer></script>
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"CoRoute","operatingSystem":"Android 7.0 or newer","applicationCategory":"TravelApplication","applicationSubCategory":"Motorcycle riding safety","description":"Safety-first app for group and solo motorcycle riders: crash detection with a 30-second check, SOS that works without signal (SMS, phone to phone through the group, server SMS to contacts), a rescue beacon and finder for the last stretch, curve and speed-limit warnings, siren alerts for riders wearing earbuds, a live hands-free intercom with noise reduction, guardian live links with no app needed, live group map with lead and sweeper roles, trip reports.","featureList":["Crash detection with a 30-second check","SOS without mobile data","Offline link: the group's phones pass messages along, a few hundred metres per hop","Rescue beacon and finder for the last stretch","Curve warnings and speed limits (estimates marked est.)","Emergency vehicle siren alerts","Live push-to-talk and hands-free intercom with noise reduction","Guardian live link in any browser","Live group map with lead and sweeper roles","Ride stats: speed against the limit, distance by speed","Medical ID on the lock screen","Offline maps","Trip reports, ride summary e-mail and replay"],"url":"__ORIGIN__/","downloadUrl":"__ORIGIN__/get","screenshot":"__ORIGIN__/og-image.png","publisher":{"@type":"Organization","name":"DevMonks"}}</script>
 </head>
 <body data-page="home">
@@ -81,120 +83,237 @@
       </div>
     </section>
 
-    <!-- Round 12: "A ride with CoRoute", the scroll story. The text is here; assets/story.js (loaded by home.js as
-         the section comes near) draws the visuals: one sticky stage when motion is allowed, a static frame per chapter
-         with reduced motion. Without JavaScript each chapter shows a saved frame (/assets/story/*.svg). Fictional
-         crew, real features. Editing: docs/quality/ROUND12_WEBSITE_NOTES.md, section 3. -->
-    <section class="section st" id="story" aria-labelledby="story-title" data-story data-src="/assets/story.js">
-      <div class="container">
-        <div class="hp-head st__head">
-          <p class="eyebrow">A ride with CoRoute</p>
-          <h2 id="story-title">One Sunday, six riders, seven moments.</h2>
-          <p>Meera, Imran, Kiran, Asha, Dev and Ravi ride as the Sunday Sunrise Crew. They are made up; everything the app does for them is real. Scroll along.</p>
-          <a class="st__skip link-arrow" href="#standout">Skip the story<svg aria-hidden="true" focusable="false"><use href="/assets/icons.svg#i-arrow-right"/></svg></a>
-        </div>
-        <div class="st__grid">
-          <div class="st__stage" aria-hidden="true">
-            <div class="st__stage-in" data-story-stage></div>
-            <ol class="st__dots"><li class="is-on"></li><li></li><li></li><li></li><li></li><li></li><li></li></ol>
+    <!-- Home v2 (Dec 2026, design: docs/design/website/). Styles in home-v2.css, behaviour in home-v2.js (public/assets).
+         Without JS every block shows its finished state. The live-now line below is still driven by home.js. -->
+    <div class="v2">
+
+
+    <div class="v2-marquee" aria-label="What CoRoute does">
+      <div class="v2-marquee__track">
+        <ul class="v2-marquee__row"><li>Live group map</li><li>Group talk</li><li>Spoken road reports</li><li>Crash detection</li><li>Calm Alerts</li><li>Offline rider-to-rider link</li><li>Meeting points</li><li>Trip cards</li></ul>
+        <ul class="v2-marquee__row" aria-hidden="true"><li>Live group map</li><li>Group talk</li><li>Spoken road reports</li><li>Crash detection</li><li>Calm Alerts</li><li>Offline rider-to-rider link</li><li>Meeting points</li><li>Trip cards</li></ul>
+      </div>
+    </div>
+
+    <!-- How it works: one pinned 3D phone, seven steps (scroll drives; plays by itself when idle; dots jump). -->
+    <section class="v2-how" id="story" data-step="0" aria-labelledby="how-title">
+      <h2 class="sr-only" id="how-title">How CoRoute works, in seven steps</h2>
+      <div class="v2-how__stage">
+        <div class="v2-how__floor" aria-hidden="true"></div>
+        <div class="v2-how__glow" aria-hidden="true"></div>
+        <div class="v2-wrap v2-how__grid">
+          <div class="v2-how__copy">
+            <div class="v2-how__text is-active"><p class="v2-eyebrow">01 / 07 · Open</p><h3 class="v2-display">Gloves off.<br>App on.</h3><p>Anu pulls in, picks up her phone and opens CoRoute. Saturday night, one tap.</p></div>
+            <div class="v2-how__text"><p class="v2-eyebrow">02 / 07 · Create</p><h3 class="v2-display">Name it.<br>Time it. Done.</h3><p>Ride name, start time, where to. CoRoute makes the ride and a join code.</p></div>
+            <div class="v2-how__text"><p class="v2-eyebrow">03 / 07 · Invite</p><h3 class="v2-display">One code<br>to everyone.</h3><p>The invite goes out as an image and a link in any chat. Friends see the ride before they tap.</p></div>
+            <div class="v2-how__text"><p class="v2-eyebrow">04 / 07 · Join</p><h3 class="v2-display">They tap.<br>They're in.</h3><p>Each friend joins with one tap. Anu watches the roster fill up.</p></div>
+            <div class="v2-how__text"><p class="v2-eyebrow">05 / 07 · Ride</p><h3 class="v2-display">Eight bikes.<br>One map.</h3><p>Sunday, 5:30. Everyone on one live map, one voice, one group strip.</p></div>
+            <div class="v2-how__text"><p class="v2-eyebrow">06 / 07 · Calm</p><h3 class="v2-display">A quiet check<br>before panic.</h3><p>A hard stop? The nearest riders are asked first. Kiran is fine, and nobody panicked.</p></div>
+            <div class="v2-how__text"><p class="v2-eyebrow">07 / 07 · Arrive</p><h3 class="v2-display">8 of 8.<br>Story made.</h3><p>Everyone arrives. One tap turns the ride into a trip card to share.</p></div>
+            <div class="v2-how__dots" role="group" aria-label="Steps">
+              <button class="v2-how__dot" type="button" aria-label="Step 1: open" aria-current="step"></button><button class="v2-how__dot" type="button" aria-label="Step 2: create"></button><button class="v2-how__dot" type="button" aria-label="Step 3: invite"></button><button class="v2-how__dot" type="button" aria-label="Step 4: join"></button><button class="v2-how__dot" type="button" aria-label="Step 5: ride"></button><button class="v2-how__dot" type="button" aria-label="Step 6: calm check"></button><button class="v2-how__dot" type="button" aria-label="Step 7: arrive"></button>
+            </div>
           </div>
-          <ol class="st__steps" role="list">
-            <li class="st__step" id="story-plan" data-scene="plan">
-              <div class="st__card">
-                <p class="st__when">Chapter 1 <span>Friday, 9 pm</span></p>
-                <h3>Planning the Sunday ride</h3>
-                <p>Meera opens a poll in the crew: Sunday at 5:30 am, or Saturday? Five of six pick Sunday. She plans the route up to the ghat with a fuel stop and a breakfast stop, and the ride gets its join code.</p>
-                <p>Before they leave, every phone runs the pre-ride check: location allowed all the time, battery, an emergency contact, and Nearby devices for SOS without signal.</p>
-              </div>
-              <figure class="st__fig" data-frame="plan" data-p="1">
-                <div class="st__box"><noscript><img src="/assets/story/plan.svg" width="480" height="400" alt="" loading="lazy" decoding="async"></noscript></div>
-                <figcaption class="sr-only">Illustration: a map with the route drawn from home past a fuel stop and a breakfast stop to the ghat; a crew poll with five votes for Sunday and one for Saturday; six rider avatars; and a pre-ride check with location, battery, emergency contact and Nearby devices ticked.</figcaption>
-              </figure>
-            </li>
-            <li class="st__step" id="story-roll" data-scene="roll">
-              <div class="st__card">
-                <p class="st__when">Chapter 2 <span>Sunday, 5:40 am</span></p>
-                <h3>Rolling out together</h3>
-                <p>Six riders on one live map. Meera rides lead, Imran sweeps at the back, and everyone can see who is where without a phone call.</p>
-                <p>The intercom is hands-free. Noise reduction takes the wind and the engine out, so "fuel in 10 km" is heard the first time. Voice goes live to the group and nothing is recorded.</p>
-              </div>
-              <figure class="st__fig" data-frame="roll" data-p="0.8">
-                <div class="st__box"><noscript><img src="/assets/story/roll.svg" width="480" height="400" alt="" loading="lazy" decoding="async"></noscript></div>
-                <figcaption class="sr-only">Illustration: six riders moving along a road on a live map, the lead marked Lead and the last rider marked Sweep, with an intercom card whose voice waveform turns clean when noise reduction is on.</figcaption>
-              </figure>
-            </li>
-            <li class="st__step" id="story-ghat" data-scene="ghat">
-              <div class="st__card">
-                <p class="st__when">Chapter 3 <span>6:50 am, on the ghat</span></p>
-                <h3>Bends, limits and a hazard ahead</h3>
-                <p>The road climbs in hairpins. Before each tight bend Asha hears it coming: "Hairpin right, comfortable 25". The speed limit stays in view; where no limit is posted, the estimate is marked est. and is never spoken.</p>
-                <p>A rider earlier reported gravel two bends up, so the warning comes before the corner, not in it.</p>
-              </div>
-              <figure class="st__fig" data-frame="ghat" data-p="0.7">
-                <div class="st__box"><noscript><img src="/assets/story/ghat.svg" width="480" height="400" alt="" loading="lazy" decoding="async"></noscript></div>
-                <figcaption class="sr-only">Illustration: a switchback road with a rider climbing it; a warning card reads Hairpin right, comfortable speed 25, in 300 metres; a round speed sign shows about 40, marked est.; a hazard triangle further up reads Gravel reported.</figcaption>
-              </figure>
-            </li>
-            <li class="st__step" id="story-forest" data-scene="forest">
-              <div class="st__card">
-                <p class="st__when">Chapter 4 <span>7:30 am, in the forest</span></p>
-                <h3>The signal drops. The group still talks.</h3>
-                <p>Under the trees the bars go to zero. The offline link takes over: the group's phones pass messages along, a few hundred metres per hop.</p>
-                <p>Imran's "Fuel stop after the bridge" reaches Meera at the front through Asha, Dev and Kiran. The closer the group rides, the better it works. As soon as one phone finds signal, it sends the group's updates on.</p>
-              </div>
-              <figure class="st__fig" data-frame="forest" data-p="1">
-                <div class="st__box"><noscript><img src="/assets/story/forest.svg" width="480" height="400" alt="" loading="lazy" decoding="async"></noscript></div>
-                <figcaption class="sr-only">Illustration: five riders on a forest road with no mobile signal, linked bike to bike by arcs of about 300 metres each; a message from the sweep at the back hops along the chain to the lead at the front.</figcaption>
-              </figure>
-            </li>
-            <li class="st__step" id="story-behind" data-scene="behind">
-              <div class="st__card">
-                <p class="st__when">Chapter 5 <span>8:10 am</span></p>
-                <h3>A rider falls behind</h3>
-                <p>Kiran stops for a photo and the gap grows. At about a kilometre the sweep and the lead are told, quietly, and the app suggests a regroup point: the fuel stop ahead.</p>
-                <p>Everyone meets there. Nobody is quietly dropped.</p>
-              </div>
-              <figure class="st__fig" data-frame="behind" data-p="0.62">
-                <div class="st__box"><noscript><img src="/assets/story/behind.svg" width="480" height="400" alt="" loading="lazy" decoding="async"></noscript></div>
-                <figcaption class="sr-only">Illustration: the group riding ahead while Kiran falls 1.2 kilometres behind; an alert reads Kiran is falling behind, sweep and lead told; a pin marks the regroup point at the fuel stop.</figcaption>
-              </figure>
-            </li>
-            <li class="st__step st__step--long" id="story-crash" data-scene="crash">
-              <div class="st__card">
-                <p class="st__when">Chapter 6 <span>10:05 am, after breakfast</span></p>
-                <h3>The crash</h3>
-                <p>On a wet bend Ravi slides off the road into the trees, out of sight of the others. His phone notices the hard fall and asks "Are you OK?" for 30 seconds. No answer.</p>
-                <p>The SOS goes out: an SMS from his phone to his family contact, which needs no mobile data; an alert to the group, through the server and the offline link; and a live link his family can follow. The rescue beacon starts a siren that gets louder.</p>
-                <h4 class="st__sub">Find Ravi</h4>
-                <p>The crew turns back. GPS gets them close. In the last stretch, where a map pin is not enough, "Find Ravi" guides them with a hotter or colder meter from his phone's Bluetooth signal and the locator sound. They reach him, call 112 and stay with him.</p>
-                <p class="st__note">CoRoute adds to emergency services; it does not replace them. Beacon ranges are short and depend on the place: the siren carries tens of metres, Bluetooth roughly 30 to 100 m.</p>
-              </div>
-              <figure class="st__fig" data-frame="crash" data-p="0.42">
-                <div class="st__box"><noscript><img src="/assets/story/crash.svg" width="480" height="400" alt="" loading="lazy" decoding="async"></noscript></div>
-                <figcaption class="sr-only">Illustration: a 30-second Are you OK countdown that reaches zero with no answer; SOS ripples spread from Ravi's position off the road, to an SMS for his family, an alert to the group and a live link.</figcaption>
-              </figure>
-              <figure class="st__fig" data-frame="crash" data-p="1">
-                <div class="st__box"><noscript><img src="/assets/story/finder.svg" width="480" height="400" alt="" loading="lazy" decoding="async"></noscript></div>
-                <figcaption class="sr-only">Illustration: the Find Ravi screen, a colder to hotter meter close to hotter, an estimated distance of about 8 metres, and the note: found, call 112 and stay with him.</figcaption>
-              </figure>
-            </li>
-            <li class="st__step" id="story-home" data-scene="home">
-              <div class="st__card">
-                <p class="st__when">Chapter 7 <span>Evening</span></p>
-                <h3>Everyone home</h3>
-                <p>Ravi is fine: a sprained wrist and a scratched tank. By evening the whole crew is home. The trip report shows the day: the distance, the moving time, the stops and the speed against the group limit. A ride summary arrives by e-mail.</p>
-                <p>And Ravi's family had followed the live link all day, in a browser, with no app.</p>
-              </div>
-              <figure class="st__fig" data-frame="home" data-p="1">
-                <div class="st__box"><noscript><img src="/assets/story/home.svg" width="480" height="400" alt="" loading="lazy" decoding="async"></noscript></div>
-                <figcaption class="sr-only">Chart from the example trip report: speed over the ride in kilometres per hour across 128 km, mostly between 30 and 60, briefly just over the dashed group limit of 60; tiles for 128 km, 3 h 42 m moving and 3 stops; ride summary e-mailed; family followed the live link.</figcaption>
-              </figure>
-            </li>
-          </ol>
+          <div class="v2-how__visual" aria-hidden="true">
+            <div class="v2-friend v2-friend--1"><div class="v2-friend__body"><div class="v2-friend__screen">
+              <div class="v2-friend__a"><div class="v2-mini">INVITE · ANU<strong>Nandi Hills sunrise</strong></div><div class="v2-mini-btn">Join</div></div>
+              <div class="v2-friend__b"><div class="v2-joined"><i><svg viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="3"><path d="M5 12l5 5L20 7"/></svg></i>Ravi joined</div></div>
+            </div></div></div>
+            <div class="v2-friend v2-friend--2"><div class="v2-friend__body"><div class="v2-friend__screen">
+              <div class="v2-friend__a"><div class="v2-mini">INVITE · ANU<strong>Nandi Hills sunrise</strong></div><div class="v2-mini-btn">Join</div></div>
+              <div class="v2-friend__b"><div class="v2-joined"><i><svg viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="3"><path d="M5 12l5 5L20 7"/></svg></i>Meera joined</div></div>
+            </div></div></div>
+            <div class="v2-friend v2-friend--3"><div class="v2-friend__body"><div class="v2-friend__screen">
+              <div class="v2-friend__a"><div class="v2-mini">INVITE · ANU<strong>Nandi Hills sunrise</strong></div><div class="v2-mini-btn">Join</div></div>
+              <div class="v2-friend__b"><div class="v2-joined"><i><svg viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="3"><path d="M5 12l5 5L20 7"/></svg></i>Kiran joined</div></div>
+            </div></div></div>
+            <div class="v2-fly" style="--tx:-330px;--ty:-230px;--d:.6s">K7M-42Q</div>
+            <div class="v2-fly" style="--tx:330px;--ty:-250px;--d:.85s">K7M-42Q</div>
+            <div class="v2-fly" style="--tx:270px;--ty:190px;--d:1.1s">K7M-42Q</div>
+            <div class="v2-back" style="--tx:-330px;--ty:-230px;--lx:-54px;--d:.5s">R</div>
+            <div class="v2-back" style="--tx:330px;--ty:-250px;--lx:0px;--d:.9s">M</div>
+            <div class="v2-back" style="--tx:270px;--ty:190px;--lx:54px;--d:1.3s">K</div>
+            <div class="v2-how__shadow"></div>
+            <div class="v2-phone3d-wrap"><div class="v2-phone3d">
+              <div class="v2-phone3d__side v2-phone3d__side--r"></div><div class="v2-phone3d__side v2-phone3d__side--l"></div>
+              <div class="v2-phone3d__cap v2-phone3d__cap--t"></div><div class="v2-phone3d__cap v2-phone3d__cap--b"></div>
+              <div class="v2-phone3d__back"><svg class="v2-word" aria-hidden="true" focusable="false" viewBox="0 0 8560 1540"><g transform="translate(0 1500) scale(1 -1)" fill="currentColor"><path transform="translate(0.0 0)" d="M758 -30Q542 -30 385.5 64.0Q229 158 144.5 327.0Q60 496 60 720Q60 944 144.5 1113.0Q229 1282 385.5 1376.0Q542 1470 758 1470Q1006 1470 1174.5 1347.0Q1343 1224 1412 1014L1138 938Q1098 1069 1003.0 1141.5Q908 1214 758 1214Q621 1214 529.5 1153.0Q438 1092 392.0 981.0Q346 870 346 720Q346 570 392.0 459.0Q438 348 529.5 287.0Q621 226 758 226Q908 226 1003.0 299.0Q1098 372 1138 502L1412 426Q1343 216 1174.5 93.0Q1006 -30 758 -30Z"/><path transform="translate(2814.4 0)" d="M140 0V1440H748Q769 1440 804.5 1438.5Q840 1437 868 1432Q997 1412 1079.5 1347.0Q1162 1282 1201.0 1183.5Q1240 1085 1240 964Q1240 783 1150.0 654.5Q1060 526 868 496L748 488H412V0ZM952 0 668 586 948 640 1260 0ZM412 742H736Q757 742 782.0 744.0Q807 746 828 752Q883 767 913.0 802.5Q943 838 954.5 881.5Q966 925 966 964Q966 1003 954.5 1046.5Q943 1090 913.0 1125.5Q883 1161 828 1176Q807 1182 782.0 1184.0Q757 1186 736 1186H412Z"/><path transform="translate(4098.4 0)" d="M626 -30Q463 -30 340.0 43.0Q217 116 148.5 244.5Q80 373 80 540Q80 709 150.0 837.5Q220 966 343.0 1038.0Q466 1110 626 1110Q789 1110 912.5 1037.0Q1036 964 1105.0 835.5Q1174 707 1174 540Q1174 372 1104.5 243.5Q1035 115 911.5 42.5Q788 -30 626 -30ZM626 224Q757 224 821.5 312.5Q886 401 886 540Q886 684 820.5 770.0Q755 856 626 856Q537 856 480.0 816.0Q423 776 395.5 705.0Q368 634 368 540Q368 395 433.5 309.5Q499 224 626 224Z"/><path transform="translate(5296.4 0)" d="M542 -32Q415 -32 335.0 11.0Q255 54 210.5 120.0Q166 186 147.0 257.5Q128 329 124.0 388.0Q120 447 120 474V1080H396V570Q396 533 400.0 475.5Q404 418 425.0 360.0Q446 302 493.5 263.0Q541 224 628 224Q663 224 703.0 235.0Q743 246 778.0 277.5Q813 309 835.5 370.5Q858 432 858 532L1014 458Q1014 330 962.0 218.0Q910 106 805.5 37.0Q701 -32 542 -32ZM892 0V358H858V1080H1132V0Z"/><path transform="translate(6512.4 0)" d="M788 0Q676 -21 568.5 -18.5Q461 -16 376.5 19.5Q292 55 248 134Q208 208 206.0 284.5Q204 361 204 458V1380H476V474Q476 411 477.5 360.5Q479 310 498 280Q534 223 613.0 218.0Q692 213 788 226ZM20 870V1080H788V870Z"/><path transform="translate(7344.4 0)" d="M642 -30Q476 -30 349.5 41.5Q223 113 151.5 238.5Q80 364 80 526Q80 703 150.0 834.0Q220 965 343.0 1037.5Q466 1110 626 1110Q796 1110 915.0 1030.0Q1034 950 1091.0 805.0Q1148 660 1131 464H862V564Q862 729 809.5 801.5Q757 874 638 874Q499 874 433.5 789.5Q368 705 368 540Q368 389 433.5 306.5Q499 224 626 224Q706 224 763.0 259.0Q820 294 850 360L1122 282Q1061 134 929.5 52.0Q798 -30 642 -30ZM284 464V666H1000V464Z"/></g><g transform="translate(1310.8 167.6) scale(16.51)"><path d="M10 64C10 36 30 14 56 14c22 0 36 16 36 36v18c0 8-6 14-14 14H24c-8 0-14-6-14-14z" fill="currentColor"/><path d="M28 58c18 0 30-12 64-16v16c-20 2-32 10-48 12z" fill="#5FB3C4"/><circle cx="76" cy="30" r="7" fill="#D9822B"/></g></svg></div>
+              <div class="v2-phone3d__front"><div class="v2-phone3d__screen">
+                <div class="v2-scr v2-s-splash is-active">
+                  <svg class="v2-ring" viewBox="0 0 120 120"><circle cx="60" cy="60" r="30" fill="none" stroke="#2B7A8C" stroke-width="2"><animate attributeName="r" values="30;56" dur="1.8s" repeatCount="indefinite"/><animate attributeName="opacity" values="0.8;0" dur="1.8s" repeatCount="indefinite"/></circle><circle cx="60" cy="60" r="30" fill="#2B7A8C"/><circle cx="60" cy="60" r="12" fill="none" stroke="#F6F4F0" stroke-width="4"/><circle cx="60" cy="60" r="4" fill="#D9822B"/></svg>
+                  <svg class="v2-word" aria-hidden="true" focusable="false" viewBox="0 0 8560 1540"><g transform="translate(0 1500) scale(1 -1)" fill="currentColor"><path transform="translate(0.0 0)" d="M758 -30Q542 -30 385.5 64.0Q229 158 144.5 327.0Q60 496 60 720Q60 944 144.5 1113.0Q229 1282 385.5 1376.0Q542 1470 758 1470Q1006 1470 1174.5 1347.0Q1343 1224 1412 1014L1138 938Q1098 1069 1003.0 1141.5Q908 1214 758 1214Q621 1214 529.5 1153.0Q438 1092 392.0 981.0Q346 870 346 720Q346 570 392.0 459.0Q438 348 529.5 287.0Q621 226 758 226Q908 226 1003.0 299.0Q1098 372 1138 502L1412 426Q1343 216 1174.5 93.0Q1006 -30 758 -30Z"/><path transform="translate(2814.4 0)" d="M140 0V1440H748Q769 1440 804.5 1438.5Q840 1437 868 1432Q997 1412 1079.5 1347.0Q1162 1282 1201.0 1183.5Q1240 1085 1240 964Q1240 783 1150.0 654.5Q1060 526 868 496L748 488H412V0ZM952 0 668 586 948 640 1260 0ZM412 742H736Q757 742 782.0 744.0Q807 746 828 752Q883 767 913.0 802.5Q943 838 954.5 881.5Q966 925 966 964Q966 1003 954.5 1046.5Q943 1090 913.0 1125.5Q883 1161 828 1176Q807 1182 782.0 1184.0Q757 1186 736 1186H412Z"/><path transform="translate(4098.4 0)" d="M626 -30Q463 -30 340.0 43.0Q217 116 148.5 244.5Q80 373 80 540Q80 709 150.0 837.5Q220 966 343.0 1038.0Q466 1110 626 1110Q789 1110 912.5 1037.0Q1036 964 1105.0 835.5Q1174 707 1174 540Q1174 372 1104.5 243.5Q1035 115 911.5 42.5Q788 -30 626 -30ZM626 224Q757 224 821.5 312.5Q886 401 886 540Q886 684 820.5 770.0Q755 856 626 856Q537 856 480.0 816.0Q423 776 395.5 705.0Q368 634 368 540Q368 395 433.5 309.5Q499 224 626 224Z"/><path transform="translate(5296.4 0)" d="M542 -32Q415 -32 335.0 11.0Q255 54 210.5 120.0Q166 186 147.0 257.5Q128 329 124.0 388.0Q120 447 120 474V1080H396V570Q396 533 400.0 475.5Q404 418 425.0 360.0Q446 302 493.5 263.0Q541 224 628 224Q663 224 703.0 235.0Q743 246 778.0 277.5Q813 309 835.5 370.5Q858 432 858 532L1014 458Q1014 330 962.0 218.0Q910 106 805.5 37.0Q701 -32 542 -32ZM892 0V358H858V1080H1132V0Z"/><path transform="translate(6512.4 0)" d="M788 0Q676 -21 568.5 -18.5Q461 -16 376.5 19.5Q292 55 248 134Q208 208 206.0 284.5Q204 361 204 458V1380H476V474Q476 411 477.5 360.5Q479 310 498 280Q534 223 613.0 218.0Q692 213 788 226ZM20 870V1080H788V870Z"/><path transform="translate(7344.4 0)" d="M642 -30Q476 -30 349.5 41.5Q223 113 151.5 238.5Q80 364 80 526Q80 703 150.0 834.0Q220 965 343.0 1037.5Q466 1110 626 1110Q796 1110 915.0 1030.0Q1034 950 1091.0 805.0Q1148 660 1131 464H862V564Q862 729 809.5 801.5Q757 874 638 874Q499 874 433.5 789.5Q368 705 368 540Q368 389 433.5 306.5Q499 224 626 224Q706 224 763.0 259.0Q820 294 850 360L1122 282Q1061 134 929.5 52.0Q798 -30 642 -30ZM284 464V666H1000V464Z"/></g><g transform="translate(1310.8 167.6) scale(16.51)"><path d="M10 64C10 36 30 14 56 14c22 0 36 16 36 36v18c0 8-6 14-14 14H24c-8 0-14-6-14-14z" fill="currentColor"/><path d="M28 58c18 0 30-12 64-16v16c-20 2-32 10-48 12z" fill="#5FB3C4"/><circle cx="76" cy="30" r="7" fill="#D9822B"/></g></svg><small>RIDE TOGETHER</small>
+                </div>
+                <div class="v2-scr v2-s-pad">
+                  <span class="v2-s-h">New ride</span>
+                  <div class="v2-field v2-field--on"><small>Ride name</small><b>Nandi Hills sunrise<span class="v2-caret"></span></b></div>
+                  <div class="v2-field"><small>Start</small><b>Sun 7 Dec · 5:30 AM</b></div>
+                  <div class="v2-field"><small>To</small><b>Nandi Hills</b></div>
+                  <div class="v2-chips"><span class="v2-chip v2-chip--on">Ride together</span><span class="v2-chip">Meet up first</span></div>
+                  <div class="v2-s-btn">Create ride</div>
+                </div>
+                <div class="v2-scr v2-s-pad" style="background:#ECE8E1">
+                  <span class="v2-s-h">Invite riders</span>
+                  <div class="v2-invite"><svg viewBox="0 0 240 240"><path d="M140 260 C 144 200, 205 190, 188 140 C 175 104, 205 78, 260 70" stroke="#256C7C" stroke-width="34" fill="none"/></svg><small>YOU'RE INVITED · RIDE WITH ANU</small><strong>Nandi Hills sunrise</strong><span class="v2-code">K7M-42Q</span></div>
+                  <div class="v2-share"><span>WhatsApp</span><span>Copy link</span><span>More</span></div>
+                  <div class="v2-toast">Sent to Weekend riders</div>
+                </div>
+                <div class="v2-scr v2-s-pad">
+                  <span class="v2-eyebrow" style="color:#1F5C69;font-size:.8125rem;letter-spacing:.06em">Nandi Hills sunrise</span>
+                  <div class="v2-count" data-v2-count>1 of 8</div>
+                  <span style="font-size:.9375rem;font-weight:700;color:#5B616B">riders in</span>
+                  <div class="v2-roster"><span class="is-in">A</span><span>R</span><span>M</span><span>K</span><span>D</span><span>S</span><span>P</span><span>V</span></div>
+                  <div class="v2-s-btn v2-s-btn--teal">Start ride</div>
+                </div>
+                <div class="v2-scr v2-s-map">
+                  <svg viewBox="0 0 278 588">
+                    <path d="M120 588 C 128 450, 150 340, 142 220 C 138 150, 170 90, 186 0" stroke="#D6DDD3" stroke-width="22" fill="none"/>
+                    <path d="M120 588 C 128 450, 150 340, 142 220 C 138 150, 170 90, 186 0" stroke="#2B7A8C" stroke-width="5" fill="none"/>
+                    <circle r="7" fill="#15181C" stroke="#FFFFFF" stroke-width="3"><animateMotion dur="9s" repeatCount="indefinite" keyPoints="0.55;0.95" keyTimes="0;1" calcMode="linear" path="M120 588 C 128 450, 150 340, 142 220 C 138 150, 170 90, 186 0"/></circle>
+                    <circle r="5" fill="#5FB3C4" stroke="#FFFFFF" stroke-width="2.5"><animateMotion dur="9s" repeatCount="indefinite" keyPoints="0.45;0.85" keyTimes="0;1" calcMode="linear" path="M120 588 C 128 450, 150 340, 142 220 C 138 150, 170 90, 186 0"/></circle>
+                    <circle r="8" fill="#2B7A8C" stroke="#FFFFFF" stroke-width="3"><animateMotion dur="9s" repeatCount="indefinite" keyPoints="0.35;0.75" keyTimes="0;1" calcMode="linear" path="M120 588 C 128 450, 150 340, 142 220 C 138 150, 170 90, 186 0"/></circle>
+                    <circle r="5" fill="#5FB3C4" stroke="#FFFFFF" stroke-width="2.5"><animateMotion dur="9s" repeatCount="indefinite" keyPoints="0.25;0.65" keyTimes="0;1" calcMode="linear" path="M120 588 C 128 450, 150 340, 142 220 C 138 150, 170 90, 186 0"/></circle>
+                    <circle r="7" fill="#15181C" stroke="#FFFFFF" stroke-width="3"><animateMotion dur="9s" repeatCount="indefinite" keyPoints="0.15;0.55" keyTimes="0;1" calcMode="linear" path="M120 588 C 128 450, 150 340, 142 220 C 138 150, 170 90, 186 0"/></circle>
+                  </svg>
+                  <div class="v2-turn"><b>2.6 km</b><small>Continue on NH 44</small></div>
+                  <div class="v2-strip"><span>Group 1.4 km</span><em>all moving</em></div>
+                  <div class="v2-bar"><b>52 km/h</b><span class="v2-sos">SOS</span></div>
+                </div>
+                <div class="v2-scr v2-s-calm">
+                  <div class="v2-card v2-card--amber"><small>CHECKING</small><b>Checking on Kiran</b><span>Asking the nearest riders</span></div>
+                  <div class="v2-card v2-card--green"><small>CLEAR</small><b>Kiran is OK</b><span>Dev checked in. All good.</span></div>
+                </div>
+                <div class="v2-scr v2-s-trip">
+                  <svg viewBox="0 0 278 588"><path d="M60 520 C 82 420, 196 420, 176 320 C 156 236, 228 196, 218 110" stroke="#2B7A8C" stroke-width="7" fill="none" stroke-linecap="round" stroke-dasharray="620"><animate attributeName="stroke-dashoffset" values="620;0;0" keyTimes="0;0.5;1" dur="4s" repeatCount="indefinite"/></path><circle cx="218" cy="110" r="9" fill="#D9822B"/></svg>
+                  <small>SUNDAY · 8 OF 8 ARRIVED</small><strong>Nandi Hills sunrise</strong>
+                  <div class="v2-facts"><div><b>62 km</b><span>distance</span></div><div><b>2 h 05</b><span>riding</span></div></div>
+                  <svg class="v2-word" aria-hidden="true" focusable="false" viewBox="0 0 8560 1540"><g transform="translate(0 1500) scale(1 -1)" fill="currentColor"><path transform="translate(0.0 0)" d="M758 -30Q542 -30 385.5 64.0Q229 158 144.5 327.0Q60 496 60 720Q60 944 144.5 1113.0Q229 1282 385.5 1376.0Q542 1470 758 1470Q1006 1470 1174.5 1347.0Q1343 1224 1412 1014L1138 938Q1098 1069 1003.0 1141.5Q908 1214 758 1214Q621 1214 529.5 1153.0Q438 1092 392.0 981.0Q346 870 346 720Q346 570 392.0 459.0Q438 348 529.5 287.0Q621 226 758 226Q908 226 1003.0 299.0Q1098 372 1138 502L1412 426Q1343 216 1174.5 93.0Q1006 -30 758 -30Z"/><path transform="translate(2814.4 0)" d="M140 0V1440H748Q769 1440 804.5 1438.5Q840 1437 868 1432Q997 1412 1079.5 1347.0Q1162 1282 1201.0 1183.5Q1240 1085 1240 964Q1240 783 1150.0 654.5Q1060 526 868 496L748 488H412V0ZM952 0 668 586 948 640 1260 0ZM412 742H736Q757 742 782.0 744.0Q807 746 828 752Q883 767 913.0 802.5Q943 838 954.5 881.5Q966 925 966 964Q966 1003 954.5 1046.5Q943 1090 913.0 1125.5Q883 1161 828 1176Q807 1182 782.0 1184.0Q757 1186 736 1186H412Z"/><path transform="translate(4098.4 0)" d="M626 -30Q463 -30 340.0 43.0Q217 116 148.5 244.5Q80 373 80 540Q80 709 150.0 837.5Q220 966 343.0 1038.0Q466 1110 626 1110Q789 1110 912.5 1037.0Q1036 964 1105.0 835.5Q1174 707 1174 540Q1174 372 1104.5 243.5Q1035 115 911.5 42.5Q788 -30 626 -30ZM626 224Q757 224 821.5 312.5Q886 401 886 540Q886 684 820.5 770.0Q755 856 626 856Q537 856 480.0 816.0Q423 776 395.5 705.0Q368 634 368 540Q368 395 433.5 309.5Q499 224 626 224Z"/><path transform="translate(5296.4 0)" d="M542 -32Q415 -32 335.0 11.0Q255 54 210.5 120.0Q166 186 147.0 257.5Q128 329 124.0 388.0Q120 447 120 474V1080H396V570Q396 533 400.0 475.5Q404 418 425.0 360.0Q446 302 493.5 263.0Q541 224 628 224Q663 224 703.0 235.0Q743 246 778.0 277.5Q813 309 835.5 370.5Q858 432 858 532L1014 458Q1014 330 962.0 218.0Q910 106 805.5 37.0Q701 -32 542 -32ZM892 0V358H858V1080H1132V0Z"/><path transform="translate(6512.4 0)" d="M788 0Q676 -21 568.5 -18.5Q461 -16 376.5 19.5Q292 55 248 134Q208 208 206.0 284.5Q204 361 204 458V1380H476V474Q476 411 477.5 360.5Q479 310 498 280Q534 223 613.0 218.0Q692 213 788 226ZM20 870V1080H788V870Z"/><path transform="translate(7344.4 0)" d="M642 -30Q476 -30 349.5 41.5Q223 113 151.5 238.5Q80 364 80 526Q80 703 150.0 834.0Q220 965 343.0 1037.5Q466 1110 626 1110Q796 1110 915.0 1030.0Q1034 950 1091.0 805.0Q1148 660 1131 464H862V564Q862 729 809.5 801.5Q757 874 638 874Q499 874 433.5 789.5Q368 705 368 540Q368 389 433.5 306.5Q499 224 626 224Q706 224 763.0 259.0Q820 294 850 360L1122 282Q1061 134 929.5 52.0Q798 -30 642 -30ZM284 464V666H1000V464Z"/></g><g transform="translate(1310.8 167.6) scale(16.51)"><path d="M10 64C10 36 30 14 56 14c22 0 36 16 36 36v18c0 8-6 14-14 14H24c-8 0-14-6-14-14z" fill="currentColor"/><path d="M28 58c18 0 30-12 64-16v16c-20 2-32 10-48 12z" fill="#5FB3C4"/><circle cx="76" cy="30" r="7" fill="#D9822B"/></g></svg>
+                </div>
+              </div></div>
+            </div></div>
+            <svg class="v2-glove" viewBox="0 0 260 220" focusable="false">
+              <path d="M40 220 C 40 170, 60 140, 96 120 L 150 96 C 166 90, 178 100, 172 114 L 150 160 L 196 150 C 212 148, 218 166, 204 174 L 140 210 L 130 220 Z" fill="#1C2024"/>
+              <path d="M96 120 L 150 96 C 166 90, 178 100, 172 114 L 160 140" stroke="#3A4048" stroke-width="3" fill="none"/>
+              <path d="M112 128 l 14 -6 M128 122 l 14 -6 M144 116 l 12 -5" stroke="#5B616B" stroke-width="6" stroke-linecap="round"/>
+              <path d="M60 210 C 70 190, 90 176, 120 168" stroke="#2B7A8C" stroke-width="5" fill="none" stroke-linecap="round"/>
+            </svg>
+          </div>
         </div>
-        <p class="st__end">Ride together. Stay safe. <a class="link" href="/features">See every feature</a></p>
       </div>
     </section>
+
+    <!-- Safety, told as stories. Every phone shows a real app screen (docs/design/app_shots/, exported by the app's
+         screenshot test). Fictional riders, real features. -->
+    <section class="v2-sec--paper" id="safety-stories" aria-labelledby="safety-title">
+      <div class="v2-wrap v2-intro v2-rise">
+        <p class="v2-eyebrow">Safety, told as stories</p>
+        <h2 class="v2-display" id="safety-title">Built for the moment<br><span>you hope never comes.</span></h2>
+        <p class="v2-p" style="max-width:640px">Every screen below is the real app. Safety is free for every rider, works with no signal, and no setting or plan can switch SOS off.</p>
+      </div>
+
+      <div class="v2-sec v2-sec--paper" data-v2-seq>
+        <div class="v2-wrap v2-row">
+          <div class="v2-col v2-rise">
+            <p class="v2-kick">Story 01 · Crash detection + Calm Alerts</p>
+            <h3 class="v2-display v2-h3">The fall<br>nobody saw.</h3>
+            <p class="v2-p">Ravi's bike tips over at a slow turn. His phone feels the jolt and starts a 30-second countdown. Instead of alarming all eight riders, CoRoute asks the one closest to him first.</p>
+            <ol class="v2-steps">
+              <li class="is-active"><i>1</i>Ravi's phone: "Possible fall. Are you OK?"</li>
+              <li><i>2</i>Vikram, the closest rider, is asked to look</li>
+              <li><i>3</i>Nobody saw him? The nearest rider is sent to help</li>
+              <li><i>4</i>"Ravi is safe, confirmed by Vikram." The group rides on</li>
+            </ol>
+          </div>
+          <div class="v2-col v2-col--center v2-tilt-r">
+            <div class="v2-phone"><div class="v2-phone__screen v2-seq">
+              <img class="is-active" src="/assets/screens/app/ca01.webp" width="390" height="844" alt="CoRoute app: possible fall countdown, Are you OK?" loading="lazy" decoding="async">
+              <img src="/assets/screens/app/ca02.webp" width="390" height="844" alt="CoRoute app: the closest rider is asked to check" loading="lazy" decoding="async">
+              <img src="/assets/screens/app/ca04.webp" width="390" height="844" alt="CoRoute app: the nearest rider is sent to help" loading="lazy" decoding="async">
+              <img src="/assets/screens/app/ca08.webp" width="390" height="844" alt="CoRoute app: rider confirmed safe, keep riding" loading="lazy" decoding="async">
+            </div></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="v2-sec v2-sec--ink">
+        <div class="v2-wrap v2-row v2-row--rev">
+          <div class="v2-col v2-col--center v2-tilt-l">
+            <div style="position:relative">
+              <div class="v2-phone"><div class="v2-phone__screen"><img src="/assets/screens/app/ca05.webp" width="390" height="844" alt="CoRoute app: Ravi needs help, 420 m away, navigate to Ravi" loading="lazy" decoding="async"></div></div>
+              <div class="v2-float v2-float--r"><small>MEDICAL ID</small><b>Blood group, allergies</b><span>Shown to responders only while the alert is open</span></div>
+              <div class="v2-float v2-float--l"><small>TEXT FROM HIS OWN PHONE</small><b>To the people he chose</b><span>With his location, even with no data</span></div>
+            </div>
+          </div>
+          <div class="v2-col v2-rise">
+            <p class="v2-kick">Story 02 · SOS</p>
+            <h3 class="v2-display v2-h3">When it's real,<br><span>every second counts.</span></h3>
+            <p class="v2-p">If nobody can confirm Ravi is fine, the full alert goes out at once. Every rider sees where he is and one tap starts navigation. His Medical ID goes with it, and texts leave from his own phone to his emergency contacts.</p>
+            <ul class="v2-tags"><li>Hold to send, never by accident</li><li>Works on the lock screen</li><li>Battery saved for SOS under 10 %</li></ul>
+            <p class="v2-p" style="font-size:.9375rem;color:#8E979F">CoRoute adds to emergency services; it does not replace them. In an emergency in India, call 112.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="v2-sec v2-sec--paper">
+        <div class="v2-wrap v2-row">
+          <div class="v2-col v2-rise">
+            <p class="v2-kick">Story 03 · Voice</p>
+            <h3 class="v2-display v2-h3">Hands stay<br>on the bars.</h3>
+            <p class="v2-p">Say "help help help" and SOS counts down from five, with time to say "cancel". Say "speed breaker ahead" and the riders behind hear it 200 metres before the spot. Understood on the phone, even with no signal.</p>
+          </div>
+          <div class="v2-col v2-col--center">
+            <div class="v2-phone v2-phone--sm v2-tilt-l"><div class="v2-phone__screen"><img src="/assets/screens/app/vc05.webp" width="390" height="844" alt="CoRoute app: voice SOS counting down, Send now or Cancel" loading="lazy" decoding="async"></div></div>
+            <div class="v2-phone v2-phone--sm v2-tilt-r" style="margin-top:60px"><div class="v2-phone__screen"><img src="/assets/screens/app/vc07.webp" width="390" height="844" alt="CoRoute app: speed breaker 200 m ahead, from Ravi" loading="lazy" decoding="async"></div></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="v2-sec v2-sec--paper2">
+        <div class="v2-wrap v2-row v2-row--rev">
+          <div class="v2-col v2-col--center">
+            <div class="v2-tilt-l"><p class="v2-label">THE LEAD SEES</p><div class="v2-phone v2-phone--sm"><div class="v2-phone__screen"><img src="/assets/screens/app/rt07.webp" width="390" height="844" alt="CoRoute app: Ravi falling behind, set a meet point" loading="lazy" decoding="async"></div></div></div>
+            <div class="v2-tilt-r" style="margin-top:60px"><p class="v2-label">RAVI SEES</p><div class="v2-phone v2-phone--sm"><div class="v2-phone__screen"><img src="/assets/screens/app/rt08.webp" width="390" height="844" alt="CoRoute app: No rush, the group knows where you are" loading="lazy" decoding="async"></div></div></div>
+          </div>
+          <div class="v2-col v2-rise">
+            <p class="v2-kick">Story 04 · Group pace</p>
+            <h3 class="v2-display v2-h3">Nobody<br>has to chase.</h3>
+            <p class="v2-p">Racing to catch up the group is risky. So CoRoute never says "speed up". The Lead learns Ravi is falling behind and picks a safe stop. Ravi only ever hears "No rush".</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="v2-sec v2-sec--paper">
+        <div class="v2-wrap v2-row">
+          <div class="v2-col v2-rise">
+            <p class="v2-kick">Story 05 · Follow the Lead</p>
+            <h3 class="v2-display v2-h3">Missed the turn?<br><span>Back in a minute.</span></h3>
+            <p class="v2-p">No route planned, just following Anu. You miss her left turn. CoRoute tells you where she went and guides you back to her line, not to some other highway.</p>
+          </div>
+          <div class="v2-col v2-col--center v2-tilt-r">
+            <div class="v2-phone"><div class="v2-phone__screen"><img src="/assets/screens/app/rt03.webp" width="390" height="844" alt="CoRoute app: Anu went left, rejoin the Lead" loading="lazy" decoding="async"></div></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Every seat: riders, pillions, Lead and Sweep; bikes and seats can be swapped by asking. -->
+    <div class="v2-sec v2-sec--ink" id="every-seat" role="region" aria-labelledby="seat-title">
+      <div class="v2-wrap">
+        <div class="v2-col v2-rise" style="max-width:720px">
+          <p class="v2-eyebrow" style="color:#5FB3C4">Every seat on the ride</p>
+          <h2 class="v2-display v2-h3" id="seat-title">Made for whoever<br>is on the bike.</h2>
+          <p class="v2-p">Swap bikes or seats halfway, just by asking. The app keeps up: your safety stays with you, fuel follows the bike.</p>
+        </div>
+        <ul class="v2-seats">
+          <li class="v2-flip"><b>01</b><strong>The rider</strong><span>Turns, the group strip and voice, with hands on the bars.</span></li>
+          <li class="v2-flip"><b>02</b><strong>The pillion</strong><span>Sees the full map and answers for both when the group checks in.</span></li>
+          <li class="v2-flip"><b>03</b><strong>The Lead</strong><span>Sets meeting points and knows when someone falls behind.</span></li>
+          <li class="v2-flip"><b>04</b><strong>The Sweep</strong><span>Rides last and sees the whole group ahead.</span></li>
+        </ul>
+      </div>
+    </div>
+
+    </div>
+
 
     <!-- What sets CoRoute apart: six true differentiators (docs/COMPETITOR_ANALYSIS_2026-11.md, section 5) -->
     <section class="section sx" id="standout" aria-labelledby="standout-title">

@@ -196,8 +196,8 @@ test('hero (round 7): the moving convoy is back at the top, lazy and low-power, 
   assert.ok(!/<script[^>]+hero3d/.test(html), 'the scene script is not in the page: home.js adds it after load');
   assert.ok(!/<link[^>]+rel="preload"[^>]+as="image"/.test(html) && !html.includes('fetchpriority'), 'no image preloads left from the phone hero');
 
-  // No phone screens anywhere on the home page (other pages keep theirs; the image files stay).
-  assert.ok(!html.includes('/assets/screens/') && !html.includes('dev__shot') && !html.includes('hx__phones'), 'home: no app screenshots in phone frames');
+  // No phone screens in the hero (other pages and below-fold W1 safety stories keep theirs; image files stay).
+  assert.ok(!hero.includes('/assets/screens/') && !html.includes('dev__shot') && !html.includes('hx__phones'), 'hero: no app screenshots in phone frames');
   assert.ok(!html.includes('id="screens"') && !html.includes('href="#screens"') && !html.includes('data-gallery'), 'home: the screens gallery is gone');
   // v3.58: the SOS and trip report detail sections moved off the home page (the scroll story shows both).
   assert.ok(html.includes('id="story"'), 'the scroll story tells the SOS and trip report parts');
@@ -238,7 +238,7 @@ test('homepage budgets: JS at most 250 KB gzip with the 3D scene, CSS at most 60
   const gz = (rel) => zlib.gzipSync(fs.readFileSync(path.join(PUB, rel)), { level: 9 }).length;
   const html = await (await fetch(base + '/')).text();
   const js = [...html.matchAll(/<script[^>]+src="\/assets\/([^"?]+\.js)/g)].map((m) => m[1]);
-  assert.deepEqual(js.sort(), ['board.js', 'home.js', 'site.js', 'theme-init.js']); // 3.56: board.js fills "Latest from CoRoute"; theme-init.js replaces the inline theme line (strict CSP)
+  assert.deepEqual(js.sort(), ['board.js', 'home-v2.js', 'home.js', 'site.js', 'theme-init.js']); // 3.56: board.js fills "Latest from CoRoute"; theme-init.js replaces the inline theme line (strict CSP); W1: home-v2.js powers the v2 sections below the hero
   const jsTotal = [...js, 'hero3d.js'].reduce((s, f) => s + gz(`assets/${f}`), 0);
   assert.ok(jsTotal <= 250 * 1024, `homepage JS ${jsTotal} bytes gzip`);
   const css = [...html.matchAll(/<link rel="stylesheet" href="\/assets\/([^"?]+\.css)/g)].map((m) => m[1]);

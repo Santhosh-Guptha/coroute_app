@@ -34,31 +34,23 @@ const sectionOf = (html, id) => {
   return html.slice(start, html.indexOf('</section>', i));
 };
 
-test('home: the scroll story has seven chapters with headings, text in the HTML and a text alternative per visual', async () => {
+test('home: the v2 phone story has seven steps, real app screens in safety stories and the honest limits note', async () => {
   const html = await page('/');
+  assert.match(html, /<script src="\/assets\/home-v2\.js\?v=[0-9a-f]{10}" defer><\/script>/, 'versioned home-v2.js in head');
   const sec = sectionOf(html, 'story');
-  assert.ok(/<section[^>]*id="story"[^>]*data-story[^>]*data-src="\/assets\/story\.js\?v=[0-9a-f]{10}"/.test(html), 'story section with the versioned script for home.js');
-  assert.ok(sec.includes('<h2 id="story-title">'), 'story heading');
-  assert.ok(sec.includes('href="#standout"') && sec.includes('Skip the story'), 'keyboard users can skip the story');
-  const scenes = [...sec.matchAll(/class="st__step[^"]*" id="story-([a-z]+)" data-scene="([a-z]+)"/g)].map((m) => m[2]);
-  assert.deepEqual(scenes, ['plan', 'roll', 'ghat', 'forest', 'behind', 'crash', 'home'], 'seven chapters in order');
-  assert.equal((sec.match(/<h3>/g) || []).length, 7, 'a heading per chapter');
-  const figs = [...sec.matchAll(/<figure class="st__fig" data-frame="([a-z]+)" data-p="([0-9.]+)">([\s\S]*?)<\/figure>/g)];
-  assert.equal(figs.length, 8, 'a figure per chapter, two for the crash (SOS and the finder)');
-  for (const [, frame, , body] of figs) {
-    assert.ok(/<figcaption class="sr-only">(?:Illustration|Chart)[^<]{60,}<\/figcaption>/.test(body), `${frame}: text alternative`);
-    const img = body.match(/<noscript><img src="\/assets\/story\/([a-z]+)\.svg\?v=[0-9a-f]{10}" width="480" height="400" alt="" loading="lazy" decoding="async"><\/noscript>/);
-    assert.ok(img, `${frame}: saved no-JS frame, sized and lazy`);
-    const svg = read(`assets/story/${img[1]}.svg`);
-    assert.ok(svg.startsWith('<svg xmlns="http://www.w3.org/2000/svg"') && svg.includes('prefers-color-scheme:dark') && svg.length > 3000, `${img[1]}.svg: a real frame with light and dark colours`);
-    assert.ok(!/<script|href="http|on[a-z]+="/i.test(svg), `${img[1]}.svg: no script, links or handlers`);
-  }
-  // The story's crew is fictional (Indian first names) and the numbers are example values, not claims.
-  for (const name of ['Meera', 'Imran', 'Kiran', 'Asha', 'Dev', 'Ravi']) assert.ok(sec.includes(name), name);
-  assert.ok(/made up/.test(sec) && sec.includes('Find Ravi') && sec.includes('call 112'), 'fiction stated, the finder chapter, call 112');
-  assert.ok(sec.includes('it does not replace them'), 'honest limits in the crash chapter');
-  // Home still shows no phone screenshots (website_live.test.js), and nothing in the story is one.
-  assert.ok(!sec.includes('/assets/screens/') && !sec.includes('dev__shot'));
+  assert.match(sec, /<section class="v2-how" id="story"/, 'story uses .v2-how');
+  assert.ok(sec.includes('<h2 class="sr-only" id="how-title">'), 'story heading');
+  const texts = [...sec.matchAll(/<div class="v2-how__text[^"]*"><p class="v2-eyebrow">0([1-7]) \/ 07/g)].map((m) => Number(m[1]));
+  assert.deepEqual(texts, [1, 2, 3, 4, 5, 6, 7], 'seven steps in order');
+  assert.equal((sec.match(/class="v2-how__dot"/g) || []).length, 7, 'seven step dots');
+  assert.equal((sec.match(/<div class="v2-scr\b/g) || []).length, 7, 'seven 3D phone screens');
+
+  const safety = sectionOf(html, 'safety-stories');
+  for (const name of ['Anu', 'Ravi', 'Vikram', 'Meera', 'Kiran']) assert.ok(html.includes(name), name);
+  assert.ok(safety.includes('does not replace them') && safety.includes('call 112'), 'honest limits and call 112 in safety stories');
+  const appShots = [...safety.matchAll(/<img[^>]*src="\/assets\/screens\/app\/((?:ca|rt|vc)\d{2}\.webp)\?v=[0-9a-f]{10}"[^>]*loading="lazy" decoding="async">/g)];
+  assert.ok(appShots.length >= 10, `expected >= 10 versioned lazy v2 app screens, got ${appShots.length}`);
+  for (const [, name] of appShots) assert.ok(fs.existsSync(path.join(PUB, 'assets', 'screens', 'app', name)), `screens/app/${name} exists`);
 });
 
 test('story.js: late, light, safe and motion-aware; home.js loads it when the story comes near', () => {
@@ -99,6 +91,13 @@ test('the other pages show the v3.58 app screens in phone frames, lazy, sized an
     }
   }
   for (const f of fs.readdirSync(path.join(PUB, 'assets', 'screens'))) {
+    if (f === 'app') {
+      assert.ok(fs.statSync(path.join(PUB, 'assets', 'screens', f)).isDirectory(), 'screens/app directory');
+      for (const appImg of fs.readdirSync(path.join(PUB, 'assets', 'screens', 'app'))) {
+        assert.ok(/^(ca|rt|vc)\d{2}\.webp$/.test(appImg), `screens/app/${appImg}: name pattern`);
+      }
+      continue;
+    }
     assert.ok(/^[a-z]+-(320|480|636)\.(avif|webp)$|^[a-z]+-480\.png$/.test(f), `screens/${f}: name pattern`);
   }
   for (const gone of ['dark', 'guardians', 'sirens']) assert.ok(!fs.existsSync(path.join(PUB, 'assets', 'screens', `${gone}-480.png`)), `old ${gone} screen removed`);
