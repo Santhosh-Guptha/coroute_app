@@ -31,10 +31,11 @@ const SIGNAL_LABEL = Object.freeze({
 });
 
 function attachBusiness({ app, soda, rawSoda, repo, gate, lease, config = {}, logger = console, metrics, studio = null, mailer = null, templates = null,
-  clock = Date.now, fetchImpl = globalThis.fetch, node = '', env = process.env } = {}) {
+  flagsOf = null, clock = Date.now, fetchImpl = globalThis.fetch, node = '', env = process.env } = {}) {
   const brain = new BusinessBrain({ soda, rawSoda, repo, studio, logger, clock, env, node });
   const servers = new ServerHealth({ metrics, lease, soda, config, env, fetchImpl, clock, node, role: config.gatewayRole || 'all' });
-  const summary = new WeeklySummary({ brain, soda, repo, mailer, templates, servers, config, logger, clock });
+  const branded = () => !!(flagsOf && typeof flagsOf === 'function' && flagsOf()?.isOn('brandedEmails'));
+  const summary = new WeeklySummary({ brain, soda, repo, mailer, templates, servers, branded, config, logger, clock });
   const audit = (req, action, target, details) => (typeof repo.addAuditEntry === 'function'
     ? repo.addAuditEntry({ at: Date.now(), by: (req.user && (req.user.email || req.user.userId)) || 'admin', byUserId: req.user ? req.user.userId : null, action, target, details }).catch(() => {}) : null);
 

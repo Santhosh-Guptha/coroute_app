@@ -37,7 +37,7 @@ class GroupFuelConsensus {
 
     for (final rider in convoy.riders.values) {
       final range = rider.fuelUsableKm;
-      if (range != null && range > 0 && range < minRange) {
+      if (range != null && range.isFinite && range >= 0 && range < minRange) {
         minRange = range;
         bottleneckUid = rider.userId;
         bottleneckName = rider.name;
@@ -46,7 +46,7 @@ class GroupFuelConsensus {
 
     if (bottleneckUid == null || minRange == double.infinity) return null;
 
-    final upcomingFuel = upcomingStations.where((e) => e.category == 'FUEL').toList();
+    final upcomingFuel = upcomingStations.where((e) => e.category == 'FUEL' || e.category == 'EV').toList();
     final nearest = upcomingFuel.isNotEmpty ? upcomingFuel.first : null;
     final nextStation = upcomingFuel.length > 1 ? upcomingFuel[1] : null;
 
@@ -58,14 +58,14 @@ class GroupFuelConsensus {
 
     // A consensus stop is needed when the bottleneck rider cannot safely reach
     // the subsequent fuel station after skipping the nearest one (keeping a 30 km safety margin),
-    // or when the bottleneck range drops below 75 km.
+    // or when the bottleneck range drops below 75 km (early convoy planning buffer).
     final bool needsStop;
     if (distToSecondKm != null && distToSecondKm > (minRange - 30.0)) {
       needsStop = true; // Cannot make it to station 2!
     } else if (distToFirstKm != null && distToFirstKm > (minRange - 20.0)) {
       needsStop = true; // Dangerously close to running out before station 1!
     } else if (minRange <= 75.0) {
-      needsStop = true; // General low reserve on bottleneck motorcycle
+      needsStop = true; // General low / reserve state on bottleneck vehicle
     } else {
       needsStop = false;
     }

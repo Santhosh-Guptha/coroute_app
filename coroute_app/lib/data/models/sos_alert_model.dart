@@ -96,7 +96,17 @@ class SosAlertModel {
     this.nearestHospital,
     this.liveLinkExpiresAt = 0,
     this.liveLinkRevokedAt = 0,
+    this.level,
+    this.check,
+    this.pendingClose,
   }) : occurredAt = occurredAt ?? timestamp;
+
+  /// v3.58.2 Calm Alerts state.
+  final String? level;
+  final CalmCheckState? check;
+  final CalmPendingClose? pendingClose;
+
+  bool get isChecking => level == 'CHECKING' || status == EmergencyStatus.checking;
 
   bool get isCrash => alertType == SosTypes.crash;
 
@@ -151,6 +161,11 @@ class SosAlertModel {
     NearbyPlace? nearestHospital,
     int? liveLinkExpiresAt,
     int? liveLinkRevokedAt,
+    String? level,
+    CalmCheckState? check,
+    bool clearCheck = false,
+    CalmPendingClose? pendingClose,
+    bool clearPendingClose = false,
   }) {
     return SosAlertModel(
       alertId: alertId ?? this.alertId,
@@ -182,6 +197,9 @@ class SosAlertModel {
       nearestHospital: nearestHospital ?? this.nearestHospital,
       liveLinkExpiresAt: liveLinkExpiresAt ?? this.liveLinkExpiresAt,
       liveLinkRevokedAt: liveLinkRevokedAt ?? this.liveLinkRevokedAt,
+      level: level ?? this.level,
+      check: clearCheck ? null : (check ?? this.check),
+      pendingClose: clearPendingClose ? null : (pendingClose ?? this.pendingClose),
     );
   }
 
@@ -216,6 +234,9 @@ class SosAlertModel {
       'ownNearest': ?ownNearest?.toJson(),
       'nearestHospital': ?nearestHospital?.toJson(),
       if (liveLinkExpiresAt > 0) 'liveLink': {'expiresAt': liveLinkExpiresAt, 'revokedAt': liveLinkRevokedAt},
+      if (level != null) 'level': level,
+      if (check != null) 'check': check!.toJson(),
+      if (pendingClose != null) 'pendingClose': pendingClose!.toJson(),
     };
   }
 
@@ -254,6 +275,126 @@ class SosAlertModel {
       nearestHospital: NearbyPlace.fromJson(json['nearestHospital']),
       liveLinkExpiresAt: (link['expiresAt'] as num?)?.toInt() ?? 0,
       liveLinkRevokedAt: (link['revokedAt'] as num?)?.toInt() ?? 0,
+      level: json['level']?.toString(),
+      check: CalmCheckState.fromJson(json['check']),
+      pendingClose: CalmPendingClose.fromJson(json['pendingClose']),
+    );
+  }
+}
+
+class CalmCheckVoteEntry {
+  final String userId;
+  final String userName;
+  final String vote;
+  final int at;
+
+  const CalmCheckVoteEntry({
+    required this.userId,
+    required this.userName,
+    required this.vote,
+    required this.at,
+  });
+
+  Map<String, dynamic> toJson() => {'userId': userId, 'userName': userName, 'vote': vote, 'at': at};
+
+  static CalmCheckVoteEntry? fromJson(Object? raw) {
+    if (raw is! Map) return null;
+    final uid = raw['userId']?.toString() ?? '';
+    final vote = raw['vote']?.toString() ?? '';
+    if (uid.isEmpty || vote.isEmpty) return null;
+    return CalmCheckVoteEntry(
+      userId: uid,
+      userName: raw['userName']?.toString() ?? '',
+      vote: vote,
+      at: (raw['at'] as num?)?.toInt() ?? 0,
+    );
+  }
+}
+
+class CalmCheckState {
+  final List<String> asked;
+  final int deadlineAt;
+  final int vetoUntil;
+  final String vetoBy;
+  final bool rollUpRequired;
+  final int rollUpAt;
+  final String checkerId;
+  final String checkerName;
+  final List<CalmCheckVoteEntry> votes;
+
+  const CalmCheckState({
+    this.asked = const [],
+    this.deadlineAt = 0,
+    this.vetoUntil = 0,
+    this.vetoBy = '',
+    this.rollUpRequired = false,
+    this.rollUpAt = 0,
+    this.checkerId = '',
+    this.checkerName = '',
+    this.votes = const [],
+  });
+
+  Map<String, dynamic> toJson() => {
+        if (asked.isNotEmpty) 'asked': asked,
+        if (deadlineAt > 0) 'deadlineAt': deadlineAt,
+        if (vetoUntil > 0) 'vetoUntil': vetoUntil,
+        if (vetoBy.isNotEmpty) 'vetoBy': vetoBy,
+        if (rollUpRequired) 'rollUpRequired': true,
+        if (rollUpAt > 0) 'rollUpAt': rollUpAt,
+        if (checkerId.isNotEmpty) 'checkerId': checkerId,
+        if (checkerName.isNotEmpty) 'checkerName': checkerName,
+        if (votes.isNotEmpty) 'votes': [for (final v in votes) v.toJson()],
+      };
+
+  static CalmCheckState? fromJson(Object? raw) {
+    if (raw is! Map) return null;
+    return CalmCheckState(
+      asked: [for (final x in (raw['asked'] as List? ?? const [])) if (x != null) x.toString()],
+      deadlineAt: (raw['deadlineAt'] as num?)?.toInt() ?? 0,
+      vetoUntil: (raw['vetoUntil'] as num?)?.toInt() ?? 0,
+      vetoBy: raw['vetoBy']?.toString() ?? '',
+      rollUpRequired: raw['rollUpRequired'] == true,
+      rollUpAt: (raw['rollUpAt'] as num?)?.toInt() ?? 0,
+      checkerId: raw['checkerId']?.toString() ?? '',
+      checkerName: raw['checkerName']?.toString() ?? '',
+      votes: [for (final v in (raw['votes'] as List? ?? const [])) ?CalmCheckVoteEntry.fromJson(v)],
+    );
+  }
+}
+
+class CalmPendingClose {
+  final int at;
+  final String by;
+  final String byName;
+  final String reason;
+  final int vetoUntil;
+
+  const CalmPendingClose({
+    required this.at,
+    required this.by,
+    required this.byName,
+    required this.reason,
+    required this.vetoUntil,
+  });
+
+  Map<String, dynamic> toJson() => {
+        'at': at,
+        'by': by,
+        'byName': byName,
+        'reason': reason,
+        'vetoUntil': vetoUntil,
+      };
+
+  static CalmPendingClose? fromJson(Object? raw) {
+    if (raw is! Map) return null;
+    final vetoUntil = (raw['vetoUntil'] as num?)?.toInt() ?? 0;
+    if (vetoUntil <= 0) return null;
+    return CalmPendingClose(
+      at: (raw['at'] as num?)?.toInt() ?? 0,
+      by: raw['by']?.toString() ?? '',
+      byName: raw['byName']?.toString() ?? '',
+      reason: raw['reason']?.toString() ?? '',
+      vetoUntil: vetoUntil,
     );
   }
 }

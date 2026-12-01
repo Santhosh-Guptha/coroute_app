@@ -335,7 +335,7 @@ function projectPersonal(grant, meta, room, now, arrivedAt = null, signalAhead =
   if (meta.tripStatus === 'PLANNING') return { ...out, status: 'WAITING_FOR_START' };
   if (meta.tripStatus === 'ENDED' || room.meta.tripStatus === 'ENDED') return { ...out, status: 'RIDE_ENDED' };
   const rider = room.riders.get(grant.subjectId);
-  const alerts = [...room.alerts.values()].filter((a) => a.userId === grant.subjectId && !a.resolved);
+  const alerts = [...room.alerts.values()].filter((a) => a.userId === grant.subjectId && !a.resolved && a.status !== 'CHECKING');
   out.emergency = alerts.length > 0;
   if (grant.level === 'EMERGENCY_ONLY' && !alerts.length) return { ...out, status: 'NO_ACTIVE_ALERT' };
   if (rider) out.name = String(rider.name || 'Rider').slice(0, 80);

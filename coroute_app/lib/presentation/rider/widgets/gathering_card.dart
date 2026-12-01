@@ -14,7 +14,19 @@ class GatheringCard extends StatefulWidget {
   /// May return a Future: the button waits for it (v3.62 QA: a double tap started the ride once and then showed
   /// "already started" as an error).
   final dynamic Function()? onStart;
-  const GatheringCard({super.key, required this.placeName, required this.arrived, required this.total, this.myDistanceM, this.canStart = false, this.onStart});
+  final Future<void> Function(int minutes)? onDelayGathering;
+  final int delayMin;
+  const GatheringCard({
+    super.key,
+    required this.placeName,
+    required this.arrived,
+    required this.total,
+    this.myDistanceM,
+    this.canStart = false,
+    this.onStart,
+    this.onDelayGathering,
+    this.delayMin = 0,
+  });
 
   static String distanceLabel(double m) => m < 1000 ? '${m.round()} m away' : '${(m / 1000).toStringAsFixed(m < 10000 ? 1 : 0)} km away';
 
@@ -69,10 +81,26 @@ class _GatheringCardState extends State<GatheringCard> {
                   overflow: TextOverflow.ellipsis,
                   style: AppText.label,
                 ),
+                if (widget.delayMin > 0)
+                  Text(
+                    'Start shifted +${widget.delayMin} min by host',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppText.caption.copyWith(color: AppTheme.warnText, fontWeight: FontWeight.w600),
+                  ),
               ],
             ),
           ),
           if (canStart) ...[
+            if (widget.onDelayGathering != null) ...[
+              const SizedBox(width: 6),
+              OutlinedButton(
+                key: const Key('gathering_delay'),
+                style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48), padding: const EdgeInsets.symmetric(horizontal: 10)),
+                onPressed: () => widget.onDelayGathering!(15),
+                child: const Text('+15m'),
+              ),
+            ],
             const SizedBox(width: 8),
             FilledButton(
               key: const Key('gathering_start'),

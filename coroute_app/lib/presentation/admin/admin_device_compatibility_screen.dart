@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../../data/models/device_diagnostic_report.dart';
 import '../../data/services/api_client.dart';
 import '../../data/services/auth_service.dart';
+import '../../domain/diagnostics/device_compatibility.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/ui/skeleton.dart';
 import 'admin_ui.dart';
@@ -152,6 +153,11 @@ class _AdminDeviceCompatibilityScreenState extends State<AdminDeviceCompatibilit
           style: TextStyle(color: AppTheme.palette.text, fontWeight: FontWeight.w600, fontSize: 18),
         ),
         actions: [
+          IconButton(
+            icon: Icon(Icons.tune_rounded, color: AppTheme.palette.text),
+            tooltip: 'Model rules & overrides',
+            onPressed: () => _openRulesSheet(context),
+          ),
           IconButton(
             icon: Icon(Icons.refresh_rounded, color: AppTheme.palette.text),
             tooltip: 'Refresh',
@@ -604,6 +610,26 @@ class _AdminDeviceCompatibilityScreenState extends State<AdminDeviceCompatibilit
     );
   }
 
+  void _openRulesSheet(
+    BuildContext context, {
+    String prefillManufacturer = '',
+    String prefillBrand = '',
+    String prefillModel = '',
+  }) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: AppTheme.palette.surface,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (_) => _DeviceCompatRulesSheet(
+        client: context.read<ApiClient>(),
+        prefillManufacturer: prefillManufacturer,
+        prefillBrand: prefillBrand,
+        prefillModel: prefillModel,
+      ),
+    );
+  }
+
   void _openReportDetailModal(String diagnosticId) {
     showModalBottomSheet(
       context: context,
@@ -886,6 +912,31 @@ class _ReportDetailSheetState extends State<_ReportDetailSheet> {
                 onPressed: _updating ? null : _submitStatusUpdate,
               ),
             ),
+            const SizedBox(height: 8),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                icon: const Icon(Icons.tune_rounded, size: 18),
+                label: const Text('Create model override rule'),
+                onPressed: () {
+                  final nav = Navigator.of(context);
+                  final client = context.read<ApiClient>();
+                  nav.pop();
+                  showModalBottomSheet<void>(
+                    context: nav.context,
+                    isScrollControlled: true,
+                    backgroundColor: AppTheme.palette.surface,
+                    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+                    builder: (_) => _DeviceCompatRulesSheet(
+                      client: client,
+                      prefillManufacturer: dev['manufacturer']?.toString() ?? '',
+                      prefillBrand: dev['brand']?.toString() ?? '',
+                      prefillModel: dev['model']?.toString() ?? '',
+                    ),
+                  );
+                },
+              ),
+            ),
 
             if (reviewHistory.isNotEmpty) ...[
               const SizedBox(height: 16),
@@ -941,5 +992,330 @@ class _ReportDetailSheetState extends State<_ReportDetailSheet> {
       default:
         return AppTheme.palette.textMuted;
     }
+  }
+}
+
+class _DeviceCompatRulesSheet extends StatefulWidget {
+  final ApiClient client;
+  final String prefillManufacturer;
+  final String prefillBrand;
+  final String prefillModel;
+
+  const _DeviceCompatRulesSheet({
+    required this.client,
+    this.prefillManufacturer = '',
+    this.prefillBrand = '',
+    this.prefillModel = '',
+  });
+
+  @override
+  State<_DeviceCompatRulesSheet> createState() => _DeviceCompatRulesSheetState();
+}
+
+class _DeviceCompatRulesSheetState extends State<_DeviceCompatRulesSheet> {
+  bool _loading = true;
+  bool _saving = false;
+  String? _error;
+  String? _testResult;
+
+  MobileRequirements _req = const MobileRequirements();
+  List<DeviceCompatRule> _rules = [];
+
+  late final TextEditingController _idCtrl;
+  late final TextEditingController _mfgCtrl;
+  late final TextEditingController _brandCtrl;
+  late final TextEditingController _modelCtrl;
+  late final TextEditingController _msgCtrl;
+  late final TextEditingController _minSdkCtrl;
+  late final TextEditingController _minHzCtrl;
+  CompatAction _action = CompatAction.warn;
+  final Set<String> _selectedQuirks = {};
+
+  @override
+  void initState() {
+    super.initState();
+    final suggestedId = [
+      widget.prefillManufacturer,
+      widget.prefillModel,
+    ]
+        .join('-')
+        .toLowerCase()
+        .replaceAll(RegExp(r'[^a-z0-9_-]+'), '-')
+        .replaceAll(RegExp(r'^-+|-+$'), '');
+    _idCtrl = TextEditingController(text: suggestedId.length >= 2 ? suggestedId : '');
+    _mfgCtrl = TextEditingController(text: widget.prefillManufacturer);
+    _brandCtrl = TextEditingController(text: widget.prefillBrand);
+    _modelCtrl = TextEditingController(text: widget.prefillModel);
+    _msgCtrl = TextEditingController();
+    _minSdkCtrl = TextEditingController(text: '24');
+    _minHzCtrl = TextEditingController(text: '15');
+    _load();
+  }
+
+  @override
+  void dispose() {
+    _idCtrl.dispose();
+    _mfgCtrl.dispose();
+    _brandCtrl.dispose();
+    _modelCtrl.dispose();
+    _msgCtrl.dispose();
+    _minSdkCtrl.dispose();
+    _minHzCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final res = await widget.client.get('/admin/device-compat');
+      if (res is Map && res['ok'] == true) {
+        final cfg = DeviceCompatConfig.fromJson(Map<String, dynamic>.from(res));
+        setState(() {
+          _req = cfg.requirements;
+          _rules = cfg.rules;
+          _minSdkCtrl.text = cfg.requirements.minSdk.toString();
+          _minHzCtrl.text = cfg.requirements.minAccelHz.round().toString();
+          _loading = false;
+        });
+      } else {
+        setState(() {
+          _loading = false;
+          _error = 'Failed to load compatibility rules.';
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _loading = false;
+          _error = e.toString();
+        });
+      }
+    }
+  }
+
+  Future<void> _saveBaseline() async {
+    final minSdk = int.tryParse(_minSdkCtrl.text.trim()) ?? 24;
+    final minHz = double.tryParse(_minHzCtrl.text.trim()) ?? 15;
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    try {
+      await widget.client.put('/admin/device-compat', {
+        'requirements': {
+          ..._req.toJson(),
+          'minSdk': minSdk,
+          'minAccelHz': minHz,
+        },
+        'rules': [for (final r in _rules) r.toJson()],
+      });
+      await _load();
+    } catch (e) {
+      if (mounted) setState(() => _error = e.toString());
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Future<void> _saveRule() async {
+    final rule = DeviceCompatRule(
+      id: _idCtrl.text.trim().toLowerCase(),
+      action: _action,
+      manufacturer: _mfgCtrl.text.trim(),
+      brand: _brandCtrl.text.trim(),
+      model: _modelCtrl.text.trim(),
+      quirks: _selectedQuirks.toList(),
+      message: _msgCtrl.text.trim(),
+    );
+    final errors = rule.validate();
+    if (errors.isNotEmpty) {
+      setState(() => _error = errors.first);
+      return;
+    }
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    try {
+      await widget.client.post('/admin/device-compat/rules', rule.toJson());
+      _idCtrl.clear();
+      _msgCtrl.clear();
+      _selectedQuirks.clear();
+      await _load();
+    } catch (e) {
+      if (mounted) setState(() => _error = e.toString());
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Future<void> _testRule() async {
+    setState(() => _error = null);
+    try {
+      final res = await widget.client.post('/device-compat/validate', {
+        'device': {
+          'manufacturer': _mfgCtrl.text.trim(),
+          'brand': _brandCtrl.text.trim(),
+          'model': _modelCtrl.text.trim(),
+          'sdkInt': int.tryParse(_minSdkCtrl.text.trim()) ?? 34,
+          'accelHz': double.tryParse(_minHzCtrl.text.trim()) ?? 50,
+          'hasAccel': true,
+        },
+      });
+      if (res is Map && res['evaluation'] is Map && mounted) {
+        final ev = res['evaluation'] as Map;
+        setState(() {
+          _testResult = 'Result: ${ev['effectiveAction']} (${ev['canonicalOem']}) - ${ev['summary']}';
+        });
+      }
+    } catch (e) {
+      if (mounted) setState(() => _error = e.toString());
+    }
+  }
+
+  Future<void> _deleteRule(String id) async {
+    setState(() => _saving = true);
+    try {
+      await widget.client.delete('/admin/device-compat/rules/$id');
+      await _load();
+    } catch (e) {
+      if (mounted) setState(() => _error = e.toString());
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return DraggableScrollableSheet(
+      initialChildSize: 0.88,
+      maxChildSize: 0.95,
+      minChildSize: 0.5,
+      expand: false,
+      builder: (_, ctrl) => Padding(
+        padding: EdgeInsets.fromLTRB(16, 14, 16, MediaQuery.of(context).viewInsets.bottom + 16),
+        child: _loading
+            ? const Center(child: CircularProgressIndicator())
+            : ListView(
+                controller: ctrl,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'Mobile Requirements & Model Overrides',
+                          style: TextStyle(color: AppTheme.palette.text, fontSize: 16, fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                      IconButton(icon: const Icon(Icons.close_rounded), onPressed: () => Navigator.pop(context)),
+                    ],
+                  ),
+                  if (_error != null) ...[
+                    Text(_error!, style: TextStyle(color: AppTheme.palette.danger, fontSize: 12)),
+                    const SizedBox(height: 8),
+                  ],
+                  Text('Baseline Requirements', style: TextStyle(color: AppTheme.palette.text, fontWeight: FontWeight.w600)),
+                  const SizedBox(height: 6),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: _minSdkCtrl,
+                          keyboardType: TextInputType.number,
+                          decoration: const InputDecoration(labelText: 'Min API (>= 24)'),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: TextField(
+                          controller: _minHzCtrl,
+                          keyboardType: TextInputType.number,
+                          decoration: const InputDecoration(labelText: 'Min Accel Hz'),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      ElevatedButton(onPressed: _saving ? null : _saveBaseline, child: const Text('Save')),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  Text('Add / Update Model Rule', style: TextStyle(color: AppTheme.palette.text, fontWeight: FontWeight.w600)),
+                  TextField(controller: _idCtrl, decoration: const InputDecoration(labelText: 'Rule ID (e.g. xiaomi-redmi-9a)')),
+                  Row(
+                    children: [
+                      Expanded(child: TextField(controller: _mfgCtrl, decoration: const InputDecoration(labelText: 'Manufacturer'))),
+                      const SizedBox(width: 8),
+                      Expanded(child: TextField(controller: _brandCtrl, decoration: const InputDecoration(labelText: 'Brand (opt)'))),
+                    ],
+                  ),
+                  Row(
+                    children: [
+                      Expanded(child: TextField(controller: _modelCtrl, decoration: const InputDecoration(labelText: 'Model (exact)'))),
+                      const SizedBox(width: 8),
+                      DropdownButton<CompatAction>(
+                        value: _action,
+                        items: const [
+                          DropdownMenuItem(value: CompatAction.allow, child: Text('Allow')),
+                          DropdownMenuItem(value: CompatAction.warn, child: Text('Warn')),
+                          DropdownMenuItem(value: CompatAction.block, child: Text('Block')),
+                        ],
+                        onChanged: (v) => setState(() => _action = v ?? CompatAction.warn),
+                      ),
+                    ],
+                  ),
+                  TextField(controller: _msgCtrl, decoration: const InputDecoration(labelText: 'Message shown to rider')),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 4,
+                    children: [
+                      for (final q in DeviceQuirk.all)
+                        FilterChip(
+                          label: Text(DeviceQuirk.labelFor(q), style: const TextStyle(fontSize: 11)),
+                          selected: _selectedQuirks.contains(q),
+                          onSelected: (on) => setState(() {
+                            if (on) {
+                              _selectedQuirks.add(q);
+                            } else {
+                              _selectedQuirks.remove(q);
+                            }
+                          }),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(child: OutlinedButton(onPressed: _saving ? null : _testRule, child: const Text('Validate model'))),
+                      const SizedBox(width: 8),
+                      Expanded(child: ElevatedButton(onPressed: _saving ? null : _saveRule, child: const Text('Save rule'))),
+                    ],
+                  ),
+                  if (_testResult != null) ...[
+                    const SizedBox(height: 6),
+                    Text(_testResult!, style: TextStyle(color: AppTheme.palette.primary, fontSize: 12)),
+                  ],
+                  const SizedBox(height: 16),
+                  Text('Active Rules (${_rules.length})', style: TextStyle(color: AppTheme.palette.text, fontWeight: FontWeight.w600)),
+                  for (final rule in _rules)
+                    ListTile(
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      title: Text('${rule.id} (${rule.action.wire})', style: TextStyle(color: AppTheme.palette.text, fontWeight: FontWeight.w600)),
+                      subtitle: Text(
+                        '${rule.manufacturer} ${rule.brand} ${rule.model} ${rule.quirks.isNotEmpty ? "• ${rule.quirks.join(', ')}" : ''}',
+                        style: TextStyle(color: AppTheme.palette.textMuted, fontSize: 11),
+                      ),
+                      trailing: IconButton(
+                        icon: Icon(Icons.delete_outline_rounded, color: AppTheme.palette.danger),
+                        onPressed: _saving ? null : () => _deleteRule(rule.id),
+                      ),
+                    ),
+                ],
+              ),
+      ),
+    );
   }
 }

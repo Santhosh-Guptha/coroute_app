@@ -1,3 +1,5 @@
+import 'voice_grammar.dart';
+
 enum HelmetVoiceHotword {
   imOk,
   emergency,
@@ -24,166 +26,82 @@ class HotwordMatch {
   String toString() => 'HotwordMatch($hotword, "$matchedPhrase", ${(confidence * 100).round()}%)';
 }
 
-/// Hands-free voice recognition parser optimized for full-face motorcycle helmet intercoms
-/// (Sena, Cardo, FreedConn) operating in noisy riding environments (wind & exhaust noise).
+/// Thin compatibility adapter over [VoiceGrammar] for legacy helmet hotword callers.
+///
+/// Safety fix (v3.58.3): generic single phrases ("emergency", "mayday", "need help", "help me",
+/// "distress", "send help") are intentionally removed from the SOS intent. Only "help help help"
+/// and "CoRoute SOS" trigger the cancellable 5 s SOS countdown.
 class HelmetVoiceMatcher {
-  static const List<String> _imOkPhrases = [
-    'coroute im ok',
-    'coroute i am ok',
-    'coroute im okay',
-    'im ok',
-    'i am ok',
-    'im okay',
-    'i am okay',
-    'all good',
-    'all clear',
-    'cancel sos',
-    'cancel alarm',
-    'false alarm',
-  ];
+  static String normalize(String text) => VoiceGrammar.normalize(text);
 
-  static const List<String> _sosPhrases = [
-    'coroute sos',
-    'coroute emergency',
-    'emergency',
-    'mayday',
-    'distress',
-    'crash sos',
-    'need help',
-    'help me',
-    'send help',
-  ];
-
-  static const List<String> _silencePhrases = [
-    'coroute silence',
-    'silence siren',
-    'silence',
-    'quiet',
-    'stop siren',
-    'turn off siren',
-    'mute siren',
-    'im conscious',
-    'i am conscious',
-  ];
-
-  static const List<String> _fuelPhrases = [
-    'coroute fuel',
-    'need fuel',
-    'low fuel',
-    'petrol stop',
-    'gas station',
-    'fuel stop',
-    'refuel',
-    'petrol bunk',
-  ];
-
-  static const List<String> _regroupPhrases = [
-    'coroute regroup',
-    'regroup convoy',
-    'wait for me',
-    'please wait',
-    'wait wait',
-    'hold on',
-    'stop convoy',
-    'regroup',
-  ];
-
-  static const List<String> _intercomPhrases = [
-    'coroute intercom',
-    'mute mic',
-    'unmute mic',
-    'toggle mic',
-    'open mic',
-    'close mic',
-  ];
-
-  /// Cleans and normalizes incoming speech transcript for robust keyword spotting.
-  static String normalize(String text) {
-    return text
-        .toLowerCase()
-        .replaceAll("'", "")
-        .replaceAll(RegExp(r"[^\w\s]"), ' ')
-        .replaceAll(RegExp(r'\s+'), ' ')
-        .trim();
-  }
-
-  /// Evaluates speech input against helmet hotwords.
   static HotwordMatch? match(String transcript) {
     final clean = normalize(transcript);
     if (clean.isEmpty) return null;
 
-    // 1. Emergency / SOS (Highest Priority)
-    for (final p in _sosPhrases) {
-      if (clean == p || clean.contains(p)) {
-        return HotwordMatch(
-          hotword: HelmetVoiceHotword.emergency,
-          matchedPhrase: p,
-          confidence: clean == p ? 1.0 : 0.85,
-          confirmationSpeech: 'Emergency SOS distress beacon activated.',
-        );
-      }
-    }
-
-    // 2. I'm OK / Cancel Alarm (Safety check confirmation)
-    for (final p in _imOkPhrases) {
-      if (clean == p || clean.contains(p)) {
-        return HotwordMatch(
-          hotword: HelmetVoiceHotword.imOk,
-          matchedPhrase: p,
-          confidence: clean == p ? 1.0 : 0.85,
-          confirmationSpeech: 'Check-in confirmed. Glad you are safe.',
-        );
-      }
-    }
-
-    // 3. Silence Siren / Conscious Override
-    for (final p in _silencePhrases) {
+    // Preserve explicit siren-silence phrases for conscious crash check-in.
+    for (final p in const ['im conscious', 'i am conscious', 'quiet']) {
       if (clean == p || clean.contains(p)) {
         return HotwordMatch(
           hotword: HelmetVoiceHotword.silenceSiren,
           matchedPhrase: p,
           confidence: clean == p ? 1.0 : 0.85,
-          confirmationSpeech: 'Bystander siren silenced. Emergency SOS broadcast remains active.',
+          confirmationSpeech: 'Bystander siren silenced.',
         );
       }
     }
 
-    // 4. Fuel Stop Request
-    for (final p in _fuelPhrases) {
-      if (clean == p || clean.contains(p)) {
+    final parsed = VoiceGrammar.match(transcript);
+    if (parsed == null) return null;
+
+    switch (parsed.kind) {
+      case VoiceIntentKind.voiceSos:
+        return HotwordMatch(
+          hotword: HelmetVoiceHotword.emergency,
+          matchedPhrase: parsed.matchedPhrase,
+          confidence: parsed.confidence,
+          confirmationSpeech: 'Sending SOS in 5. Say cancel to stop.',
+        );
+      case VoiceIntentKind.sosCancel:
+      case VoiceIntentKind.calmOk:
+        return HotwordMatch(
+          hotword: HelmetVoiceHotword.imOk,
+          matchedPhrase: parsed.matchedPhrase,
+          confidence: parsed.confidence,
+          confirmationSpeech: 'Marked safe',
+        );
+      case VoiceIntentKind.silenceSiren:
+        return HotwordMatch(
+          hotword: HelmetVoiceHotword.silenceSiren,
+          matchedPhrase: parsed.matchedPhrase,
+          confidence: parsed.confidence,
+          confirmationSpeech: 'Siren muted',
+        );
+      case VoiceIntentKind.fuelStop:
         return HotwordMatch(
           hotword: HelmetVoiceHotword.fuel,
-          matchedPhrase: p,
-          confidence: clean == p ? 1.0 : 0.85,
-          confirmationSpeech: 'Fuel stop asked from the lead.',
+          matchedPhrase: parsed.matchedPhrase,
+          confidence: parsed.confidence,
+          confirmationSpeech: 'Fuel sent',
         );
-      }
-    }
-
-    // 4. Regroup / Wait
-    for (final p in _regroupPhrases) {
-      if (clean == p || clean.contains(p)) {
+      case VoiceIntentKind.regroup:
+      case VoiceIntentKind.wait:
         return HotwordMatch(
           hotword: HelmetVoiceHotword.regroup,
-          matchedPhrase: p,
-          confidence: clean == p ? 1.0 : 0.85,
-          confirmationSpeech: 'Asked the group to wait.',
+          matchedPhrase: parsed.matchedPhrase,
+          confidence: parsed.confidence,
+          confirmationSpeech: parsed.twoWordReply,
         );
-      }
-    }
-
-    // 5. Intercom Mute Toggle
-    for (final p in _intercomPhrases) {
-      if (clean == p || clean.contains(p)) {
+      case VoiceIntentKind.intercomOn:
+      case VoiceIntentKind.intercomOff:
+      case VoiceIntentKind.intercomToggle:
         return HotwordMatch(
           hotword: HelmetVoiceHotword.intercom,
-          matchedPhrase: p,
-          confidence: clean == p ? 1.0 : 0.85,
-          confirmationSpeech: 'Intercom microphone toggled.',
+          matchedPhrase: parsed.matchedPhrase,
+          confidence: parsed.confidence,
+          confirmationSpeech: parsed.twoWordReply,
         );
-      }
+      default:
+        return null;
     }
-
-    return null;
   }
 }

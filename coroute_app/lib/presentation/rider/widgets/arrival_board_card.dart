@@ -15,7 +15,23 @@ class ArrivalBoardCard extends StatefulWidget {
   final String note;
   final bool canStart;
   final dynamic Function()? onStart;
-  const ArrivalBoardCard({super.key, required this.title, required this.badge, required this.rows, this.note = '', this.canStart = false, this.onStart});
+  final Future<void> Function(ArrivalRow row)? onNudge;
+  final Future<void> Function()? onParkHere;
+  final Future<void> Function(int minutes)? onDelayGathering;
+  final int delayMin;
+  const ArrivalBoardCard({
+    super.key,
+    required this.title,
+    required this.badge,
+    required this.rows,
+    this.note = '',
+    this.canStart = false,
+    this.onStart,
+    this.onNudge,
+    this.onParkHere,
+    this.onDelayGathering,
+    this.delayMin = 0,
+  });
 
   @override
   State<ArrivalBoardCard> createState() => _ArrivalBoardCardState();
@@ -24,6 +40,7 @@ class ArrivalBoardCard extends StatefulWidget {
 class _ArrivalBoardCardState extends State<ArrivalBoardCard> {
   bool _open = false;
   bool _starting = false;
+  final Set<String> _nudged = <String>{};
 
   static String _clock(int ms) => DateFormat('h:mm a').format(DateTime.fromMillisecondsSinceEpoch(ms));
 
@@ -85,6 +102,11 @@ class _ArrivalBoardCardState extends State<ArrivalBoardCard> {
                       Expanded(child: Text(widget.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.body.copyWith(fontWeight: FontWeight.w700))),
                     ]),
                     Text(summary, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.label),
+                    if (widget.delayMin > 0)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 2),
+                        child: Text('Start shifted +${widget.delayMin} min by host', style: AppText.caption.copyWith(color: AppTheme.warnText, fontWeight: FontWeight.w600)),
+                      ),
                   ]),
                 ),
                 Icon(_open ? Icons.expand_less_rounded : Icons.expand_more_rounded, color: AppTheme.muted),
@@ -110,23 +132,68 @@ class _ArrivalBoardCardState extends State<ArrivalBoardCard> {
                         ),
                       ]),
                     ),
-                    if (r.state == ArrivalState.arrived) Icon(Icons.check_rounded, color: AppTheme.success) else Text(r.etaLabel, style: AppText.body.copyWith(fontWeight: FontWeight.w700)),
+                    if (r.state == ArrivalState.arrived)
+                      Icon(Icons.check_rounded, color: AppTheme.success)
+                    else ...[
+                      if (r.etaLabel.isNotEmpty) Text(r.etaLabel, style: AppText.body.copyWith(fontWeight: FontWeight.w700)),
+                      if (widget.onNudge != null && !r.isMe) ...[
+                        const SizedBox(width: 6),
+                        TextButton(
+                          key: Key('arrival_nudge_${r.userId}'),
+                          onPressed: _nudged.contains(r.userId)
+                              ? null
+                              : () async {
+                                  setState(() => _nudged.add(r.userId));
+                                  await widget.onNudge!(r);
+                                },
+                          style: TextButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                            minimumSize: const Size(0, 34),
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          ),
+                          child: Text(_nudged.contains(r.userId) ? 'Nudged' : 'Nudge'),
+                        ),
+                      ],
+                    ],
                   ]),
                 ),
               if (widget.note.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4, bottom: 8), child: Text(widget.note, style: AppText.caption)),
             ]),
           ),
         ],
+        if (widget.onParkHere != null && me?.state == ArrivalState.arrived)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(10, 0, 10, 8),
+            child: OutlinedButton.icon(
+              key: const Key('arrival_board_park_here'),
+              onPressed: widget.onParkHere,
+              icon: const Icon(Icons.local_parking_rounded, size: 18),
+              label: Text(me!.parkingNote.isEmpty ? "I'm parked here" : 'Update spot: ${me.parkingNote}'),
+            ),
+          ),
         if (widget.canStart)
           Padding(
             padding: const EdgeInsets.fromLTRB(10, 0, 10, 10),
-            child: FilledButton.icon(
-              key: const Key('arrival_board_start'),
-              style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48), backgroundColor: AppTheme.brand),
-              onPressed: widget.onStart == null || _starting ? null : _start,
-              icon: const Icon(Icons.groups_rounded),
-              label: Text(_starting ? 'Starting…' : "Everyone's here, ride"),
-            ),
+            child: Row(children: [
+              Expanded(
+                child: FilledButton.icon(
+                  key: const Key('arrival_board_start'),
+                  style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48), backgroundColor: AppTheme.brand),
+                  onPressed: widget.onStart == null || _starting ? null : _start,
+                  icon: const Icon(Icons.groups_rounded),
+                  label: Text(_starting ? 'Starting…' : "Everyone's here, ride"),
+                ),
+              ),
+              if (widget.onDelayGathering != null) ...[
+                const SizedBox(width: 8),
+                OutlinedButton(
+                  key: const Key('arrival_board_delay'),
+                  style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48)),
+                  onPressed: () => widget.onDelayGathering!(15),
+                  child: const Text('+15m'),
+                ),
+              ],
+            ]),
           ),
       ]),
     );

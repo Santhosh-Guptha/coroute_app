@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Story trip card with full photo</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&amp;family=Barlow+Condensed:wght@600;700&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}a{color:#2B7A8C}</style>
+</helmet>
+<div style="width: 540px; height: 960px; position: relative; overflow: hidden; font-family: Manrope, sans-serif; color: #F6F4F0; background: #2F4B49">
+  <svg width="540" height="960" viewBox="0 0 540 960" role="img" aria-label="Rider's own photo: a ghat road winding through hills at dusk (placeholder)" style="position: absolute; inset: 0">
+    <rect width="540" height="960" fill="#E9B67A"></rect>
+    <circle cx="380" cy="250" r="70" fill="#F6DDB0"></circle>
+    <path d="M0 420 L120 330 L230 400 L360 300 L540 390 L540 960 L0 960Z" fill="#8FA9A3"></path>
+    <path d="M0 520 L140 440 L300 520 L420 450 L540 500 L540 960 L0 960Z" fill="#557F7B"></path>
+    <path d="M0 640 L160 580 L340 650 L540 600 L540 960 L0 960Z" fill="#2F4B49"></path>
+    <path d="M250 960 C 250 800, 420 760, 330 640 C 280 580, 300 540, 330 520" stroke="#3B3F45" stroke-width="70" fill="none"></path>
+    <path d="M250 960 C 250 800, 420 760, 330 640 C 280 580, 300 540, 330 520" stroke="#F6F4F0" stroke-width="5" stroke-dasharray="18 22" fill="none"></path>
+    <g transform="translate(300 700)"><circle cx="0" cy="22" r="11" fill="#15181C"></circle><circle cx="34" cy="22" r="11" fill="#15181C"></circle><path d="M0 22 L14 4 L34 22 M14 4 L22 -10" stroke="#15181C" stroke-width="6" fill="none"></path></g>
+  </svg>
+  <div style="position: absolute; left: 0; right: 0; bottom: 0; height: 420px; background: rgba(21,24,28,0.62)"></div>
+  <div style="position: absolute; left: 36px; top: 36px; background: rgba(21,24,28,0.7); border-radius: 12px; padding: 8px 14px; font-size: 18px; font-weight: 700">30 Nov 2026</div>
+  <div style="position: absolute; left: 36px; right: 36px; bottom: 136px; display: flex; flex-direction: column; gap: 14px">
+    <div style="font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 84px; line-height: 0.95">Srisailam run</div>
+    <div style="font-size: 22px; font-weight: 500; opacity: 0.92">Nallamala forest, six of us, zero worries.</div>
+    <div style="display: flex; gap: 10px; margin-top: 6px">
+      <div style="background: rgba(246,244,240,0.14); border-radius: 14px; padding: 10px 16px"><div style="font-size: 30px; font-weight: 800">212 km</div><div style="font-size: 15px; opacity: 0.85">distance</div></div>
+      <div style="background: rgba(246,244,240,0.14); border-radius: 14px; padding: 10px 16px"><div style="font-size: 30px; font-weight: 800">5 h 40</div><div style="font-size: 15px; opacity: 0.85">riding</div></div>
+      <div style="background: rgba(246,244,240,0.14); border-radius: 14px; padding: 10px 16px"><div style="font-size: 30px; font-weight: 800">6</div><div style="font-size: 15px; opacity: 0.85">riders</div></div>
+    </div>
+  </div>
+  <div style="position: absolute; left: 36px; right: 36px; bottom: 36px; display: flex; align-items: center; justify-content: space-between">
+    <span style="font-size: 15px; font-weight: 600; opacity: 0.8">Ride together. Stay safe.</span>
+    <div style="background: #15181C; border-radius: 14px; padding: 12px 16px; display: flex; align-items: center">
+      <img src="/_blob/f3c83afd4388b012536f8206463fd3c3" alt="CoRoute" style="height: 30px; width: auto; display: block">
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":540,"height":960}}'>
+class Component extends DCLogic { renderVals() { return {}; } }
+</script>
+</body>
+</html>

@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Voice settings</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}a{color:#2B7A8C}</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #F6F4F0; font-family: Outfit, sans-serif; color: #1E2227; display: flex; flex-direction: column; padding: 20px 16px; gap: 14px">
+  <div style="display: flex; align-items: center; gap: 10px">
+    <button aria-label="Back" style="width: 44px; height: 44px; border-radius: 22px; border: none; background: #FFFFFF; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1E2227" stroke-width="2.4" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></button>
+    <h1 style="margin: 0; font-size: 24px; font-weight: 700">Voice</h1>
+  </div>
+  <div style="background: #FFFFFF; border-radius: 18px; padding: 4px 16px">
+    <div style="display: flex; align-items: center; min-height: 60px; gap: 12px; border-bottom: 1px solid #EFECE6"><div style="flex-grow: 1"><div style="font-size: 16px; font-weight: 600">Voice commands</div><div style="font-size: 13px; color: #5B616B">Press button, then speak</div></div><span style="width: 52px; height: 32px; border-radius: 16px; background: #2B7A8C; position: relative"><span style="position: absolute; right: 3px; top: 3px; width: 26px; height: 26px; border-radius: 13px; background: #FFFFFF"></span></span></div>
+    <div style="display: flex; align-items: center; min-height: 60px; gap: 12px; border-bottom: 1px solid #EFECE6"><div style="flex-grow: 1"><div style="font-size: 16px; font-weight: 600">"Hey CoRoute" wake phrase</div><div style="font-size: 13px; color: #5B616B">Uses more battery</div></div><span style="width: 52px; height: 32px; border-radius: 16px; background: #D8D3CA; position: relative"><span style="position: absolute; left: 3px; top: 3px; width: 26px; height: 26px; border-radius: 13px; background: #FFFFFF"></span></span></div>
+    <div style="display: flex; align-items: center; min-height: 60px; gap: 12px; border-bottom: 1px solid #EFECE6"><div style="flex-grow: 1"><div style="font-size: 16px; font-weight: 600">Language</div></div><span style="font-size: 15px; color: #1F5C69; font-weight: 600">English</span></div>
+    <div style="display: flex; align-items: center; min-height: 60px; gap: 12px"><div style="flex-grow: 1"><div style="font-size: 16px; font-weight: 600">Online answers</div><div style="font-size: 13px; color: #5B616B">Needs signal</div></div><span style="width: 52px; height: 32px; border-radius: 16px; background: #D8D3CA; position: relative"><span style="position: absolute; left: 3px; top: 3px; width: 26px; height: 26px; border-radius: 13px; background: #FFFFFF"></span></span></div>
+  </div>
+  <div style="background: #FFFFFF; border-radius: 18px; padding: 4px 16px">
+    <div style="display: flex; align-items: center; min-height: 60px; gap: 12px; border-bottom: 1px solid #EFECE6"><div style="flex-grow: 1"><div style="font-size: 16px; font-weight: 600">Hear road reports</div><div style="font-size: 13px; color: #5B616B">Potholes, speed breakers</div></div><span style="width: 52px; height: 32px; border-radius: 16px; background: #2B7A8C; position: relative"><span style="position: absolute; right: 3px; top: 3px; width: 26px; height: 26px; border-radius: 13px; background: #FFFFFF"></span></span></div>
+    <div style="display: flex; align-items: center; min-height: 60px; gap: 12px"><div style="flex-grow: 1"><div style="font-size: 16px; font-weight: 600">Hear voice notes</div></div><span style="width: 52px; height: 32px; border-radius: 16px; background: #2B7A8C; position: relative"><span style="position: absolute; right: 3px; top: 3px; width: 26px; height: 26px; border-radius: 13px; background: #FFFFFF"></span></span></div>
+  </div>
+  <a href="Help.dc.html" style="height: 56px; border-radius: 16px; background: #FFFFFF; color: #1F5C69; text-decoration: none; font-size: 16px; font-weight: 700; display: flex; align-items: center; justify-content: center">What can I say?</a>
+  <div style="flex-grow: 1"></div>
+  <div style="font-size: 13px; color: #5B616B">Safety settings: only when stopped</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic { renderVals() { return {}; } }
+</script>
+</body>
+</html>

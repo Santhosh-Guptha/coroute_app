@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Link preview for a ride invite</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&amp;family=Barlow+Condensed:wght@600;700&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}a{color:#2B7A8C}</style>
+</helmet>
+<div style="width: 600px; height: 315px; box-sizing: border-box; background: #15181C; font-family: Manrope, sans-serif; color: #F6F4F0; padding: 30px 34px; display: flex; flex-direction: column; position: relative; overflow: hidden">
+  <svg width="600" height="315" viewBox="0 0 600 315" aria-hidden="true" style="position: absolute; inset: 0">
+    <path d="M380 330 C 390 250, 470 230, 450 170 C 432 118, 480 80, 560 70" stroke="#2B7A8C" stroke-width="22" fill="none" stroke-linecap="round"></path>
+    <path d="M380 330 C 390 250, 470 230, 450 170 C 432 118, 480 80, 560 70" stroke="#5FB3C4" stroke-width="2.5" stroke-dasharray="9 11" fill="none"></path>
+    <circle cx="452" cy="196" r="9" fill="#D9822B"></circle>
+    <circle cx="560" cy="70" r="15" fill="#2B7A8C" stroke="#F6F4F0" stroke-width="4"></circle>
+  </svg>
+  <img src="/_blob/f3c83afd4388b012536f8206463fd3c3" alt="CoRoute" style="position: relative; height: 26px; width: auto; align-self: flex-start">
+  <div style="position: relative; font-size: 13px; font-weight: 800; color: #5FB3C4; letter-spacing: 1px; margin-top: 26px">GROUP RIDE · FROM ANU</div>
+  <div style="position: relative; font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 54px; line-height: 0.95; margin-top: 6px; max-width: 360px">Nandi Hills sunrise</div>
+  <div style="flex-grow: 1"></div>
+  <div style="position: relative; display: flex; gap: 8px; flex-wrap: wrap; max-width: 380px">
+    <span style="background: #262B31; border-radius: 10px; padding: 6px 10px; font-size: 14px; font-weight: 700">Sun 7 Dec · 5:30 AM</span>
+    <span style="background: #262B31; border-radius: 10px; padding: 6px 10px; font-size: 14px; font-weight: 700">8 riders going</span>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":600,"height":315}}'>
+class Component extends DCLogic { renderVals() { return {}; } }
+</script>
+</body>
+</html>

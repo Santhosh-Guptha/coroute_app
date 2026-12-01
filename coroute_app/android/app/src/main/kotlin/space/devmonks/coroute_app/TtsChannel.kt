@@ -136,6 +136,18 @@ class TtsChannel(context: Context) : MethodChannel.MethodCallHandler {
     /** Focus is given back a moment after the queue drained, so back-to-back lines share one duck. */
     private val delayedAbandon = Runnable { if (active.isEmpty()) abandonFocus() }
 
+    /** Dedicated focus state for incoming intercom audio so Spotify/music ducks smoothly while a rider speaks. */
+    private var intercomFocusRequest: Any? = null
+    private var intercomHasFocus = false
+    private var intercomFocusGain = 0
+    private var intercomOwnAudioHeld = false
+    private val intercomFocusListener = AudioManager.OnAudioFocusChangeListener { change ->
+        if (change == AudioManager.AUDIOFOCUS_LOSS) {
+            main.post { abandonIntercomFocus() }
+        }
+    }
+    private val delayedAbandonIntercom = Runnable { abandonIntercomFocus() }
+
     /** Bumped by release, so a late init callback of an old engine is ignored. */
     private var generation = 0
 
@@ -280,12 +292,30 @@ class TtsChannel(context: Context) : MethodChannel.MethodCallHandler {
                 if (call.argument<Boolean>("active") == true) volumeGuard.ownAudioBegin(true) else volumeGuard.ownAudioEnd(true)
                 result.success(null)
             }
+            "intercomFocus" -> {
+                val activeNow = call.argument<Boolean>("active") == true
+                val emerg = call.argument<Boolean>("emergency") == true
+                setIntercomFocus(active = activeNow, emergency = emerg)
+                result.success(true)
+            }
+            "releaseIntercomAudio" -> {
+                releaseIntercomAudioRoute()
+                result.success(null)
+            }
             "audioState" -> result.success(audioState())
             "listeningState" -> result.success(listeningState())
             "alertTone" -> {
                 // Headset: media stream (heard in the ears); speaker: alarm stream (heard at media volume 0).
                 val stream = if (headsetOutput().isNotEmpty()) AudioManager.STREAM_MUSIC else AudioManager.STREAM_ALARM
                 playTone(stream, ToneGenerator.TONE_CDMA_ALERT_CALL_GUARD, 400)
+                result.success(true)
+            }
+            "voicePathTone" -> {
+                // Soft short transition chime when three-way voice moves to Mesh ("Msgs") or back to Live.
+                val toMesh = call.argument<Boolean>("toMesh") == true
+                val stream = if (headsetOutput().isNotEmpty()) AudioManager.STREAM_MUSIC else AudioManager.STREAM_NOTIFICATION
+                val tone = if (toMesh) ToneGenerator.TONE_PROP_BEEP else ToneGenerator.TONE_PROP_ACK
+                playTone(stream, tone, 130)
                 result.success(true)
             }
             "stop" -> {
@@ -921,6 +951,7 @@ class TtsChannel(context: Context) : MethodChannel.MethodCallHandler {
         prepBusy = false
         earconReady = false
         abandonFocus()
+        abandonIntercomFocus()
         val wasReady = ready
         ready = false
         ok = false
@@ -1016,6 +1047,93 @@ class TtsChannel(context: Context) : MethodChannel.MethodCallHandler {
                 am.abandonAudioFocus(focusListener)
             }
         } catch (e: Exception) {
+            // ignore
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun setIntercomFocus(active: Boolean, emergency: Boolean) {
+        main.removeCallbacks(delayedAbandonIntercom)
+        if (!active) {
+            main.postDelayed(delayedAbandonIntercom, FOCUS_GRACE_MS)
+            return
+        }
+        if (isInPhoneCall()) {
+            abandonIntercomFocus()
+            return
+        }
+        val am = audio ?: return
+        val targetGain = if (emergency) AudioManager.AUDIOFOCUS_GAIN_TRANSIENT else AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK
+        if (!intercomOwnAudioHeld) {
+            intercomOwnAudioHeld = true
+            volumeGuard.ownAudioBegin(false)
+        }
+        if (intercomHasFocus && (intercomFocusGain == targetGain || intercomFocusGain == AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)) {
+            return
+        }
+        val granted = try {
+            if (Build.VERSION.SDK_INT >= 26) {
+                val old = intercomFocusRequest as? AudioFocusRequest
+                if (intercomHasFocus && old != null) am.abandonAudioFocusRequest(old)
+                val req = AudioFocusRequest.Builder(targetGain)
+                    .setAudioAttributes(guidanceAttributes)
+                    .setOnAudioFocusChangeListener(intercomFocusListener)
+                    .setWillPauseWhenDucked(false)
+                    .build()
+                intercomFocusRequest = req
+                am.requestAudioFocus(req)
+            } else {
+                am.requestAudioFocus(intercomFocusListener, AudioManager.STREAM_MUSIC, targetGain)
+            }
+        } catch (_: Exception) {
+            AudioManager.AUDIOFOCUS_REQUEST_FAILED
+        }
+        intercomHasFocus = (granted == AudioManager.AUDIOFOCUS_REQUEST_GRANTED)
+        if (intercomHasFocus) {
+            intercomFocusGain = targetGain
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun abandonIntercomFocus() {
+        main.removeCallbacks(delayedAbandonIntercom)
+        if (intercomOwnAudioHeld) {
+            intercomOwnAudioHeld = false
+            volumeGuard.ownAudioEnd(false)
+        }
+        if (!intercomHasFocus) return
+        intercomHasFocus = false
+        intercomFocusGain = 0
+        val am = audio ?: return
+        try {
+            if (Build.VERSION.SDK_INT >= 26) {
+                (intercomFocusRequest as? AudioFocusRequest)?.let { am.abandonAudioFocusRequest(it) }
+            } else {
+                am.abandonAudioFocus(intercomFocusListener)
+            }
+        } catch (_: Exception) {
+            // ignore
+        }
+        intercomFocusRequest = null
+    }
+
+    /** Restores A2DP music route and leaves MODE_IN_COMMUNICATION when Voice Mic turns OFF (prevents OEM SCO lock). */
+    @Suppress("DEPRECATION")
+    private fun releaseIntercomAudioRoute() {
+        val am = audio ?: return
+        if (isInPhoneCall()) return
+        try {
+            if (Build.VERSION.SDK_INT >= 31) {
+                try { am.clearCommunicationDevice() } catch (_: Exception) {}
+            }
+            if (am.isBluetoothScoOn) {
+                am.isBluetoothScoOn = false
+            }
+            try { am.stopBluetoothSco() } catch (_: Exception) {}
+            if (am.mode == AudioManager.MODE_IN_COMMUNICATION) {
+                am.mode = AudioManager.MODE_NORMAL
+            }
+        } catch (_: Exception) {
             // ignore
         }
     }

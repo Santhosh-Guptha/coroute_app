@@ -3,9 +3,13 @@ import 'package:provider/provider.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../../core/ui/ui.dart';
+import '../../domain/places/fuel_match.dart';
 import '../../domain/safety/fuel_profile.dart';
+import '../../data/services/garage_binding.dart';
+import '../../data/services/garage_service.dart';
 import '../../data/services/settings_service.dart';
 import '../../data/services/safety_service.dart';
+import 'fuel_level_sheets.dart';
 
 bool _isFuelSheetShowing = false;
 
@@ -139,7 +143,8 @@ class _FuelSheetState extends State<_FuelSheet> {
       error = null;
     });
     try {
-      await widget.settings.setFuelProfile(next);
+      final activeBikeId = context.read<GarageService?>()?.activeBikeNotifier.value?.id;
+      await widget.settings.setFuelProfile(next, activeGarageBikeId: activeBikeId);
       if (mounted) {
         setState(() {
           editing = false;
@@ -223,6 +228,10 @@ class _FuelSheetState extends State<_FuelSheet> {
     final usable = (p.rangeKm - p.marginKm).clamp(1.0, double.infinity);
     final fraction = (estimate / usable).clamp(0.0, 1.0);
     final statusColor = uncertain ? AppTheme.warnText : AppTheme.accentText;
+    final safety = widget.safety;
+    final learned = safety != null && p.litresMode ? safety.fuelEconomy.learning.learnedKmPerUnit : null;
+    final effective = safety != null && p.litresMode ? safety.fuelEconomy.learning.effectiveKmPerUnit(p.mileageKmL) : null;
+    final unit = safety?.fuelEconomy.fuelType.unit ?? 'L';
     return DsCard(
       radius: Radii.xl,
       padding: const EdgeInsets.all(20),
@@ -275,6 +284,13 @@ class _FuelSheetState extends State<_FuelSheet> {
               ),
             ],
           ),
+          if (learned != null && effective != null) ...[
+            const SizedBox(height: Space.s8),
+            Text(
+              'Learned mileage: ${effective.toStringAsFixed(1)} km/$unit (rated ${number(p.mileageKmL)})',
+              style: AppText.caption.copyWith(color: AppTheme.text2, fontWeight: FontWeight.w600),
+            ),
+          ],
           const SizedBox(height: 14),
           DsProgressBar(value: fraction, color: uncertain ? AppTheme.warnText : null),
           const SizedBox(height: 14),
@@ -377,6 +393,8 @@ class _FuelSheetState extends State<_FuelSheet> {
             Text(
               !active
                   ? 'Fuel setup saved'
+                  : (safety?.isRidingUntrackedBike == true)
+                  ? 'Fuel: not tracked on this bike'
                   : uncertain
                   ? 'Update your fuel estimate'
                   : estimate == null
@@ -385,7 +403,22 @@ class _FuelSheetState extends State<_FuelSheet> {
               style: AppText.title,
             ),
             const SizedBox(height: Space.s8),
-            if (showRange)
+            if (safety?.isRidingUntrackedBike == true) ...[
+              Text(
+                safety?.isPillionMode == true
+                    ? 'Your own bike\'s fuel tracker is paused while riding pillion.'
+                    : 'This bike is not tracked yet. Set the fuel gauge once at your next stop.',
+                style: AppText.body.copyWith(color: AppTheme.text2),
+              ),
+              if (safety != null && safety.isRidingBorrowedBike) ...[
+                const SizedBox(height: Space.s12),
+                DsButton(
+                  icon: Icons.speed_rounded,
+                  label: 'Set fuel gauge for this bike',
+                  onPressed: () => FuelGaugeSheet.show(context, safety),
+                ),
+              ],
+            ] else if (showRange)
               _rangeCard(p, estimate, uncertain)
             else
               Text(
@@ -422,13 +455,11 @@ class _FuelSheetState extends State<_FuelSheet> {
                       ChoiceChip(
                         label: const Text('Fuel added'),
                         selected: action == 'added',
-                        onSelected: estimate == null || uncertain
-                            ? null
-                            : (_) => setState(() {
-                                action = 'added';
-                                amount.clear();
-                                error = null;
-                              }),
+                        onSelected: (_) => setState(() {
+                          action = 'added';
+                          amount.clear();
+                          error = null;
+                        }),
                       ),
                     ],
                   ),
@@ -441,22 +472,67 @@ class _FuelSheetState extends State<_FuelSheet> {
                     : 'Distance left on your bike (km)',
                 amount,
                 help: p.litresMode
-                    ? null
+                    ? (action == 'added'
+                        ? (estimate == null || uncertain
+                            ? 'Tap "I filled the tank completely" above after typing litres to teach mileage.'
+                            : 'Used for mileage learning and partial refills.')
+                        : null)
                     : 'Enter the bike display or your own estimate. We will keep ${number(p.marginKm)} km aside.',
               ),
-              DsButton(
-                tone: DsButtonTone.outline,
-                label: action == 'added' ? 'Add this fuel' : 'Update fuel left',
-                onPressed: saving ? null : () => confirm(),
-              ),
+              if (action != 'added' || (estimate != null && !uncertain))
+                DsButton(
+                  tone: DsButtonTone.outline,
+                  label: action == 'added' ? 'Add this fuel' : 'Update fuel left',
+                  onPressed: saving ? null : () => confirm(),
+                ),
             ],
-            TextButton(
-              onPressed: saving ? null : () => setState(() {
-                editing = true;
-                error = null;
-              }),
-              child: const Text('Change fuel setup'),
-            ),
+            Builder(builder: (context) {
+              final garageBike = context.watch<GarageService?>()?.activeBikeNotifier.value;
+              final garageProfile = garageBike == null ? null : GarageBinding.fuelProfileOf(garageBike);
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  TextButton(
+                    onPressed: saving ? null : () => setState(() {
+                      editing = true;
+                      error = null;
+                    }),
+                    child: const Text('Change fuel setup'),
+                  ),
+                  if (garageBike != null && garageProfile != null && garageProfile.bikeStamp != p.bikeStamp)
+                    TextButton.icon(
+                      icon: const Icon(Icons.two_wheeler_rounded, size: 18),
+                      label: Text('Use ${garageBike.name} from Garage'),
+                      onPressed: saving
+                          ? null
+                          : () async {
+                              setState(() {
+                                saving = true;
+                                error = null;
+                              });
+                              try {
+                                await widget.settings.setFuelProfile(
+                                  garageProfile,
+                                  activeGarageBikeId: garageBike.id,
+                                  fromGarage: true,
+                                );
+                                if (mounted) {
+                                  capacity.text = number(garageProfile.capacityL);
+                                  mileage.text = number(garageProfile.mileageKmL);
+                                  range.text = number(garageProfile.rangeKm);
+                                  margin.text = number(garageProfile.marginKm);
+                                  litres = garageProfile.litresMode;
+                                }
+                              } catch (_) {
+                                if (mounted) error = 'Could not sync from Garage.';
+                              } finally {
+                                if (mounted) setState(() => saving = false);
+                              }
+                            },
+                    ),
+                ],
+              );
+            }),
             if (!active)
               DsButton(
                 label: 'Done',

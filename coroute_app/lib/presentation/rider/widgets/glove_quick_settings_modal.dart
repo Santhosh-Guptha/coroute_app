@@ -126,11 +126,10 @@ class _GloveQuickSettingsModalState extends State<GloveQuickSettingsModal> {
   Widget _content(BuildContext context, SettingsService? settings, IntercomService? intercom) {
     final themeCtrl = context.watch<ThemeController?>();
 
-    // 1. Voice: spoken alerts and the intercom together (emergencies always speak).
+    // 1. Voice: spoken alerts and hearing the group together (emergencies always speak).
     final voiceAlertsOn = settings?.voiceWarnings ?? true;
-    final isMicMuted = intercom?.isMicMuted ?? false;
     final isDeafened = intercom?.isDeafened ?? false;
-    final isVoiceOn = voiceAlertsOn && !isMicMuted && !isDeafened;
+    final isVoiceOn = voiceAlertsOn && !isDeafened;
 
     // 2. Night map: dark now, or automatic (by sunrise and sunset).
     final isNightMap = themeCtrl?.preference == ThemePreference.dark;
@@ -149,8 +148,8 @@ class _GloveQuickSettingsModalState extends State<GloveQuickSettingsModal> {
           final next = !isVoiceOn;
           settings?.setVoiceWarnings(next);
           if (intercom != null) {
-            intercom.setMicMuted(!next);
             intercom.setDeafened(!next);
+            if (!next) intercom.setMicOn(false).ignore();
           }
           widget.onSettingToggled?.call('Voice', next);
         },

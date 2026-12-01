@@ -103,6 +103,7 @@ class RealtimeService extends ChangeNotifier {
 
   final _events = StreamController<Map<String, dynamic>>.broadcast();
   final _voice = StreamController<VoicePacket>.broadcast();
+  void Function(int bytes, {required bool tx})? onVoiceBytes;
 
   Stream<Map<String, dynamic>> get events => _events.stream;
   Stream<VoicePacket> get voice => _voice.stream;
@@ -306,6 +307,8 @@ class RealtimeService extends ChangeNotifier {
     if (pos2Active) msg['caps'] = <String>[...((msg['caps'] as List<String>?) ?? const <String>[]), Pos2Codec.feature];
     // v3.57.4: this app confirms a group SOS it received (SOS_SEEN) and understands SOS_SEEN_BY.
     if (supports(ProtocolFeatures.sosSeen)) msg['caps'] = <String>[...((msg['caps'] as List<String>?) ?? const <String>[]), ProtocolFeatures.sosSeen];
+    // v3.58.2: Calm Alerts capability ('calm1').
+    if (supports(ProtocolFeatures.calmAlerts)) msg['caps'] = <String>[...((msg['caps'] as List<String>?) ?? const <String>[]), ProtocolFeatures.calmAlerts];
     if (_send(msg)) _joinExtras = null;
   }
 
@@ -328,9 +331,11 @@ class RealtimeService extends ChangeNotifier {
   /// Sends a JSON command for the current room. Silently dropped when offline.
   bool send(Map<String, dynamic> message) => _send(message);
 
-  /// Sends a voice packet (binary). Dropped when offline or not in a room.
+  /// Sends a voice packet (binary). Group streams drop outside a room; FRIENDS/NEARBY allow cross-ride solo TX.
   void sendVoice(int kind, Map<String, dynamic> header, [Uint8List? payload]) {
-    if (!isConnected || _groupId == null) return;
+    final ch = header['channel']?.toString().toUpperCase();
+    final isCross = ch == 'FRIENDS' || ch == 'NEARBY';
+    if (!isConnected || (_groupId == null && !isCross)) return;
     final h = utf8.encode(jsonEncode(header));
     final out = Uint8List(3 + h.length + (payload?.length ?? 0));
     out[0] = kind;
@@ -340,6 +345,7 @@ class RealtimeService extends ChangeNotifier {
     if (payload != null) out.setRange(3 + h.length, out.length, payload);
     try {
       _channel?.sink.add(out);
+      onVoiceBytes?.call(out.length, tx: true);
     } catch (e) {
       debugPrint('ws sendVoice note: $e');
     }
@@ -652,15 +658,21 @@ class RealtimeService extends ChangeNotifier {
 
   void _onBinary(dynamic data) {
     if (data is List<int>) {
-      if (_groupId == null) return; // audio for a room we already left
       final bytes = data is Uint8List ? data : Uint8List.fromList(data);
       if (bytes.isNotEmpty && bytes[0] == 0x10) {
+        if (_groupId == null) return;
         final telemetryMsg = _decodeBinaryTelemetry(bytes);
         if (telemetryMsg != null) _events.add(telemetryMsg);
         return;
       }
       final pkt = _decodeVoice(bytes);
-      if (pkt != null) _voice.add(pkt);
+      if (pkt != null) {
+        final ch = pkt.header['channel']?.toString().toUpperCase();
+        final isCross = ch == 'FRIENDS' || ch == 'NEARBY';
+        if (_groupId == null && !isCross) return;
+        onVoiceBytes?.call(bytes.length, tx: false);
+        _voice.add(pkt);
+      }
     }
   }
 
@@ -779,6 +791,27 @@ class RealtimeService extends ChangeNotifier {
     _reconnectTimer?.cancel();
     _reconnectTimer = null;
     _open();
+  }
+
+  /// Called on OS connectivity / transport handoff (e.g. Wi-Fi <-> 4G/5G or dead-zone recovery).
+  /// Clears backoff delay to reconnect immediately if disconnected, or probes an active ride socket.
+  void onNetworkChanged() {
+    if (!_wantConnection || _refused || _token == null) return;
+    if (_state == RealtimeState.disconnected) {
+      if (!_serverMovePending) {
+        _policy.reset();
+        _lastNudgeAt = DateTime.fromMillisecondsSinceEpoch(0);
+        retryNow();
+      }
+      return;
+    }
+    if (isConnected) {
+      if (_groupId != null) {
+        probeLinkNow();
+      } else {
+        _sendPing();
+      }
+    }
   }
 
   void _closeChannel() {

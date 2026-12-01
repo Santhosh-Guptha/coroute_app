@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:coroute_app/data/models/trip_history_model.dart';
 import 'package:coroute_app/domain/commute/saved_places.dart';
 import 'package:coroute_app/domain/ride/arrival_board.dart';
 import 'package:coroute_app/domain/ride/ride_kind.dart';
@@ -208,6 +209,68 @@ void main() {
       expect(ArrivalBoard.etaMinutes(10000, 0), 31);
       expect(ArrivalBoard.etaMinutes(10, 0), 1);
       expect(ArrivalBoard.distanceLabel(4120), '4.1 km');
+    });
+    test('arrival row appends parking note when present', () {
+      final rows = ArrivalBoard.rows([
+        const ArrivalInput(
+          userId: 'p',
+          name: 'Prudhvi',
+          lat: 17.4436,
+          lng: 78.3773,
+          arrivedAtMs: now - 30000,
+          lastSeenMs: now,
+          parkingNote: 'Basement B1',
+        ),
+      ], targetLat: 17.4435, targetLng: 78.3772, myId: 'me', nowMs: now);
+      expect(rows.single.detail((_) => '6:41 PM'), 'Arrived 6:41 PM · Parked: Basement B1');
+    });
+  });
+
+  group('v3.58 5 ride-kind UI & spacing policies', () {
+    test('thresholds, roles, intercom, parking pin, overnight halt, and checklist template defaults', () {
+      expect(RideKindPolicy.defaultSeparationM(RideKind.together), 800);
+      expect(RideKindPolicy.defaultSeparationM(RideKind.meetup), 1000);
+      expect(RideKindPolicy.defaultSeparationM(RideKind.long), 2000);
+      expect(RideKindPolicy.defaultSeparationM(RideKind.destination), 0);
+      expect(RideKindPolicy.defaultSeparationM(RideKind.commute), 0);
+
+      expect(RideKindPolicy.showsGroupRoles(RideKind.together), isTrue);
+      expect(RideKindPolicy.showsGroupRoles(RideKind.meetup), isTrue);
+      expect(RideKindPolicy.showsGroupRoles(RideKind.long), isTrue);
+      expect(RideKindPolicy.showsGroupRoles(RideKind.destination), isFalse);
+      expect(RideKindPolicy.showsGroupRoles(RideKind.commute), isFalse);
+
+      expect(RideKindPolicy.showsIntercom(RideKind.commute), isFalse);
+      expect(RideKindPolicy.showsIntercom(RideKind.together), isTrue);
+
+      expect(RideKindPolicy.supportsParkingPin(RideKind.destination), isTrue);
+      expect(RideKindPolicy.supportsParkingPin(RideKind.meetup), isTrue);
+      expect(RideKindPolicy.supportsParkingPin(RideKind.commute), isFalse);
+
+      expect(RideKindPolicy.supportsOvernightHalt(RideKind.long), isTrue);
+      expect(RideKindPolicy.supportsOvernightHalt(RideKind.together), isFalse);
+
+      expect(RideKindPolicy.defaultChecklistTemplateId(RideKind.long), 'long');
+      expect(RideKindPolicy.defaultChecklistTemplateId(RideKind.together), 'day');
+      expect(RideKindPolicy.commuteAutoEnd, const Duration(minutes: 3));
+      expect(RideKindPolicy.hydrationBreak, const Duration(minutes: 90));
+    });
+
+    test('TripHistoryModel preserves rideKind and tripDay across JSON and withTrail', () {
+      final t = TripHistoryModel(
+        tripId: 'TRIP-LONG-1',
+        tripName: 'Coastal Tour',
+        startTimeEpochMs: now - 3600000,
+        endTimeEpochMs: now,
+        totalDistanceKm: 180,
+        topSpeedKmh: 95,
+        avgSpeedKmh: 62,
+        rideKind: 'long',
+        tripDay: 3,
+      );
+      final roundTrip = TripHistoryModel.fromJson(t.toJson()).withTrail(const []);
+      expect(roundTrip.rideKind, 'long');
+      expect(roundTrip.tripDay, 3);
     });
   });
 }

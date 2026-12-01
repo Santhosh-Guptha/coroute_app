@@ -39,34 +39,32 @@ void main() {
   });
 
   group('Microphone Lifecycle and Privacy Tests (ISSUE-8 & ISSUE-14)', () {
-    test('PTT mode: microphone is OFF by default, captures only while holding PTT', () async {
+    test('Voice mic is OFF by default and does not keep mic open in the background', () async {
       final rt = _TestRt();
       final intercom = IntercomService(rt);
 
-      // Verify microphone is OFF by default
+      // Verify microphone starts OFF by default
+      expect(intercom.isVoiceOn, isFalse);
+      expect(intercom.isMicOpen, isFalse);
+      expect(intercom.isMicMuted, isTrue);
       expect(intercom.isTransmitting, isFalse);
       expect(intercom.isVoxArmed, isFalse);
-
-      // In unit test without real microphone/permission plugin mock, beginTransmission returns false due to permission check.
-      // We test the lifecycle API and state transitions correctly.
-      expect(intercom.isMicMuted, isFalse);
       expect(intercom.isDeafened, isFalse);
     });
 
-    test('Hands-Free mode: explicit activation toggle only and prominent state indication', () async {
+    test('Voice mic single ON/OFF toggle does not stay on without permission and turns OFF cleanly', () async {
       final rt = _TestRt();
       final intercom = IntercomService(rt);
 
-      // Initially not VOX / hands-free
-      expect(intercom.isVoxArmed, isFalse);
+      // Without permission/connection, turning ON fails safely and stays OFF
+      expect(await intercom.toggleMic(), isFalse);
+      expect(intercom.isVoiceOn, isFalse);
+      expect(intercom.isMicMuted, isTrue);
 
-      // Enable Hands-Free (VOX)
-      intercom.setMode(IntercomMode.vox);
-      expect(intercom.mode, equals(IntercomMode.vox));
-
-      // 1-tap disable via disableHandsFree or setMode(IntercomMode.ptt)
-      await intercom.disableHandsFree();
-      expect(intercom.mode, equals(IntercomMode.ptt));
+      // Explicitly turning OFF always resets state cleanly
+      await intercom.setMicOn(false);
+      expect(intercom.isVoiceOn, isFalse);
+      expect(intercom.isMicMuted, isTrue);
       expect(intercom.isVoxArmed, isFalse);
     });
 

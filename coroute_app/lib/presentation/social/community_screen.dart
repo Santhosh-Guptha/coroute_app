@@ -7,8 +7,11 @@ import '../../core/ui/ui.dart';
 import '../../data/services/api_client.dart';
 import '../../data/services/clubs_service.dart';
 import '../../data/services/crews_service.dart';
+import '../../data/services/feature_flags_service.dart';
 import '../../data/services/friends_service.dart';
 import '../../data/services/ride_invites_service.dart';
+import '../../domain/share/share_kit_models.dart';
+import '../share/share_kit_sheet.dart';
 import '../score/leaderboard_screen.dart';
 import '../score/rider_score_card.dart';
 import '../widgets/feature_switch.dart';
@@ -63,9 +66,21 @@ class _CommunityScreenState extends State<CommunityScreen> {
   Future<void> _share() async {
     final svc = context.read<FriendsService>();
     if (svc.profile?.shareText == null) await svc.refreshProfile();
-    final text = svc.profile?.shareText;
+    final p = svc.profile;
+    final text = p?.shareText;
     if (!mounted) return;
     if (text == null) return showAppToast(context, 'Could not load your invite link. Try again.', error: true);
+    if (FeatureFlagsService.on('shareKit')) {
+      await showShareKitSheet(
+        context,
+        payload: ShareItemPayload.friendInvite(
+          hostName: p?.name.trim().isNotEmpty == true ? p!.name : (p?.username ?? ''),
+          code: p?.inviteCode ?? '',
+          link: p?.inviteLink ?? '',
+        ),
+      );
+      return;
+    }
     await SharePlus.instance.share(ShareParams(text: text, subject: 'Ride with me on CoRoute'));
   }
 

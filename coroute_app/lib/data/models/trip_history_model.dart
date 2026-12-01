@@ -98,6 +98,10 @@ class TripHistoryModel {
   /// The route exists on the server but is not on this phone yet.
   bool get trailOnServerOnly => breadcrumbTrail.isEmpty && trailPoints > 0;
 
+  /// v3.58: ride kind wire string & multi-day tour day index preserved locally & offline.
+  final String rideKind;
+  final int tripDay;
+
   bool get hasReport => groupId.isNotEmpty;
 
   /// A convoy trip whose exact report has not reached this phone yet.
@@ -124,6 +128,8 @@ class TripHistoryModel {
     this.source = 'device',
     this.clientStats,
     int? trailPoints,
+    this.rideKind = 'together',
+    this.tripDay = 1,
   }) : trailPoints = trailPoints ?? breadcrumbTrail.length;
 
   int get durationMinutes {
@@ -152,6 +158,8 @@ class TripHistoryModel {
       'movingMs': movingMs,
       'restMs': restMs,
       'trailPoints': trailPoints,
+      if (rideKind != 'together') 'rideKind': rideKind,
+      if (tripDay > 1) 'tripDay': tripDay,
       if (clientStats != null) 'clientStats': clientStats,
     };
   }
@@ -181,6 +189,8 @@ class TripHistoryModel {
         source: source,
         clientStats: clientStats,
         trailPoints: trail.isNotEmpty ? trail.length : trailPoints,
+        rideKind: rideKind,
+        tripDay: tripDay,
       );
 
   factory TripHistoryModel.fromJson(Map<String, dynamic> json) {
@@ -210,6 +220,8 @@ class TripHistoryModel {
       movingMs: (json['movingMs'] as num?)?.toInt() ?? 0,
       restMs: (json['restMs'] as num?)?.toInt() ?? 0,
       trailPoints: (json['trailPoints'] as num?)?.toInt(),
+      rideKind: json['rideKind']?.toString() ?? 'together',
+      tripDay: ((json['tripDay'] as num?)?.toInt() ?? 1) > 0 ? ((json['tripDay'] as num?)?.toInt() ?? 1) : 1,
       clientStats: json['clientStats'] is Map
           ? {
               for (final e in (json['clientStats'] as Map).entries)

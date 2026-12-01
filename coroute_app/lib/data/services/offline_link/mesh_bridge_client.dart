@@ -22,10 +22,11 @@ class BridgeUplink {
   bool get urgent => _urgent;
   int get length => _queue.length;
 
-  /// Keeps a frame for the gateway: SOS and positions only, never from this phone, never proxied copies.
+  /// Keeps a frame for the gateway: SOS, positions, and offline spoken road reports only, never from this phone, never proxied copies.
   bool offer(MeshFrame f, Uint8List sealed, {required int myId}) {
     if (f.proxied || f.origin == myId) return false;
-    if (f.cls != MeshClass.sos && f.cls != MeshClass.position) return false;
+    final isRoadReport = f.cls == MeshClass.alert && f.payload.isNotEmpty && f.payload[0] == 0x11;
+    if (f.cls != MeshClass.sos && f.cls != MeshClass.position && !isRoadReport) return false;
     if (f.cls == MeshClass.sos && f.payload.isNotEmpty && f.payload[0] != 0x01) return false; // acks stay in the mesh
     if (_queue.length >= maxFrames * 4) _queue.removeAt(0);
     _queue.add(base64.encode(sealed));

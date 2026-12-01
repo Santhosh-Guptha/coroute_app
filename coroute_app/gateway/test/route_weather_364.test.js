@@ -244,3 +244,33 @@ test('live ride: first update shows badges, nothing repeats, a material change g
     await t.api('POST', `/convoys/${gid}/status`, { status: 'ENDED' }, rider.token);
   }
 });
+
+test('live ride: TRIP_STATUS event with tripStatus=STARTED schedules live weather check', async () => {
+  const c = await t.api('POST', '/convoys', { name: 'Trip status weather' }, rider.token);
+  assert.ok(c.status < 300, JSON.stringify(c.json));
+  const gid = c.json.groupId || c.json.convoy?.groupId;
+  const room = t.gw.convoys.rooms.get(gid);
+  assert.ok(room);
+  room.meta.tripStatus = 'STARTED';
+  room.meta.route = { polyline: encodePolyline(northLine(19.0, 120)), durationS: 2 * 3600, distanceM: 120000 };
+  const me = room.riders.get(rider.user.userId);
+  Object.assign(me, { lat: 19.0 + 30 / 111.2, lng: 78.4, lastSeenEpochMs: Date.now() });
+  const rw = t.gw.geo.routeWeather;
+  const realSoonMs = rw.soonMs;
+  const realWeather = t.gw.geo.weather.bind(t.gw.geo);
+  rw.soonMs = 20;
+  let called = 0;
+  t.gw.geo.weather = async (pts) => {
+    called += 1;
+    return { points: pts.map((p) => ({ ...p, precipProb: 0, precipMm: 0, code: 1, tempC: 24, windKmh: 5, gustKmh: 8, cloudPct: 10 })), source: 'X', attribution: 'X' };
+  };
+  try {
+    t.gw.convoys.emit('event', gid, { type: 'TRIP_STATUS', tripStatus: 'STARTED' });
+    await new Promise((r) => setTimeout(r, 120));
+    assert.equal(called, 1);
+  } finally {
+    rw.soonMs = realSoonMs;
+    t.gw.geo.weather = realWeather;
+    await t.api('POST', `/convoys/${gid}/status`, { status: 'ENDED' }, rider.token);
+  }
+});

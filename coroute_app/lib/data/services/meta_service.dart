@@ -1,9 +1,13 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import '../../domain/diagnostics/device_compatibility.dart';
 import '../../domain/update/update_policy.dart';
 import 'api_client.dart';
 
-/// Server-provided app metadata: minimum supported build, links and support contact.
+/// Server-provided app metadata: minimum supported build, links, compatibility rules and support contact.
 class AppMeta {
   final int minBuild;
   final int latestBuild;
@@ -13,6 +17,7 @@ class AppMeta {
   final String supportEmail;
   final bool googleSignIn;
   final bool guardianPersonal;
+  final DeviceCompatConfig deviceCompat;
 
   /// v3.63: the admin's note for the update screen / banner ('' = the plain default text).
   final String updateMessage;
@@ -25,6 +30,7 @@ class AppMeta {
     required this.supportEmail,
     required this.googleSignIn,
     this.guardianPersonal = false,
+    this.deviceCompat = DeviceCompatConfig.empty,
     this.updateMessage = '',
   });
 
@@ -37,6 +43,9 @@ class AppMeta {
         supportEmail: j['supportEmail']?.toString() ?? '',
         googleSignIn: j['googleSignIn'] == true,
         guardianPersonal: j['guardianPersonal'] == true,
+        deviceCompat: j['deviceCompat'] is Map
+            ? DeviceCompatConfig.fromJson(Map<String, dynamic>.from(j['deviceCompat'] as Map))
+            : DeviceCompatConfig.empty,
         updateMessage: j['updateMessage']?.toString() ?? '',
       );
 }
@@ -74,6 +83,9 @@ class MetaService extends ChangeNotifier {
   int get lastLoadMs => _lastLoadMs;
   bool _loading = false;
 
+  /// Hook invoked whenever `/meta` returns updated device compatibility rules.
+  void Function(DeviceCompatConfig)? onCompatConfig;
+
   /// v3.63: asks the server again when due (on return to the app after 10 min, otherwise every 6 h), so an update
   /// rule the admin sets reaches phones that stay open for days. Never throws, never blocks.
   Future<void> refreshIfDue({bool resumed = false}) async {
@@ -82,12 +94,22 @@ class MetaService extends ChangeNotifier {
     await load();
   }
 
+  static const String _compatCacheKey = 'coroute_device_compat_cache_v1';
+
   Future<void> load() async {
     _loading = true;
     _lastLoadMs = DateTime.now().millisecondsSinceEpoch;
     try {
       final res = await _api.get('/meta', timeout: const Duration(seconds: 6));
-      if (res is Map) _meta = AppMeta.fromJson(Map<String, dynamic>.from(res));
+      if (res is Map) {
+        _meta = AppMeta.fromJson(Map<String, dynamic>.from(res));
+        if (res['deviceCompat'] is Map) {
+          onCompatConfig?.call(_meta!.deviceCompat);
+          SharedPreferences.getInstance()
+              .then((p) => p.setString(_compatCacheKey, jsonEncode(res['deviceCompat'])))
+              .catchError((_) => false);
+        }
+      }
     } catch (e) {
       debugPrint('meta note: $e'); // offline: never block the app on this
     } finally {

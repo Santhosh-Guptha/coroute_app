@@ -46,12 +46,14 @@ void main() {
     expect(find.textContaining('Offline'), findsOneWidget);
   });
 
-  testWidgets('Intercom options: talk mode in plain words and hear the group', (tester) async {
+  testWidgets('Intercom options: single voice mic toggle and hear the group', (tester) async {
     final rt = RealtimeService();
     await tester.pumpWidget(host(const IntercomOptions(), rt));
-    expect(find.text('Hold to talk'), findsOneWidget);
-    expect(find.text('Hands-free'), findsOneWidget);
+    expect(find.text('Voice mic'), findsOneWidget);
+    expect(find.text('Hold to talk'), findsNothing);
+    expect(find.text('Hands-free'), findsNothing);
     expect(find.text('Hear the group'), findsOneWidget);
+    expect(find.text('Remote or headset button'), findsOneWidget);
   });
 
   testWidgets('ride SOS: a tap does nothing, a 3 s hold sends; screen readers hear the SOS label', (tester) async {

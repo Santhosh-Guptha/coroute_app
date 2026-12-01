@@ -6,6 +6,7 @@ String? _up(String? s) => s?.trim().toUpperCase();
 /// Lifecycle of an emergency (the 3.14 SOS alert, extended). POSSIBLE_ACCIDENT is a
 /// phone-only state (the crash alarm countdown) and never on the wire.
 enum EmergencyStatus {
+  checking,
   confirmedAccident,
   assistanceRequested,
   responderAssigned,
@@ -13,9 +14,11 @@ enum EmergencyStatus {
   resolved,
   falseAlarm,
   cancelled,
+  peerVerifiedSafe,
   expired;
 
   String get wire => switch (this) {
+        EmergencyStatus.checking => 'CHECKING',
         EmergencyStatus.confirmedAccident => 'CONFIRMED_ACCIDENT',
         EmergencyStatus.assistanceRequested => 'ASSISTANCE_REQUESTED',
         EmergencyStatus.responderAssigned => 'RESPONDER_ASSIGNED',
@@ -23,6 +26,7 @@ enum EmergencyStatus {
         EmergencyStatus.resolved => 'RESOLVED',
         EmergencyStatus.falseAlarm => 'FALSE_ALARM',
         EmergencyStatus.cancelled => 'CANCELLED',
+        EmergencyStatus.peerVerifiedSafe => 'PEER_VERIFIED_SAFE',
         EmergencyStatus.expired => 'EXPIRED',
       };
 
@@ -30,7 +34,12 @@ enum EmergencyStatus {
   bool get isOpen => !isTerminal;
 
   bool get isTerminal => switch (this) {
-        EmergencyStatus.resolved || EmergencyStatus.falseAlarm || EmergencyStatus.cancelled || EmergencyStatus.expired => true,
+        EmergencyStatus.resolved ||
+        EmergencyStatus.falseAlarm ||
+        EmergencyStatus.cancelled ||
+        EmergencyStatus.peerVerifiedSafe ||
+        EmergencyStatus.expired =>
+          true,
         _ => false,
       };
 
@@ -98,12 +107,14 @@ enum EmergencySeverity {
 enum ResolveReason {
   resolved,
   falseAlarm,
-  cancelled;
+  cancelled,
+  peerVerifiedSafe;
 
   String get wire => switch (this) {
         ResolveReason.resolved => 'RESOLVED',
         ResolveReason.falseAlarm => 'FALSE_ALARM',
         ResolveReason.cancelled => 'CANCELLED',
+        ResolveReason.peerVerifiedSafe => 'PEER_VERIFIED_SAFE',
       };
 
   static ResolveReason? fromWire(String? s) {

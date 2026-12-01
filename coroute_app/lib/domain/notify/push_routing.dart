@@ -95,6 +95,9 @@ class PushRouting {
     // v3.62 a group member's SOS (and its close) while this phone had no live connection
     'GROUP_SOS',
     'GROUP_SOS_RESOLVED',
+    // v3.58.2 Calm Alerts (peer ask & all-clear push)
+    'SOS_CHECK_ASK',
+    'SOS_CLEAR',
     // v3.64 planned trips (gateway src/trip_plans.js)
     ...TripPush.types,
     // v3.64 push notifications for everything (gateway src/push_events.js, docs/push_catalogue_v364.md)
@@ -228,6 +231,8 @@ class PushRouting {
       // v3.62: back to the ride (the first screen restores the live ride; its re-join brings the SOS card).
       case 'GROUP_SOS':
       case 'GROUP_SOS_RESOLVED':
+      case 'SOS_CHECK_ASK':
+      case 'SOS_CLEAR':
         return const PushRoute(PushDestination.home);
     }
     final trip = TripPush.parse(type, payload);

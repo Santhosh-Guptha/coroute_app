@@ -1,0 +1,25 @@
+{"v":3,"createdOnFiles":{"v":1,"at":"2026-11-30T12:00:00Z"},"title":"CoRoute Voice Commands","launch":{"view":"canvas"},"pages":[],
+"boards":{
+"Main.dc.html":{"x":0,"y":0,"w":390,"h":844,"title":"1 Press once: listening"},
+"Done.dc.html":{"x":470,"y":0,"w":390,"h":844,"title":"2 Done: two-word reply"},
+"SayAgain.dc.html":{"x":940,"y":0,"w":390,"h":844,"title":"3 Not sure: say again once"},
+"Confirm.dc.html":{"x":1410,"y":0,"w":390,"h":844,"title":"4 Risky action: spoken yes"},
+"VoiceSos.dc.html":{"x":1880,"y":0,"w":390,"h":844,"title":"5 Help help help: 5 s SOS countdown"},
+"ReportSent.dc.html":{"x":0,"y":1290,"w":390,"h":844,"title":"6 Ravi says: speed breaker ahead"},
+"ReportHeard.dc.html":{"x":470,"y":1290,"w":390,"h":844,"title":"7 Rider behind hears it at 200 m"},
+"VoiceNote.dc.html":{"x":940,"y":1290,"w":390,"h":844,"title":"8 Anything else: short voice note"},
+"Ask.dc.html":{"x":0,"y":2580,"w":390,"h":844,"title":"9 Assistant: fuel, weather, ETA"},
+"OpenMaps.dc.html":{"x":470,"y":2580,"w":390,"h":844,"title":"10 Open in another maps app"},
+"Settings.dc.html":{"x":940,"y":2580,"w":390,"h":844,"title":"11 Voice settings (stopped)"},
+"Help.dc.html":{"x":1410,"y":2580,"w":390,"h":844,"title":"12 What can I say?"}
+},
+"order":["Main.dc.html","Done.dc.html","SayAgain.dc.html","Confirm.dc.html","VoiceSos.dc.html","ReportSent.dc.html","ReportHeard.dc.html","VoiceNote.dc.html","Ask.dc.html","OpenMaps.dc.html","Settings.dc.html","Help.dc.html"],
+"notes":{
+"t1":{"x":0,"y":-300,"text":"Speak, don't touch: every action by voice","kind":"title1","maxW":2270},
+"t2":{"x":0,"y":990,"text":"Spoken road reports: no intercom needed","kind":"title1","maxW":1330},
+"t3":{"x":0,"y":2280,"text":"Personal riding assistant (only my app)","kind":"title1","maxW":1800},
+"r1":{"x":2350,"y":0,"w":520,"fill":"blue","size":"m","text":"How it listens\n\nOne press of the headset or handlebar button, or the optional wake phrase \"Hey CoRoute\" (off by default). The mic listens only after that, for up to 4 s.\n\nRecognised offline on the phone from a fixed command list (English first, then Hindi and Telugu). No audio leaves the phone for commands. Works with no signal.\n\nAlways a spoken two-word reply. The card is compact and never covers the turn banner.\n\nSafety alerts always interrupt the assistant, never the other way round."},
+"r2":{"x":1410,"y":1290,"w":520,"fill":"orange","size":"m","text":"Road report rules\n\nKnown types (speed breaker, pothole, gravel, oil, water, animal, police, accident, road closed, broken-down vehicle) are pinned at the rider's exact spot.\n\nRiders behind hear it as they approach (about 200 m before), riders already past hear nothing.\n\nNo signal: typed reports travel rider to rider over Bluetooth; voice notes wait for signal.\n\nRemembered for future rides once 2 riders (or 1 rider plus the phone's jolt detection) report it. Short-lived ones fade in 30 to 120 min.\n\nOne report per rider per 20 s. \"Mute reports\" = 15 min quiet. Never used for SOS."},
+"r3":{"x":1880,"y":2580,"w":520,"fill":"red","size":"m","text":"Never by voice while moving\n\nSwitching off crash detection or SOS, removing emergency contacts, stopping location sharing in a group ride, deleting anything, turning the speed alert off.\n\nSpeed alert changes stay between 20 and 150 km/h.\n\nRisky group actions (end ride for all, change the group route) need a spoken \"yes\" within 5 s, otherwise nothing happens.\n\nCalls only to emergency and favourite contacts. Replies are fixed short texts, never dictation while riding.\n\nAll of this is behind admin switches (voiceCommands, wakePhrase, spokenReports, personalAssistant), off by default."}
+},
+"designSystems":[]}

@@ -8,6 +8,7 @@ import '../../data/models/safety_wire.dart';
 import '../../data/models/stop_point_model.dart';
 import '../timeline/timeline_text.dart';
 import '../tracking/geo_math.dart';
+import 'bike_markers.dart';
 
 /// The rider's own GPS in plain words (shown in the ride top bar).
 enum GpsState {
@@ -366,6 +367,14 @@ class RideFacts {
     }
     return n;
   }
+
+  /// Active bikes in the ride (seated pillions & parked bikes excluded).
+  static int activeBikeCount(Map<String, RiderModel> riders) =>
+      BikeMarkerPlan.countedOncePerBike(riders).length;
+
+  /// Active bikes moving now (at least [RideThresholds.movingSpeedKmh], recent fix).
+  static int ridingBikeCount(Map<String, RiderModel> riders, {required int nowMs}) =>
+      ridingCount(BikeMarkerPlan.countedOncePerBike(riders), nowMs: nowMs);
 
   /// Other riders within [radiusM] of me (last known positions).
   static int nearbyCount(ConvoyModel convoy, String myUserId, {double radiusM = nearbyRadiusM}) {

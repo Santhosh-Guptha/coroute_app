@@ -13,6 +13,8 @@ class MeshKind {
   static const int sos = 0x01;
   static const int sosAck = 0x02;
   static const int alert = 0x10;
+  static const int roadReport = 0x11;
+  static const int meetPoint = 0x12;
   static const int pos = 0x20;
   static const int voice = 0x30;
   static const int clipNack = 0x31;
@@ -21,7 +23,7 @@ class MeshKind {
 
   static MeshClass classOf(int kind) => switch (kind) {
         sos || sosAck => MeshClass.sos,
-        alert => MeshClass.alert,
+        alert || roadReport || meetPoint => MeshClass.alert,
         pos => MeshClass.position,
         voice || clipNack => MeshClass.voice,
         chat => MeshClass.chat,
@@ -257,6 +259,80 @@ class MeshAlert {
   }
 }
 
+/// Spoken road hazard type indices shared with `gateway/src/mesh_bridge.js`.
+const List<String> meshSpokenRoadReportTypes = [
+  'SPEED_BREAKER',
+  'POTHOLE',
+  'GRAVEL',
+  'OIL',
+  'WATER',
+  'ANIMAL',
+  'POLICE',
+  'ACCIDENT',
+  'ROAD_CLOSED',
+  'BROKEN_VEHICLE',
+];
+
+/// Compact sealed BLE mesh spoken road report (kind 0x11 in CLASS.ALERT).
+class MeshRoadReport {
+  const MeshRoadReport({
+    required this.typeIndex,
+    required this.lat,
+    required this.lng,
+    required this.heading,
+    required this.occurredAtMs,
+    required this.clientId,
+    this.reporterFirstName = '',
+  });
+
+  final int typeIndex;
+  final double lat;
+  final double lng;
+  final double heading;
+  final int occurredAtMs;
+  final String clientId;
+  final String reporterFirstName;
+
+  String get classification =>
+      typeIndex >= 0 && typeIndex < meshSpokenRoadReportTypes.length
+          ? meshSpokenRoadReportTypes[typeIndex]
+          : 'POTHOLE';
+
+  Uint8List encode() => (_W()
+        ..u8(MeshKind.roadReport)
+        ..u8(typeIndex.clamp(0, meshSpokenRoadReportTypes.length - 1))
+        ..i32((lat * 1e6).round())
+        ..i32((lng * 1e6).round())
+        ..u16(((heading.round() % 360) + 360) % 360)
+        ..u32((occurredAtMs ~/ 1000).clamp(0, 0xffffffff))
+        ..str(clientId, 48)
+        ..str(reporterFirstName, 20))
+      .done();
+
+  static MeshRoadReport? decode(Uint8List p) {
+    final r = _R(p);
+    if (r.u8() != MeshKind.roadReport) return null;
+    final idx = r.u8();
+    if (idx < 0 || idx >= meshSpokenRoadReportTypes.length) return null;
+    final lat = r.i32() / 1e6;
+    final lng = r.i32() / 1e6;
+    final heading = r.u16().toDouble();
+    final sec = r.u32();
+    final cid = r.str();
+    final name = r.str();
+    if (!r.ok || cid.isEmpty) return null;
+    return MeshRoadReport(
+      typeIndex: idx,
+      lat: lat,
+      lng: lng,
+      heading: heading,
+      occurredAtMs: sec * 1000,
+      clientId: cid,
+      reporterFirstName: name,
+    );
+  }
+}
+
 /// A position fix, pos2 scales. 22 bytes.
 class MeshPos {
   const MeshPos({
@@ -460,6 +536,67 @@ class MeshCaps {
   static const int lead = 0x80;
 
   static bool longRange(int caps) => caps & codedPhy != 0 && caps & extendedAdv != 0;
+}
+
+/// HELLO over a data link (UDP / L2CAP / GATT): who I am, what I can do, where I am in the convoy.
+/// Safe meeting-point frame (`0x12`, `<= 40 bytes` total payload) matching `gateway/src/mesh_bridge.js`.
+class MeshMeetPoint {
+  const MeshMeetPoint({
+    required this.lat,
+    required this.lng,
+    required this.setBy,
+    required this.tsMs,
+    this.placeName = 'Lead will wait ahead',
+  });
+
+  final double lat;
+  final double lng;
+  final int setBy;
+  final int tsMs;
+  final String placeName;
+
+  Uint8List encode() {
+    final uLat = ((lat + 90.0) * 1e5).round().clamp(0, 18000000);
+    final uLng = ((lng + 180.0) * 1e5).round().clamp(0, 36000000);
+    final clean = placeName.replaceAll(RegExp(r'[\x00-\x1f]'), ' ').trim();
+    final safeName = clean.isEmpty ? 'Lead will wait ahead' : clean;
+    final rawName = utf8.encode(safeName);
+    final nameBytes = rawName.length > 24 ? rawName.sublist(0, 24) : rawName;
+    final out = Uint8List(16 + nameBytes.length);
+    out[0] = MeshKind.meetPoint;
+    out[1] = (uLat >> 20) & 0xff;
+    out[2] = (uLat >> 12) & 0xff;
+    out[3] = (uLat >> 4) & 0xff;
+    out[4] = ((uLat & 0x0f) << 4) | ((uLng >> 24) & 0x0f);
+    out[5] = (uLng >> 16) & 0xff;
+    out[6] = (uLng >> 8) & 0xff;
+    out[7] = uLng & 0xff;
+    final bd = ByteData.sublistView(out);
+    bd.setUint32(8, setBy & 0xffffffff);
+    bd.setUint32(12, (tsMs ~/ 1000) & 0xffffffff);
+    out.setRange(16, 16 + nameBytes.length, nameBytes);
+    return out;
+  }
+
+  static MeshMeetPoint? decode(Uint8List p) {
+    if (p.length < 16 || p.length > 40 || p[0] != MeshKind.meetPoint) return null;
+    final uLat = ((p[1] << 20) | (p[2] << 12) | (p[3] << 4) | (p[4] >> 4));
+    final uLng = (((p[4] & 0x0f) << 24) | (p[5] << 16) | (p[6] << 8) | p[7]);
+    final lat = ((uLat / 1e5 - 90.0) * 1e5).round() / 1e5;
+    final lng = ((uLng / 1e5 - 180.0) * 1e5).round() / 1e5;
+    if (!lat.isFinite || !lng.isFinite || lat < -90 || lat > 90 || lng < -180 || lng > 180) return null;
+    final bd = ByteData.sublistView(p);
+    final setBy = bd.getUint32(8);
+    final tsMs = bd.getUint32(12) * 1000;
+    final raw = utf8.decode(p.sublist(16), allowMalformed: true).replaceAll(RegExp(r'[\x00-\x1f]'), ' ').trim();
+    return MeshMeetPoint(
+      lat: lat,
+      lng: lng,
+      setBy: setBy,
+      tsMs: tsMs,
+      placeName: raw.isEmpty ? 'Lead will wait ahead' : raw,
+    );
+  }
 }
 
 /// HELLO over a data link (UDP / L2CAP / GATT): who I am, what I can do, where I am in the convoy.

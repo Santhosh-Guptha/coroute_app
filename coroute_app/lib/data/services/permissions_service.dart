@@ -1,19 +1,27 @@
 import 'dart:io' show Platform;
 import 'package:flutter/foundation.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../domain/diagnostics/device_compatibility.dart';
 import 'background_service.dart';
 import 'safety_native.dart';
 import 'sms_sender.dart';
 
-/// One place for every runtime permission the app needs, with the reason for each.
+/// One place for every runtime permission & mandatory device setting CoRoute needs.
 class PermissionItem {
   final String key;
   final String title;
   final String reason;
   final bool required;
   final bool granted;
-  const PermissionItem({required this.key, required this.title, required this.reason, required this.required, required this.granted});
+  const PermissionItem({
+    required this.key,
+    required this.title,
+    required this.reason,
+    required this.required,
+    required this.granted,
+  });
 }
 
 class PermissionsService {
@@ -24,43 +32,163 @@ class PermissionsService {
 
   static Future<void> markIntroShown() async => (await SharedPreferences.getInstance()).setBool(_doneKey, true);
 
+  static Future<T> _safe<T>(Future<T> future, T fallback) async {
+    try {
+      return await future.timeout(const Duration(seconds: 2));
+    } catch (_) {
+      return fallback;
+    }
+  }
+
+  /// Reads all permissions and essential OS safety settings in parallel for fast auto-checking.
   static Future<List<PermissionItem>> status() async {
     if (!_mobile) return const [];
-    final loc = await Permission.locationWhenInUse.status;
-    final always = await Permission.locationAlways.status;
-    final mic = await Permission.microphone.status;
-    final notif = await Permission.notification.status;
-    final bt = await Permission.bluetooth.status;
-    final battery = await BackgroundService.isIgnoringBatteryOptimizations();
     final android = Platform.isAndroid;
-    // Full-screen alarms can be denied only on Android 14 (SDK 34) and newer.
-    final sdk = android ? (await SafetyNative.deviceInfo()).sdkInt : 0;
-    final fullScreen = sdk >= 34 ? await SafetyNative.canUseFullScreenIntent() : true;
-    final sms = android ? await isSmsGranted() : false;
-    final canText = android && await SmsComposer.available();
+
+    final locF = _safe(Permission.locationWhenInUse.status, PermissionStatus.denied);
+    final alwaysF = _safe(Permission.locationAlways.status, PermissionStatus.denied);
+    final micF = _safe(Permission.microphone.status, PermissionStatus.denied);
+    final notifF = _safe(Permission.notification.status, PermissionStatus.denied);
+    final btF = _safe(isBluetoothGranted(), false);
+    final batteryF = _safe(BackgroundService.isIgnoringBatteryOptimizations(), false);
+    final infoF = _safe(SafetyNative.deviceInfo(), DeviceSafetyInfo.unknown);
+    final locSvcF = _safe(Geolocator.isLocationServiceEnabled(), true);
+    final quickF = android ? _safe(SafetyNative.quickState(), const <String, dynamic>{}) : Future.value(const <String, dynamic>{});
+    final smsF = android ? _safe(isSmsGranted(), false) : Future.value(false);
+    final canTextF = android ? _safe(SmsComposer.available(), false) : Future.value(false);
+
+    final results = await Future.wait([
+      locF,
+      alwaysF,
+      micF,
+      notifF,
+      btF,
+      batteryF,
+      infoF,
+      locSvcF,
+      quickF,
+      smsF,
+      canTextF,
+    ]);
+
+    final loc = results[0] as PermissionStatus;
+    final always = results[1] as PermissionStatus;
+    final mic = results[2] as PermissionStatus;
+    final notif = results[3] as PermissionStatus;
+    final btGranted = results[4] as bool;
+    final battery = results[5] as bool;
+    final info = results[6] as DeviceSafetyInfo;
+    final locServiceOn = results[7] as bool;
+    final quick = results[8] as Map<String, dynamic>;
+    final sms = results[9] as bool;
+    final canText = results[10] as bool;
+
+    final sdk = android ? info.sdkInt : 0;
+    final fullScreen = sdk >= 34 ? await _safe(SafetyNative.canUseFullScreenIntent(), true) : true;
+    final bgRestricted = android && quick['bgRestricted'] == true;
+    final notifRequired = !android || sdk >= 33;
+    final isAggressiveOem = android && CanonicalOem.isAggressiveBackground(manufacturer: info.manufacturer, brand: info.brand);
+
     return [
-      PermissionItem(key: 'location', title: 'Location while using the app', reason: 'We need your location so your riding group can see your position during an active ride.', required: true, granted: loc.isGranted),
+      if (!locServiceOn)
+        const PermissionItem(
+          key: 'locationService',
+          title: 'Device Location switch',
+          reason: 'Turn on your phone Location setting so your group and SOS can find you.',
+          required: true,
+          granted: false,
+        ),
+      PermissionItem(
+        key: 'location',
+        title: 'Location while using the app',
+        reason: 'We need your location so your riding group can see your position during an active ride.',
+        required: true,
+        granted: loc.isGranted,
+      ),
       // Google Play prominent disclosure: what is collected, that it happens when the app is closed
       // or not in use, and why. Shown on the permissions screen before the system prompt.
-      PermissionItem(key: 'locationAlways', title: 'Location in the background', reason: 'CoRoute collects your location to share your live position with your riding group and to send it with an SOS or crash alert, even when the app is closed or not in use. Only during an active ride. Choose "Allow all the time".', required: true, granted: always.isGranted),
-      PermissionItem(key: 'microphone', title: 'Microphone', reason: 'Used only while you hold Talk or turn on hands-free talk.', required: false, granted: mic.isGranted),
-      PermissionItem(key: 'bluetooth', title: 'Bluetooth', reason: 'Connects to handlebar remotes and smart airbag vests for hands-free control and crash protection.', required: false, granted: bt.isGranted),
-      PermissionItem(key: 'notification', title: 'Notifications', reason: 'Enable ride alerts to receive group separation and emergency updates.', required: false, granted: notif.isGranted),
-      if (Platform.isAndroid)
-        PermissionItem(key: 'battery', title: 'Unrestricted battery use', reason: 'Stops the phone from closing CoRoute during long rides.', required: false, granted: battery),
+      PermissionItem(
+        key: 'locationAlways',
+        title: 'Location in the background',
+        reason:
+            'CoRoute collects your location to share your live position with your riding group and to send it with an SOS or crash alert, even when the app is closed or not in use. Only during an active ride. Choose "Allow all the time".',
+        required: true,
+        granted: always.isGranted,
+      ),
+      PermissionItem(
+        key: 'notification',
+        title: 'Notifications',
+        reason: 'Required to keep background ride tracking alive and show SOS or crash alerts immediately.',
+        required: notifRequired,
+        granted: notif.isGranted,
+      ),
+      if (bgRestricted)
+        const PermissionItem(
+          key: 'bgRestricted',
+          title: 'Allow background activity',
+          reason: 'Background use is restricted on your phone. Enable background activity so tracking stays alive.',
+          required: true,
+          granted: false,
+        ),
+      if (android)
+        PermissionItem(
+          key: 'battery',
+          title: 'Unrestricted battery use',
+          reason: isAggressiveOem
+              ? '${info.manufacturer.isNotEmpty ? info.manufacturer : 'Your phone'} battery optimization stops background tracking on long rides.'
+              : 'Stops the phone from closing CoRoute during long rides.',
+          required: false,
+          granted: battery,
+        ),
+      PermissionItem(
+        key: 'microphone',
+        title: 'Microphone',
+        reason: 'Used only when you turn Voice mic on for group talk.',
+        required: false,
+        granted: mic.isGranted,
+      ),
+      PermissionItem(
+        key: 'bluetooth',
+        title: 'Bluetooth',
+        reason: 'Connects to handlebar remotes, helmet headsets, airbag vests, and the offline mesh.',
+        required: false,
+        granted: btGranted,
+      ),
       // 3.57 phone-first emergency texts. The reason is the prominent disclosure (the permissions
       // screen also opens the one-screen disclosure before the system prompt).
       if (canText)
-        PermissionItem(key: 'sms', title: 'Emergency texts', reason: emergencyTextsDisclosure, required: false, granted: sms),
+        PermissionItem(
+          key: 'sms',
+          title: 'Emergency texts',
+          reason: emergencyTextsDisclosure,
+          required: false,
+          granted: sms,
+        ),
       if (sdk >= 34)
-        PermissionItem(key: 'fullScreen', title: 'Alarm on the lock screen', reason: 'Shows the crash alarm over the lock screen, so you can cancel it without unlocking.', required: false, granted: fullScreen),
+        PermissionItem(
+          key: 'fullScreen',
+          title: 'Alarm on the lock screen',
+          reason: 'Shows the crash alarm over the lock screen, so you can cancel it without unlocking.',
+          required: false,
+          granted: fullScreen,
+        ),
     ];
   }
 
-  /// Requests one permission. Returns true when granted.
+  /// Requests one permission or opens the relevant OS setting. Returns current granted state.
   static Future<bool> request(String key) async {
     if (!_mobile) return true;
     switch (key) {
+      case 'locationService':
+        if (Platform.isAndroid && await SafetyNative.openLocationSettings()) {
+          return await _safe(Geolocator.isLocationServiceEnabled(), false);
+        }
+        await _safe(Geolocator.openLocationSettings(), false);
+        return await _safe(Geolocator.isLocationServiceEnabled(), false);
+      case 'bgRestricted':
+        await SafetyNative.openAppBatterySettings();
+        final quick = await SafetyNative.quickState();
+        return quick['bgRestricted'] != true;
       case 'location':
         return (await Permission.locationWhenInUse.request()).isGranted;
       case 'locationAlways':
@@ -84,10 +212,12 @@ class PermissionsService {
       case 'bluetooth':
         if (Platform.isAndroid) {
           try {
-            // Only BLUETOOTH_CONNECT is declared (headset routing; remotes pair as HID keyboards).
-            // BLUETOOTH_SCAN is not in the manifest, so asking for it always failed.
-            final connect = await Permission.bluetoothConnect.request();
-            if (connect.isPermanentlyDenied) await openAppSettings();
+            final statuses = await <Permission>[
+              Permission.bluetoothConnect,
+              Permission.bluetoothScan,
+              Permission.bluetoothAdvertise,
+            ].request();
+            if (statuses.values.any((s) => s.isPermanentlyDenied)) await openAppSettings();
             return await isBluetoothGranted();
           } catch (_) {
             final r = await Permission.bluetooth.request();
@@ -117,7 +247,20 @@ class PermissionsService {
     return false;
   }
 
-  /// True when everything the app needs for a convoy is granted.
+  /// Immediately walks through every missing mandatory permission in sequence.
+  static Future<List<PermissionItem>> requestAllRequired() async {
+    if (!_mobile) return const [];
+    var items = await status();
+    for (final p in items.where((x) => x.required && !x.granted)) {
+      // Skip system-settings-only items in the batch loop if runtime prompts haven't been granted yet,
+      // or invoke them cleanly in order.
+      await request(p.key);
+    }
+    items = await status();
+    return items;
+  }
+
+  /// True when everything mandatory for safe riding is granted.
   static Future<bool> coreGranted() async {
     if (!_mobile) return true;
     final items = await status();
@@ -143,7 +286,10 @@ class PermissionsService {
     if (!_mobile) return true;
     if (Platform.isAndroid) {
       try {
-        return (await Permission.bluetoothConnect.status).isGranted;
+        final connect = (await Permission.bluetoothConnect.status).isGranted;
+        final scan = (await Permission.bluetoothScan.status).isGranted;
+        final advertise = (await Permission.bluetoothAdvertise.status).isGranted;
+        return connect && scan && advertise;
       } catch (_) {
         return (await Permission.bluetooth.status).isGranted;
       }

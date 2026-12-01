@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Rider on a motorcycle</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>body{margin:0}</style>
+</helmet>
+<div style="width: 420px; height: 260px; position: relative">
+  <svg viewBox="0 0 420 260" role="img" aria-label="A rider in full gear on a sport touring motorcycle, riding at speed" style="width: 100%; height: 100%; overflow: visible">
+    <defs>
+      <linearGradient id="rdPaint" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.45"></stop>
+        <stop offset="0.35" stop-color="#FFFFFF" stop-opacity="0.08"></stop>
+        <stop offset="0.7" stop-color="#000000" stop-opacity="0.15"></stop>
+        <stop offset="1" stop-color="#000000" stop-opacity="0.45"></stop>
+      </linearGradient>
+      <linearGradient id="rdChrome" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#E9EDF0"></stop>
+        <stop offset="0.45" stop-color="#8E979F"></stop>
+        <stop offset="0.55" stop-color="#5B616B"></stop>
+        <stop offset="1" stop-color="#C7CFD6"></stop>
+      </linearGradient>
+      <linearGradient id="rdEngine" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#4A5058"></stop>
+        <stop offset="1" stop-color="#1C2024"></stop>
+      </linearGradient>
+      <linearGradient id="rdJacket" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#2A3036"></stop>
+        <stop offset="1" stop-color="#101316"></stop>
+      </linearGradient>
+      <linearGradient id="rdVisor" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#8FD0DC"></stop>
+        <stop offset="0.5" stop-color="#2B7A8C"></stop>
+        <stop offset="1" stop-color="#123A44"></stop>
+      </linearGradient>
+      <radialGradient id="rdRim" cx="0.5" cy="0.5" r="0.5">
+        <stop offset="0" stop-color="#3A4048"></stop>
+        <stop offset="0.75" stop-color="#1C2024"></stop>
+        <stop offset="1" stop-color="#0C0E10"></stop>
+      </radialGradient>
+      <radialGradient id="rdBlur" cx="0.5" cy="0.5" r="0.5">
+        <stop offset="0.25" stop-color="#8E979F" stop-opacity="0"></stop>
+        <stop offset="0.8" stop-color="#8E979F" stop-opacity="0.22"></stop>
+        <stop offset="1" stop-color="#8E979F" stop-opacity="0"></stop>
+      </radialGradient>
+      <radialGradient id="rdBeam" cx="0" cy="0.5" r="1">
+        <stop offset="0" stop-color="#FFF3DC" stop-opacity="0.55"></stop>
+        <stop offset="1" stop-color="#FFF3DC" stop-opacity="0"></stop>
+      </radialGradient>
+      <filter id="rdSoft" x="-20%" y="-50%" width="140%" height="200%"><feGaussianBlur stdDeviation="5"></feGaussianBlur></filter>
+    </defs>
+
+    <ellipse cx="560" cy="160" rx="230" ry="52" fill="url(#rdBeam)"></ellipse>
+    <g stroke="#C7CFD6" stroke-linecap="round" opacity="0.35">
+      <line x1="0" y1="110" x2="60" y2="110" stroke-width="2"><animate attributeName="x1" values="40;-60" dur="0.5s" repeatCount="indefinite"></animate><animate attributeName="x2" values="110;10" dur="0.5s" repeatCount="indefinite"></animate></line>
+      <line x1="10" y1="146" x2="50" y2="146" stroke-width="2"><animate attributeName="x1" values="20;-70" dur="0.42s" repeatCount="indefinite"></animate><animate attributeName="x2" values="70;-20" dur="0.42s" repeatCount="indefinite"></animate></line>
+      <line x1="0" y1="176" x2="40" y2="176" stroke-width="2"><animate attributeName="x1" values="30;-50" dur="0.55s" repeatCount="indefinite"></animate><animate attributeName="x2" values="80;0" dur="0.55s" repeatCount="indefinite"></animate></line>
+    </g>
+    <ellipse cx="214" cy="252" rx="170" ry="8" fill="#000000" opacity="0.55" filter="url(#rdSoft)"></ellipse>
+
+    <g>
+      <animateTransform attributeName="transform" type="translate" values="0 0; 0 -1.6; 0 0.4; 0 0" dur="0.7s" repeatCount="indefinite"></animateTransform>
+
+      <!-- rear hugger, muffler, exhaust -->
+      <path d="M66 176 C 78 158, 118 154, 136 168" stroke="#2A2F35" stroke-width="6" fill="none" stroke-linecap="round"></path>
+      <path d="M246 202 C 232 222, 176 224, 146 210" stroke="url(#rdChrome)" stroke-width="7" fill="none" stroke-linecap="round"></path>
+      <path d="M62 180 L 152 194 L 148 214 L 58 200 Z" fill="url(#rdChrome)"></path>
+      <ellipse cx="60" cy="190" rx="5" ry="10" fill="#2A2F35"></ellipse>
+      <path d="M70 186 L 146 198" stroke="#FFFFFF" stroke-width="1.5" opacity="0.6"></path>
+
+      <!-- swingarm, shock -->
+      <path d="M92 198 L 198 176 L 202 192 L 104 214 Z" fill="#2A2F35"></path>
+      <path d="M98 202 L 198 180" stroke="#5B616B" stroke-width="1.5"></path>
+      <path d="M172 186 L 188 140" stroke="#D9822B" stroke-width="6" stroke-dasharray="3 2"></path>
+
+      <!-- frame spar, engine -->
+      <path d="M298 112 L 200 178" stroke="#3A4048" stroke-width="11" stroke-linecap="round"></path>
+      <path d="M188 156 L 250 148 L 268 170 L 260 205 L 206 207 L 190 190 Z" fill="url(#rdEngine)"></path>
+      <path d="M198 162 L 250 156 M198 172 L 256 166 M200 182 L 258 176" stroke="#5B616B" stroke-width="2"></path>
+      <circle cx="232" cy="192" r="12" fill="#2A2F35" stroke="#8E979F" stroke-width="2"></circle>
+      <circle cx="232" cy="192" r="4" fill="#8E979F"></circle>
+
+      <!-- tail, seat -->
+      <path d="M94 128 L 158 120 L 158 140 L 104 146 Z" fill="{{tint}}"></path>
+      <path d="M94 128 L 158 120 L 158 140 L 104 146 Z" fill="url(#rdPaint)"></path>
+      <path d="M92 130 L 99 129 L 101 139 L 95 140 Z" fill="#B8661F"></path>
+      <path d="M150 128 C 170 120, 196 118, 214 120 L 212 136 L 152 142 Z" fill="#15181C"></path>
+      <path d="M156 132 C 174 126, 194 124, 210 126" stroke="#2A2F35" stroke-width="1.5" stroke-dasharray="3 3" fill="none"></path>
+
+      <!-- belly panel, tank, fairing -->
+      <path d="M206 146 L 292 140 L 302 158 L 266 170 L 208 162 Z" fill="{{tint}}"></path>
+      <path d="M206 146 L 292 140 L 302 158 L 266 170 L 208 162 Z" fill="#000000" opacity="0.35"></path>
+      <path d="M206 118 C 214 104, 246 97, 276 103 L 300 116 L 292 140 L 214 146 Z" fill="{{tint}}"></path>
+      <path d="M206 118 C 214 104, 246 97, 276 103 L 300 116 L 292 140 L 214 146 Z" fill="url(#rdPaint)"></path>
+      <path d="M214 112 C 226 104, 250 101, 272 105" stroke="#FFFFFF" stroke-width="2.5" opacity="0.55" fill="none" stroke-linecap="round"></path>
+      <path d="M290 100 L 316 87 L 346 118 L 342 152 L 300 158 L 290 128 Z" fill="{{tint}}"></path>
+      <path d="M290 100 L 316 87 L 346 118 L 342 152 L 300 158 L 290 128 Z" fill="url(#rdPaint)"></path>
+      <path d="M300 156 L 340 150" stroke="#F6F4F0" stroke-width="2.5" opacity="0.7"></path>
+      <path d="M299 96 L 322 64 L 336 73 L 318 100 Z" fill="#5FB3C4" opacity="0.4"></path>
+      <path d="M304 92 L 324 68" stroke="#FFFFFF" stroke-width="1.5" opacity="0.7"></path>
+      <path d="M334 121 L 346 119 L 344 135 L 332 135 Z" fill="#FFF3DC"></path>
+
+      <!-- fork, front fender -->
+      <path d="M300 104 L 318 170" stroke="url(#rdChrome)" stroke-width="10" stroke-linecap="round"></path>
+      <path d="M316 166 L 326 204" stroke="#2A2F35" stroke-width="13" stroke-linecap="round"></path>
+      <path d="M290 170 C 300 150, 344 150, 362 172" stroke="{{tint}}" stroke-width="7" fill="none" stroke-linecap="round"></path>
+
+      <!-- rider: leg, torso, arm, helmet -->
+      <path d="M184 124 L 236 140" stroke="#1E2328" stroke-width="25" stroke-linecap="round"></path>
+      <path d="M190 118 L 232 132" stroke="#3A4048" stroke-width="2" opacity="0.8"></path>
+      <circle cx="236" cy="141" r="8" fill="#2A2F35"></circle>
+      <path d="M236 142 L 216 180" stroke="#1E2328" stroke-width="18" stroke-linecap="round"></path>
+      <path d="M204 176 L 232 182 L 234 195 L 202 193 Z" fill="#0C0E10"></path>
+      <path d="M206 186 L 232 188" stroke="#3A4048" stroke-width="1.5"></path>
+      <path d="M166 122 C 170 96, 200 72, 236 61 L 254 79 C 228 92, 206 110, 196 132 Z" fill="url(#rdJacket)"></path>
+      <path d="M176 114 C 188 92, 210 76, 236 66" stroke="#2B7A8C" stroke-width="4" fill="none" stroke-linecap="round"></path>
+      <path d="M186 124 C 196 108, 212 94, 230 84" stroke="#000000" stroke-width="2" opacity="0.35" fill="none"></path>
+      <ellipse cx="242" cy="74" rx="14" ry="12" fill="#1E2328"></ellipse>
+      <path d="M244 78 L 268 96" stroke="#15181C" stroke-width="15" stroke-linecap="round"></path>
+      <path d="M268 96 L 294 107" stroke="#15181C" stroke-width="13" stroke-linecap="round"></path>
+      <circle cx="296" cy="108" r="8" fill="#0C0E10"></circle>
+      <path d="M290 101 L 302 113" stroke="#5B616B" stroke-width="5" stroke-linecap="round"></path>
+      <path d="M244 64 C 248 74, 254 78, 262 78" stroke="#0C0E10" stroke-width="10" stroke-linecap="round"></path>
+      <circle cx="262" cy="51" r="23" fill="#15181C"></circle>
+      <path d="M241 42 C 248 30, 268 26, 280 34" stroke="#3A4048" stroke-width="3" fill="none" stroke-linecap="round"></path>
+      <path d="M262 39 C 278 39, 288 49, 287 60 L 262 62 Z" fill="url(#rdVisor)"></path>
+      <path d="M268 43 C 276 44, 282 49, 284 55" stroke="#FFFFFF" stroke-width="1.8" opacity="0.75" fill="none" stroke-linecap="round"></path>
+      <path d="M262 64 C 272 70, 282 70, 288 64" stroke="#2A2F35" stroke-width="6" fill="none" stroke-linecap="round"></path>
+      <path d="M240 50 C 244 38, 256 32, 268 32" stroke="#D9822B" stroke-width="3.5" fill="none" stroke-linecap="round"></path>
+    </g>
+
+    <!-- rear wheel -->
+    <g>
+      <circle cx="98" cy="204" r="46" fill="#111316"></circle>
+      <circle cx="98" cy="204" r="43" fill="none" stroke="#1F2428" stroke-width="3" stroke-dasharray="4 5"><animateTransform attributeName="transform" type="rotate" from="0 98 204" to="360 98 204" dur="0.4s" repeatCount="indefinite"></animateTransform></circle>
+      <circle cx="98" cy="204" r="33" fill="url(#rdRim)" stroke="#9AA3AB" stroke-width="2"></circle>
+      <g fill="#3A4048"><animateTransform attributeName="transform" type="rotate" from="0 98 204" to="360 98 204" dur="0.4s" repeatCount="indefinite"></animateTransform>
+        <path d="M96 172 L 100 172 L 100 196 L 96 196 Z"></path>
+        <path d="M96 172 L 100 172 L 100 196 L 96 196 Z" transform="rotate(72 98 204)"></path>
+        <path d="M96 172 L 100 172 L 100 196 L 96 196 Z" transform="rotate(144 98 204)"></path>
+        <path d="M96 172 L 100 172 L 100 196 L 96 196 Z" transform="rotate(216 98 204)"></path>
+        <path d="M96 172 L 100 172 L 100 196 L 96 196 Z" transform="rotate(288 98 204)"></path>
+      </g>
+      <circle cx="98" cy="204" r="33" fill="url(#rdBlur)"></circle>
+      <circle cx="98" cy="204" r="18" fill="none" stroke="#6B7279" stroke-width="4" stroke-dasharray="2 3"></circle>
+      <circle cx="98" cy="204" r="7" fill="#C7CFD6"></circle>
+    </g>
+    <!-- front wheel -->
+    <g>
+      <circle cx="326" cy="204" r="46" fill="#111316"></circle>
+      <circle cx="326" cy="204" r="43" fill="none" stroke="#1F2428" stroke-width="3" stroke-dasharray="4 5"><animateTransform attributeName="transform" type="rotate" from="0 326 204" to="360 326 204" dur="0.4s" repeatCount="indefinite"></animateTransform></circle>
+      <circle cx="326" cy="204" r="33" fill="url(#rdRim)" stroke="#9AA3AB" stroke-width="2"></circle>
+      <g fill="#3A4048"><animateTransform attributeName="transform" type="rotate" from="0 326 204" to="360 326 204" dur="0.4s" repeatCount="indefinite"></animateTransform>
+        <path d="M324 172 L 328 172 L 328 196 L 324 196 Z"></path>
+        <path d="M324 172 L 328 172 L 328 196 L 324 196 Z" transform="rotate(72 326 204)"></path>
+        <path d="M324 172 L 328 172 L 328 196 L 324 196 Z" transform="rotate(144 326 204)"></path>
+        <path d="M324 172 L 328 172 L 328 196 L 324 196 Z" transform="rotate(216 326 204)"></path>
+        <path d="M324 172 L 328 172 L 328 196 L 324 196 Z" transform="rotate(288 326 204)"></path>
+      </g>
+      <circle cx="326" cy="204" r="33" fill="url(#rdBlur)"></circle>
+      <circle cx="326" cy="204" r="25" fill="none" stroke="#8E979F" stroke-width="5" stroke-dasharray="2 3"></circle>
+      <path d="M306 186 C 302 194, 302 202, 304 208 L 312 206 C 310 200, 310 194, 314 188 Z" fill="#D9822B"></path>
+      <circle cx="326" cy="204" r="7" fill="#C7CFD6"></circle>
+    </g>
+  </svg>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"tint":{"editor":"color","default":"#2B7A8C","options":["#2B7A8C","#D9822B","#F6F4F0","#5FB3C4"]},"$preview":{"width":420,"height":260}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return { tint: this.props.tint ?? '#2B7A8C' };
+  }
+}
+</script>
+</body>
+</html>

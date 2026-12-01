@@ -470,6 +470,7 @@
       ['#/features', 'Feature switches', 'App features on or off for everyone. Safety is locked on.'],
       ['#/phonesignin', 'Phone sign-in', 'How long riders stay signed in on the app.'],
       ['#/appupdate', 'App update', 'Ask or require riders to update (never during a ride).'],
+      ['#/devicecompat', 'Device compatibility', 'Mobile requirements and manufacturer/model overrides.'],
       ['#/settings/templates', 'Message words', 'Words of receipts, welcome, SMS and push notices.'],
       ['#/settings/sms', 'SOS SMS', 'The SMS provider for emergency texts.'],
       ['#/settings/summary', 'Weekly summary', 'The Monday e-mail to administrators.']] },

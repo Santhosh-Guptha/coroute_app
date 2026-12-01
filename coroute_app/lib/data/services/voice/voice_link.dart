@@ -27,6 +27,7 @@ class VoiceLink {
 
   /// Called when the socket became ready (true) or dropped (false).
   void Function(bool ready)? onState;
+  void Function(int bytes, {required bool tx})? onVoiceBytes;
 
   bool get isReady => _ready;
   String? get groupId => _groupId;
@@ -65,6 +66,7 @@ class VoiceLink {
       return;
     }
     if (data is List<int>) {
+      onVoiceBytes?.call(data.length, tx: false);
       final p = decode(data is Uint8List ? data : Uint8List.fromList(data));
       if (p != null && !_packets.isClosed) _packets.add(p);
     }
@@ -84,6 +86,7 @@ class VoiceLink {
     if (!_ready || _ch == null) return false;
     try {
       _ch!.sink.add(bytes);
+      onVoiceBytes?.call(bytes.length, tx: true);
       return true;
     } catch (_) {
       return false;

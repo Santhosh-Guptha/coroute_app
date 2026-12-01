@@ -386,10 +386,17 @@ void main() {
       expect(await s.adoptGarageFuelProfile(edited), isTrue);
       expect(s.fuelProfile.capacityL, 12);
 
-      // The rider's own setting wins from then on.
-      await s.setFuelProfile(const FuelProfile(capacityL: 10, mileageKmL: 40, reserveL: 1));
+      // The rider's own setting wins for that setup (legacy bikeId == null or same bike).
+      await s.setFuelProfile(const FuelProfile(capacityL: 10, mileageKmL: 40, reserveL: 1), activeGarageBikeId: _pulsar.id);
       expect(await s.adoptGarageFuelProfile(GarageBinding.fuelProfileOf(_pulsar)!), isFalse);
+      expect(await s.adoptGarageFuelProfile(GarageBinding.fuelProfileOf(_pulsar)!, bikeId: _pulsar.id), isFalse);
       expect(s.fuelProfile.capacityL, 10);
+
+      // Switching to a DIFFERENT motorcycle in the Garage adopts that bike's specs.
+      const otherBike = BikeProfile(id: 'bike_himalayan', name: 'Himalayan', tankCapacityL: 17, reserveCapacityL: 3.5, expectedMileageKmL: 28);
+      expect(await s.adoptGarageFuelProfile(GarageBinding.fuelProfileOf(otherBike)!, bikeId: otherBike.id), isTrue);
+      expect(s.fuelProfile.capacityL, 17);
+      expect(s.fuelProfile.mileageKmL, 28);
     });
 
     test('a simple range the rider set also wins', () async {

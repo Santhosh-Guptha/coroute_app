@@ -45,6 +45,13 @@ const CATALOG = Object.freeze([
   f('arrivalMessage', 'Safety', 'Arrival message', 'Guardians get "Arrived safely" once at the end of the ride, then the link stops tracking.'),
   f('publicRiderHelp', 'Safety', 'Help from public riders', 'An SOS also asks riders of nearby public rides who agreed to help.'),
   // ('hornAlert' was removed in 3.55: horn alerts are gone; a stored value is dropped by cleanStored.)
+  // v3.58.2 Calm Alerts (docs/NEXT_AGENT_PROMPT_calm_alerts.md section 8): off until the field QA passes.
+  // Off always falls back to the older behaviour, never to nothing; a crash countdown is never red early either way.
+  f('calmAlerts', 'Safety', 'Calm Alerts', 'Possible falls are checked quietly by the nearest riders before the group gets a red alert.', { defaultOn: false }),
+  f('peerCheck', 'Safety', 'Peer check', 'Asks the nearest 1-2 riders "Can you see them?" during a possible fall.', { defaultOn: false }),
+  f('lateSosPrompt', 'Safety', 'Late SOS check', 'An SOS saved in a dead zone asks the rider "Still need help?" before it goes out.', { defaultOn: false }),
+  f('guardedClose', 'Safety', 'Guarded SOS close', 'Only someone with the rider, nearby, the Lead or an admin can close another rider\'s SOS.', { defaultOn: false }),
+  f('allClearText', 'Safety', 'All-clear text', 'Contacts who got an SOS text get an "ALL CLEAR" text after a false alarm.', { defaultOn: false }),
   f('sirenDetector', 'Safety', 'Siren detector', 'Listens for ambulance, police and fire engine sirens, lowers the audio and tells the rider.'),
   // 3.55 phone-only sensor safety (free on every plan, no signal needed; logic on the phone).
   f('fatigueScore', 'Safety', 'Fatigue score', 'Break reminders that adapt to ride time, time of day, short stops and steering wobble.'),
@@ -75,6 +82,11 @@ const CATALOG = Object.freeze([
   f('twistyAhead', 'Riding', 'Twisty section ahead', 'Heads-up before twisty roads and ghats on the planned route: slow down.'),
   f('speedAudio', 'Riding', 'Lower music when speeding', 'Lowers music and other audio while the rider is over the speed limit.'),
   f('callAwareAlerts', 'Riding', 'Calls: hold ride voice, let critical alerts through', 'During a phone call ride announcements wait; crash, SOS and other critical alerts still play.'),
+  // Voice Commands / Phase 1 build 1 (all default off; safety / SOS never depend on them)
+  f('voiceCommands', 'Riding', 'Hands-free voice commands', 'Press the headset or handlebar button (or say "Hey CoRoute") to control ride actions and settings offline.', { defaultOn: false }),
+  f('wakePhrase', 'Riding', '"Hey CoRoute" wake phrase', 'Listen for the wake phrase without pressing a button (uses more battery).', { defaultOn: false }),
+  f('spokenReports', 'Riding', 'Spoken road reports', 'Any rider can mark road hazards by voice for riders behind.', { defaultOn: false }),
+  f('personalAssistant', 'Riding', 'Personal riding assistant', 'Offline spoken answers for fuel range, weather, ETA, sunset, speed limits, contacts and navigation.', { defaultOn: false }),
   // ---- Group ----
   f('rideRoles', 'Group', 'Riding roles', 'Lead, middle and sweeper roles, swaps and role prompts.'),
   f('autoRoles', 'Group', 'Automatic roles', 'Roles follow the riders\' order along the route.'),
@@ -86,6 +98,7 @@ const CATALOG = Object.freeze([
   f('riderVehicleLive', 'Group', 'Live bike change', 'Changing the active garage bike in a ride updates the colour and model the group sees at once.'),
   f('vehicleSwap', 'Group', 'Bike swap', 'Two riders swap bikes mid-ride and the app follows.'),
   f('pillionSeat', 'Group', 'Pillion seat', 'A pillion confirms whose bike they sit on; the group sees one bike with two people.'),
+  f('seatChangeApproval', 'Group', 'Seat and bike approvals', 'Seat changes, hand-overs, pillion sits and swaps ask before applying; parked bikes stay out of the map and stats.', { defaultOn: false }),
   // 3.55 group safety (logic on the phones; the gateway relays and stores)
   f('missingRiderCheck', 'Group', 'Missing-rider check', 'Asks a rider who stopped while the group moved on if they are OK, then tells the lead.'),
   f('stretchAlert', 'Group', 'Group stretch alert', 'Tells the lead when the group spreads out more than the set distance.'),
@@ -94,6 +107,21 @@ const CATALOG = Object.freeze([
   f('fallingBehind', 'Group', 'Falling-behind alert', 'Tells the lead and sweep when a rider\'s gap keeps growing, before the group stretch alert.'),
   f('buddyPairs', 'Group', 'Buddy pairs', 'In large groups each rider watches one buddy, with a one-tap check.'),
   f('rollCall', 'Group', 'Start and arrival roll call', 'Who has joined at the start and who has arrived at the end, in the ride sheet.'),
+  f('voiceNotes', 'Group', 'Short voice notes', 'Send a short spoken voice note (up to 8 s) to the ride group.', { defaultOn: false }),
+  // Phase 1 Talk, build 2: three-way voice (all default off; SOS/safety never depend on them)
+  f('threeWayVoice', 'Group', 'Three-way voice path picker', 'Automatically sends talk over close direct link, cellular data or mesh voice notes without user switching.', { defaultOn: false }),
+  f('directVoice', 'Group', 'Direct phone-to-phone voice', 'Uses Nearby Connections between riders within a few hundred metres for live talk with zero mobile data.', { defaultOn: false }),
+  f('voiceDataMeter', 'Group', 'Voice data meter & weak-signal fallback', 'Shows intercom MB used per ride/hour and falls back to voice burst clips above 40% packet loss.', { defaultOn: false }),
+  // Phase 1 Talk, build 3: friends channel + opt-in nearby channel (all default off)
+  f('friendsChannel', 'Group', 'Friends voice channel', 'Talk with accepted riding friends who are online across any ride or solo.', { defaultOn: false }),
+  f('nearbyChannel', 'Group', 'Nearby riders voice channel', 'Opt-in per-ride adults-only voice and quick cards with riders within about 2 km.', { defaultOn: false }),
+  // Phase 2 Ride Together (all default off until review & device QA)
+  f('rideTogether', 'Group', 'Ride together', 'Follow the Lead on detours, safe meeting points, calm group pace, road ahead and private fuel stops.', { defaultOn: false }),
+  f('followLead', 'Group', 'Follow the Lead', 'Follows Lead detours > 300 m automatically and calmly guides riders back after a missed turn.', { defaultOn: false }),
+  f('meetPoint', 'Group', 'Safe meeting points', 'Snaps Lead meeting points to safe fuel/food/rest stops or "Lead will wait ahead" with live arrivals.', { defaultOn: false }),
+  f('groupPace', 'Group', 'Calm group pace & spread', 'Shows Lead who fell behind and reassures rear riders calmly without speeds or hurry prompts.', { defaultOn: false }),
+  f('roadAhead', 'Group', 'Road ahead card', 'Shows one concise ahead summary for hazards, rain or steep ghats.', { defaultOn: false }),
+  f('groupFuelStop', 'Group', 'Group fuel stop', 'Picks one group fuel stop from lowest range and never names who is low to non-Leads.', { defaultOn: false }),
   // ---- Places ----
   f('essentials', 'Places', 'Stops on the way', 'Fuel, food and rest stops along the route.'),
   f('mapPlaces', 'Places', 'Map places', 'Places layer on the ride map.'),
@@ -131,6 +159,11 @@ const CATALOG = Object.freeze([
   // 3.56 operator / club console (docs/features_355/operators.md): off = applications, the operator console,
   // club pages and public ride sign-ups answer 403 FEATURE_OFF (live rides and admin review keep working).
   f('operators', 'Platform', 'Operator & club console', 'Tour operators, clubs and fleets apply, and once approved run rosters and rides from the web console.'),
+  // v3.58.4 Share Kit (all default off; SOS, emergency pages and safe-now texts are never gated).
+  f('shareKit', 'Platform', 'Share Kit messages & images', 'Branded WhatsApp/SMS share messages and shareable images across rides, trips, clubs and badges.', { defaultOn: false }),
+  f('dynamicOgImages', 'Platform', 'Dynamic link-preview images', 'Render per-item OG preview PNGs on web nodes (off: static images; Guardian links stay generic).', { defaultOn: false }),
+  f('tripCardCustom', 'Platform', 'Customizable trip card', 'Let riders customize photo, layout, theme, caption and facts on ride cards (off: classic card).', { defaultOn: false }),
+  f('brandedEmails', 'Platform', 'Branded e-mail layout', 'Send all platform e-mails in the unified light/dark responsive CoRoute template (off: current layouts).', { defaultOn: false }),
 ]);
 const BY_ID = new Map(CATALOG.map((e) => [e.id, e]));
 const ID_RE = /^[A-Za-z][A-Za-z0-9]{1,39}$/;
@@ -191,7 +224,8 @@ class FeatureFlags extends EventEmitter {
     return this.flags[id] !== false;
   }
 
-  anyOff() { return CATALOG.some((e) => this.flags[e.id] === false); }
+  /** True when any switch differs from its default (v3.58.2: some features now ship off by default). */
+  anyOff() { return CATALOG.some((e) => !e.locked && this.flags[e.id] !== (e.defaultOn !== false)); }
 
   /** What riders get (GET /api/features, the FEATURE_FLAGS push). */
   snapshot() { return { flags: { ...this.flags }, updatedAt: this.updatedAt }; }
@@ -312,6 +346,15 @@ const WS_FEATURE = Object.freeze({
   SIGNAL_AHEAD: ['noSignalAhead'],
   RIDER_VEHICLE: ['riderVehicleLive'],
   PILLION_SEAT: ['pillionSeat'],
+  SEAT_CHANGE_ASK: ['seatChangeApproval'],
+  SEAT_CHANGE_ANSWER: ['seatChangeApproval'],
+  ROAD_HAZARD_GONE: ['spokenReports'],
+  VOICE_NOTE: ['voiceNotes'],
+  NEARBY_ADULT_CONFIRM: ['nearbyChannel'],
+  NEARBY_QUICK_CARD: ['nearbyChannel'],
+  NEARBY_REPORT: ['nearbyChannel'],
+  MEET_POINT: ['rideTogether', 'meetPoint'],
+  ROUTE_FOLLOW: ['rideTogether', 'followLead'],
 });
 /**
  * Feature ids a socket message needs ([] = none). Turning something OFF is always allowed (automatic
@@ -322,6 +365,8 @@ function wsFeaturesFor(msg) {
   if (WS_FEATURE[type]) return WS_FEATURE[type];
   if (type === 'ROLE_SET') return String(msg.role || '').toUpperCase() === 'LEAD' ? ['rideRoles'] : [];
   if (type === 'ROLE_AUTO') return msg.on === true ? ['rideRoles', 'autoRoles'] : [];
+  if (type === 'FRIENDS_VOICE_PREFS') return msg.enabled === true ? ['friendsChannel'] : [];
+  if (type === 'NEARBY_CHANNEL_SET') return msg.enabled === true ? ['nearbyChannel'] : [];
   if (PR_NEW.has(type)) return ['publicRide'];
   if (type === 'PR_PREFS') return msg.showNearby === true || msg.roadWarnings === true ? ['publicRide'] : [];
   return [];

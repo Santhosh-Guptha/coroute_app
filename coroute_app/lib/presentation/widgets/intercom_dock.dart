@@ -4,6 +4,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/ui/ui.dart';
 import '../../data/services/intercom_service.dart';
 import '../../data/services/settings_service.dart';
+import 'feature_switch.dart';
 
 /// Talk mode and "hear the group", shown in a sheet from the ride sheet.
 /// Styled like the canvas settings group: a `bg` filled block with switch
@@ -18,41 +19,13 @@ class IntercomOptions extends StatelessWidget {
   Widget build(BuildContext context) {
     final ic = context.watch<IntercomService>();
     final settings = context.watch<SettingsService>();
-    final vox = ic.mode == IntercomMode.vox;
+    final micOn = ic.isVoiceOn;
 
     return SingleChildScrollView(
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const DsSectionHeader('Talk mode'),
-          const SizedBox(height: 10),
-          DsSegment<IntercomMode>(
-            values: const [IntercomMode.ptt, IntercomMode.vox],
-            selected: ic.mode,
-            label: (m) => m == IntercomMode.ptt ? 'Hold to talk' : 'Hands-free',
-            onChanged: (m) {
-              if (m == IntercomMode.vox) {
-                ic.startVox();
-              } else {
-                ic.setMode(IntercomMode.ptt);
-              }
-            },
-          ),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              Icon(vox ? Icons.record_voice_over_rounded : Icons.touch_app_rounded, size: 18, color: AppTheme.accentText),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  vox ? 'Sends only while you speak. Uses more battery.' : 'Press and hold the talk button while you speak.',
-                  style: AppText.caption,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 18),
           const DsSectionHeader('Audio & controls'),
           const SizedBox(height: 10),
           Container(
@@ -62,22 +35,24 @@ class IntercomOptions extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 DsSwitchRow(
+                  label: 'Voice mic',
+                  subtitle: micOn
+                      ? 'On. Microphone is open only while this switch is on.'
+                      : 'Off. Microphone is closed.',
+                  value: micOn,
+                  onChanged: (v) => ic.setMicOn(v),
+                ),
+                DsSwitchRow(
                   label: 'Hear the group',
                   subtitle: ic.isDeafened ? 'Group audio is off.' : 'You hear riders who talk.',
                   value: !ic.isDeafened,
                   onChanged: (v) => ic.setDeafened(!v),
                 ),
                 DsSwitchRow(
-                  label: 'Microphone',
-                  subtitle: ic.isMicMuted ? 'Muted. The group cannot hear you.' : 'On while you talk.',
-                  value: !ic.isMicMuted,
-                  onChanged: (v) => ic.setMicMuted(!v),
-                ),
-                DsSwitchRow(
                   label: 'Remote or headset button',
                   subtitle: settings.hardwarePtt
-                      ? 'Volume down or headset button talks.'
-                      : 'Disabled. Use on-screen talk button.',
+                      ? 'Volume down or headset button toggles voice mic.'
+                      : 'Disabled. Use on-screen mic button.',
                   value: settings.hardwarePtt,
                   onChanged: (v) => settings.setHardwarePtt(v),
                   divider: false,
@@ -89,6 +64,10 @@ class IntercomOptions extends StatelessWidget {
           // reduction with the automatic wind-noise ducker (no choices; docs/quality/ROUND9_SETTINGS_NOTES.md).
           const SizedBox(height: 12),
           Text(IntercomOptionsNotes.voiceClarity, key: const ValueKey('intercom_voice_clarity_note'), style: AppText.caption),
+          if (context.featureOn('voiceDataMeter')) ...[
+            const SizedBox(height: 8),
+            Text(ic.dataUsedSummary, key: const ValueKey('intercom_data_used_line'), style: AppText.caption.copyWith(color: AppTheme.text, fontWeight: FontWeight.w600)),
+          ],
         ],
       ),
     );

@@ -6,6 +6,9 @@ import '../../core/theme/app_theme.dart';
 import '../../core/ui/ui.dart';
 import '../../data/services/api_client.dart';
 import '../../data/services/convoy_service.dart';
+import '../../data/services/feature_flags_service.dart';
+import '../../domain/share/share_kit_models.dart';
+import '../share/share_kit_sheet.dart';
 import '../widgets/feature_switch.dart';
 
 bool _isGuardianSheetShowing = false;
@@ -367,6 +370,10 @@ class _GuardianSheetState extends State<_GuardianContent> {
                     onPressed: _busy
                         ? null
                         : () => _run(() async {
+                            if (FeatureFlagsService.on('shareKit')) {
+                              await showShareKitSheet(context, payload: ShareItemPayload.guardianLive(link: url));
+                              return;
+                            }
                             final box = context.findRenderObject() as RenderBox?;
                             await Share.share(
                               url,

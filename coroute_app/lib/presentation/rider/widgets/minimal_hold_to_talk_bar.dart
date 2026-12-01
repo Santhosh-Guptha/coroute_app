@@ -7,16 +7,18 @@ import '../../../core/ui/ui.dart';
 import '../../../data/models/convoy_model.dart';
 import '../../../data/models/rider_model.dart';
 import '../../../data/services/intercom_service.dart';
+import '../../../data/services/voice/nearby_channel_service.dart';
+import '../../../domain/voice/channels_policy.dart';
 import '../../widgets/feature_switch.dart';
+import 'channel_pills.dart';
 
-/// Full-width glove-friendly in-cockpit Push-To-Talk Intercom Bar.
+/// Full-width glove-friendly Voice Mic toggle bar (single ON/OFF control).
 ///
 /// Features:
 /// - Glove-accessible 56 dp height with 16 dp rounded corners.
 /// - Integrated audio waveform visualizer.
-/// - Dynamic states: Idle (Teal), Transmitting (Amber with active glow),
-///   Receiving (Teal border with speaker name), and Muted (tap to unmute).
-/// - Instant press-and-hold recording via Pointer events with haptics.
+/// - Dynamic states: Off (default), Voice Mic On, Transmitting, and Receiving.
+/// - Single-tap toggle with haptic feedback.
 class MinimalHoldToTalkBar extends StatefulWidget {
   final ConvoyModel convoy;
   final RiderModel me;
@@ -34,14 +36,6 @@ class MinimalHoldToTalkBar extends StatefulWidget {
 class _MinimalHoldToTalkBarState extends State<MinimalHoldToTalkBar>
     with SingleTickerProviderStateMixin {
   late final AnimationController _waveController;
-
-  // Press tracking: a release before the mic finished opening still ends the
-  // transmission, and a quick vertical swipe that starts on the bar (the rider
-  // dragging the ride sheet up or down) does not keep the mic keyed.
-  bool _pressed = false;
-  bool _swipeCancelled = false;
-  Offset? _downPos;
-  DateTime? _downTime;
 
   @override
   void initState() {
@@ -77,10 +71,9 @@ class _MinimalHoldToTalkBarState extends State<MinimalHoldToTalkBar>
 
     final tx = ic.isTransmitting;
     final rx = ic.isReceiving;
-    final muted = ic.isMicMuted;
+    final micOn = ic.isVoiceOn;
     final private = ic.isPrivateTalk;
     final leadChannel = ic.channel == IntercomChannel.leadOnly;
-    final vox = ic.mode == IntercomMode.vox;
     _syncWave(tx || rx);
 
     // Background color
@@ -90,117 +83,51 @@ class _MinimalHoldToTalkBarState extends State<MinimalHoldToTalkBar>
       bgColor = private ? (AppTheme.isLight ? AppTheme.infoBlue : const Color(0xFF35679F)) : (AppTheme.isLight ? AppTheme.warnText : const Color(0xFF8A5A1C));
     } else if (rx) {
       bgColor = AppTheme.brand;
-    } else if (muted) {
-      bgColor = AppTheme.card;
-    } else if (vox) {
-      bgColor = AppTheme.brand;
-    } else if (leadChannel) {
-      bgColor = AppTheme.isLight ? AppTheme.warnText : const Color(0xFF8A5A1C);
+    } else if (micOn) {
+      bgColor = leadChannel ? (AppTheme.isLight ? AppTheme.warnText : const Color(0xFF8A5A1C)) : AppTheme.brand;
     } else {
-      bgColor = AppTheme.brand;
+      bgColor = AppTheme.card;
     }
 
-    // Label & Icon
+    // Label & Icon (ASCII hyphen only, no emojis)
     final String label;
     final IconData icon;
     if (tx) {
       label = private
           ? 'PRIVATE TALKING'
-          : (leadChannel
-              ? 'LEAD TALKING'
-              : (vox ? 'HANDS-FREE · TALKING' : 'TALKING'));
+          : (leadChannel ? 'LEAD TALKING' : 'VOICE MIC ON - TALKING');
       icon = Icons.mic_rounded;
     } else if (rx) {
-      final who = ic.activeSpeakerName?.split(' ').first.toUpperCase() ?? 'RIDER';
-      label = '$who SPEAKING';
+      final who = ic.activeRxChannel != TalkChannel.ride
+          ? (ic.activeSpeakerName ?? 'RIDER').toUpperCase()
+          : (ic.activeSpeakerName?.split(' ').first.toUpperCase() ?? 'RIDER');
+      label = ic.activeRxChannel != TalkChannel.ride ? who : '$who SPEAKING';
       icon = Icons.volume_up_rounded;
-    } else if (vox) {
-      label = 'HANDS-FREE ACTIVE · TAP TO DISABLE';
-      icon = Icons.record_voice_over_rounded;
-    } else if (muted) {
-      label = 'MIC MUTED · TAP TO UNMUTE';
-      icon = Icons.mic_off_rounded;
-    } else if (leadChannel) {
-      label = 'LEAD & SWEEPER TALK';
-      icon = Icons.shield_rounded;
+    } else if (micOn) {
+      label = leadChannel ? 'LEAD MIC ON - TAP TO TURN OFF' : 'VOICE MIC ON - TAP TO TURN OFF';
+      icon = leadChannel ? Icons.shield_rounded : Icons.mic_rounded;
     } else {
-      label = 'HOLD TO TALK';
-      icon = Icons.mic_rounded;
+      label = leadChannel ? 'LEAD MIC OFF - TAP TO TURN ON' : 'VOICE MIC OFF - TAP TO TURN ON';
+      icon = Icons.mic_off_rounded;
     }
 
-    return Semantics(
+    final bar = Semantics(
       button: true,
-      label: vox ? 'Hands-Free active. Tap to disable.' : label,
-      child: Listener(
-        onPointerDown: (e) async {
-          if (vox) {
-            HapticFeedback.lightImpact();
-            await ic.disableHandsFree();
-            if (context.mounted) {
-              ScaffoldMessenger.of(context).clearSnackBars();
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('Hands-Free disabled · Switched to Hold-to-Talk'),
-                  duration: Duration(seconds: 2),
-                ),
-              );
-            }
-            return;
-          }
-          if (muted) {
-            HapticFeedback.lightImpact();
-            ic.setMicMuted(false);
-            return;
-          }
-          _pressed = true;
-          _swipeCancelled = false;
-          _downPos = e.position;
-          _downTime = DateTime.now();
-          HapticFeedback.selectionClick();
-          final ok = await ic.beginTransmission();
-          if (ok && (!_pressed || _swipeCancelled)) {
-            // Released, or turned into a sheet drag, while the mic was opening.
-            await ic.endTransmission();
-            return;
-          }
-          if (!ok && !_swipeCancelled && context.mounted) {
+      label: micOn ? 'Voice mic on. Tap to turn off.' : 'Voice mic off. Tap to turn on.',
+      child: GestureDetector(
+        onTap: () async {
+          HapticFeedback.lightImpact();
+          final wantOn = !ic.isVoiceOn;
+          final ok = await ic.toggleMic();
+          if (wantOn && !ok && context.mounted) {
             ScaffoldMessenger.of(context).clearSnackBars();
             ScaffoldMessenger.of(context).showSnackBar(
               const SnackBar(
-                content: Text('Cannot transmit: check microphone permission and connection.'),
+                content: Text('Cannot turn voice mic on: check microphone permission and connection.'),
                 duration: Duration(seconds: 2),
               ),
             );
           }
-        },
-        onPointerMove: (e) {
-          final start = _downPos;
-          final at = _downTime;
-          if (!_pressed || _swipeCancelled || start == null || at == null) return;
-          final dy = (e.position.dy - start.dy).abs();
-          final dx = (e.position.dx - start.dx).abs();
-          final vertical = dy > dx * 1.5;
-          final quick = DateTime.now().difference(at) < const Duration(milliseconds: 350);
-          // A quick vertical swipe, or a slow but long vertical drag (the ride
-          // sheet already follows the finger past the drag slop), is the rider
-          // moving the sheet, not holding to talk: the mic is let go. A press
-          // that stays put (or drifts sideways) keeps transmitting.
-          if (vertical && ((quick && dy > 24) || dy > 48)) {
-            _swipeCancelled = true;
-            if (ic.isTransmitting) ic.endTransmission();
-          }
-        },
-        onPointerUp: (_) {
-          final wasPressed = _pressed;
-          _pressed = false;
-          if (!vox && (tx || (wasPressed && ic.isTransmitting))) {
-            HapticFeedback.selectionClick();
-            ic.endTransmission();
-          }
-        },
-        onPointerCancel: (_) {
-          _pressed = false;
-          if (!vox && (tx || ic.isTransmitting)) ic.endTransmission();
         },
         child: AnimatedContainer(
           duration: Motion.button,
@@ -211,16 +138,16 @@ class _MinimalHoldToTalkBarState extends State<MinimalHoldToTalkBar>
           decoration: BoxDecoration(
             color: bgColor,
             borderRadius: BorderRadius.circular(16),
-            border: muted
+            border: !micOn && !rx
                 ? Border.all(color: AppTheme.warnBorder, width: 2)
                 : (tx
                     ? Border.all(color: Colors.white.withOpacity(0.4), width: 1.5)
                     : null),
-            boxShadow: muted ? null : dsFloatingShadow(),
+            boxShadow: !micOn && !rx ? null : dsFloatingShadow(),
           ),
           child: Row(
             children: [
-              Icon(icon, size: 24, color: muted ? AppTheme.warnText : Colors.white),
+              Icon(icon, size: 24, color: !micOn && !rx ? AppTheme.warnText : Colors.white),
               const SizedBox(width: 12),
               Expanded(
                 child: Text(
@@ -228,20 +155,24 @@ class _MinimalHoldToTalkBarState extends State<MinimalHoldToTalkBar>
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    color: muted ? AppTheme.warnText : Colors.white,
+                    color: !micOn && !rx ? AppTheme.warnText : Colors.white,
                     fontWeight: FontWeight.w600,
                     fontSize: 15,
                     letterSpacing: 0.5,
                   ),
                 ),
               ),
-              if (vox) ...[
+              if (context.featureOn('threeWayVoice')) ...[
+                const SizedBox(width: 8),
+                _PathChip(chip: ic.barChip, clipRemainingSec: ic.meshClipRemainingSec),
+              ],
+              if (micOn) ...[
                 const SizedBox(width: 8),
                 GestureDetector(
                   key: const Key('minimal_bar_disable_hands_free'),
                   onTap: () async {
                     HapticFeedback.lightImpact();
-                    await ic.disableHandsFree();
+                    await ic.setMicOn(false);
                   },
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
@@ -251,7 +182,7 @@ class _MinimalHoldToTalkBarState extends State<MinimalHoldToTalkBar>
                       border: Border.all(color: Colors.white.withOpacity(0.4)),
                     ),
                     child: const Text(
-                      'DISABLE',
+                      'OFF',
                       style: TextStyle(
                         color: Colors.white,
                         fontWeight: FontWeight.w700,
@@ -266,10 +197,106 @@ class _MinimalHoldToTalkBarState extends State<MinimalHoldToTalkBar>
               _AudioWaveformVisualizer(
                 controller: _waveController,
                 active: tx || rx,
-                color: muted ? AppTheme.muted : Colors.white,
+                color: !micOn && !rx ? AppTheme.muted : Colors.white,
               ),
             ],
           ),
+        ),
+      ),
+    );
+
+    final nc = context.watch<NearbyChannelService?>();
+    final friendsVisible = context.featureOn('friendsChannel') && (nc?.friendsOptIn ?? false);
+    final nearbyVisible = context.featureOn('nearbyChannel') && (nc?.nearbyOptIn ?? false) && !(nc?.nearbyDisabled ?? false);
+    if (!friendsVisible && !nearbyVisible) return bar;
+
+    void showNote(String msg) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.maybeOf(context)?.clearSnackBars();
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(msg), duration: const Duration(seconds: 2)));
+    }
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (ic.talkChannel == TalkChannel.nearby && nc?.latestQuickCard != null) ...[
+          NearbyIncomingBanner(
+            event: nc!.latestQuickCard!,
+            speedKmh: widget.me.speedKmh,
+            onDismiss: nc.clearLatestQuickCard,
+            onStoppedRequired: () => showNote('Stop to report a rider.'),
+            onReport: () async {
+              final spk = nc.latestQuickCard!.speakerMeta;
+              final res = await showNearbyBlockReportSheet(context, speaker: spk);
+              if (res != null) {
+                final err = await nc.reportRider(targetUserId: spk.userId, reason: res.reason, blockAlso: res.block);
+                showNote(err ?? 'Reported ${spk.firstName}.');
+              }
+            },
+          ),
+          const SizedBox(height: 6),
+        ],
+        if (ic.talkChannel == TalkChannel.nearby && nc != null) ...[
+          NearbyQuickCardsRow(
+            speedKmh: widget.me.speedKmh,
+            lastSpeaker: nc.lastNearbySpeaker,
+            onSendCard: (card) {
+              final err = nc.sendQuickCard(card);
+              if (err != null) showNote(err);
+            },
+            onStoppedRequiredForReport: () => showNote('Stop to report a rider.'),
+            onReportSpeaker: (spk) async {
+              final res = await showNearbyBlockReportSheet(context, speaker: spk);
+              if (res != null) {
+                final err = await nc.reportRider(targetUserId: spk.userId, reason: res.reason, blockAlso: res.block);
+                showNote(err ?? 'Reported ${spk.firstName}.');
+              }
+            },
+          ),
+          const SizedBox(height: 6),
+        ],
+        ChannelPillsRow(
+          activeChannel: ic.talkChannel,
+          friendsVisible: friendsVisible,
+          nearbyVisible: nearbyVisible,
+          inGroupRide: widget.convoy.riders.length > 1,
+          speedKmh: widget.me.speedKmh,
+          onStoppedRequired: () => showNote('Stop to switch channels (or use voice).'),
+          onSelect: (ch) => ic.setTalkChannel(ch, speedKmh: widget.me.speedKmh),
+        ),
+        const SizedBox(height: 8),
+        bar,
+      ],
+    );
+  }
+}
+
+class _PathChip extends StatelessWidget {
+  const _PathChip({required this.chip, this.clipRemainingSec});
+
+  final dynamic chip;
+  final int? clipRemainingSec;
+
+  @override
+  Widget build(BuildContext context) {
+    final bool isAmber = chip.isAmber == true;
+    final Color fg = isAmber ? AppTheme.warnText : AppTheme.primary;
+    final Color bg = isAmber ? AppTheme.accentSoft : AppTheme.primarySoft;
+    final String text = clipRemainingSec != null ? '${chip.label} ${clipRemainingSec}s' : chip.label;
+    return Container(
+      key: const Key('minimal_bar_path_chip'),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Text(
+        text,
+        maxLines: 1,
+        style: TextStyle(
+          fontSize: 13,
+          fontWeight: FontWeight.w700,
+          color: fg,
         ),
       ),
     );

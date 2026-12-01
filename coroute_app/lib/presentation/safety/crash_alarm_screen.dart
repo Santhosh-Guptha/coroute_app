@@ -164,6 +164,7 @@ class CrashAlarmScreen extends StatelessWidget {
         lng: alarm.lng,
         currentBpm: alarm.currentBpm,
         traumaLevel: alarm.traumaLevel,
+        checkerName: alarm.checkerName,
         // 3.55 rider-down check: the same alarm, titled "Bike down?".
         titleOverride: safety.alarmIsRiderDown ? SafetyService.riderDownTitle : null,
         // 3.55 fix: crash detection switched off during the countdown keeps this alarm; say so.
@@ -203,6 +204,9 @@ class CrashAlarmView extends StatelessWidget {
   /// off ([SafetyService.crashAlarmStillRunning]). Null: the usual hint.
   final String? detectionOffNote;
 
+  /// v3.58.2 Calm Alerts: nearest peer currently checking ("{name} is checking on you").
+  final String? checkerName;
+
   const CrashAlarmView({
     super.key,
     required this.secondsLeft,
@@ -214,6 +218,7 @@ class CrashAlarmView extends StatelessWidget {
     this.traumaLevel,
     this.titleOverride,
     this.detectionOffNote,
+    this.checkerName,
   });
 
   static const double buttonHeight = 72;
@@ -248,9 +253,9 @@ class CrashAlarmView extends StatelessWidget {
         ? Text(
             L10n.t('crash.hint'),
             textAlign: TextAlign.center,
-            maxLines: 4,
+            maxLines: 3,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(color: sosPale, fontSize: 15, fontWeight: FontWeight.w600, height: 1.35),
+            style: const TextStyle(color: sosPale, fontSize: 14, fontWeight: FontWeight.w600, height: 1.28),
           )
         : Semantics(
             liveRegion: true,
@@ -299,9 +304,14 @@ class CrashAlarmView extends StatelessWidget {
       height: buttonHeight,
       child: FilledButton.icon(
         onPressed: onImOk,
-        style: sosPrimaryButtonStyle(height: buttonHeight),
+        style: FilledButton.styleFrom(
+          backgroundColor: AppTheme.success,
+          foregroundColor: Colors.white,
+          minimumSize: const Size.fromHeight(buttonHeight),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        ),
         icon: const Icon(Icons.check_rounded, size: 26),
-        label: Text(okLabel, maxLines: 1, overflow: TextOverflow.ellipsis),
+        label: Text(okLabel, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
       ),
     );
     final send = SizedBox(
@@ -313,6 +323,34 @@ class CrashAlarmView extends StatelessWidget {
         label: Text(helpLabel, maxLines: 1, overflow: TextOverflow.ellipsis),
       ),
     );
+    final checker = (checkerName ?? '').trim();
+    final checkerBadge = checker.isEmpty
+        ? null
+        : Container(
+            margin: const EdgeInsets.only(top: 10),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            decoration: BoxDecoration(
+              color: Colors.black.withValues(alpha: 0.25),
+              borderRadius: BorderRadius.circular(999),
+              border: Border.all(color: Colors.white.withValues(alpha: 0.35)),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const Icon(Icons.verified_user_rounded, size: 17, color: Colors.white),
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Text(
+                    L10n.t('crash.checkingOnYou', {'name': checker}),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ],
+            ),
+          );
     final buttons = Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -372,8 +410,9 @@ class CrashAlarmView extends StatelessWidget {
       );
     }
 
+    final warmAmberBg = Color.lerp(AppTheme.warning, Colors.black, 0.48) ?? const Color(0xFF8A4B08);
     return Scaffold(
-      backgroundColor: AppTheme.sos,
+      backgroundColor: warmAmberBg,
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, box) {
@@ -400,6 +439,7 @@ class CrashAlarmView extends StatelessWidget {
                                 countdown,
                                 const SizedBox(height: 4),
                                 hint,
+                                if (checkerBadge != null) Center(child: checkerBadge),
                                 const SizedBox(height: 16),
                                 list,
                               ],
@@ -432,7 +472,7 @@ class CrashAlarmView extends StatelessWidget {
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 600),
                 child: SingleChildScrollView(
-                  padding: compact ? const EdgeInsets.fromLTRB(16, 12, 16, 16) : dsScreenPadding,
+                  padding: compact ? const EdgeInsets.fromLTRB(16, 8, 16, 12) : dsScreenPadding,
                   child: ConstrainedBox(
                     constraints: BoxConstraints(minHeight: box.maxHeight > 44 ? box.maxHeight - 44 : 0),
                     child: Column(
@@ -444,20 +484,21 @@ class CrashAlarmView extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
                             top,
-                            SizedBox(height: compact ? 12 : 24),
+                            SizedBox(height: compact ? 8 : 24),
                             Center(child: count),
                             if (pulseBadge != null) Center(child: pulseBadge),
-                            SizedBox(height: compact ? 8 : 14),
+                            if (checkerBadge != null) Center(child: checkerBadge),
+                            SizedBox(height: compact ? 6 : 14),
                             heading,
-                            SizedBox(height: compact ? 6 : 10),
+                            SizedBox(height: compact ? 4 : 10),
                             countdown,
-                            const SizedBox(height: 4),
+                            const SizedBox(height: 2),
                             hint,
-                            SizedBox(height: compact ? 12 : 20),
+                            SizedBox(height: compact ? 8 : 20),
                             list,
                           ],
                         ),
-                        Padding(padding: EdgeInsets.only(top: compact ? 12 : 20), child: buttons),
+                        Padding(padding: EdgeInsets.only(top: compact ? 8 : 20), child: buttons),
                       ],
                     ),
                   ),

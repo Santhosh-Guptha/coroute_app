@@ -5,9 +5,44 @@
  * contains no coordinates) and as one trip document per member in `trips`
  * (so the existing trip-history screen shows real numbers).
  */
-const { analyseTrack, segmentedTrail } = require('./tracks');
+const { analyseTrack, segmentedTrail, splitSegments } = require('./tracks');
 const { haversine } = require('./geo_math');
 const config = require('./config');
+
+/** Intervals [start, end] during which `userId` rode pillion on someone else's bike (timeline CORIDE). */
+function pillionIntervals(events, userId, fallbackEndTs = Number.MAX_SAFE_INTEGER) {
+  const out = [];
+  for (const e of events || []) {
+    if (!e || e.type !== 'CORIDE' || e.userId !== userId) continue;
+    const s = Number(e.startedAt) || 0;
+    const end = e.endedAt ? Number(e.endedAt) : (e.open === false ? s : fallbackEndTs);
+    if (s > 0 && end >= s) out.push([s, end]);
+  }
+  return out;
+}
+
+/** Splits `totalDistanceM` into { riddenDistanceM, pillionDistanceM } using `CORIDE` intervals. */
+function splitSeatDistance({ points, events, userId, totalDistanceM, fallbackEndTs }) {
+  const ivs = pillionIntervals(events, userId, fallbackEndTs);
+  if (!ivs.length || !Array.isArray(points) || points.length < 2 || totalDistanceM <= 0) {
+    return { riddenDistanceM: totalDistanceM, pillionDistanceM: 0 };
+  }
+  const isPillionTs = (ts) => ivs.some(([s, e]) => ts >= s && ts <= e);
+  let ridden = 0;
+  let pillion = 0;
+  for (const seg of splitSegments(points)) {
+    for (let i = 1; i < seg.length; i++) {
+      const d = haversine(seg[i - 1].lat, seg[i - 1].lng, seg[i].lat, seg[i].lng);
+      const midTs = (seg[i - 1].ts + seg[i].ts) / 2;
+      if (isPillionTs(midTs)) pillion += d;
+      else ridden += d;
+    }
+  }
+  const sum = ridden + pillion;
+  if (sum <= 0) return { riddenDistanceM: totalDistanceM, pillionDistanceM: 0 };
+  const pillionDistanceM = Math.min(totalDistanceM, Math.round((pillion / sum) * totalDistanceM));
+  return { riddenDistanceM: Math.max(0, totalDistanceM - pillionDistanceM), pillionDistanceM };
+}
 
 /**
  * v3.57.5: did this rider reach the destination, judged from the recorded track (the live check only works
@@ -33,7 +68,7 @@ function destinationByTrack(points, dest, { radiusM = config.reportDestRadiusM, 
 function sosClosedHow(e) {
   if (!e.endedAt && e.open !== false) return 'open';
   const st = String(e.data?.status || '').toUpperCase();
-  if (st === 'FALSE_ALARM') return 'false_alarm';
+  if (st === 'FALSE_ALARM' || st === 'PEER_VERIFIED_SAFE') return 'false_alarm';
   if (st === 'CANCELLED') return 'cancelled';
   if (st === 'EXPIRED') return 'expired';
   if (st) return e.data?.resolvedBy === 'SYSTEM' ? 'system' : 'resolved';
@@ -127,6 +162,16 @@ function buildTripReport({ meta, tracksByUser, events, deviceStatsByUser = null,
     const firstTs = hasTrack ? a.firstTs : (dev ? dev.firstFixAt : (m.joinedAt || startedAt));
     const lastTs = hasTrack ? a.lastTs : (dev ? dev.lastFixAt : (m.leftAt || endedAt));
 
+    const distM = dev ? dev.distanceM : Math.round(a.distanceM);
+    const devPillion = dev && Number.isFinite(Number(rawDevPillion(deviceStatsByUser?.get?.(m.userId))))
+      ? Math.min(distM, Math.max(0, Math.round(Number(rawDevPillion(deviceStatsByUser?.get?.(m.userId))))))
+      : null;
+    const seatSplit = hasTrack
+      ? splitSeatDistance({ points: a.points, events, userId: m.userId, totalDistanceM: distM, fallbackEndTs: lastTs || endedAt })
+      : (devPillion !== null
+          ? { riddenDistanceM: Math.max(0, distM - devPillion), pillionDistanceM: devPillion }
+          : { riddenDistanceM: distM, pillionDistanceM: 0 });
+
     const stats = {
       userId: m.userId, name: m.name, role: m.role || 'PACK', vehicleType: m.vehicleType || '', vehicleNo: m.vehicleNo || '',
       joinedAt: m.firstJoinedAt || m.joinedAt || 0, leftAt: m.leftAt || 0,
@@ -134,7 +179,9 @@ function buildTripReport({ meta, tracksByUser, events, deviceStatsByUser = null,
       statsSource: hasTrack ? 'server' : (dev ? 'device' : 'timeline'),
       firstFixAt: firstTs, lastFixAt: lastTs,
       durationMs: Math.max(0, lastTs - firstTs),
-      distanceM: dev ? dev.distanceM : Math.round(a.distanceM),
+      distanceM: distM,
+      riddenDistanceM: seatSplit.riddenDistanceM,
+      pillionDistanceM: seatSplit.pillionDistanceM,
       // Straight lines across signal gaps (part of distanceM, never drawn as a ridden line).
       gapDistanceM: hasTrack ? Math.round(a.gapDistanceM) : 0,
       movingMs: hasTrack ? a.movingMs : (dev ? dev.movingMs : Math.max(0, lastTs - firstTs - restMs)),
@@ -182,6 +229,8 @@ function buildTripReport({ meta, tracksByUser, events, deviceStatsByUser = null,
       movingMs: stats.movingMs,
       restMs: stats.restMs,
       createdByUserName: meta.createdByUserName || '',
+      rideKind: meta.rideKind || 'together',
+      ...(Number(meta.tripDay) > 1 ? { tripDay: Number(meta.tripDay) } : {}),
       breadcrumbTrail: trail.map((p) => ({ lat: +p.lat.toFixed(5), lng: +p.lng.toFixed(5), speedKmh: p.v || 0, heading: 0, timestamp: p.ts, ...(p.gap ? { gap: true } : {}) })),
       savedAt: Date.now(),
     };
@@ -194,6 +243,8 @@ function buildTripReport({ meta, tracksByUser, events, deviceStatsByUser = null,
     generatedAt: Date.now(),
     group: {
       name: meta.name, startedAt, endedAt, durationMs: Math.max(0, endedAt - startedAt),
+      rideKind: meta.rideKind || 'together',
+      ...(Number(meta.tripDay) > 1 ? { tripDay: Number(meta.tripDay) } : {}),
       members: members.length,
       distanceM: perMember.reduce((mx, p) => Math.max(mx, p.stats.distanceM), 0),
       plannedStops: (meta.stopPoints || []).length, visitedStops,
@@ -212,4 +263,8 @@ function buildTripReport({ meta, tracksByUser, events, deviceStatsByUser = null,
   return { report, perMember };
 }
 
-module.exports = { buildTripReport, deviceStats, destinationByTrack, sosRecap, sosClosedHow, partlyRecorded, REPORT_VERSION: 2 };
+function rawDevPillion(raw) {
+  return raw && typeof raw === 'object' ? raw.pillionDistanceM : undefined;
+}
+
+module.exports = { buildTripReport, deviceStats, destinationByTrack, sosRecap, sosClosedHow, partlyRecorded, pillionIntervals, splitSeatDistance, REPORT_VERSION: 2 };

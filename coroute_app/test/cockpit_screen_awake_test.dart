@@ -14,6 +14,8 @@ import 'package:coroute_app/data/models/pending_sos.dart';
 import 'package:coroute_app/data/services/api_client.dart';
 import 'package:coroute_app/data/services/auth_service.dart';
 import 'package:coroute_app/data/services/convoy_service.dart';
+import 'package:coroute_app/domain/safety/calm_alert_policy.dart';
+import 'package:coroute_app/domain/tracking/track_point.dart';
 import 'package:coroute_app/presentation/rider/live_cockpit_map_screen.dart';
 
 class MockWakelockPlatform extends WakelockPlusPlatformInterface {
@@ -56,6 +58,12 @@ class MockConvoyService extends ChangeNotifier implements ConvoyService {
   String? activeGroupId = 'GRP-COCKPIT-1';
 
   @override
+  bool get myLocationHidden => false;
+
+  @override
+  Stream<TrackPoint> get myFixes => const Stream.empty();
+
+  @override
   ConvoyModel? activeConvoy;
 
   @override
@@ -75,6 +83,18 @@ class MockConvoyService extends ChangeNotifier implements ConvoyService {
 
   @override
   bool isOnline = true;
+
+  @override
+  List<CalmClearNotice> get calmClears => const [];
+
+  @override
+  GuardedClosePrompt? get guardedClosePrompt => null;
+
+  @override
+  AskOkNotice? get askOkNotice => null;
+
+  @override
+  LateSosPrompt? get lateSosPrompt => null;
 
   @override
   bool isRealGpsActive = true;

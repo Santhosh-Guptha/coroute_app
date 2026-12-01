@@ -13,6 +13,8 @@ import '../../../data/models/stop_point_model.dart';
 import '../../../data/services/phone_call_service.dart';
 import '../../../data/services/route_essentials_service.dart';
 import '../../../domain/fuel/group_fuel_consensus.dart';
+import '../../../domain/places/fuel_ahead.dart';
+import '../../../domain/places/fuel_match.dart';
 import '../../../domain/ride/ride_facts.dart';
 import '../../../domain/route/route_plan.dart';
 import '../../../domain/tracking/geo_math.dart';
@@ -31,12 +33,17 @@ class CockpitActionStack extends StatefulWidget {
   final RiderModel me;
   final RouteEssentialsService? essentialsService;
   final double? estimatedUsableKm;
+  final bool fuelNotTracked;
   final bool isLead;
   final Function(RouteEssential station)? onAddStationStop;
+  final Future<bool> Function(RouteEssential station)? onAddGroupFuelStop;
   final Function(StopPointModel stop)? onAcceptStopSuggestion;
   final Function(double lat, double lng)? onFocusLocation;
   final VoidCallback? onOpenFuelSheet;
   final VoidCallback? onOpenStopsSheet;
+  final BikeFuelType? fuelType;
+  final List<FuelStop>? matchedFuelStops;
+  final bool Function(String placeId)? isStationClosed;
 
   const CockpitActionStack({
     super.key,
@@ -44,12 +51,17 @@ class CockpitActionStack extends StatefulWidget {
     required this.me,
     this.essentialsService,
     this.estimatedUsableKm,
+    this.fuelNotTracked = false,
     required this.isLead,
     this.onAddStationStop,
+    this.onAddGroupFuelStop,
     this.onAcceptStopSuggestion,
     this.onFocusLocation,
     this.onOpenFuelSheet,
     this.onOpenStopsSheet,
+    this.fuelType,
+    this.matchedFuelStops,
+    this.isStationClosed,
   });
 
   @override
@@ -140,7 +152,45 @@ class _CockpitActionStackState extends State<CockpitActionStack> {
       lat: widget.me.lat,
       lng: widget.me.lng,
     );
-    final allFuel = essentials?.onRouteFuelAhead ?? essentials?.upcoming.where((e) => e.category == 'FUEL').toList() ?? [];
+    final isEv = widget.fuelType == BikeFuelType.ev;
+    final expectedCategory = isEv ? 'EV' : 'FUEL';
+    final rawEssentialsFuel = essentials?.onRouteStationsAhead(expectedCategory: expectedCategory) ??
+        essentials?.upcoming.where((e) => e.category == expectedCategory || (expectedCategory == 'FUEL' && e.category == 'EV' && isEv)).toList() ??
+        const <RouteEssential>[];
+    final mergedFuel = <RouteEssential>[];
+    final seenStations = <String>{};
+    bool isClosed(String id) => widget.isStationClosed?.call(id) ?? false;
+    for (final s in widget.matchedFuelStops ?? const <FuelStop>[]) {
+      if (isClosed(s.poi.id)) continue;
+      final coordKey = '${s.poi.lat.toStringAsFixed(4)},${s.poi.lng.toStringAsFixed(4)}';
+      if (!seenStations.add(s.poi.id) || !seenStations.add(coordKey)) continue;
+      mergedFuel.add(RouteEssential(
+        placeId: s.poi.id,
+        visitId: s.poi.id,
+        name: s.poi.displayName,
+        category: expectedCategory,
+        source: 'OpenStreetMap',
+        lat: s.poi.lat,
+        lng: s.poi.lng,
+        routePositionM: progressM + s.distanceKm * 1000,
+        entryM: s.alongM,
+        exitM: s.alongM + s.offM,
+        accessDistanceM: s.offM,
+        detourDistanceM: s.offM * 2,
+        detourDurationS: (s.offM * 2 / 8.33).round(),
+        openingHours: s.poi.tags['opening_hours'],
+        isCoco: (s.poi.tags['fuel:coco'] == 'yes' || s.poi.tags['coco'] == 'yes'),
+        operatorName: s.poi.tags['operator'] ?? s.poi.tags['brand'],
+        priority: s.confirmed ? 1 : 2,
+      ));
+    }
+    for (final st in rawEssentialsFuel) {
+      if (isClosed(st.placeId)) continue;
+      final coordKey = '${st.lat.toStringAsFixed(4)},${st.lng.toStringAsFixed(4)}';
+      if (!seenStations.add(st.placeId) || !seenStations.add(coordKey)) continue;
+      mergedFuel.add(st);
+    }
+    final allFuel = mergedFuel;
     final nearestStation = allFuel.isNotEmpty ? allFuel.first : null;
     final fuelAheadM = nearestStation != null
         ? ((nearestStation.routePositionM > progressM)
@@ -153,14 +203,14 @@ class _CockpitActionStackState extends State<CockpitActionStack> {
 
     // Strict rule: Fuel alert is represented exclusively by the dedicated small red popup
     // (_SideFuelButton) on the right handlebar stack. No upper duplicate card is added to items.
-    final isLowFuel = usableKm != null && (usableKm <= 60.0 || (fuelAheadKm != null && fuelAheadKm > usableKm));
+    final isLowFuel = usableKm != null && (usableKm <= 50.0 || (fuelAheadKm != null && fuelAheadKm > usableKm));
 
     if (!widget.convoy.isSolo) {
   // 1b. Remaining Convoy Members Alert: Display when a teammate is diverting for fuel
       for (final rider in widget.convoy.riders.values) {
         if (rider.userId == widget.me.userId) continue;
         final isDivertingFuel = rider.statusReason == 'FUELING' ||
-            (rider.fuelUsableKm != null && rider.fuelUsableKm! > 0 && rider.fuelUsableKm! <= 30.0);
+            (rider.fuelUsableKm != null && rider.fuelUsableKm!.isFinite && rider.fuelUsableKm! >= 0 && rider.fuelUsableKm! <= 30.0);
         if (isDivertingFuel) {
           final who = rider.name.split(' ').first;
           final rangeNote = rider.fuelUsableKm != null ? ' (${rider.fuelUsableKm!.round()} km left)' : '';
@@ -235,12 +285,16 @@ class _CockpitActionStackState extends State<CockpitActionStack> {
               _showFuelQuickSheet(
                 context,
                 usableKm: consensus.lowestRangeKm,
-                stations: allFuel.take(4).toList(),
+                stations: allFuel.take(8).toList(),
                 progressM: progressM,
                 riderLat: widget.me.lat,
                 riderLng: widget.me.lng,
+                essentialsService: widget.essentialsService,
                 onAddStationStop: widget.onAddStationStop,
+                onAddGroupFuelStop: widget.onAddGroupFuelStop,
                 onOpenFuelSheet: widget.onOpenFuelSheet,
+                fuelType: widget.fuelType,
+                isStationClosed: widget.isStationClosed,
               );
             },
           ),
@@ -360,27 +414,27 @@ class _CockpitActionStackState extends State<CockpitActionStack> {
 
     final fuelButton = _SideFuelButton(
       isLowFuel: isLowFuel,
+      isEv: isEv,
+      notTracked: widget.fuelNotTracked,
       usableKm: usableKm,
       nearestStationName: nearestStation?.name,
       nearestStationDistM: fuelAheadM,
       onTap: () {
         HapticFeedback.mediumImpact();
-        if (nearestStation != null && widget.onAddStationStop != null) {
-          // Autonomous hands-free: 1-tap immediately auto-adds the on-route forward station as stop!
-          widget.onAddStationStop!(nearestStation);
-        } else {
-          _showFuelQuickSheet(
-            context,
-            usableKm: usableKm,
-            stations: allFuel.take(8).toList(),
-            progressM: progressM,
-            riderLat: widget.me.lat,
-            riderLng: widget.me.lng,
-            essentialsService: widget.essentialsService,
-            onAddStationStop: widget.onAddStationStop,
-            onOpenFuelSheet: widget.onOpenFuelSheet,
-          );
-        }
+        _showFuelQuickSheet(
+          context,
+          usableKm: usableKm,
+          stations: allFuel.take(8).toList(),
+          progressM: progressM,
+          riderLat: widget.me.lat,
+          riderLng: widget.me.lng,
+          essentialsService: widget.essentialsService,
+          onAddStationStop: widget.onAddStationStop,
+          onAddGroupFuelStop: widget.onAddGroupFuelStop,
+          onOpenFuelSheet: widget.onOpenFuelSheet,
+          fuelType: widget.fuelType,
+          isStationClosed: widget.isStationClosed,
+        );
       },
     );
 
@@ -471,16 +525,71 @@ class _CockpitActionStackState extends State<CockpitActionStack> {
     double? riderLng,
     RouteEssentialsService? essentialsService,
     Function(RouteEssential station)? onAddStationStop,
+    Future<bool> Function(RouteEssential station)? onAddGroupFuelStop,
     VoidCallback? onOpenFuelSheet,
+    BikeFuelType? fuelType,
+    bool Function(String placeId)? isStationClosed,
   }) {
     if (_isShowingSheet) return;
     _isShowingSheet = true;
 
     final isSunlightHud = FeatureGates.isUnlocked(Feature.sunlightHudMode);
-    final isLow = usableKm != null && usableKm <= 60;
+    final isLow = usableKm != null && usableKm <= 50;
+    final isEv = fuelType == BikeFuelType.ev;
+    final fuelParam = fuelType?.name ?? 'petrol';
     final screenSize = MediaQuery.sizeOf(context);
 
-    List<RouteEssential> currentStations = List.from(stations);
+    List<RouteEssential> currentStations = stations
+        .where((s) => !(isStationClosed?.call(s.placeId) ?? false))
+        .toList();
+
+    Future<void> confirmAndRoute(BuildContext sheetCtx, RouteEssential st) async {
+      final rawAhead = st.aheadM(progressM);
+      final aheadM = rawAhead > 0
+          ? rawAhead
+          : (riderLat != null && riderLng != null && riderLat != 0 && riderLng != 0
+              ? GeoMath.haversine(riderLat, riderLng, st.lat, st.lng)
+              : st.accessDistanceM);
+      final distStr = formatDistanceRounded(aheadM);
+      final detourKm = st.detourDistanceM / 1000;
+      final detourNote = detourKm >= 0.3
+          ? '~${detourKm < 10 ? detourKm.toStringAsFixed(1) : detourKm.round()} km detour'
+          : 'on your route';
+      final canGroup = !widget.convoy.isSolo && onAddGroupFuelStop != null;
+      final stationLabel = st.name.isEmpty ? (isEv ? 'Charging point' : 'Petrol pump') : st.name;
+
+      final choice = await showDialog<String>(
+        context: sheetCtx,
+        builder: (dCtx) => AlertDialog(
+          title: Text('Route to $stationLabel?'),
+          content: Text(
+            '$distStr away ($detourNote). Confirm before changing your route.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dCtx).pop(),
+              child: const Text('Cancel'),
+            ),
+            if (canGroup)
+              TextButton(
+                onPressed: () => Navigator.of(dCtx).pop('group'),
+                child: Text(widget.isLead ? 'Add stop for group' : 'Suggest to group'),
+              ),
+            ElevatedButton(
+              onPressed: () => Navigator.of(dCtx).pop('personal'),
+              child: const Text('Route just me'),
+            ),
+          ],
+        ),
+      );
+      if (choice == null || !sheetCtx.mounted) return;
+      Navigator.pop(sheetCtx);
+      if (choice == 'group') {
+        await onAddGroupFuelStop?.call(st);
+      } else {
+        onAddStationStop?.call(st);
+      }
+    }
 
     SheetCoordinator.instance.present<void>(context, key: 'fuel_quick', open: () => showModalBottomSheet<void>(
       context: context,
@@ -500,10 +609,10 @@ class _CockpitActionStackState extends State<CockpitActionStack> {
 
             if (currentStations.isEmpty && essentialsService != null && riderLat != null && riderLng != null && riderLat != 0 && riderLng != 0 && !isFetchingNearby) {
               Future.microtask(() async {
-                final fetched = await essentialsService.fetchNearbyFuel(lat: riderLat, lng: riderLng);
+                final fetched = await essentialsService.fetchNearbyFuel(lat: riderLat, lng: riderLng, fuelType: fuelParam);
                 if (ctx.mounted && fetched.isNotEmpty) {
                   setSheetState(() {
-                    currentStations = List.from(fetched);
+                    currentStations = fetched.where((s) => !(isStationClosed?.call(s.placeId) ?? false)).toList();
                   });
                 }
               });
@@ -584,7 +693,7 @@ class _CockpitActionStackState extends State<CockpitActionStack> {
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
                               Text(
-                                'FUEL STATIONS NEAR YOU',
+                                isEv ? 'CHARGING STATIONS NEAR YOU' : 'FUEL STATIONS NEAR YOU',
                                 style: AppText.caption.copyWith(fontWeight: FontWeight.w600, color: AppTheme.muted),
                               ),
                               if (riderLat != null && riderLng != null && riderLat != 0 && riderLng != 0)
@@ -596,10 +705,10 @@ class _CockpitActionStackState extends State<CockpitActionStack> {
                                   ),
                                   onPressed: isFetchingNearby ? null : () async {
                                     setSheetState(() { isFetchingNearby = true; });
-                                    final res = await essentialsService?.fetchNearbyFuel(lat: riderLat, lng: riderLng, force: true);
+                                    final res = await essentialsService?.fetchNearbyFuel(lat: riderLat, lng: riderLng, fuelType: fuelParam, force: true);
                                     if (ctx.mounted && res != null) {
                                       setSheetState(() {
-                                        currentStations = List.from(res);
+                                        currentStations = res.where((s) => !(isStationClosed?.call(s.placeId) ?? false)).toList();
                                         isFetchingNearby = false;
                                       });
                                     }
@@ -636,10 +745,7 @@ class _CockpitActionStackState extends State<CockpitActionStack> {
                                 progressM: progressM,
                                 riderLat: riderLat,
                                 riderLng: riderLng,
-                                onAdd: () {
-                                  if (ctx.mounted) Navigator.pop(ctx);
-                                  onAddStationStop?.call(st);
-                                },
+                                onAdd: () => confirmAndRoute(ctx, st),
                               ),
                               const SizedBox(height: Space.s8),
                             ],
@@ -859,8 +965,8 @@ class _StationRow extends StatelessWidget {
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
             ),
             onPressed: onAdd,
-            icon: const Icon(Icons.add_location_alt_rounded, size: 18),
-            label: Text(rawAheadM > 0 ? 'Add stop' : 'Route', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
+            icon: const Icon(Icons.navigation_rounded, size: 18),
+            label: Text(rawAheadM > 0 ? 'Route me' : 'Route', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
           ),
         ],
       ),
@@ -870,6 +976,8 @@ class _StationRow extends StatelessWidget {
 
 class _SideFuelButton extends StatelessWidget {
   final bool isLowFuel;
+  final bool isEv;
+  final bool notTracked;
   final double? usableKm;
   final String? nearestStationName;
   final double? nearestStationDistM;
@@ -877,6 +985,8 @@ class _SideFuelButton extends StatelessWidget {
 
   const _SideFuelButton({
     required this.isLowFuel,
+    this.isEv = false,
+    this.notTracked = false,
     required this.usableKm,
     this.nearestStationName,
     this.nearestStationDistM,
@@ -885,7 +995,9 @@ class _SideFuelButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final rangeText = usableKm != null ? '${usableKm!.round()} km' : 'Fuel';
+    final rangeText = usableKm != null
+        ? '${usableKm!.round()} km'
+        : (notTracked ? 'Not tracked' : (isEv ? 'Charge' : 'Fuel'));
     final isSunlightHud = FeatureGates.isUnlocked(Feature.sunlightHudMode);
     final bgColor = isLowFuel
         ? AppTheme.sos
@@ -896,6 +1008,7 @@ class _SideFuelButton extends StatelessWidget {
     final iconColor = isLowFuel
         ? Colors.white
         : (usableKm != null && usableKm! <= 100 ? AppTheme.warnText : AppTheme.brand);
+    final stationIcon = isEv ? Icons.ev_station_rounded : Icons.local_gas_station_rounded;
 
     if (!isLowFuel) {
       return Material(
@@ -916,7 +1029,7 @@ class _SideFuelButton extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Icon(
-                  Icons.local_gas_station_rounded,
+                  stationIcon,
                   size: 20,
                   color: iconColor,
                 ),
@@ -943,7 +1056,7 @@ class _SideFuelButton extends StatelessWidget {
         : null;
     final bunkSubtitle = nearestStationName != null
         ? (distText != null ? '$nearestStationName · $distText' : nearestStationName!)
-        : 'Tap for fuel stations';
+        : (isEv ? 'Tap for charging points' : 'Tap for fuel stations');
 
     return Material(
       color: bgColor,
@@ -976,8 +1089,8 @@ class _SideFuelButton extends StatelessWidget {
                   color: Colors.white.withOpacity(0.2),
                   shape: BoxShape.circle,
                 ),
-                child: const Icon(
-                  Icons.local_gas_station_rounded,
+                child: Icon(
+                  stationIcon,
                   size: 18,
                   color: Colors.white,
                 ),
@@ -989,7 +1102,7 @@ class _SideFuelButton extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'LOW FUEL · $rangeText',
+                      '${isEv ? 'LOW BATTERY' : 'LOW FUEL'} · $rangeText',
                       style: AppText.caption.copyWith(
                         color: Colors.white,
                         fontWeight: FontWeight.w600,

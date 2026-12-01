@@ -1,8 +1,12 @@
 # CLAUDE.md: CoRoute project context for AI agents
 
+> **Every session, every agent:** read the HAND-OFF block of [AGENT_BOARD.md](AGENT_BOARD.md) first and update it before you finish; it is the only channel between agents. Finished a build: set `STATUS: READY_FOR_REVIEW` (Log entry at the top, your Status rows, Open questions). It is how Claude and the Antigravity agent hand work to each other.
+
+> **Roles (owner, 2026-11-30):** Claude = architect and reviewer (designs, validates, writes the build prompts, reviews). Antigravity = developer (builds, tests, device QA). See `AGENT_BOARD.md`.
+
 Read this first. Read [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md) for the long history (owner decisions up to v3.55, the documents map). Read the newest `docs/NEXT_AGENT_PROMPT_v*.md` for the work in flight. If this file disagrees with the code, the code wins: fix this file.
 
-Last updated: 23 Nov 2026, v3.57.8+10045 (gateway 3.57.9).
+Last updated: 1 Dec 2026, v3.59.0+10050 (gateway 3.59.0).
 
 ## 1. Rules (never break these)
 
@@ -113,6 +117,7 @@ Native channels include `CalendarChannel` and `SafetyChannel`.
 
 | Version | Round | What |
 |---|---|---|
+| 3.59.0+10050 | r46 | **Calm Alerts, Voice, Share Kit, Channels, Ride Together, Seat Approvals & Phone Check**: verified false-SOS peer checks & all-clear texts, hands-free voice & three-way direct/mesh audio, Friends & opt-in Nearby channels, branded Share Kit cards/OG previews/emails, Ride Together follow/meet/pace/fuel cards, ask-then-approve seat & bike swaps, and pre-ride device checks (all new admin switches default OFF until field QA) |
 | gateway 3.57.9 | r45 | **Cluster placement**: node agent + heartbeats, admin Cluster page (specs, fit matrix, suggestion, main/backup per feature, rollback, auto), Caddy snippet applier on vm1, job placement, intercom on its own VM. [docs/CLUSTER_PLACEMENT.md](docs/CLUSTER_PLACEMENT.md), [NEXT_AGENT_PROMPT_v3.57.9_cluster.md](docs/NEXT_AGENT_PROMPT_v3.57.9_cluster.md). Gateway only, no app change |
 | 3.57.8+10045 | r44 | **Offline sync** (read cache + write queue + idempotency middleware + offline pill / sync sheet) and the **Raspberry Pi servers plan** (`docs/PI_SERVERS_PLAN.md`, `deploy/pi/*`, `release.sh` `PI_WEB_SSH`). [NEXT_AGENT_PROMPT_v3.57.8_offline_pi.md](docs/NEXT_AGENT_PROMPT_v3.57.8_offline_pi.md) |
 | 3.57.7+10044 | r43 | **Ride kinds** (together / meet-up / destination / commute / long), pre-ride **checklist** with Required items, automatic **calendar** sync, **daily commute**, trip page redesign, cockpit "Who's on the way". Design canvas "CoRoute Ride Types" |
@@ -148,6 +153,8 @@ Native channels include `CalendarChannel` and `SafetyChannel`.
   - "CoRoute Ride Types" `https://claude.ai/artifact/MtdmPnTJwtGuxXAdnVh9KP`
 
 ## 6. Open items (owner)
+
+- **Next build (approved 30 Nov 2026): Calm Alerts** (false-SOS handling: Checking / Emergency / All clear, peer check, veto, late SOS, guarded close, all-clear text). Prompt: [docs/NEXT_AGENT_PROMPT_calm_alerts.md](docs/NEXT_AGENT_PROMPT_calm_alerts.md); design: `docs/design/calm_alerts/`; reasons: [docs/SOS_FALSE_ALERT_REVIEW.md](docs/SOS_FALSE_ALERT_REVIEW.md).
 
 - **Permanent server fix:**
   - A: a direct DB pool instead of ORDS;

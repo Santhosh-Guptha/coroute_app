@@ -9,6 +9,9 @@ import '../../data/services/friends_service.dart';
 import '../../data/services/ride_invites_service.dart';
 import '../../domain/social/ride_invite_rules.dart';
 import '../../domain/social/username_rules.dart';
+import '../../data/services/feature_flags_service.dart';
+import '../../domain/share/share_kit_models.dart';
+import '../share/share_kit_sheet.dart';
 import '../widgets/feature_switch.dart';
 import 'crew_create_flow.dart';
 import 'crew_detail_screen.dart';
@@ -156,9 +159,22 @@ class _PeopleScreenState extends State<PeopleScreen> {
   Future<void> _shareInvite() async {
     final svc = context.read<FriendsService>();
     if (svc.profile?.shareText == null) await svc.refreshProfile();
-    final text = svc.profile?.shareText;
+    final p = svc.profile;
+    final text = p?.shareText;
     if (!mounted) return;
     if (text == null) return _toast('Could not load your invite link. Try again.');
+    if (FeatureFlagsService.on('shareKit')) {
+      final link = (p?.inviteLink ?? '').trim().isNotEmpty ? p!.inviteLink! : '';
+      await showShareKitSheet(
+        context,
+        payload: ShareItemPayload.friendInvite(
+          hostName: p?.name.trim().isNotEmpty == true ? p!.name : (p?.username ?? ''),
+          code: p?.inviteCode ?? '',
+          link: link,
+        ),
+      );
+      return;
+    }
     final box = context.findRenderObject() as RenderBox?;
     await SharePlus.instance.share(ShareParams(
       text: text,

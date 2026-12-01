@@ -212,9 +212,10 @@ void main() {
       final rt = RealtimeService();
       final intercom = IntercomService(rt);
 
-      // Default state
+      // Default state: Voice mic starts OFF by default
       expect(intercom.mode, IntercomMode.ptt);
-      expect(intercom.isMicMuted, isFalse);
+      expect(intercom.isMicMuted, isTrue);
+      expect(intercom.isVoiceOn, isFalse);
       expect(intercom.isDeafened, isFalse);
       expect(intercom.isTransmitting, isFalse);
       expect(intercom.isReceiving, isFalse);

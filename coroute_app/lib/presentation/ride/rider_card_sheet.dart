@@ -20,7 +20,9 @@ import 'incident_view.dart';
 import 'riders_ladder.dart';
 import '../widgets/feature_switch.dart';
 import '../../domain/ride/pillion_seat.dart'; // 3.55 pillion seat
+import '../../domain/ride/seat_change.dart'; // Item 6 ask-then-approve seat & bike changes
 import 'pillion_seat_sheet.dart';
+import 'seat_change_sheets.dart';
 import '../social/rider_username_line.dart'; // 3.55 usernames
 import '../widgets/person.dart'; // v3.64 profiles everywhere
 import '../security/locked_cockpit_gate.dart';
@@ -364,23 +366,68 @@ class RiderCard extends StatelessWidget {
               }
             },
           ),
-        // 3.55 pillion seat: "I am their pillion" asks to confirm the bike first ("You'll ride pillion
-        // on Asha's Classic 350 (Red). Confirm?"); the rider of the bike may decline or remove.
-        if (!isMe && me != null && (pairedWithThem || PillionSeat.candidates(convoy.riders, myId).any((x) => x.userId == r.userId)))
-          action(
-            pairedWithThem ? Icons.link_off_rounded : Icons.link_rounded,
-            pairedWithThem ? 'Stop riding as pillion' : 'I am their pillion',
-            // Paired: the pillion is told when they get separated from their rider.
-            () => pairedWithThem ? service.unseatPillion() : confirmPillionSeat(context, service, r),
-          ),
-        if (!isMe && me != null && r.isCoRiding && r.ridingWithUserId == myId && service.supportsPillionSeat)
-          action(Icons.person_remove_rounded, 'Remove pillion', () => service.unseatPillion(r.userId)),
-        // 3.55 bike / pillion swap: asks the other rider, who accepts or declines on their phone
-        // (hidden while the admin switched 'vehicleSwap' off; the gateway refuses too).
-        if (canSwap && SwapRules.canSwapBikes(me, r))
-          action(Icons.swap_horiz_rounded, 'Swap bikes', () => _askSwap(context, service, r, SwapKind.bikes)),
-        if (canSwap && SwapRules.canSwapPillion(me, r))
-          action(Icons.airline_seat_recline_normal_rounded, 'Change places (rider and pillion)', () => _askSwap(context, service, r, SwapKind.pillion)),
+        // 3.55 / Item 6 seat & bike changes:
+        // When seatChangeApproval is ON, every change asks first (stopped-only) and covers all 5 kinds.
+        // Getting off / removing pillion remains always allowed.
+        if (!isMe && me != null && service.seatChangeApprovalOn && !convoy.isSoloRide && service.supportsRideRoles) ...[
+          if (pairedWithThem)
+            action(Icons.link_off_rounded, 'Stop riding as pillion', () => service.unseatPillion()),
+          if (r.isCoRiding && r.ridingWithUserId == myId)
+            action(Icons.person_remove_rounded, 'Remove pillion', () => service.unseatPillion(r.userId)),
+          if (!service.hasOpenSafetyAlertInConvoy) ...() {
+            final stopped = me.speedKmh < 15;
+            final swapBikes = SeatChangeRules.canSwapBikes(me, r);
+            final changePlaces = SeatChangeRules.canChangePlaces(me, r);
+            final sitPillion = SeatChangeRules.canSitPillion(me, r, convoy.riders);
+            final handOver = SeatChangeRules.canHandOverBike(me, r, convoy.riders);
+            final becomePillion = SeatChangeRules.canBecomePillion(me, r, convoy.riders);
+            final anySeatAction = swapBikes || changePlaces || sitPillion || handOver || becomePillion;
+            if (!anySeatAction) return const <Widget>[];
+            if (!stopped) {
+              return [
+                Padding(
+                  padding: const EdgeInsets.only(top: 10),
+                  child: Text('Stop safely to swap bikes or change seats.', style: AppText.caption),
+                ),
+              ];
+            }
+            Future<void> openAsk(SeatChangeKind kind) => showSeatChangeAskSheet(
+                  context,
+                  service: service,
+                  kind: kind,
+                  me: me,
+                  target: r,
+                  riders: convoy.riders,
+                );
+            return [
+              if (swapBikes) action(Icons.swap_horiz_rounded, 'Swap bikes', () => openAsk(SeatChangeKind.swapBikes)),
+              if (changePlaces)
+                action(Icons.airline_seat_recline_normal_rounded, 'Change places', () => openAsk(SeatChangeKind.changePlaces)),
+              if (sitPillion) action(Icons.link_rounded, 'Sit pillion here', () => openAsk(SeatChangeKind.sitPillion)),
+              if (handOver) action(Icons.two_wheeler_rounded, 'Hand over my bike', () => openAsk(SeatChangeKind.handOverBike)),
+              if (becomePillion)
+                action(
+                  Icons.airline_seat_recline_normal_rounded,
+                  'Ride pillion with ${r.name.split(' ').first}',
+                  () => openAsk(SeatChangeKind.becomePillion),
+                ),
+            ];
+          }(),
+        ] else ...[
+          // Legacy 3.55 pillion seat & swap flow (when seatChangeApproval is OFF).
+          if (!isMe && me != null && (pairedWithThem || PillionSeat.candidates(convoy.riders, myId).any((x) => x.userId == r.userId)))
+            action(
+              pairedWithThem ? Icons.link_off_rounded : Icons.link_rounded,
+              pairedWithThem ? 'Stop riding as pillion' : 'I am their pillion',
+              () => pairedWithThem ? service.unseatPillion() : confirmPillionSeat(context, service, r),
+            ),
+          if (!isMe && me != null && r.isCoRiding && r.ridingWithUserId == myId && service.supportsPillionSeat)
+            action(Icons.person_remove_rounded, 'Remove pillion', () => service.unseatPillion(r.userId)),
+          if (canSwap && SwapRules.canSwapBikes(me, r))
+            action(Icons.swap_horiz_rounded, 'Swap bikes', () => _askSwap(context, service, r, SwapKind.bikes)),
+          if (canSwap && SwapRules.canSwapPillion(me, r))
+            action(Icons.airline_seat_recline_normal_rounded, 'Change places (rider and pillion)', () => _askSwap(context, service, r, SwapKind.pillion)),
+        ],
         if (canSetRoles && !rolesOn) ...[
           const SizedBox(height: 12),
           Semantics(header: true, child: const DsSectionHeader('Riding role')),

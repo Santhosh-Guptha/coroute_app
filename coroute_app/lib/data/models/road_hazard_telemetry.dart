@@ -109,6 +109,18 @@ class RoadHazardObservation {
   /// How many separate riders reported this spot (saved reports).
   final int reports;
 
+  /// Raw classification string (preserves all 10 spoken report wire names like OIL/POLICE/ROAD_CLOSED).
+  final String rawClassification;
+
+  /// First name of the rider who spoke the road report (when source == 'VOICE').
+  final String reporterFirstName;
+
+  /// Origin source ('VOICE' vs 'SENSOR' / 'LEAD').
+  final String source;
+
+  /// Optional live expiry timestamp (ms since epoch).
+  final int? expiresAt;
+
   const RoadHazardObservation({
     required this.eventId,
     required this.timestamp,
@@ -126,6 +138,10 @@ class RoadHazardObservation {
     this.schemaVersion = '2.0',
     this.fromHistory = false,
     this.reports = 1,
+    this.rawClassification = '',
+    this.reporterFirstName = '',
+    this.source = '',
+    this.expiresAt,
   });
 
   RoadHazardObservation copyWith({
@@ -145,6 +161,10 @@ class RoadHazardObservation {
     String? schemaVersion,
     bool? fromHistory,
     int? reports,
+    String? rawClassification,
+    String? reporterFirstName,
+    String? source,
+    int? expiresAt,
   }) {
     return RoadHazardObservation(
       eventId: eventId ?? this.eventId,
@@ -163,6 +183,10 @@ class RoadHazardObservation {
       schemaVersion: schemaVersion ?? this.schemaVersion,
       fromHistory: fromHistory ?? this.fromHistory,
       reports: reports ?? this.reports,
+      rawClassification: rawClassification ?? this.rawClassification,
+      reporterFirstName: reporterFirstName ?? this.reporterFirstName,
+      source: source ?? this.source,
+      expiresAt: expiresAt ?? this.expiresAt,
     );
   }
 
@@ -179,12 +203,15 @@ class RoadHazardObservation {
         'peakYawRateDegS': double.parse(peakYawRateDegS.toStringAsFixed(1)),
         'confidence': double.parse(confidence.toStringAsFixed(2)),
         'severity': severity.wireName,
-        'classification': classification.wireName,
+        'classification': rawClassification.isNotEmpty ? rawClassification : classification.wireName,
         'pseudonymousRiderId': pseudonymousRiderId,
         'schemaVersion': schemaVersion,
+        if (source.isNotEmpty) 'source': source,
+        if (reporterFirstName.isNotEmpty) 'reporterFirstName': reporterFirstName,
       };
 
   factory RoadHazardObservation.fromJson(Map<String, dynamic> j) {
+    final rawCls = j['classification']?.toString() ?? '';
     return RoadHazardObservation(
       eventId: j['hazardId']?.toString() ?? j['eventId']?.toString() ?? '',
       timestamp: (j['timestamp'] as num?)?.toInt() ?? DateTime.now().millisecondsSinceEpoch,
@@ -197,11 +224,15 @@ class RoadHazardObservation {
       peakYawRateDegS: (j['peakYawRateDegS'] as num?)?.toDouble() ?? 0.0,
       confidence: (j['confidence'] as num?)?.toDouble() ?? 0.0,
       severity: RoadHazardSeverity.fromWire(j['severity']?.toString()),
-      classification: RoadHazardClassification.fromWire(j['classification']?.toString()),
+      classification: RoadHazardClassification.fromWire(rawCls),
       pseudonymousRiderId: j['pseudonymousRiderId']?.toString() ?? '',
       schemaVersion: j['schemaVersion']?.toString() ?? '2.0',
       fromHistory: j['fromHistory'] == true,
       reports: (j['corroborationCount'] as num?)?.toInt() ?? (j['reports'] as num?)?.toInt() ?? 1,
+      rawClassification: rawCls,
+      reporterFirstName: j['reporterFirstName']?.toString() ?? '',
+      source: j['source']?.toString() ?? '',
+      expiresAt: (j['expiresAt'] as num?)?.toInt(),
     );
   }
 }

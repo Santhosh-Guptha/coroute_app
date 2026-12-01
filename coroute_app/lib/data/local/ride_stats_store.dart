@@ -26,6 +26,10 @@ class RideStats {
   /// checks, road hazards felt. Null for rides saved before 3.55. On the phone only.
   final RideSafetySummary? safety;
 
+  /// Item 6: distance split on this person's phone (ridden km vs pillion km).
+  final double riddenM;
+  final double pillionM;
+
   const RideStats({
     required this.groupId,
     required this.hardStops,
@@ -35,6 +39,8 @@ class RideStats {
     this.sos = false,
     this.crashAlert = false,
     this.safety,
+    this.riddenM = 0,
+    this.pillionM = 0,
   });
 
   bool get hadEmergency => sos || crashAlert;
@@ -47,6 +53,8 @@ class RideStats {
         if (sos) 's': 1,
         if (crashAlert) 'c': 1,
         if (safety != null && !safety!.isEmpty) 'sf': safety!.toJson(),
+        if (riddenM > 0) 'rm': riddenM.round(),
+        if (pillionM > 0) 'pm': pillionM.round(),
       };
 
   static RideStats? fromJson(String groupId, Object? j) {
@@ -61,6 +69,8 @@ class RideStats {
       sos: n('s') > 0,
       crashAlert: n('c') > 0,
       safety: RideSafetySummary.fromJson(j['sf']),
+      riddenM: (j['rm'] as num? ?? 0).toDouble(),
+      pillionM: (j['pm'] as num? ?? 0).toDouble(),
     );
   }
 }

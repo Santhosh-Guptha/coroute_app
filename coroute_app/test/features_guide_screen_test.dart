@@ -71,10 +71,10 @@ void main() {
       expect(find.text('Live ride map'), findsNothing);
       expect(find.text('Safety'), findsNothing);
 
-      await tester.enterText(find.byKey(FeaturesGuideScreen.searchKey), 'hands-free');
+      await tester.enterText(find.byKey(FeaturesGuideScreen.searchKey), 'voice mic');
       await tester.pump();
       expect(find.text('Talk'), findsOneWidget);
-      expect(find.text('Hands-free talk'), findsOneWidget);
+      expect(find.text('Voice mic'), findsOneWidget);
       expect(find.text('Garage'), findsNothing);
 
       await tester.enterText(find.byKey(FeaturesGuideScreen.searchKey), 'zzzz');

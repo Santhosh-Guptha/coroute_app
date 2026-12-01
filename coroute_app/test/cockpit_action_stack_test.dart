@@ -7,6 +7,7 @@ import 'package:coroute_app/data/models/route_essential.dart';
 import 'package:coroute_app/data/models/stop_point_model.dart';
 import 'package:coroute_app/data/services/api_client.dart';
 import 'package:coroute_app/data/services/route_essentials_service.dart';
+import 'package:coroute_app/domain/places/fuel_match.dart';
 import 'package:coroute_app/presentation/rider/widgets/cockpit_action_stack.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -233,6 +234,170 @@ void main() {
 
       // Verify side fuel button is also present at bottom
       expect(find.textContaining('550 km'), findsOneWidget);
+    });
+
+    testWidgets('Tapping fuel pill asks confirmation before calling onAddStationStop or onAddGroupFuelStop', (tester) async {
+      final client = MockClient((request) async => http.Response('{}', 200));
+      final api = ApiClient(httpClient: client);
+      final essentialsService = RouteEssentialsService(api);
+      essentialsService.snapshot = EssentialsSnapshot(
+        category: 'FUEL',
+        routeKey: 'route_blr',
+        attribution: 'OSM',
+        fromM: 0,
+        toM: 50000,
+        fetchedAt: 1000,
+        complete: true,
+        stale: false,
+        places: const [
+          RouteEssential(
+            placeId: 'st_1',
+            visitId: 'v_1',
+            name: 'IndianOil',
+            category: 'FUEL',
+            source: 'OSM',
+            lat: 12.9750,
+            lng: 77.5980,
+            routePositionM: 1200,
+            entryM: 1100,
+            exitM: 1300,
+            accessDistanceM: 10,
+            detourDistanceM: 20,
+            detourDurationS: 30,
+          ),
+        ],
+      );
+
+      final teammate = RiderModel(
+        userId: 'user_reserve',
+        name: 'Aman',
+        lat: 12.9718,
+        lng: 77.5948,
+        fuelUsableKm: 0.0,
+        lastSeenEpochMs: 1000,
+      );
+      final convoy = ConvoyModel(
+        groupId: 'grp_1',
+        name: 'Bangalore Riders',
+        joinCode: 'BLR01',
+        createdByUserId: 'user_me',
+        createdByUserName: 'Me',
+        createdAtEpochMs: 1000,
+        riders: {'user_me': me, 'user_reserve': teammate},
+      );
+
+      RouteEssential? personalRouted;
+      RouteEssential? groupRouted;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: CockpitActionStack(
+              convoy: convoy,
+              me: me,
+              essentialsService: essentialsService,
+              estimatedUsableKm: 40.0,
+              isLead: true,
+              onAddStationStop: (s) => personalRouted = s,
+              onAddGroupFuelStop: (s) async {
+                groupRouted = s;
+                return true;
+              },
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      // Reserve teammate (0 km) triggers teammate fuel capsule
+      expect(find.textContaining('Aman DIVERTING FOR FUEL'), findsOneWidget);
+
+      // 1-tap on the side fuel pill must NOT auto-route immediately; it opens selection sheet
+      await tester.tap(find.textContaining('LOW FUEL · 40 km'));
+      await tester.pumpAndSettle();
+      expect(personalRouted, isNull);
+      expect(groupRouted, isNull);
+      expect(find.text('Route me'), findsOneWidget);
+
+      // Tapping Route me opens confirmation dialog before routing
+      await tester.tap(find.text('Route me'));
+      await tester.pumpAndSettle();
+      expect(find.text('Route to IndianOil?'), findsOneWidget);
+      expect(personalRouted, isNull);
+
+      // Cancelling leaves route untouched
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(personalRouted, isNull);
+
+      // Confirming "Route just me" executes personal route callback
+      await tester.tap(find.text('Route me'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Route just me'));
+      await tester.pumpAndSettle();
+      expect(personalRouted?.placeId, 'st_1');
+    });
+
+    testWidgets('EV bike mode displays Battery warning instead of Petrol fuel labels', (tester) async {
+      final client = MockClient((request) async => http.Response('{}', 200));
+      final api = ApiClient(httpClient: client);
+      final essentialsService = RouteEssentialsService(api);
+      essentialsService.snapshot = EssentialsSnapshot(
+        category: 'EV',
+        routeKey: 'route_ev',
+        attribution: 'OSM',
+        fromM: 0,
+        toM: 50000,
+        fetchedAt: 1000,
+        complete: true,
+        stale: false,
+        places: const [
+          RouteEssential(
+            placeId: 'ev_1',
+            visitId: 'v_ev1',
+            name: 'Zeon Fast Charger',
+            category: 'EV',
+            source: 'OSM',
+            lat: 12.9750,
+            lng: 77.5980,
+            routePositionM: 1200,
+            entryM: 1100,
+            exitM: 1300,
+            accessDistanceM: 10,
+            detourDistanceM: 20,
+            detourDurationS: 30,
+          ),
+        ],
+      );
+
+      final convoy = ConvoyModel(
+        groupId: 'grp_ev',
+        name: 'EV Ride',
+        joinCode: 'EV01',
+        createdByUserId: 'user_me',
+        createdByUserName: 'Me',
+        createdAtEpochMs: 1000,
+        riders: {'user_me': me},
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: CockpitActionStack(
+              convoy: convoy,
+              me: me,
+              essentialsService: essentialsService,
+              estimatedUsableKm: 25.0,
+              isLead: true,
+              fuelType: BikeFuelType.ev,
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      expect(find.textContaining('LOW BATTERY · 25 km'), findsOneWidget);
+      expect(find.textContaining('Zeon Fast Charger'), findsOneWidget);
     });
   });
 }

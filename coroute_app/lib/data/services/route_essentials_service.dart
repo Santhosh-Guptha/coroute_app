@@ -57,6 +57,7 @@ class RouteEssentialsService extends ChangeNotifier {
   String category = 'FUEL';
   String? groupId;
   List<RouteEssential> nearbyFuelStations = [];
+  String _nearbyCategory = 'FUEL';
 
   List<(double, double)>? _activeRouteLine;
   double? _riderHeadingDeg;
@@ -75,14 +76,16 @@ class RouteEssentialsService extends ChangeNotifier {
     _riderLng = lng;
   }
 
-  /// Returns exclusively fuel stations that lie FORWARD along the rider's route or travel path.
-  /// Backward / behind stations (e.g. 7km away in opposite direction) or stations on unrelated
-  /// roads are strictly excluded.
-  List<RouteEssential> get onRouteFuelAhead {
+  /// Returns exclusively energy/fuel stations matching [expectedCategory] ('FUEL' or 'EV')
+  /// that lie FORWARD along the rider's route or travel path.
+  List<RouteEssential> get onRouteFuelAhead => onRouteStationsAhead(expectedCategory: _nearbyCategory);
+
+  List<RouteEssential> onRouteStationsAhead({String expectedCategory = 'FUEL'}) {
     final route = _activeRouteLine;
+    bool matchesCat(String c) => c == expectedCategory || (expectedCategory == 'FUEL' && c == 'FUEL');
     final allSources = <RouteEssential>[
-      if (snapshot != null) ...snapshot!.places.where((p) => p.category == 'FUEL'),
-      ...nearbyFuelStations.where((p) => p.category == 'FUEL'),
+      if (snapshot != null) ...snapshot!.places.where((p) => matchesCat(p.category)),
+      ...nearbyFuelStations.where((p) => matchesCat(p.category)),
     ];
 
     final unique = <String, RouteEssential>{};
@@ -103,7 +106,7 @@ class RouteEssentialsService extends ChangeNotifier {
           placeId: st.placeId,
           visitId: st.visitId,
           name: st.name,
-          category: 'FUEL',
+          category: st.category,
           source: st.source,
           lat: st.lat,
           lng: st.lng,
@@ -141,7 +144,7 @@ class RouteEssentialsService extends ChangeNotifier {
           placeId: st.placeId,
           visitId: st.visitId,
           name: st.name,
-          category: 'FUEL',
+          category: st.category,
           source: st.source,
           lat: st.lat,
           lng: st.lng,
@@ -246,21 +249,25 @@ class RouteEssentialsService extends ChangeNotifier {
       if (!_disposed && generation == _generation) { loading = false; notifyListeners(); }
     }
   }
-  /// Fetches real nearby petrol stations from the gateway within [radiusKm] (default 25 km)
-  /// around the rider's coordinates. Works with or without a calculated road route.
+  /// Fetches real nearby petrol stations (or EV chargers when [fuelType] is 'ev')
+  /// from the gateway within [radiusKm] (default 25 km).
   Future<List<RouteEssential>> fetchNearbyFuel({
     required double lat,
     required double lng,
     double radiusKm = 25,
+    String fuelType = 'petrol',
     bool force = false,
   }) async {
     if (_disposed || !lat.isFinite || !lng.isFinite || (lat == 0 && lng == 0)) return nearbyFuelStations;
-    if (!force && nearbyFuelStations.isNotEmpty && (_clock() < _retryAt)) return nearbyFuelStations;
+    final expectedCategory = fuelType.toLowerCase() == 'ev' ? 'EV' : 'FUEL';
+    final kindChanged = _nearbyCategory != expectedCategory;
+    _nearbyCategory = expectedCategory;
+    if (!force && !kindChanged && nearbyFuelStations.isNotEmpty && (_clock() < _retryAt)) return nearbyFuelStations;
     loading = true;
     notifyListeners();
     try {
       final raw = await api.get(
-        '/geo/nearby-fuel?lat=${lat.toStringAsFixed(4)}&lng=${lng.toStringAsFixed(4)}&radiusKm=${radiusKm.toStringAsFixed(0)}',
+        '/geo/nearby-fuel?lat=${lat.toStringAsFixed(4)}&lng=${lng.toStringAsFixed(4)}&radiusKm=${radiusKm.toStringAsFixed(0)}&fuelType=${Uri.encodeQueryComponent(fuelType)}',
         timeout: const Duration(seconds: 12),
       );
       if (raw is Map && raw['results'] is List) {
@@ -271,11 +278,12 @@ class RouteEssentialsService extends ChangeNotifier {
           final pLng = (item['lng'] as num?)?.toDouble();
           if (pLat == null || pLng == null) continue;
           final distM = (item['distanceM'] as num?)?.toDouble() ?? 0;
+          final cat = item['category']?.toString() ?? expectedCategory;
           list.add(RouteEssential(
             placeId: item['placeId']?.toString() ?? 'osm:$pLat,$pLng',
             visitId: item['placeId']?.toString() ?? 'osm:$pLat,$pLng',
-            name: item['name']?.toString() ?? 'Petrol Pump',
-            category: 'FUEL',
+            name: item['name']?.toString() ?? (cat == 'EV' ? 'EV Charging Station' : 'Petrol Pump'),
+            category: cat,
             source: 'OpenStreetMap',
             lat: pLat,
             lng: pLng,
@@ -290,7 +298,7 @@ class RouteEssentialsService extends ChangeNotifier {
             priority: item['isCoco'] == true ? 1 : 2,
           ));
         }
-        if (list.isNotEmpty) {
+        if (list.isNotEmpty || kindChanged) {
           nearbyFuelStations = list;
           _retryAt = _clock() + const Duration(minutes: 5).inMilliseconds;
         }

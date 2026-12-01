@@ -4,9 +4,10 @@ import '../../core/theme/app_theme.dart';
 import '../../core/ui/ui.dart';
 import '../../data/services/safety_native.dart';
 import '../../data/services/settings_service.dart';
+import '../../domain/diagnostics/device_compatibility.dart';
 
 /// Phone brands with their own battery killers.
-enum OemBrand { xiaomi, samsung, oneplus, oppo, vivo, huawei, motorola, generic }
+enum OemBrand { xiaomi, samsung, oneplus, oppo, vivo, huawei, motorola, transsion, generic }
 
 /// One-time guide: the brand's settings that stop it from closing CoRoute
 /// during a ride (autostart, background battery use). "Open settings" tries the
@@ -15,16 +16,27 @@ class OemBatteryGuide extends StatelessWidget {
   final OemBrand brand;
   const OemBatteryGuide({super.key, required this.brand});
 
-  static OemBrand brandFor(String manufacturer) {
-    final m = manufacturer.toLowerCase();
-    if (m.contains('xiaomi') || m.contains('redmi') || m.contains('poco')) return OemBrand.xiaomi;
-    if (m.contains('samsung')) return OemBrand.samsung;
-    if (m.contains('oneplus')) return OemBrand.oneplus;
-    if (m.contains('oppo') || m.contains('realme')) return OemBrand.oppo;
-    if (m.contains('vivo') || m.contains('iqoo')) return OemBrand.vivo;
-    if (m.contains('huawei') || m.contains('honor')) return OemBrand.huawei;
-    if (m.contains('motorola') || m.contains('lenovo')) return OemBrand.motorola;
-    return OemBrand.generic;
+  static OemBrand brandFor(String manufacturer, {String? brand}) {
+    switch (CanonicalOem.resolve(manufacturer: manufacturer, brand: brand)) {
+      case CanonicalOem.xiaomi:
+        return OemBrand.xiaomi;
+      case CanonicalOem.samsung:
+        return OemBrand.samsung;
+      case CanonicalOem.oneplus:
+        return OemBrand.oneplus;
+      case CanonicalOem.oppo:
+        return OemBrand.oppo;
+      case CanonicalOem.vivo:
+        return OemBrand.vivo;
+      case CanonicalOem.huawei:
+        return OemBrand.huawei;
+      case CanonicalOem.motorola:
+        return OemBrand.motorola;
+      case CanonicalOem.transsion:
+        return OemBrand.transsion;
+      default:
+        return OemBrand.generic;
+    }
   }
 
   static String brandLabel(OemBrand b) {
@@ -43,16 +55,18 @@ class OemBatteryGuide extends StatelessWidget {
         return 'Huawei or Honor';
       case OemBrand.motorola:
         return 'Motorola';
+      case OemBrand.transsion:
+        return 'Tecno, Infinix or itel';
       case OemBrand.generic:
         return 'your phone';
     }
   }
 
   /// Short name for the checklist row: "Battery settings for Samsung".
-  static String rowTitle(String manufacturer) {
-    final b = brandFor(manufacturer);
+  static String rowTitle(String manufacturer, {String? brand}) {
+    final b = brandFor(manufacturer, brand: brand);
     if (b == OemBrand.generic) return 'Battery settings for your phone';
-    final name = manufacturer.trim();
+    final name = (manufacturer.trim().isNotEmpty ? manufacturer : (brand ?? '')).trim();
     return 'Battery settings for ${name.isEmpty ? brandLabel(b) : _capitalise(name)}';
   }
 
@@ -102,6 +116,12 @@ class OemBatteryGuide extends StatelessWidget {
           'Go to Settings > Apps > CoRoute > Battery and choose Unrestricted.',
           'During a ride, do not swipe CoRoute away from the recent apps screen: that stops your position for the group.',
         ];
+      case OemBrand.transsion:
+        return const [
+          'Open Phone Master (or Battery Lab) > Auto-start management and allow CoRoute.',
+          'Go to Settings > Apps > CoRoute > Battery and choose Unrestricted.',
+          'In recent apps, lock CoRoute so cleaning memory does not close your ride.',
+        ];
       case OemBrand.generic:
         return const [
           'Go to Settings > Apps > CoRoute > Battery and choose Unrestricted or Not optimised.',
@@ -112,15 +132,17 @@ class OemBatteryGuide extends StatelessWidget {
   }
 
   /// Opens the guide for this phone's brand and marks it as seen.
-  static Future<void> show(BuildContext context, {String? manufacturer}) async {
-    final m = manufacturer ?? (await SafetyNative.deviceInfo()).manufacturer;
+  static Future<void> show(BuildContext context, {String? manufacturer, String? brand}) async {
+    final info = manufacturer == null ? await SafetyNative.deviceInfo() : null;
+    final m = manufacturer ?? info?.manufacturer ?? '';
+    final b = brand ?? info?.brand ?? '';
     if (!context.mounted) return;
     final settings = Provider.of<SettingsService?>(context, listen: false);
     await showAppSheet<void>(
       context,
       isScrollControlled: true,
       title: 'Keep CoRoute running',
-      builder: (_) => OemBatteryGuide(brand: brandFor(m)),
+      builder: (_) => OemBatteryGuide(brand: brandFor(m, brand: b)),
     );
     await settings?.markOemGuideSeen();
   }

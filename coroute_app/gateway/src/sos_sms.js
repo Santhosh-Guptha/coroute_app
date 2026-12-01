@@ -77,7 +77,7 @@ function builtInProviders({ env, fetchImpl, callbackUrl }) {
     msg91: {
       configured: (s) => !!env.MSG91_AUTH_KEY && !!(s.kindTemplate && s.kindTemplate.SOS),
       async send(m) {
-        const templateId = m.settings.kindTemplate[m.kind] || m.settings.kindTemplate.SOS;
+        const templateId = m.settings.kindTemplate[m.templateKind || m.kind] || m.settings.kindTemplate.SOS;
         if (!env.MSG91_AUTH_KEY || !templateId) throw new ProviderError('MSG91 is not configured', { code: 'NOT_CONFIGURED' });
         const recipient = { mobiles: m.to.replace(/^\+/, ''), ...m.vars };
         const json = await postJson(fetchImpl, 'https://control.msg91.com/api/v5/flow', {
@@ -161,7 +161,9 @@ class SosSms {
       provider: PROVIDERS.includes(String(e.SMS_PROVIDER || '').toLowerCase()) ? String(e.SMS_PROVIDER).toLowerCase() : 'off',
       senderId: String(e.SMS_SENDER_ID || '').trim(), dltEntityId: String(e.SMS_DLT_ENTITY_ID || '').trim(),
       dltTemplateIdSos: String(e.SMS_DLT_TEMPLATE_ID_SOS || '').trim(), dltTemplateIdSafe: String(e.SMS_DLT_TEMPLATE_ID_SAFE || '').trim(),
+      dltTemplateIdAllClear: String(e.SMS_DLT_TEMPLATE_ID_ALL_CLEAR || '').trim(),
       msg91TemplateIdSos: String(e.MSG91_TEMPLATE_ID_SOS || '').trim(), msg91TemplateIdSafe: String(e.MSG91_TEMPLATE_ID_SAFE || '').trim(),
+      msg91TemplateIdAllClear: String(e.MSG91_TEMPLATE_ID_ALL_CLEAR || '').trim(),
       maxPerSos: num(e.SMS_MAX_PER_SOS, 5), maxPerUserDay: num(e.SMS_MAX_PER_USER_DAY, 20), safeSms: String(e.SMS_SAFE_SMS || 'true') !== 'false',
     };
   }
@@ -171,8 +173,19 @@ class SosSms {
     let saved = null;
     try { await this._ensure(); const row = await this.soda.findOne(C.settings, { k: 'settings' }); saved = row ? row.value : null; } catch (e) { this.logger.warn?.(`[sos-sms] settings read failed: ${e.message}`); }
     const s = { ...this.envDefaults(), ...(saved ? Object.fromEntries(Object.entries(saved).filter(([k]) => !['k', 'updatedAt', 'updatedBy'].includes(k))) : {}) };
-    s.kindTemplate = s.provider === 'msg91' ? { SOS: s.msg91TemplateIdSos, SAFE: s.msg91TemplateIdSafe || s.msg91TemplateIdSos, TEST: s.msg91TemplateIdSafe || s.msg91TemplateIdSos }
-      : { SOS: s.dltTemplateIdSos, SAFE: s.dltTemplateIdSafe, TEST: s.dltTemplateIdSafe };
+    s.kindTemplate = s.provider === 'msg91'
+      ? {
+          SOS: s.msg91TemplateIdSos,
+          SAFE: s.msg91TemplateIdSafe || s.msg91TemplateIdSos,
+          ALL_CLEAR: s.msg91TemplateIdAllClear || s.msg91TemplateIdSafe || s.msg91TemplateIdSos,
+          TEST: s.msg91TemplateIdSafe || s.msg91TemplateIdSos,
+        }
+      : {
+          SOS: s.dltTemplateIdSos,
+          SAFE: s.dltTemplateIdSafe,
+          ALL_CLEAR: s.dltTemplateIdAllClear || s.dltTemplateIdSafe,
+          TEST: s.dltTemplateIdSafe,
+        };
     this.cache = { at: this.clock(), value: s };
     return s;
   }
@@ -185,7 +198,9 @@ class SosSms {
     const p = this.providers[s.provider];
     return {
       settings: { provider: s.provider, senderId: s.senderId, dltEntityId: s.dltEntityId, dltTemplateIdSos: s.dltTemplateIdSos, dltTemplateIdSafe: s.dltTemplateIdSafe,
-        msg91TemplateIdSos: s.msg91TemplateIdSos, msg91TemplateIdSafe: s.msg91TemplateIdSafe, maxPerSos: s.maxPerSos, maxPerUserDay: s.maxPerUserDay, safeSms: s.safeSms },
+        dltTemplateIdAllClear: s.dltTemplateIdAllClear || '',
+        msg91TemplateIdSos: s.msg91TemplateIdSos, msg91TemplateIdSafe: s.msg91TemplateIdSafe, msg91TemplateIdAllClear: s.msg91TemplateIdAllClear || '',
+        maxPerSos: s.maxPerSos, maxPerUserDay: s.maxPerUserDay, safeSms: s.safeSms },
       providers: PROVIDERS.concat(Object.keys(this.providers).filter((k) => !PROVIDERS.includes(k))),
       secrets: { MSG91_AUTH_KEY: has('MSG91_AUTH_KEY'), TWILIO_ACCOUNT_SID: has('TWILIO_ACCOUNT_SID'), TWILIO_AUTH_TOKEN: has('TWILIO_AUTH_TOKEN'),
         TWILIO_FROM_NUMBER: has('TWILIO_FROM_NUMBER'), TWILIO_MESSAGING_SERVICE_SID: has('TWILIO_MESSAGING_SERVICE_SID'), SMS_WEBHOOK_TOKEN: has('SMS_WEBHOOK_TOKEN') },
@@ -203,10 +218,10 @@ class SosSms {
     const err = (m) => Object.assign(new Error(m), { status: 400, code: 'BAD_SETTINGS' });
     if (b.provider !== undefined) { if (!known.includes(String(b.provider))) throw err('Unknown SMS provider.'); next.provider = String(b.provider); }
     if (b.senderId !== undefined) { const v = String(b.senderId || '').trim(); if (v && !/^[A-Za-z]{6}$|^\+?\d{6,15}$/.test(v)) throw err('Sender id: 6 letters (DLT header) or a phone number.'); next.senderId = v; }
-    for (const k of ['dltEntityId', 'dltTemplateIdSos', 'dltTemplateIdSafe']) {
+    for (const k of ['dltEntityId', 'dltTemplateIdSos', 'dltTemplateIdSafe', 'dltTemplateIdAllClear']) {
       if (b[k] !== undefined) { const v = String(b[k] || '').trim(); if (v && !DLT_ID.test(v)) throw err(`${k}: DLT ids are 10 to 25 digits.`); next[k] = v; }
     }
-    for (const k of ['msg91TemplateIdSos', 'msg91TemplateIdSafe']) {
+    for (const k of ['msg91TemplateIdSos', 'msg91TemplateIdSafe', 'msg91TemplateIdAllClear']) {
       if (b[k] !== undefined) { const v = String(b[k] || '').trim(); if (v && !/^[A-Za-z0-9]{8,40}$/.test(v)) throw err(`${k}: MSG91 template ids are letters and digits.`); next[k] = v; }
     }
     if (b.maxPerSos !== undefined) { const v = Math.round(Number(b.maxPerSos)); if (!(v >= 1 && v <= 10)) throw err('SMS per SOS: 1 to 10.'); next.maxPerSos = v; }
@@ -230,13 +245,15 @@ class SosSms {
 
   // ------------------------------------------------------------ sending
   async _render(kind, vars) {
-    const id = kind === 'SOS' ? 'sos_sms' : 'sos_safe_sms';
+    const id = kind === 'SOS' ? 'sos_sms' : (kind === 'ALL_CLEAR' ? 'sos_all_clear_sms' : 'sos_safe_sms');
     const out = await this.templates.render(id, vars, { constants: { origin: this.origin() } });
     return out.text;
   }
 
   _varsFor(kind, v) {
-    return kind === 'SOS' ? { name: v.name, token: v.token, lat: v.lat, lng: v.lng, time: v.time } : { name: v.name, time: v.time };
+    if (kind === 'SOS') return { name: v.name, token: v.token, lat: v.lat, lng: v.lng, time: v.time };
+    if (kind === 'ALL_CLEAR') return { name: v.name, confirmation: v.confirmation, time: v.time };
+    return { name: v.name, time: v.time };
   }
 
   async _countToday(userId) {
@@ -281,12 +298,14 @@ class SosSms {
     return { active: true, results };
   }
 
-  /** "Safe now" to every contact that got (or is still getting) this SOS's text. */
-  async dispatchSafe(sosKey, { at = this.clock() } = {}) {
+  /** "Safe now" / "ALL CLEAR" to every contact that got (or is still getting) this SOS's text. */
+  async dispatchSafe(sosKey, { at = this.clock(), reason = '', checker = '' } = {}) {
     if (!sosKey) return { results: [] };
     await this._ensure();
     const s = await this.getSettings();
     const rows = await this.soda.query(C.rows, { sosKey, kind: 'SOS' }, { limit: 50 });
+    const useAllClear = ['PEER_VERIFIED_SAFE', 'FALSE_ALARM', 'CANCELLED'].includes(String(reason || '').toUpperCase());
+    const renderKind = useAllClear ? 'ALL_CLEAR' : 'SAFE';
     const results = [];
     for (const r of rows) {
       const v = r.value;
@@ -297,20 +316,27 @@ class SosSms {
         continue;
       }
       if (!['SENT', 'DELIVERED'].includes(v.status) || !v.to || !s.safeSms || !(await this.isActive())) continue;
-      const vars = { name: (v.vars && v.vars.name) || 'A CoRoute rider', time: istTime(at) };
-      const body = await this._render('SAFE', vars);
-      const row = await this._insertRow({ sosKey, kind: 'SAFE', to: v.to, userId: v.userId, vars, body, dedupe: `${sosKey}:SAFE:${v.toHash}`, provider: s.provider });
+      const riderName = firstName((v.vars && v.vars.name) || 'A CoRoute rider');
+      const checkerName = String(checker || '').trim().split(/\s+/)[0].slice(0, 18);
+      const confirmation = (checkerName ? `checked by ${checkerName}` : `confirmed by ${riderName}`).slice(0, 30);
+      const vars = useAllClear
+        ? { name: riderName, confirmation, time: `${istTime(at)} IST` }
+        : { name: riderName, time: istTime(at) };
+      const body = await this._render(renderKind, vars);
+      const row = await this._insertRow({ sosKey, kind: 'SAFE', templateKind: renderKind, to: v.to, userId: v.userId, vars, body, dedupe: `${sosKey}:SAFE:${v.toHash}`, provider: s.provider });
       if (!row) continue;
       results.push({ to: v.toMasked, status: await this._attempt(row) });
     }
     return { results };
   }
 
-  async _insertRow({ sosKey, kind, to, userId, vars, body, dedupe, provider }) {
+  async _insertRow({ sosKey, kind, templateKind = null, to, userId, vars, body, dedupe, provider }) {
     const now = this.clock();
     const doc = {
-      smsId: `sms_${crypto.randomBytes(8).toString('hex')}`, sosKey: String(sosKey).slice(0, 80), kind, userId: userId || null, day: istDay(now),
-      to, toHash: sha(to), toMasked: mask(to), vars: this._varsFor(kind, vars), body, dedupe, provider, providerMessageId: null,
+      smsId: `sms_${crypto.randomBytes(8).toString('hex')}`, sosKey: String(sosKey).slice(0, 80), kind,
+      ...(templateKind && templateKind !== kind ? { templateKind } : {}),
+      userId: userId || null, day: istDay(now),
+      to, toHash: sha(to), toMasked: mask(to), vars: this._varsFor(templateKind || kind, vars), body, dedupe, provider, providerMessageId: null,
       status: 'QUEUED', attempts: 0, nextAttemptAt: now, lastError: null, createdAt: now, updatedAt: now, deliveredAt: null, purged: false,
     };
     try {
@@ -335,7 +361,7 @@ class SosSms {
     const attempts = (row.value.attempts || 0) + 1;
     try {
       if (!provider) throw new ProviderError('provider not available', { code: 'NO_PROVIDER' });
-      const r = await provider.send({ to: row.value.to, body: row.value.body, kind: row.value.kind, vars: row.value.vars, settings: s });
+      const r = await provider.send({ to: row.value.to, body: row.value.body, kind: row.value.kind, templateKind: row.value.templateKind || row.value.kind, vars: row.value.vars, settings: s });
       row.value = await this._update(row.key, row.value, { status: 'SENT', attempts, providerMessageId: r.messageId || null, nextAttemptAt: null, lastError: null, sentAt: this.clock() });
       this.logger.info?.(`[sos-sms] ${row.value.kind} for ${row.value.sosKey} to ${row.value.toMasked}: sent`);
       return 'SENT';

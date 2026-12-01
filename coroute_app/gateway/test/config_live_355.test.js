@@ -93,12 +93,14 @@ test('CONFIG carries every group setting, with the values the snapshot has', asy
 
 test('a non-lead change is refused: nothing changes, no CONFIG goes out', async () => {
   const R = await ride({ speedLimitKmh: 80 });
+  const initialDist = R.room.meta.distanceThresholdMeters;
+  assert.equal(initialDist, 800);
   const cap = captureConfig(R.gid);
   await assert.rejects(gw.convoys.updateConfig(R.gid, R.rider, { speedLimitKmh: 120, distanceThresholdMeters: 9000 }), (e) => e.status === 403);
   cap.stop();
   assert.equal(cap.got.length, 0);
   assert.equal(R.room.meta.speedLimitKmh, 80);
-  assert.equal(R.room.meta.distanceThresholdMeters ?? 1000, 1000);
+  assert.equal(R.room.meta.distanceThresholdMeters, initialDist);
 
   // The trip head the owner picked may change them (owner decision: settings are the trip head's only extra power).
   R.room.meta.tripHeadUserId = R.rider.userId;

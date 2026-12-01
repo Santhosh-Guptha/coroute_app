@@ -26,11 +26,11 @@ import '../../domain/places/poi_category.dart';
 import '../map_places/map_places_layer.dart';
 import '../map_places/place_chips.dart';
 import '../map_picker/map_picker_screen.dart';
-import '../onboarding/permissions_screen.dart';
 import '../widgets/pre_ride_checklist_sheet.dart';
 import 'trip_review_sheet.dart';
 import '../../data/services/tile_cache_service.dart';
 import '../../data/services/membership_service.dart';
+import '../diagnostics/pre_ride_compat_gate.dart';
 import '../garage/complete_bike_sheet.dart'; // 3.55 mandatory bike details
 import '../../domain/intel/route_difficulty.dart'; // v3.62 route difficulty chip
 import '../checklist/pre_ride_checklist_screen.dart'; // v3.63 trip planning lite
@@ -461,8 +461,8 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
 
   Future<void> _launch(String name) async {
     if (_launching) return;
-    // v3.64 planned trips: a plan for later needs no location permission or pre-ride checklist yet (asked at Start).
-    if (_startNow && !await PermissionsScreen.ensure(context)) return;
+    // v3.64 planned trips: a plan for later needs no location permission or pre-ride compatibility check yet (asked at Start).
+    if (_startNow && !await PreRideCompatGate.ensure(context)) return;
     if (!mounted) return;
     // 3.55 mandatory bike details: the trip owner rides too, so a rider needs a complete bike
     // (a pillion account goes on). Closing the sheet only cancels this launch.
@@ -957,6 +957,24 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
             prefixIcon: Icon(Icons.edit_rounded, color: AppTheme.accentText),
           ),
         ),
+        if (_kind == RideKind.long) ...[
+          const SizedBox(height: 12),
+          DsCard(
+            key: const ValueKey('planner_long_note'),
+            tinted: true,
+            padding: const EdgeInsets.all(14),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Icon(Icons.alt_route_rounded, color: AppTheme.accentText),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  'Long trip defaults: 2 km highway spacing, 300 s stop alert threshold, 90 min break reminders, and multi-day overnight halt.',
+                  style: AppText.label.copyWith(color: AppTheme.text),
+                ),
+              ),
+            ]),
+          ),
+        ],
         if (r != null) ...[
           const SizedBox(height: 16),
           Row(
@@ -1037,7 +1055,7 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
               key: const ValueKey('planner_checklist'),
               onPressed: () => PreRideChecklistScreen.open(context),
               icon: const Icon(Icons.checklist_rounded, size: 20),
-              label: const Text('Pre-ride checklist'),
+              label: Text(_kind == RideKind.long ? 'Long-tour checklist' : 'Pre-ride checklist'),
             ),
           ),
         ],

@@ -15,7 +15,19 @@ class ArrivalInput {
 
   /// Epoch ms the gateway recorded this rider at the destination (0 = not yet).
   final int arrivedAtMs;
-  const ArrivalInput({required this.userId, required this.name, this.lat, this.lng, this.speedKmh = 0, this.lastSeenMs = 0, this.arrivedAtMs = 0});
+
+  /// v3.58: optional parking note ("B2 Pillar 4") shared after arriving.
+  final String parkingNote;
+  const ArrivalInput({
+    required this.userId,
+    required this.name,
+    this.lat,
+    this.lng,
+    this.speedKmh = 0,
+    this.lastSeenMs = 0,
+    this.arrivedAtMs = 0,
+    this.parkingNote = '',
+  });
 }
 
 enum ArrivalState { arrived, riding, notStarted }
@@ -28,11 +40,24 @@ class ArrivalRow {
   final int? etaMin;
   final int arrivedAtMs;
   final bool isMe;
-  const ArrivalRow({required this.userId, required this.name, required this.state, this.distanceM, this.etaMin, this.arrivedAtMs = 0, this.isMe = false});
+  final String parkingNote;
+  const ArrivalRow({
+    required this.userId,
+    required this.name,
+    required this.state,
+    this.distanceM,
+    this.etaMin,
+    this.arrivedAtMs = 0,
+    this.isMe = false,
+    this.parkingNote = '',
+  });
 
   /// "4.1 km away", "Arrived 6:41 PM", "Hasn't started yet".
   String detail(String Function(int ms) clock) => switch (state) {
-        ArrivalState.arrived => arrivedAtMs > 0 ? 'Arrived ${clock(arrivedAtMs)}' : 'Here',
+        ArrivalState.arrived => [
+            arrivedAtMs > 0 ? 'Arrived ${clock(arrivedAtMs)}' : 'Here',
+            if (parkingNote.isNotEmpty) 'Parked: $parkingNote',
+          ].join(' · '),
         ArrivalState.notStarted => "Hasn't started yet",
         ArrivalState.riding => distanceM == null ? 'On the way' : '${ArrivalBoard.distanceLabel(distanceM!)} away',
       };
@@ -88,6 +113,7 @@ class ArrivalBoard {
         etaMin: state == ArrivalState.riding && d != null ? etaMinutes(d, r.speedKmh) : null,
         arrivedAtMs: r.arrivedAtMs,
         isMe: r.userId == myId,
+        parkingNote: r.parkingNote,
       ));
     }
     int order(ArrivalRow x) => x.state.index;

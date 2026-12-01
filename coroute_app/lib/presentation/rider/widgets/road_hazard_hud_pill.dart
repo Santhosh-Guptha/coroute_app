@@ -27,13 +27,33 @@ class RoadHazardHudPill extends StatelessWidget {
   });
 
   /// "Pothole ahead", "Speed breaker ahead", "Rough road ahead", "Road hazard ahead".
-  static String titleFor(RoadHazardObservation h) => switch (h.classification) {
-        RoadHazardClassification.pothole || RoadHazardClassification.severeRidge => 'Pothole ahead',
-        RoadHazardClassification.speedBreaker => 'Speed breaker ahead',
-        RoadHazardClassification.roughRoad => 'Rough road ahead',
-        RoadHazardClassification.transverseJoint => 'Road joint ahead',
-        RoadHazardClassification.uncertainSurfaceAnomaly => 'Road hazard ahead',
-      };
+  static String titleFor(RoadHazardObservation h) {
+    switch (h.rawClassification.trim().toUpperCase()) {
+      case 'GRAVEL':
+        return 'Loose gravel ahead';
+      case 'OIL':
+        return 'Oil spill ahead';
+      case 'WATER':
+        return 'Waterlogging ahead';
+      case 'ANIMAL':
+        return 'Animals ahead';
+      case 'POLICE':
+        return 'Police check ahead';
+      case 'ACCIDENT':
+        return 'Accident ahead';
+      case 'ROAD_CLOSED':
+        return 'Road closed ahead';
+      case 'BROKEN_VEHICLE':
+        return 'Stalled vehicle ahead';
+    }
+    return switch (h.classification) {
+      RoadHazardClassification.pothole || RoadHazardClassification.severeRidge => 'Pothole ahead',
+      RoadHazardClassification.speedBreaker => 'Speed breaker ahead',
+      RoadHazardClassification.roughRoad => 'Rough road ahead',
+      RoadHazardClassification.transverseJoint => 'Road joint ahead',
+      RoadHazardClassification.uncertainSurfaceAnomaly => 'Road hazard ahead',
+    };
+  }
 
   @override
   Widget build(BuildContext context) {

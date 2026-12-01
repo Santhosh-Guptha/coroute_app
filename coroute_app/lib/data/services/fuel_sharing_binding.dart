@@ -8,6 +8,7 @@ import 'settings_service.dart';
 class FuelSharingBinding {
   FuelSharingBinding(this.convoys, this.settings, this.safety) {
     convoys.fuelEstimate = _estimate;
+    safety.sharedBorrowedBikeFuelSource = convoys.consumeBorrowedBikeFuelHintKm;
     settings.addListener(_onChange);
     safety.addListener(_onChange);
     _last = _stamp();
@@ -17,6 +18,7 @@ class FuelSharingBinding {
   final SafetyService safety;
   String? _last;
   Map<String, dynamic>? _estimate() {
+    if (safety.isPillionMode || safety.isRidingUntrackedBike) return null;
     final range = safety.estimatedUsableKm;
     // 3.55 admin feature switch: group fuel off = this phone shares no fuel range.
     if (!FeatureFlagsService.on('groupFuel')) return null;
@@ -34,5 +36,6 @@ class FuelSharingBinding {
     settings.removeListener(_onChange);
     safety.removeListener(_onChange);
     convoys.fuelEstimate = null;
+    safety.sharedBorrowedBikeFuelSource = null;
   }
 }

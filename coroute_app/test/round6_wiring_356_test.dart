@@ -71,6 +71,6 @@ void main() {
 
   // v3.63: was pinned to +10026 (stale since round 7); the release owns the number, this only checks its shape.
   test('build number has the release shape', () {
-    expect(RegExp(r'version: 3\.55\.0\+100\d\d').hasMatch(read('pubspec.yaml')), isTrue);
+    expect(RegExp(r'version: 3\.\d+\.\d+\+100\d\d').hasMatch(read('pubspec.yaml')), isTrue);
   });
 }

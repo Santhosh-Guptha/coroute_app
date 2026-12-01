@@ -52,6 +52,12 @@ class MeshBleChannel(private val context: Context) : MethodChannel.MethodCallHan
                     val d = call.argument<ByteArray>("data")
                     result.success(if (d == null) 0 else ble.send(d))
                 }
+                "setCompat" -> {
+                    val legacyPhy = call.argument<Boolean>("legacyPhy") == true
+                    val gattOnly = call.argument<Boolean>("gattOnly") == true
+                    ble.setCompatFlags(legacyPhy, gattOnly)
+                    result.success(null)
+                }
                 "links" -> result.success(ble.linkCount())
                 "stop" -> {
                     ble.stop()

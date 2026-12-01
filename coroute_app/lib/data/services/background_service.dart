@@ -364,6 +364,9 @@ class BackgroundService {
     if (!_isAndroidOrIos) return;
     try {
       if (_safeCall(otherOwnerActive)) return;
+      _ResumeRetry.cancel();
+      _stopBeats();
+      RideKeepAlive.set(false).ignore();
       if (!await FlutterForegroundTask.isRunningService) return;
       DiagLog.warn(DiagCat.lifecycle, 'fgs_orphan_stopped');
       await stop();

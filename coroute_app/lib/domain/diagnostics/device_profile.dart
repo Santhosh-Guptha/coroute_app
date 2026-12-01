@@ -5,10 +5,10 @@
 /// Pure (no Flutter) so it is tested without the SDK.
 class DeviceProfile {
   static const allowedKeys = {
-    'platform', 'manufacturer', 'model', 'osVersion', 'sdkInt', 'appVersion', 'appBuild', 'cpuAbi', 'locale',
+    'platform', 'manufacturer', 'brand', 'canonicalOem', 'model', 'osVersion', 'sdkInt', 'appVersion', 'appBuild', 'cpuAbi', 'locale',
     'timeZone', 'tzOffsetMin', 'screenWidthDp', 'screenHeightDp', 'pixelRatio', 'textScale',
     'locationPermission', 'notificationPermission', 'backgroundLocation',
-    'batteryOptimizationExempt', 'powerSaveMode', 'hasGyro', 'hasAccel', 'fullScreenIntent',
+    'batteryOptimizationExempt', 'powerSaveMode', 'hasGyro', 'hasAccel', 'fullScreenIntent', 'compatStatus',
   };
 
   /// Drops unknown keys, nulls and empty strings; rounds doubles. The result is what is sent.

@@ -146,10 +146,13 @@ class LongRangeBle(private val context: Context, private val emit: (Map<String, 
         return mapOf(
             "available" to (a != null && ble),
             "enabled" to enabled,
-            "coded" to coded,
-            "extended" to extended,
+            "coded" to (coded && !forceLegacyPhy && !codedStartFailed),
+            "hardwareCoded" to coded,
+            "extended" to (extended && !forceLegacyPhy),
             "le2m" to le2m,
-            "l2cap" to (Build.VERSION.SDK_INT >= 29),
+            "l2cap" to (!forceGattOnly && Build.VERSION.SDK_INT >= 29),
+            "forcedLegacyPhy" to (forceLegacyPhy || codedStartFailed),
+            "forcedGattOnly" to forceGattOnly,
             "maxAdvData" to maxAdv,
             "scanPermission" to hasScan(),
             "advertisePermission" to hasAdvertise(),
@@ -158,8 +161,20 @@ class LongRangeBle(private val context: Context, private val emit: (Map<String, 
         )
     }
 
+    @Volatile private var forceLegacyPhy = false
+    @Volatile private var forceGattOnly = false
+    @Volatile private var codedStartFailed = false
+
+    fun setCompatFlags(legacyPhy: Boolean, gattOnly: Boolean) {
+        val changed = forceLegacyPhy != legacyPhy || forceGattOnly != gattOnly
+        forceLegacyPhy = legacyPhy
+        forceGattOnly = gattOnly
+        if (!legacyPhy) codedStartFailed = false
+        if (changed && running) restartAdvertising()
+    }
+
     private fun codedOk(): Boolean {
-        if (Build.VERSION.SDK_INT < 26) return false
+        if (forceLegacyPhy || codedStartFailed || Build.VERSION.SDK_INT < 26) return false
         val a = adapter ?: return false
         return try {
             a.isLeCodedPhySupported && a.isLeExtendedAdvertisingSupported
@@ -169,14 +184,14 @@ class LongRangeBle(private val context: Context, private val emit: (Map<String, 
     }
 
     // -------------------------------------------------------------------------------------------------- start/stop
-    /** Opens the data servers (GATT; L2CAP on API 29+). Returns the L2CAP PSM (0 = none) for the beacon. */
+    /** Opens the data servers (GATT; L2CAP on API 29+ unless GATT-only quirk active). Returns the L2CAP PSM (0 = none) for the beacon. */
     fun start(tag: Int): Int {
         groupTag = tag
         val a = adapter ?: return 0
         if (!a.isEnabled || !hasConnect()) return 0
         running = true
         openGattServer()
-        if (Build.VERSION.SDK_INT >= 29 && l2capServer == null) {
+        if (!forceGattOnly && Build.VERSION.SDK_INT >= 29 && l2capServer == null) {
             try {
                 val server = a.listenUsingInsecureL2capChannel()
                 l2capServer = server
@@ -255,7 +270,16 @@ class LongRangeBle(private val context: Context, private val emit: (Map<String, 
                     .build()
                 val cb = object : AdvertisingSetCallback() {
                     override fun onAdvertisingSetStarted(advertisingSet: AdvertisingSet?, txPower: Int, status: Int) {
-                        if (status == ADVERTISE_SUCCESS) advSetCoded = advertisingSet else emit(mapOf("t" to "error", "what" to "adv_coded", "code" to status))
+                        if (status == ADVERTISE_SUCCESS) {
+                            advSetCoded = advertisingSet
+                        } else {
+                            emit(mapOf("t" to "error", "what" to "adv_coded", "code" to status))
+                            // Auto-fallback to full-rate legacy 1M advertising when Coded PHY fails at runtime.
+                            if (!codedStartFailed) {
+                                codedStartFailed = true
+                                main.post { if (running) restartAdvertising() }
+                            }
+                        }
                     }
                 }
                 advSetCodedCallback = cb

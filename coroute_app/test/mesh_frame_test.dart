@@ -103,6 +103,21 @@ void main() {
     expect([v.streamId, v.frameSeq, v.codec, v.sampleRate, v.start, v.end, v.clip, v.lead, v.clipChunks, v.clipDurationMs, v.name, v.payload], [3, 4, 1, 16000, true, false, true, true, 9, 7200, 'Ravi', [1, 2, 3]]);
 
     expect(MeshChat.decode(const MeshChat('on my way').encode())!.text, 'on my way');
+    final mp = MeshMeetPoint(
+      lat: 17.38504,
+      lng: 78.48667,
+      setBy: meshShortId('u_ravi'),
+      tsMs: 1800000000000,
+      placeName: 'HP Petrol Highway Stop!!',
+    );
+    final mpEnc = mp.encode();
+    expect(mpEnc.length, lessThanOrEqualTo(40));
+    final mpDec = MeshMeetPoint.decode(mpEnc)!;
+    expect(mpDec.lat, closeTo(17.38504, 1e-4));
+    expect(mpDec.lng, closeTo(78.48667, 1e-4));
+    expect(mpDec.setBy, meshShortId('u_ravi'));
+    expect(mpDec.tsMs, 1800000000000);
+    expect(mpDec.placeName, 'HP Petrol Highway Stop!!');
     final h = MeshHello.decode(const MeshHello(caps: MeshCaps.codedPhy | MeshCaps.internet, along10m: -12, name: 'Ann').encode())!;
     expect([h.caps, h.along10m, h.name], [MeshCaps.codedPhy | MeshCaps.internet, -12, 'Ann']);
     expect(MeshSos.decode(Uint8List.fromList([MeshKind.sos, 0, 0])), isNull, reason: 'truncated');

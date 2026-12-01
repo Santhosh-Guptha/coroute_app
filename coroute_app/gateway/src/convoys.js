@@ -17,7 +17,8 @@ const { featurePolicy, policyPatch, roomAnalytics } = require('./feature_policy'
 const { resolvePlan, clampSeats } = require('./entitlements');
 const { FeatureAnalytics } = require('./feature_analytics');
 const { ACTIVE_STATUSES } = require('./oracle/repo');
-const { haversine, encodePolyline, decodePolyline, pointToSegment } = require('./geo_math');
+const { haversine, encodePolyline, decodePolyline, pointToSegment, distanceToPolyline } = require('./geo_math');
+const SAFE_MEET_CATEGORIES = new Set(['FUEL', 'FOOD', 'REST', 'PARKING', 'JUNCTION', 'LAYBY', 'LEAD_WAIT']);
 const { scrub, scrubConvoyMeta, mentions } = require('./anonymise');
 const { validPhone, roleOf } = require('./validate');
 const { realContactNumber } = require('./auth');
@@ -33,6 +34,12 @@ const SWAP_ID = /^SWP-[0-9A-F]{12}$/;
 const SWAP_TTL_MS = 2 * 60000;
 const SWAP_RATE_MAX = 4;
 const SWAP_RATE_WINDOW_MS = 10 * 60000;
+// Item 6: unified ask-then-approve seat and bike changes (SWAP_BIKES, CHANGE_PLACES, SIT_PILLION, HAND_OVER_BIKE, BECOME_PILLION).
+const SEAT_CHANGE_KINDS = new Set(['SWAP_BIKES', 'CHANGE_PLACES', 'SIT_PILLION', 'HAND_OVER_BIKE', 'BECOME_PILLION']);
+const SEAT_CHANGE_ID = /^SCA-[0-9A-F]{12}$/;
+const SEAT_CHANGE_TTL_MS = 2 * 60000;
+const SEAT_CHANGE_RATE_MAX = 4;
+const SEAT_CHANGE_RATE_WINDOW_MS = 10 * 60000;
 /** 3.55 live bike change (RIDER_VEHICLE): at most one applied update per rider per window. */
 const VEHICLE_RATE_MS = 10000;
 const VEHICLE_MODEL_MAX = 40;
@@ -74,16 +81,19 @@ const OWNER_AWAY_MS = Math.max(5, Number(config.ownerAwayMin) || 15) * 60000;
 const OWNER_COVER_SEEN_MS = 2 * 60000;
 /** v3.57.4: a stale ride with an open emergency is kept this long after its last update (autoEndStaleConvoys). */
 const STALE_EMERGENCY_KEEP_MS = 7 * 24 * 3600 * 1000;
-const EMERGENCY_OPEN = ['CONFIRMED_ACCIDENT', 'ASSISTANCE_REQUESTED', 'RESPONDER_ASSIGNED', 'ASSISTANCE_ARRIVED'];
-const EMERGENCY_TERMINAL = ['RESOLVED', 'FALSE_ALARM', 'CANCELLED', 'EXPIRED'];
+const EMERGENCY_OPEN = ['CHECKING', 'CONFIRMED_ACCIDENT', 'ASSISTANCE_REQUESTED', 'RESPONDER_ASSIGNED', 'ASSISTANCE_ARRIVED'];
+const EMERGENCY_TERMINAL = ['RESOLVED', 'FALSE_ALARM', 'CANCELLED', 'PEER_VERIFIED_SAFE', 'EXPIRED'];
 const EMERGENCY_SOURCES = new Set(['MANUAL', 'CRASH_AUTO', 'NEED_HELP', 'NOTIFICATION', 'MEMBER_REPORT', 'NEARBY_REPORT', 'WEARABLE']);
-const RESOLVE_REASONS = new Set(['RESOLVED', 'FALSE_ALARM', 'CANCELLED']);
+const RESOLVE_REASONS = new Set(['RESOLVED', 'FALSE_ALARM', 'CANCELLED', 'PEER_VERIFIED_SAFE']);
 const HIGH_TYPES = new Set(['EMERGENCY', 'CRASH_OR_EMERGENCY', 'CRASH', 'MEDICAL', 'RIDER_DOWN']);
-/** Allowed transitions: next status -> statuses it may come from (1.2 table). Who may ask is checked by the callers. */
+const CHECK_VOTES = new Set(['OK', 'HELP', 'NOT_IN_SIGHT']);
+/** Allowed transitions: next status -> statuses it may come from (1.2 + 3.58.2 Calm Alerts). */
 const TRANSITIONS = {
-  ASSISTANCE_REQUESTED: ['CONFIRMED_ACCIDENT', 'RESPONDER_ASSIGNED'],
+  CONFIRMED_ACCIDENT: ['CHECKING'],
+  ASSISTANCE_REQUESTED: ['CHECKING', 'CONFIRMED_ACCIDENT', 'RESPONDER_ASSIGNED'],
   RESPONDER_ASSIGNED: ['CONFIRMED_ACCIDENT', 'ASSISTANCE_REQUESTED'],
   ASSISTANCE_ARRIVED: ['CONFIRMED_ACCIDENT', 'ASSISTANCE_REQUESTED', 'RESPONDER_ASSIGNED'],
+  PEER_VERIFIED_SAFE: EMERGENCY_OPEN,
   RESOLVED: EMERGENCY_OPEN, FALSE_ALARM: EMERGENCY_OPEN, CANCELLED: EMERGENCY_OPEN, EXPIRED: EMERGENCY_OPEN,
 };
 /** Rider profile keys the safety network reads from the live rider record (server only). */
@@ -97,6 +107,13 @@ function statusOf(a) {
     return a.status;
   }
   return a && a.resolved ? 'RESOLVED' : 'ASSISTANCE_REQUESTED';
+}
+/** v3.58.2 Calm Alerts level: 'CHECKING' | 'EMERGENCY' | 'CLEAR'. */
+function levelOf(a) {
+  const st = statusOf(a);
+  if (st === 'CHECKING') return 'CHECKING';
+  if (EMERGENCY_TERMINAL.includes(st) || a?.resolved) return 'CLEAR';
+  return 'EMERGENCY';
 }
 function sourceOf(a) {
   if (a && EMERGENCY_SOURCES.has(a.source)) return a.source;
@@ -172,6 +189,14 @@ class ConvoyManager extends EventEmitter {
     this.liveLinks = new Map();
     /** Two-node live mirror (src/mirror.js), set by app.js. Null: single node, behaviour as before. */
     this.mirror = opts.mirror || null;
+    /** v3.58.2 Calm Alerts: deadline and veto timers per alertId. */
+    this._checkTimers = new Map();
+    if (typeof this.setMaxListeners === 'function') this.setMaxListeners(Math.max(20, this.getMaxListeners()));
+    this.on('roomEnded', (_gid, endedRoom) => {
+      if (endedRoom && endedRoom.alerts) {
+        for (const alertId of endedRoom.alerts.keys()) this._clearCheckTimers(alertId);
+      }
+    });
   }
 
   // ------------------------------------------------------------ two-node mirror
@@ -246,14 +271,36 @@ class ConvoyManager extends EventEmitter {
     if (meta.tripStatus === 'ENDED') return room;
     this.rooms.set(groupId, room);
     this.fixDoubleLead(room, { announce: false });
-    // Pending bike / pillion swap asks survive a restart or failover (meta.pendingSwaps).
+    // Pending bike / pillion swap asks survive a restart or failover (meta.pendingSwaps & meta.pendingSeatChanges).
     this._swapsOf(room, now());
+    this._seatChangesOf(room, now());
     // 3.16: live link index from the open alerts (the token itself is never stored, only its hash).
+    const restartedRed = [];
     for (const a of room.alerts.values()) {
       if (!a.resolved && a.liveLink && a.liveLink.hash && !a.liveLink.revokedAt) this.liveLinks.set(a.liveLink.hash, { gid: groupId, alertId: a.alertId });
+      // v3.58.2 Calm Alerts rule 2: a gateway restart during CHECKING escalates immediately to red.
+      if (!a.resolved && statusOf(a) === 'CHECKING') {
+        const nextSt = a.source === 'CRASH_AUTO' || a.auto ? 'CONFIRMED_ACCIDENT' : 'ASSISTANCE_REQUESTED';
+        const t = now();
+        a.status = nextSt;
+        a.confirmedAt = a.confirmedAt || t;
+        a.lastUpdateAt = t;
+        a.check = { ...(a.check || {}), vetoUntil: 0, escalatedReason: 'RESTART' };
+        restartedRed.push(a);
+        this.repo.updateAlert(groupId, a.alertId, {
+          status: a.status, confirmedAt: a.confirmedAt, lastUpdateAt: a.lastUpdateAt, check: a.check,
+        }).catch((e) => this.log.warn('[convoys] restart escalate save failed', e.message));
+      }
     }
     // 3.15: the safety network rebuilds its incidents from open alerts of a room loaded after a restart.
     this.emit('roomLoaded', groupId);
+    for (const a of restartedRed) {
+      this._pushSos(room, a, 'RAISED');
+      const gw = this.emergencyGateway;
+      if (gw && !a.clientSentSms && !a.serverDispatchedByGateway && typeof gw.dispatchForSos === 'function') {
+        gw.dispatchForSos({ groupId, user: { userId: a.userId, name: a.userName }, alert: a }).catch(() => {});
+      }
+    }
     return room;
   }
 
@@ -267,8 +314,8 @@ class ConvoyManager extends EventEmitter {
   _touch(room) { room.meta.updatedAt = now(); }
 
   /** Full ConvoyModel JSON as the Flutter app expects it. */
-  /** `admin`: for the fleet feed and admins (alerts without medical info). */
-  snapshot(room, { admin = false } = {}) {
+  /** `admin`: for the fleet feed and admins (alerts without medical info). `calm`: app supports calm1 (v3.58.2). */
+  snapshot(room, { admin = false, calm = true, viewerUserId = null } = {}) {
     const m = room.meta;
     return {
       groupId: m.groupId,
@@ -287,7 +334,9 @@ class ConvoyManager extends EventEmitter {
       createdAtEpochMs: m.createdAtEpochMs,
       endedAtEpochMs: m.endedAtEpochMs || 0,
       riders: Object.fromEntries([...room.riders.entries()].map(([k, v]) => [k, publicRider(v)])),
-      activeAlerts: [...room.alerts.values()].filter((a) => !a.resolved).map((a) => publicAlert(a, { medical: !admin, summary: this._summary(room.groupId, a.alertId) })),
+      activeAlerts: [...room.alerts.values()].filter((a) => !a.resolved).map((a) => publicAlert(a, {
+        medical: !admin, summary: this._summary(room.groupId, a.alertId), calm, viewerUserId,
+      })),
       messages: room.messages.slice(-200),
       stopPoints: m.stopPoints || [],
       // v3.60: riders waiting for the host to let them in (userId -> first name).
@@ -301,6 +350,10 @@ class ConvoyManager extends EventEmitter {
       gathering: m.gathering ? { lat: m.gathering.lat, lng: m.gathering.lng, name: m.gathering.name || '', startedAt: m.gathering.startedAt || 0 } : null,
       // v3.57.7 ride kinds: the kind and whether the group alerts apply right now (meet-up phase 1 / destination: no).
       ...RK.publicKind(m),
+      ...(m.tripDay ? { tripDay: m.tripDay } : {}),
+      ...(m.overnightHalt ? { overnightHalt: true } : {}),
+      ...(m.parkingNotes && Object.keys(m.parkingNotes).length ? { parkingNotes: m.parkingNotes } : {}),
+      ...(m.gatheringDelayMin ? { gatheringDelayMin: m.gatheringDelayMin } : {}),
       featurePolicy: featurePolicy(m.featurePolicy),
       featureAnalytics: roomAnalytics(room),
       routeBreadcrumbs: m.routeBreadcrumbs || [],
@@ -314,6 +367,9 @@ class ConvoyManager extends EventEmitter {
       assistDefault: m.assistDefault !== false,
       publicRide: publicRideView(m.publicRide),
       activeRegroup: room.regroup || m.activeRegroup || null,
+      meetPoint: (!this.featureFlags || (this.featureFlags.isOn('rideTogether') && this.featureFlags.isOn('meetPoint')))
+        ? (room.meetPoint || null)
+        : null,
       // Seats of this ride, host included: the host's membership seats (never the server ceiling).
       capacity: this._storedCapacity(m),
       capacityPlan: m.capacityPlan || null,
@@ -566,8 +622,12 @@ class ConvoyManager extends EventEmitter {
       startedAtEpochMs: startNow ? t : 0,
       scheduledAt: startNow ? 0 : scheduledAt,
       ...(roundTrip ? { roundTrip: true } : {}),
-      distanceThresholdMeters: num(p.distanceThresholdMeters, 1000),
-      stopThresholdSeconds: num(p.stopThresholdSeconds, 180),
+      distanceThresholdMeters: p.distanceThresholdMeters !== undefined
+        ? num(p.distanceThresholdMeters, RK.defaultThresholds(rideKind).distanceThresholdMeters)
+        : RK.defaultThresholds(rideKind).distanceThresholdMeters,
+      stopThresholdSeconds: p.stopThresholdSeconds !== undefined
+        ? num(p.stopThresholdSeconds, RK.defaultThresholds(rideKind).stopThresholdSeconds)
+        : RK.defaultThresholds(rideKind).stopThresholdSeconds,
       voiceGuidanceEnabled: p.voiceGuidanceEnabled !== false,
       speedLimitKmh: speedLimit(p.speedLimitKmh),
       routeBreadcrumbs: sanitizeBreadcrumbs(p.routeBreadcrumbs),
@@ -658,6 +718,82 @@ class ConvoyManager extends EventEmitter {
    * v3.60: the host or the ride head lets a waiting rider in (approve) or not. The rider is told over their socket
    * (JOIN_APPROVED / JOIN_DECLINED) and joins with the same code; approved riders are not asked again in this ride.
    */
+  /** v3.58 live arrival board nudge: reminds a rider in the room who has not arrived yet (15 min cooldown). */
+  async nudgeMember(groupId, byUser, targetUserId) {
+    const room = await this.getRoom(groupId);
+    const fromId = byUser.userId;
+    const toId = String(targetUserId || '').trim();
+    if (!room.riders.has(fromId)) throw new ConvoyError('You are not in this ride.', 403, 'NOT_IN_CONVOY');
+    if (!toId || toId === fromId || !room.riders.has(toId)) throw new ConvoyError('Pick another rider in this ride.', 422, 'BAD_TARGET');
+    this._arrivalNudges = this._arrivalNudges || new Map();
+    const key = `${groupId}:${toId}`;
+    const last = this._arrivalNudges.get(key) || 0;
+    const t = now();
+    if (t - last < 15 * 60000) return { ok: true, sent: false, reason: 'cooldown' };
+    this._arrivalNudges.set(key, t);
+    const fromName = room.riders.get(fromId)?.name || byUser.name || 'Your crew';
+    this._emit(groupId, 'ARRIVAL_NUDGE', { fromUserId: fromId, fromName, targetUserId: toId, at: t });
+    if (this.push && typeof this.push.notifyUsers === 'function') {
+      this.push.notifyUsers([toId], {
+        type: 'RIDE_ARRIVAL_NUDGE',
+        title: `${fromName} nudged you`,
+        body: `Your group is waiting on ${room.meta.name || 'the ride'}.`,
+        data: { groupId },
+      }).catch(() => {});
+    }
+    return { ok: true, sent: true };
+  }
+
+  /** v3.58: stores a short "I'm parked here" spot note for riders arriving later (destination / meetup). */
+  async setParkingNote(groupId, byUser, { note = '', lat = null, lng = null } = {}) {
+    const room = await this.getRoom(groupId);
+    const uid = byUser.userId;
+    if (!room.riders.has(uid)) throw new ConvoyError('You are not in this ride.', 403, 'NOT_IN_CONVOY');
+    const clean = String(note || '').replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80).trim();
+    const prev = room.meta.parkingNotes || {};
+    const next = { ...prev };
+    if (!clean) {
+      delete next[uid];
+    } else {
+      next[uid] = {
+        userId: uid,
+        name: room.riders.get(uid)?.name || byUser.name || 'Rider',
+        note: clean,
+        ...(Number.isFinite(Number(lat)) && Number(lat) !== 0 ? { lat: clampLat(lat), lng: clampLng(lng) } : {}),
+        at: now(),
+      };
+    }
+    room.meta.parkingNotes = next;
+    this._touch(room);
+    await this.repo.saveConvoyMeta(room.meta);
+    this._emit(groupId, 'PARKING_NOTES', { parkingNotes: next });
+    return { ok: true, parkingNotes: next };
+  }
+
+  /** v3.58: multi-day overnight halt on a long trip (keeps ride paused cleanly without stale expiry). */
+  async setOvernightHalt(groupId, byUser, halt) {
+    const room = await this.getRoom(groupId);
+    const m = room.meta;
+    if (byUser.userId !== (m.tripOwnerUserId || m.createdByUserId) && byUser.userId !== m.tripHeadUserId) {
+      throw new ConvoyError('Only the host or the ride head can do this.', 403, 'NOT_HOST');
+    }
+    const want = !!halt;
+    const t = now();
+    if (want) {
+      m.overnightHalt = true;
+      m.tripDay = Number(m.tripDay) || 1;
+      await this.setTripStatus(groupId, 'PAUSED');
+    } else {
+      if (m.overnightHalt) m.tripDay = (Number(m.tripDay) || 1) + 1;
+      m.overnightHalt = false;
+      await this.setTripStatus(groupId, 'STARTED');
+    }
+    this._touch(room);
+    await this.repo.saveConvoyMeta(room.meta);
+    this._emit(groupId, 'LONG_DAY', { tripDay: Number(m.tripDay) || 1, overnightHalt: !!m.overnightHalt, at: t });
+    return { ok: true, tripDay: Number(m.tripDay) || 1, overnightHalt: !!m.overnightHalt };
+  }
+
   async decideJoin(groupId, byUser, targetUserId, approve) {
     const room = await this.getRoom(groupId);
     const m = room.meta;
@@ -687,7 +823,7 @@ class ConvoyManager extends EventEmitter {
    * v3.60 meet first: the host (or ride head) starts the ride from the meeting point (everyone there, or ready to go).
    * `meetingPoint` {lat, lng, name} moves the meeting point while still gathering.
    */
-  async updateGathering(groupId, byUser, { start = false, meetingPoint = null } = {}) {
+  async updateGathering(groupId, byUser, { start = false, meetingPoint = null, delayMin = 0 } = {}) {
     const room = await this.getRoom(groupId);
     const m = room.meta;
     if (byUser.userId !== (m.tripOwnerUserId || m.createdByUserId) && byUser.userId !== m.tripHeadUserId) {
@@ -695,6 +831,23 @@ class ConvoyManager extends EventEmitter {
     }
     if (!m.gathering) throw new ConvoyError('This ride does not meet first.', 409, 'NO_GATHERING');
     if (m.gathering.startedAt) throw new ConvoyError('The ride has already started.', 409, 'ALREADY_STARTED');
+    if (delayMin > 0) {
+      const clamped = Math.max(5, Math.min(60, Math.round(delayMin)));
+      m.gatheringDelayMin = clamped;
+      this._touch(room);
+      await this.repo.saveConvoyMeta(m);
+      this._emit(groupId, 'GATHERING', { gathering: { lat: m.gathering.lat, lng: m.gathering.lng, name: m.gathering.name || '', startedAt: m.gathering.startedAt || 0 }, gatheringDelayMin: clamped, ...RK.publicKind(m) });
+      const targets = [...room.riders.keys()].filter((u) => u !== byUser.userId);
+      if (targets.length && this.push && typeof this.push.notifyUsers === 'function') {
+        this.push.notifyUsers(targets, {
+          type: 'GATHERING_DELAY',
+          title: `Meet-up delayed by ${clamped} min`,
+          body: `${m.name || 'Your ride'} start shifted at the meeting point.`,
+          data: { groupId },
+        }).catch(() => {});
+      }
+      return { ok: true, gathering: m.gathering, gatheringDelayMin: clamped };
+    }
     if (meetingPoint) {
       const place = sanitizePlace(meetingPoint);
       if (!place) throw new ConvoyError('Pick a meeting point on the map.', 400, 'BAD_PLACE');
@@ -772,6 +925,9 @@ class ConvoyManager extends EventEmitter {
       const rider = buildRider(user, { ...(existing || {}), ...clientRiderInput(riderProfile), ...profile, role: existing?.role || 'PACK' }, now());
       // 3.55: a bike swapped in this ride stays swapped when the rider re-joins (the profile is unchanged).
       if (existing?.rideVehicle) Object.assign(rider, existing.rideVehicle, { rideVehicle: existing.rideVehicle });
+      if (existing?.bikeParked) rider.bikeParked = true;
+      if (existing?.bikeOwnerId) rider.bikeOwnerId = existing.bikeOwnerId;
+      if (existing?.parkedBike) rider.parkedBike = existing.parkedBike;
       if (existing?.roleAt) rider.roleAt = existing.roleAt;
       room.riders.set(rider.userId, rider);
       const prev = room.meta.members?.[rider.userId];
@@ -833,6 +989,7 @@ class ConvoyManager extends EventEmitter {
     // 3.55 pillion seat: a rider who leaves takes no pillion along (the pillion is shown alone again
     // and picks another bike); a pillion who leaves frees the seat. Never throws into leave().
     if (rider) await this._pillionLeft(room, rider).catch((e) => this.log.warn('[convoys] pillion unlink failed', e.message));
+    await this._cancelSeatChangesFor(room, userId).catch(() => {});
     // 3.55 safety review: since 3.55 any rider can hold LEAD. When that rider leaves, the ride must
     // not be left without a lead (incident/BEHIND notify lists, sweeper distress and the riders'
     // "who leads" all read role LEAD): the owner, if still riding, takes the front again. Same rule
@@ -1022,10 +1179,13 @@ class ConvoyManager extends EventEmitter {
       // Durable, location-free record of who rode together (kept forever).
       room.meta.memberSummary = Object.values(room.meta.members || {});
       room.meta.riderCount = room.meta.memberSummary.length;
-      // Pending swap asks end with the ride.
+      // Pending swap and seat-change asks end with the ride.
       for (const x of (room.swaps || new Map()).values()) clearTimeout(x.timer);
       if (room.swaps) room.swaps.clear();
       delete room.meta.pendingSwaps;
+      for (const x of (room.seatChanges || new Map()).values()) clearTimeout(x.timer);
+      if (room.seatChanges) room.seatChanges.clear();
+      delete room.meta.pendingSeatChanges;
     }
     this._touch(room);
     await this.flushRoom(room);
@@ -1091,10 +1251,24 @@ class ConvoyManager extends EventEmitter {
       next.viaBridge = '';
       next.viaBridgeAt = 0;
     }
-    next.lastSeenEpochMs = now();
+    const t = now();
+    next.lastSeenEpochMs = t;
+    if (clean.speedKmh !== undefined) {
+      if (next.speedKmh > 20) next.fastSince = current.fastSince > 0 ? current.fastSince : t;
+      else next.fastSince = 0;
+    } else if (current.fastSince) {
+      next.fastSince = current.fastSince;
+    }
     room.riders.set(userId, next);
     room.dirty.add(userId);
     this._schedulePersist(room);
+    if (clean.speedKmh !== undefined) {
+      for (const a of room.alerts.values()) {
+        if (a && !a.resolved && a.userId === userId && statusOf(a) === 'CHECKING' && (a.check?.votes || []).some((v) => v.vote === 'OK') && !(a.check?.vetoUntil > 0)) {
+          this._maybeStartCheckVeto(room, a, t);
+        }
+      }
+    }
     // v3.57.4: the Trip owner's phone unreachable for long (battery dead, crash, no coverage) must not leave the
     // riders unable to pause, regroup, let riders in or end the ride (_ownerWatch; at most once a minute per room).
     if (clean.lat !== undefined && !trusted) this._ownerWatch(room, userId);
@@ -1293,6 +1467,222 @@ class ConvoyManager extends EventEmitter {
     return p;
   }
 
+  /** Track whether a rider's connected socket supports Calm Alerts (v3.58.2). */
+  markCalmUser(groupId, userId, enabled) {
+    const room = this.rooms.get(groupId);
+    if (!room || !userId) return;
+    if (!room.calmUsers) room.calmUsers = new Set();
+    if (enabled) room.calmUsers.add(userId);
+  }
+
+  _clearCheckTimers(alertId) {
+    const h = this._checkTimers.get(alertId);
+    if (!h) return;
+    if (h.deadline) clearTimeout(h.deadline);
+    if (h.veto) clearTimeout(h.veto);
+    if (h.closeVeto) clearTimeout(h.closeVeto);
+    this._checkTimers.delete(alertId);
+  }
+
+  _timerEntry(alertId) {
+    let h = this._checkTimers.get(alertId);
+    if (!h) { h = { deadline: null, veto: null, closeVeto: null }; this._checkTimers.set(alertId, h); }
+    return h;
+  }
+
+  /** v3.58.2 rule 3: nearest 1-2 riders with a fresh fix (< 15 s) within 350 m, or a BLE neighbour. */
+  _checkCandidates(room, subjectUserId, lat, lng, t, msg = {}) {
+    const subject = room.riders.get(subjectUserId);
+    const bleSet = new Set(Array.isArray(msg.bleNeighborIds) ? msg.bleNeighborIds.map(String) : []);
+    if (msg.viaBridge) bleSet.add(String(msg.viaBridge));
+    if (subject?.viaBridge) bleSet.add(String(subject.viaBridge));
+    for (const r of room.riders.values()) {
+      if (r.viaBridge && r.viaBridge === subjectUserId) bleSet.add(r.userId);
+    }
+    const radiusM = Math.max(50, config.sosCheckRadiusM || 350);
+    const out = [];
+    const hasSubjectFix = Number.isFinite(lat) && Number.isFinite(lng) && !(lat === 0 && lng === 0);
+    for (const r of room.riders.values()) {
+      if (!r || !r.userId || r.userId === subjectUserId || r.isGuest === true) continue;
+      const ageMs = t - (Number(r.lastSeenEpochMs) || 0);
+      const freshFix = r.lastSeenEpochMs > 0 && ageMs >= 0 && ageMs < 15000;
+      const hasRiderFix = Number.isFinite(r.lat) && Number.isFinite(r.lng) && !(r.lat === 0 && r.lng === 0) && !r.zoneHidden;
+      const distM = hasSubjectFix && hasRiderFix ? Math.round(haversine(lat, lng, r.lat, r.lng)) : null;
+      const near = freshFix && distM !== null && distM <= radiusM;
+      const ble = bleSet.has(r.userId);
+      if (!near && !ble) continue;
+      out.push({ userId: r.userId, name: firstNameOf(r.name) || 'Rider', distM, ble, freshFix });
+    }
+    out.sort((a, b) => {
+      const da = a.distM !== null ? a.distM : 999999;
+      const db = b.distM !== null ? b.distM : 999999;
+      if (da !== db) return da - db;
+      return a.userId.localeCompare(b.userId);
+    });
+    return out.slice(0, 2);
+  }
+
+  /** True if rider's live fix has stayed > 20 km/h for >= 3 s continuously. */
+  _isRiderMovingSteady20(room, alert, t) {
+    const r = room?.riders?.get(alert.userId);
+    if (!r) return false;
+    const age = t - (Number(r.lastSeenEpochMs) || 0);
+    if (age < 0 || age > 15000) return false;
+    if (!(Number(r.speedKmh) > 20)) return false;
+    return !!(r.fastSince > 0 && t - r.fastSince >= 3000);
+  }
+
+  _scheduleDeadlineTimer(groupId, a, t = now()) {
+    if (!a.check || !(a.check.deadlineAt > 0)) return;
+    const h = this._timerEntry(a.alertId);
+    if (h.deadline) clearTimeout(h.deadline);
+    const delay = Math.max(10, a.check.deadlineAt - t);
+    h.deadline = setTimeout(() => {
+      h.deadline = null;
+      this._onCheckDeadline(groupId, a.alertId).catch((e) => this.log.warn('[convoys] check deadline failed', e.message));
+    }, delay);
+    if (h.deadline.unref) h.deadline.unref();
+  }
+
+  async _onCheckDeadline(groupId, alertId) {
+    const room = this.rooms.get(groupId);
+    const a = room?.alerts.get(alertId);
+    if (!a || a.resolved || statusOf(a) !== 'CHECKING') return;
+    if (a.check?.vetoUntil && a.check.vetoUntil > now()) return; // veto timer owns resolution now
+    const nextStatus = a.source === 'CRASH_AUTO' || a.auto ? 'CONFIRMED_ACCIDENT' : 'ASSISTANCE_REQUESTED';
+    await this._escalateCheckToRed(groupId, alertId, { by: 'SYSTEM', reason: 'DEADLINE', nextStatus });
+  }
+
+  _maybeStartCheckVeto(room, a, t = now()) {
+    if (!a || a.resolved || statusOf(a) !== 'CHECKING' || !a.check) return false;
+    if (a.check.vetoUntil > 0) return true;
+    const okPeers = new Set((a.check.votes || []).filter((v) => v.vote === 'OK').map((v) => v.by));
+    if (!okPeers.size) return false;
+    const moving = this._isRiderMovingSteady20(room, a, t);
+    if (!(okPeers.size >= 2 || (okPeers.size >= 1 && moving))) {
+      a.check.rollUpRequired = true;
+      return false;
+    }
+    const vetoMs = Math.max(1000, (config.sosVetoS || 10) * 1000);
+    a.check.rollUpRequired = false;
+    a.check.vetoUntil = t + vetoMs;
+    const okVotes = (a.check.votes || []).filter((v) => v.vote === 'OK');
+    const latestOk = okVotes[okVotes.length - 1];
+    if (latestOk) {
+      a.check.checkerId = latestOk.by;
+      a.check.checkerName = latestOk.byName || firstNameOf(room.riders.get(latestOk.by)?.name) || 'Rider';
+    }
+    const h = this._timerEntry(a.alertId);
+    if (h.deadline) { clearTimeout(h.deadline); h.deadline = null; }
+    if (h.veto) clearTimeout(h.veto);
+    h.veto = setTimeout(() => {
+      h.veto = null;
+      this._finishCheckVeto(room.groupId, a.alertId).catch((e) => this.log.warn('[convoys] check veto finish failed', e.message));
+    }, vetoMs);
+    if (h.veto.unref) h.veto.unref();
+    this.repo.updateAlert(room.groupId, a.alertId, { check: a.check, lastUpdateAt: t }).catch(() => {});
+    this.emitEmergencyUpdate(room.groupId, a.alertId);
+    return true;
+  }
+
+  async _finishCheckVeto(groupId, alertId) {
+    const room = this.rooms.get(groupId);
+    const a = room?.alerts.get(alertId);
+    if (!a || a.resolved || statusOf(a) !== 'CHECKING') return null;
+    const t = now();
+    const okPeers = new Set((a.check?.votes || []).filter((v) => v.vote === 'OK').map((v) => v.by));
+    if (!(okPeers.size >= 2 || (okPeers.size >= 1 && this._isRiderMovingSteady20(room, a, t)))) {
+      // Stopped moving / condition no longer met before veto closed: let deadline or red take over.
+      a.check.vetoUntil = 0;
+      const nextStatus = a.source === 'CRASH_AUTO' || a.auto ? 'CONFIRMED_ACCIDENT' : 'ASSISTANCE_REQUESTED';
+      return this._escalateCheckToRed(groupId, alertId, { by: 'SYSTEM', reason: 'DEADLINE', nextStatus });
+    }
+    this._clearCheckTimers(alertId);
+    const checkerId = a.check?.checkerId || [...okPeers][0] || 'SYSTEM';
+    return this.setEmergencyStatus(groupId, alertId, 'PEER_VERIFIED_SAFE', { by: checkerId });
+  }
+
+  async _escalateCheckToRed(groupId, alertId, { by = 'SYSTEM', reason = 'DEADLINE', nextStatus = 'ASSISTANCE_REQUESTED' } = {}) {
+    const room = this.rooms.get(groupId);
+    const a = room?.alerts.get(alertId);
+    if (!a || a.resolved || statusOf(a) !== 'CHECKING') return null;
+    // Mutate synchronously before awaits so simultaneous OK votes in the same ms lose cleanly to HELP/red.
+    const t = now();
+    this._clearCheckTimers(alertId);
+    a.status = nextStatus;
+    a.confirmedAt = t;
+    a.lastUpdateAt = t;
+    a.check = { ...(a.check || {}), vetoUntil: 0, escalatedReason: reason, escalatedBy: by, escalatedAt: t };
+    await this.repo.updateAlert(groupId, alertId, {
+      status: a.status, confirmedAt: a.confirmedAt, lastUpdateAt: a.lastUpdateAt, check: a.check,
+    }).catch((e) => this.log.warn('[convoys] escalate save failed', e.message));
+    const ownerDoc = await withTimeout(this.repo.findUserById(a.userId), 1000).catch(() => null);
+    // v3.58.2 review: the Medical ID is not fetched again later for an alert that started in CHECKING.
+    if (!a.medical) {
+      const m = medicalOf(ownerDoc);
+      if (m) { a.medical = m; this.repo.updateAlert(groupId, alertId, { medical: m }).catch(() => {}); }
+    }
+    this.emit('activity', groupId, { type: 'EMERGENCY_STATUS', alert: a });
+    try {
+      this.emit('emergency', groupId, a, 'RAISED', { owner: ownerInfo(ownerDoc) });
+    } catch (e) { this.log.warn('[convoys] emergency raised hook failed', e.message); }
+    this._lookupHospital(room, a);
+    this._pushSos(room, a, 'RAISED');
+    if (this.emergencyGateway && !a.clientSentSms && !a.serverDispatchedByGateway && typeof this.emergencyGateway.dispatchForSos === 'function') {
+      this.emergencyGateway.dispatchForSos({ groupId, user: { userId: a.userId, name: a.userName }, alert: a }).catch(() => {});
+    }
+    this._emit(groupId, 'ALERT', { alert: publicAlert(a, { summary: this._summary(groupId, alertId) }), upgradedFromChecking: true });
+    this.emitEmergencyUpdate(groupId, alertId);
+    this.emit('fleet');
+    return a;
+  }
+
+  _sendCheckAsks(room, alert) {
+    if (!alert.check || !Array.isArray(alert.check.askedIds) || !alert.check.askedIds.length) return;
+    const first = firstNameOf(alert.userName) || 'Rider';
+    for (const uid of alert.check.askedIds) {
+      const distM = alert.check.askedDistances ? alert.check.askedDistances[uid] : null;
+      this.emit('userMessage', room.groupId, uid, {
+        type: 'SOS_CHECK_ASK',
+        alertId: alert.alertId,
+        userId: alert.userId,
+        userName: alert.userName || first,
+        firstName: first,
+        lat: alert.lat,
+        lng: alert.lng,
+        source: sourceOf(alert),
+        speedKmh: alert.speedKmh ?? null,
+        distM: distM ?? null,
+        deadlineAt: alert.check.deadlineAt || 0,
+        countdownEndsAt: alert.check.countdownEndsAt || 0,
+        reason: alert.check.reason || 'CRASH_AUTO',
+      });
+    }
+    this._pushCheckAsk(room, alert);
+  }
+
+  _pushCheckAsk(room, alert) {
+    try {
+      const push = this.push;
+      const ids = alert.check?.askedIds || [];
+      if (!push || typeof push.notifyUsers !== 'function' || !ids.length) return;
+      const pushed = this._checkAskPushed || (this._checkAskPushed = new Set());
+      pushed.add(alert.alertId);
+      if (pushed.size > 5000) pushed.delete(pushed.values().next().value);
+      const first = firstNameOf(alert.userName) || 'A rider';
+      const ride = String((room.meta && room.meta.name) || 'your ride').slice(0, 60);
+      push.notifyUsers(ids, {
+        type: 'SOS_CHECK_ASK',
+        title: `Can you see ${first}?`,
+        body: `Possible fall in ${ride}. Tap if you see them.`,
+        data: { groupId: room.groupId, alertId: alert.alertId, eventId: `SOS_CHECK:${alert.alertId}` },
+        collapseKey: `sos_${alert.alertId}`,
+        skipConnected: true,
+        urgent: true,
+      }).catch(() => {});
+    } catch (e) { this.log.warn('[convoys] check push failed', e.message); }
+  }
+
   async _raiseSos(groupId, user, msg = {}) {
     // msg.type is the socket message type ('SOS'), not the kind of SOS (alertType).
     const { lat, lng, type, alertType, clientId } = msg || {};
@@ -1307,6 +1697,14 @@ class ConvoyManager extends EventEmitter {
     if (cid) {
       for (const a of room.alerts.values()) {
         if (a.userId === user.userId && a.clientId === cid) {
+          if (!a.resolved && statusOf(a) === 'CHECKING') {
+            const forceRed = msg.confirmedLate === true || msg.immediateRed === true;
+            const countdownEnd = msg.countdownEnded === true && !(a.check?.votes || []).some((v) => v.vote === 'OK') && !(a.check?.vetoUntil > now());
+            if (forceRed || countdownEnd) {
+              const nextSt = a.source === 'CRASH_AUTO' || a.auto ? 'CONFIRMED_ACCIDENT' : 'ASSISTANCE_REQUESTED';
+              await this._escalateCheckToRed(groupId, a.alertId, { by: user.userId, reason: forceRed ? 'OWNER_CONFIRM' : 'COUNTDOWN_END', nextStatus: nextSt });
+            }
+          }
           // Its first store failed: stored now (the sender is answered only once it is).
           const persisted = room.unsaved && room.unsaved.has(a.alertId) ? await this._retryUnsavedAlert(room, a) : true;
           return { alert: a, duplicate: true, persisted };
@@ -1339,23 +1737,78 @@ class ConvoyManager extends EventEmitter {
     const src = typeof msg.source === 'string' && EMERGENCY_SOURCES.has(msg.source) && !['MEMBER_REPORT', 'NEARBY_REPORT'].includes(msg.source)
       ? msg.source : (msg.auto === true ? 'CRASH_AUTO' : 'MANUAL');
     const auto = msg.auto === true || src === 'CRASH_AUTO';
+    const latC = clampLat(lat);
+    const lngC = clampLng(lng);
+
+    // v3.58.2 Calm Alerts rules 1, 2, 3, 8:
+    const queuedForMs = boundedNumber(msg.queuedForMs, 0, 24 * 3600000) ?? 0;
+    const movedSinceM = boundedNumber(msg.movedSinceM, 0, 1000000) ?? 0;
+    const confirmedLate = msg.confirmedLate === true;
+    const immediateRed = msg.immediateRed === true;
+    const isLateSos = queuedForMs > (config.sosLateQueuedMs ?? 30000) && movedSinceM > (config.sosLateMovedM ?? 250);
+    // v3.58.2 review: admin switches (feature_flags.js, default off until the field QA passes).
+    const flagOn = (id) => !this.featureFlags || this.featureFlags.isOn(id);
+    const calmOn = flagOn('calmAlerts');
+    const askPeers = calmOn && flagOn('peerCheck');
+    const eligibleForChecking = !confirmedLate && !immediateRed && (src === 'CRASH_AUTO' || (isLateSos && calmOn && flagOn('lateSosPrompt')));
+    const candidates = eligibleForChecking && askPeers ? this._checkCandidates(room, user.userId, latC, lngC, t, msg) : [];
+    // v3.58.2 review: the phone now sends a crash alarm when its 30 s countdown STARTS. With nobody to ask
+    // (or Calm Alerts switched off) it must still wait for the countdown, exactly like before Calm Alerts:
+    // never red before the rider could tap "I'm OK". It turns red at the countdown end (no extra wait).
+    const countdownHold = src === 'CRASH_AUTO' && !confirmedLate && !immediateRed
+      && Number.isFinite(Number(msg.countdownEndsAt)) && Number(msg.countdownEndsAt) > t + 1000;
+    const enterChecking = (eligibleForChecking && candidates.length > 0) || countdownHold;
+
+    let checkData = null;
+    if (enterChecking) {
+      const countdownEndsAt = src === 'CRASH_AUTO' && Number.isFinite(Number(msg.countdownEndsAt)) && Number(msg.countdownEndsAt) > t
+        ? clampTime(msg.countdownEndsAt, t, t + 60000, t)
+        : 0;
+      // Extra time only when somebody was asked; a countdown hold with nobody asked ends at the countdown.
+      const extraMs = candidates.length ? Math.max(1000, (config.sosCheckExtraS ?? 15) * 1000) : 0;
+      const deadlineAt = (countdownEndsAt > t ? countdownEndsAt : t) + extraMs;
+      checkData = {
+        askedIds: candidates.map((c) => c.userId),
+        askedNames: Object.fromEntries(candidates.map((c) => [c.userId, c.name])),
+        askedDistances: Object.fromEntries(candidates.map((c) => [c.userId, c.distM])),
+        votes: [],
+        deadlineAt,
+        vetoUntil: 0,
+        countdownEndsAt,
+        checkerId: '',
+        checkerName: '',
+        rollUpRequired: false,
+        reason: isLateSos && src !== 'CRASH_AUTO' ? 'LATE_SOS' : (candidates.length ? 'CRASH_AUTO' : 'COUNTDOWN'),
+        ownerHasCalm: room.calmUsers ? room.calmUsers.has(user.userId) : false,
+        createdAt: t,
+      };
+    }
+
     const alert = {
       alertId: `SOS-${crypto.randomUUID()}`, userId: user.userId, userName: user.name,
-      lat: clampLat(lat), lng: clampLng(lng), alertType: kind, timestamp: t, resolved: false,
+      lat: latC, lng: lngC, alertType: kind, timestamp: t, resolved: false,
       ...(cid ? { clientId: cid } : {}),
       // The phone already texted its contacts: the server SMS gateway does not text them again.
       ...(msg.clientSentSms === true || msg.clientDispatched === true ? { clientSentSms: true } : {}),
       auto,
       details,
+      ...(queuedForMs > 0 ? { queuedForMs } : {}),
+      ...(movedSinceM > 0 ? { movedSinceM } : {}),
+      ...(confirmedLate ? { confirmedLate: true } : {}),
+      ...(checkData ? { check: checkData } : { check: { ownerHasCalm: room.calmUsers ? room.calmUsers.has(user.userId) : false } }),
       occurredAt: clampTime(msg.occurredAt, t - 6 * 3600000, t + 60000, t),
       responders: {},
-      ...this._emergencyFields(room, { lat: clampLat(lat), lng: clampLng(lng), msg, source: src, alertType: kind, t }),
+      ...this._emergencyFields(room, {
+        lat: latC, lng: lngC, msg, source: src, alertType: kind, t,
+        ...(enterChecking ? { status: 'CHECKING' } : {}),
+      }),
     };
+    if (enterChecking) this._scheduleDeadlineTimer(room.groupId, alert, t);
     // Round 10 rescue beacon: the 16-bit id the phone's locator sound / BLE carries (src/rescue_beacon.js).
     alert.rescueId = rescueIdFor({ msgRescueId: msg.rescueId, clientId: cid, alertId: alert.alertId });
     const ownerDoc = await ownerP;
     await this._storeAlert(room, alert, ownerDoc, { sender: user.userId });
-    if (!ownerDoc) this._lateMedical(room.groupId, alert.alertId, ownerLate);
+    if (!ownerDoc && !enterChecking) this._lateMedical(room.groupId, alert.alertId, ownerLate);
     return { alert, duplicate: false, persisted: !(room.unsaved && room.unsaved.has(alert.alertId)) };
   }
 
@@ -1425,12 +1878,17 @@ class ConvoyManager extends EventEmitter {
       const ride = String((room.meta && room.meta.name) || 'your ride').slice(0, 60);
       const crash = a.alertType === 'CRASH' || a.auto === true;
       const raised = kind === 'RAISED';
-      push.notifyUsers(ids, {
-        type: raised ? 'GROUP_SOS' : 'GROUP_SOS_RESOLVED',
-        title: raised ? (crash ? `Crash alert: ${first}` : `SOS: ${first} needs help`) : `${first}'s SOS is closed`,
-        body: raised ? `${ride}. Open CoRoute to see where and help.` : `${ride}. No help needed now.`,
+      const st = statusOf(a);
+      const clearOnly = !raised && (st === 'PEER_VERIFIED_SAFE' || (this._checkAskPushed && this._checkAskPushed.delete(a.alertId))) && !sent.has(a.alertId);
+      const clearIds = clearOnly && a.check?.askedIds?.length ? a.check.askedIds.filter((id) => id && id !== a.userId) : ids;
+      const pushData = { groupId: room.groupId, alertId: a.alertId, eventId: `SOS:${a.alertId}:${raised ? 'R' : 'C'}` };
+      if (clearOnly) pushData.eventId = `SOS:${a.alertId}:K`;
+      push.notifyUsers(clearOnly ? clearIds : ids, {
+        type: raised ? 'GROUP_SOS' : (clearOnly ? 'SOS_CLEAR' : 'GROUP_SOS_RESOLVED'),
+        title: raised ? (crash ? `Crash alert: ${first}` : `SOS: ${first} needs help`) : (clearOnly ? `${first} is OK` : `${first}'s SOS is closed`),
+        body: raised ? `${ride}. Open CoRoute to see where and help.` : (clearOnly ? `False alarm in ${ride}. Ride on.` : `${ride}. No help needed now.`),
         // v3.64: a stable id per alert and kind, so both gateway nodes never push the same SOS twice (push de-dup).
-        data: { groupId: room.groupId, alertId: a.alertId, eventId: `SOS:${a.alertId}:${raised ? 'R' : 'C'}` },
+        data: pushData,
         collapseKey: `sos_${a.alertId}`,
         skipConnected: true,
         urgent: true,
@@ -1528,8 +1986,18 @@ class ConvoyManager extends EventEmitter {
         }, () => {});
       }
     }
+    const isChecking = statusOf(alert) === 'CHECKING';
     const delivered = this._durable(room.groupId, 'ALERT', { alert: publicAlert(alert, { summary: this._summary(room.groupId, alert.alertId) }) }, { sender, persisted });
     this.emit('fleet');
+    if (isChecking) {
+      try {
+        this.emit('emergency', room.groupId, alert, 'CHECKING', { owner: ownerInfo(ownerDoc) });
+      } catch (e) { this.log.warn('[convoys] emergency checking hook failed', e.message); }
+      this._sendCheckAsks(room, alert);
+      this.emitEmergencyUpdate(room.groupId, alert.alertId);
+      await delivered;
+      return alert;
+    }
     try {
       this.emit('emergency', room.groupId, alert, 'RAISED', { owner: ownerInfo(ownerDoc) });
     } catch (e) { this.log.warn('[convoys] emergency hook failed', e.message); }
@@ -1571,7 +2039,7 @@ class ConvoyManager extends EventEmitter {
    * subject) or an admin, otherwise it is RESOLVED. The owner's cancel within
    * EMERGENCY_CANCEL_GRACE_S while nobody outside the group was asked is CANCELLED, later FALSE_ALARM.
    */
-  async resolveSos(groupId, user, alertId, reason = 'RESOLVED') {
+  async resolveSos(groupId, user, alertId, reason = 'RESOLVED', { calm = true } = {}) {
     const room = await this.getRoom(groupId);
     if (!room.riders.has(user.userId) && user.role !== 'MASTER_ADMIN') throw new ConvoyError('Not a member of this convoy.', 403, 'NOT_MEMBER');
     const a = room.alerts.get(alertId);
@@ -1596,19 +2064,169 @@ class ConvoyManager extends EventEmitter {
       return false;
     }
     const r = typeof reason === 'string' && RESOLVE_REASONS.has(reason.toUpperCase()) ? reason.toUpperCase() : 'RESOLVED';
+    const owner = a.userId === user.userId;
+    const t = now();
     let next = 'RESOLVED';
-    if (r !== 'RESOLVED') {
-      const owner = a.userId === user.userId;
-      if (owner) {
+    if (owner) {
+      this._clearCheckTimers(alertId);
+      a.pendingClose = null;
+      if (r !== 'RESOLVED') {
         const notified = this.network ? this.network.notifiedCount(groupId, alertId) : 0;
-        const within = now() - (a.confirmedAt || a.timestamp || 0) <= config.emergencyCancelGraceS * 1000;
-        next = within && notified === 0 ? 'CANCELLED' : 'FALSE_ALARM';
-      } else if (user.role === 'MASTER_ADMIN') {
-        next = 'FALSE_ALARM';
+        const within = statusOf(a) === 'CHECKING' || t - (a.confirmedAt || a.timestamp || 0) <= config.emergencyCancelGraceS * 1000;
+        next = r === 'PEER_VERIFIED_SAFE' ? 'PEER_VERIFIED_SAFE' : (within && notified === 0 ? 'CANCELLED' : 'FALSE_ALARM');
       }
+      await this.setEmergencyStatus(groupId, alertId, next, { by: user.userId });
+      return true;
     }
+    // v3.58.2 review: while CHECKING, a non-owner "handled" is an OK vote, so the rule-5 guard (2 riders, or a
+    // moving rider, plus the 10 s veto) decides; nobody closes a stopped rider's check alone. Admin excepted.
+    if (statusOf(a) === 'CHECKING' && user.role !== 'MASTER_ADMIN') {
+      const res = await this.checkVote(groupId, user, alertId, 'OK');
+      return res && res.ignored ? false : true;
+    }
+    // v3.58.2 Calm Alerts rule 7 + round 3 owner decision: non-owner SOS_RESOLVE requires presence
+    // (< 100 m fresh fix), WITH_THEM, Lead, or MASTER_ADMIN for every build when guardedClose is on.
+    const isAdmin = user.role === 'MASTER_ADMIN';
+    const isLead = this.isLead(room, user);
+    const hasWithThem = a.responders && a.responders[user.userId]?.kind === 'WITH_THEM';
+    const caller = room.riders.get(user.userId);
+    const ageMs = caller ? t - (Number(caller.lastSeenEpochMs) || 0) : Infinity;
+    const freshFix = !!(caller && caller.lastSeenEpochMs > 0 && ageMs >= 0 && ageMs < 15000
+      && Number.isFinite(caller.lat) && Number.isFinite(caller.lng) && !(caller.lat === 0 && caller.lng === 0) && !caller.zoneHidden);
+    const nearAlert = freshFix && (a.lat !== 0 || a.lng !== 0)
+      && haversine(caller.lat, caller.lng, a.lat, a.lng) <= (config.sosClosePresenceM ?? 100);
+    const guardOn = !this.featureFlags || this.featureFlags.isOn('guardedClose');
+    if (guardOn && !(isAdmin || isLead || hasWithThem || nearAlert)) {
+      throw new ConvoyError('Only a rider with them, nearby (< 100 m), the Lead, or an admin can close this SOS.', 403, 'CLOSE_NEEDS_PRESENCE');
+    }
+    if (isAdmin && r !== 'RESOLVED') next = r === 'PEER_VERIFIED_SAFE' ? 'PEER_VERIFIED_SAFE' : 'FALSE_ALARM';
+    const ownerHasCalm = !!(a.check?.ownerHasCalm || room.calmUsers?.has(a.userId));
+    if (ownerHasCalm) {
+      const vetoMs = Math.max(1000, (config.sosVetoS || 10) * 1000);
+      a.pendingClose = { by: user.userId, byName: firstNameOf(user.name) || 'Rider', targetStatus: next, vetoUntil: t + vetoMs };
+      a.check = { ...(a.check || {}), vetoUntil: a.pendingClose.vetoUntil, checkerId: user.userId, checkerName: a.pendingClose.byName };
+      const h = this._timerEntry(alertId);
+      if (h.closeVeto) clearTimeout(h.closeVeto);
+      h.closeVeto = setTimeout(() => {
+        h.closeVeto = null;
+        const curRoom = this.rooms.get(groupId);
+        const curA = curRoom?.alerts.get(alertId);
+        if (!curA || curA.resolved || !curA.pendingClose) return;
+        const target = curA.pendingClose.targetStatus || 'RESOLVED';
+        const byId = curA.pendingClose.by || user.userId;
+        curA.pendingClose = null;
+        this._clearCheckTimers(alertId);
+        this.setEmergencyStatus(groupId, alertId, target, { by: byId }).catch(() => {});
+      }, vetoMs);
+      if (h.closeVeto.unref) h.closeVeto.unref();
+      this.emit('userMessage', groupId, a.userId, {
+        type: 'SOS_ASK_OK',
+        alertId: a.alertId,
+        byUserId: user.userId,
+        byName: a.pendingClose.byName,
+        vetoUntil: a.pendingClose.vetoUntil,
+        closing: true,
+        ts: t,
+      });
+      this.emitEmergencyUpdate(groupId, alertId);
+      return { ok: true, pendingVeto: true, vetoUntil: a.pendingClose.vetoUntil };
+    }
+    this._clearCheckTimers(alertId);
     await this.setEmergencyStatus(groupId, alertId, next, { by: user.userId });
     return true;
+  }
+
+  /** v3.58.2 Calm Alerts rules 4 & 5: peer vote during CHECKING ('OK' | 'HELP' | 'NOT_IN_SIGHT'). */
+  async checkVote(groupId, user, alertId, vote) {
+    const room = await this.getRoom(groupId);
+    if (!room.riders.has(user.userId)) throw new ConvoyError('Not a member of this convoy.', 403, 'NOT_MEMBER');
+    const v = typeof vote === 'string' ? vote.trim().toUpperCase() : '';
+    if (!CHECK_VOTES.has(v)) throw new ConvoyError('Vote must be OK, HELP or NOT_IN_SIGHT.', 400, 'BAD_VOTE');
+    const a = typeof alertId === 'string' ? room.alerts.get(alertId) : null;
+    if (!a || a.resolved || statusOf(a) !== 'CHECKING') {
+      return { ok: false, ignored: true, status: a ? statusOf(a) : 'GONE' };
+    }
+    if (a.userId === user.userId) throw new ConvoyError('You cannot vote on your own alert.', 403, 'OWN_ALERT');
+    // Evaluate vote synchronously before any await so simultaneous HELP and OK in the same ms always resolve to HELP.
+    const t = now();
+    const rider = room.riders.get(user.userId);
+    const distM = rider && Number.isFinite(rider.lat) && Number.isFinite(rider.lng) && !(rider.lat === 0 && rider.lng === 0) && (a.lat !== 0 || a.lng !== 0)
+      ? Math.round(haversine(a.lat, a.lng, rider.lat, rider.lng)) : null;
+    a.check = a.check || { askedIds: [], askedNames: {}, votes: [], deadlineAt: 0, vetoUntil: 0 };
+    // v3.58.2 review: HELP / NOT_IN_SIGHT count from anyone (safe direction); an OK only from a rider who was
+    // asked or has a fresh fix within the check radius, so a far member can never help close the alert.
+    if (v === 'OK') {
+      const asked = Array.isArray(a.check.askedIds) && a.check.askedIds.includes(user.userId);
+      const ageMs = rider ? t - (Number(rider.lastSeenEpochMs) || 0) : Infinity;
+      const fresh = rider && rider.lastSeenEpochMs > 0 && ageMs >= 0 && ageMs < 15000;
+      const inRadius = fresh && distM !== null && distM <= Math.max(50, config.sosCheckRadiusM || 350);
+      if (!asked && !inRadius) {
+        return { ok: false, ignored: true, reason: 'NOT_NEAR', status: statusOf(a), level: levelOf(a), check: publicCheck(a) };
+      }
+    }
+    const votes = [...(a.check.votes || [])].filter((x) => x.by !== user.userId);
+    votes.push({ by: user.userId, byName: firstNameOf(user.name) || 'Rider', vote: v, distM, at: t });
+    a.check.votes = votes;
+    a.lastUpdateAt = t;
+
+    if (v === 'HELP') {
+      await this._escalateCheckToRed(groupId, alertId, { by: user.userId, reason: 'PEER_HELP', nextStatus: 'CONFIRMED_ACCIDENT' });
+      return { ok: true, status: 'CONFIRMED_ACCIDENT', level: 'EMERGENCY', check: publicCheck(a) };
+    }
+    if (v === 'NOT_IN_SIGHT') {
+      await this._escalateCheckToRed(groupId, alertId, { by: user.userId, reason: 'NOT_IN_SIGHT', nextStatus: 'ASSISTANCE_REQUESTED' });
+      return { ok: true, status: 'ASSISTANCE_REQUESTED', level: 'EMERGENCY', check: publicCheck(a) };
+    }
+    // OK vote: check rule 5 (2 different peers OR 1 peer + moving > 20 km/h steady 3 s -> 10 s veto; stopped + 1 OK -> rollUpRequired).
+    const vetoStarted = this._maybeStartCheckVeto(room, a, t);
+    await this.repo.updateAlert(groupId, alertId, { check: a.check, lastUpdateAt: t }).catch(() => {});
+    this.emitEmergencyUpdate(groupId, alertId);
+    return { ok: true, status: statusOf(a), level: levelOf(a), vetoStarted, rollUpRequired: a.check.rollUpRequired === true, check: publicCheck(a) };
+  }
+
+  /** v3.58.2 Calm Alerts rule 6: owner taps "Keep SOS open" during veto -> red at once (or keeps red open). */
+  async vetoKeep(groupId, user, alertId) {
+    const room = await this.getRoom(groupId);
+    if (!room.riders.has(user.userId)) throw new ConvoyError('Not a member of this convoy.', 403, 'NOT_MEMBER');
+    const a = typeof alertId === 'string' ? room.alerts.get(alertId) : null;
+    if (!a || a.resolved) return { ok: false, status: a ? statusOf(a) : 'GONE' };
+    if (a.userId !== user.userId) throw new ConvoyError('Only the alert owner can keep their SOS open.', 403, 'NOT_OWNER');
+    const t = now();
+    if (statusOf(a) === 'CHECKING') {
+      const nextSt = a.source === 'CRASH_AUTO' || a.auto ? 'CONFIRMED_ACCIDENT' : 'ASSISTANCE_REQUESTED';
+      await this._escalateCheckToRed(groupId, alertId, { by: user.userId, reason: 'OWNER_VETO_KEEP', nextStatus: nextSt });
+      return { ok: true, status: statusOf(a), level: levelOf(a) };
+    }
+    const h = this._checkTimers.get(alertId);
+    if (h && h.closeVeto) { clearTimeout(h.closeVeto); h.closeVeto = null; }
+    a.pendingClose = null;
+    if (a.check) a.check.vetoUntil = 0;
+    a.lastUpdateAt = t;
+    await this.repo.updateAlert(groupId, alertId, { check: a.check || {}, lastUpdateAt: t }).catch(() => {});
+    this.emitEmergencyUpdate(groupId, alertId);
+    return { ok: true, status: statusOf(a), level: levelOf(a) };
+  }
+
+  /** v3.58.2 Calm Alerts rule 7: far member taps "Ask Ravi if he's OK" -> prompt sent to owner. */
+  async askOk(groupId, user, alertId) {
+    const room = await this.getRoom(groupId);
+    if (!room.riders.has(user.userId)) throw new ConvoyError('Not a member of this convoy.', 403, 'NOT_MEMBER');
+    const a = typeof alertId === 'string' ? room.alerts.get(alertId) : null;
+    if (!a || a.resolved) return { ok: false, status: a ? statusOf(a) : 'GONE' };
+    if (a.userId === user.userId) throw new ConvoyError('You cannot ask yourself.', 403, 'OWN_ALERT');
+    const t = now();
+    const byName = firstNameOf(user.name) || 'Rider';
+    a.check = { ...(a.check || {}), askOkBy: user.userId, askOkByName: byName, askOkAt: t };
+    this.emit('userMessage', groupId, a.userId, {
+      type: 'SOS_ASK_OK',
+      alertId: a.alertId,
+      byUserId: user.userId,
+      byName,
+      closing: false,
+      ts: t,
+    });
+    this.emitEmergencyUpdate(groupId, alertId);
+    return { ok: true, status: statusOf(a) };
   }
 
   /**
@@ -1628,17 +2246,22 @@ class ConvoyManager extends EventEmitter {
     a.status = next;
     a.lastUpdateAt = t;
     if (EMERGENCY_TERMINAL.includes(next)) {
+      this._clearCheckTimers(alertId);
+      a.pendingClose = null;
       a.resolved = true; a.resolvedAt = t; a.resolvedBy = by; a.resolveReason = next === 'EXPIRED' ? 'EXPIRED' : next;
       delete a.medical;
       // 3.16: a live link dies with the alert.
       const linkPatch = this._revokeLink(groupId, a, t, 'SYSTEM') ? { liveLink: a.liveLink } : {};
       let persisted = true;
-      await this.repo.resolveAlert(groupId, alertId, by, { status: next, resolveReason: a.resolveReason, lastUpdateAt: t, ...(a.netResponders ? { netResponders: a.netResponders } : {}), ...linkPatch })
+      await this.repo.resolveAlert(groupId, alertId, by, { status: next, resolveReason: a.resolveReason, lastUpdateAt: t, ...(a.check ? { check: a.check } : {}), ...(a.netResponders ? { netResponders: a.netResponders } : {}), ...linkPatch })
         .catch((e) => { persisted = false; this.log.warn('[convoys] resolve failed', e.message); });
       if (!persisted) this._setUnsaved(room, `res:${alertId}`, true);
       this.emit('activity', groupId, { type: 'EMERGENCY_STATUS', alert: a });
       // Stored first, then the room and the peer gateway, then the echo to the rider who resolved it.
-      const delivered = this._durable(groupId, 'ALERT_RESOLVED', { alertId, by, status: next }, { sender: by && by !== 'SYSTEM' ? by : null, persisted });
+      const delivered = this._durable(groupId, 'ALERT_RESOLVED', {
+        alertId, by, status: next, level: 'CLEAR',
+        ...(a.check ? { check: publicCheck(a) } : {}),
+      }, { sender: by && by !== 'SYSTEM' ? by : null, persisted });
       this.emit('fleet');
       this._hook('RESOLVED', groupId, a);
       this._pushSos(room, a, 'RESOLVED');
@@ -1668,10 +2291,12 @@ class ConvoyManager extends EventEmitter {
     const sum = this._summary(groupId, alertId) || {};
     const pos = sum.position || { lat: a.lat, lng: a.lng };
     const payload = {
-      type: 'EMERGENCY_UPDATE', alertId, status: statusOf(a), lastUpdateAt: a.lastUpdateAt || a.timestamp || 0,
+      type: 'EMERGENCY_UPDATE', alertId, status: statusOf(a), level: levelOf(a), lastUpdateAt: a.lastUpdateAt || a.timestamp || 0,
       lat: pos.lat, lng: pos.lng,
       network: sum.network || { state: 'OFF', stage: 0, notified: 0, onScene: false, responders: [] },
       ownNearest: sum.ownNearest || null,
+      ...(a.check ? { check: publicCheck(a) } : {}),
+      ...(a.pendingClose ? { pendingClose: { by: a.pendingClose.by, byName: a.pendingClose.byName, vetoUntil: a.pendingClose.vetoUntil } } : {}),
       // 3.16: known once the lookup answered (never delays anything).
       ...(a.nearestHospital ? { nearestHospital: a.nearestHospital } : {}),
       ts: now(),
@@ -2199,9 +2824,40 @@ class ConvoyManager extends EventEmitter {
   }
 
   // ------------------------------------------------------ 3.55 pillion seat
-  /** True when the record is a pillion (seated on a bike, or a pillion account). */
+  /** True when the record is a pillion or currently has no active bike (seated, pillion account, or parked). */
   _isPillionRecord(r) {
-    return !!r && (!!r.isCoRiding || String(r.vehicleNo || '').toUpperCase() === 'PILLION');
+    return !!r && (!!r.isCoRiding || String(r.vehicleNo || '').toUpperCase() === 'PILLION' || !!r.bikeParked);
+  }
+
+  /** True if any alert in this room is currently unresolved (CHECKING or open SOS). */
+  _hasOpenEmergency(room) {
+    if (!room || !room.alerts) return false;
+    for (const a of room.alerts.values()) {
+      if (a && !a.resolved) return true;
+    }
+    return false;
+  }
+
+  _bikeDetailsOf(r) {
+    return {
+      vehicleNo: r.vehicleNo || '',
+      vehicleType: r.vehicleType || 'Motorcycle',
+      vehicleColor: r.vehicleColor || 'Black',
+      vehicleModel: r.vehicleModel || '',
+      vehicleKind: r.vehicleKind || '',
+      bikeComplete: r.bikeComplete === true,
+    };
+  }
+
+  _pillionBikeRecord(r, fallbackColor = 'Black') {
+    return {
+      vehicleNo: 'PILLION',
+      vehicleType: 'Pillion Rider',
+      vehicleColor: r.vehicleColor || fallbackColor,
+      vehicleModel: '',
+      vehicleKind: '',
+      bikeComplete: false,
+    };
   }
 
   /** The rider seated as pillion on `riderId`'s bike, or null. */
@@ -2219,6 +2875,9 @@ class ConvoyManager extends EventEmitter {
    * PILLION_DECLINE_MS (and remove the pillion any time) with PILLION_UNSEAT. Rate limited per rider.
    */
   async seatPillion(groupId, user, withUserId) {
+    if (this.featureFlags && this.featureFlags.isOn('seatChangeApproval')) {
+      return this.askSeatChange(groupId, user, { kind: 'SIT_PILLION', targetUserId: withUserId, legacyPillionErrorCodes: true });
+    }
     const room = await this.getRoom(groupId);
     this._requireGroupRide(room);
     if (room.meta.tripStatus === 'ENDED') throw new ConvoyError('This ride has ended.', 409, 'TRIP_ENDED');
@@ -2420,6 +3079,23 @@ class ConvoyManager extends EventEmitter {
       this._emit(groupId, 'RIDER_UPDATE', { rider: publicRider(r) });
     }
     const who = (r) => ({ userId: r.userId, name: r.name || '', vehicleNo: r.vehicleNo || '', vehicleType: r.vehicleType || '' });
+    if (pending.kind === 'PILLION') {
+      const ownerOfBike = (r) => r.bikeOwnerId || r.userId;
+      // Preserve bikeOwnerId when switching driver and pillion via legacy 3.55 flow.
+      const prevDriver = a.isCoRiding ? b : a;
+      const prevOwner = ownerOfBike(prevDriver);
+      const driverNow = nextA.isCoRiding ? nextB : nextA;
+      const pillionNow = nextA.isCoRiding ? nextA : nextB;
+      driverNow.bikeOwnerId = prevOwner === driverNow.userId ? '' : prevOwner;
+      pillionNow.bikeOwnerId = '';
+    } else {
+      const oa = a.bikeOwnerId || a.userId;
+      const ob = b.bikeOwnerId || b.userId;
+      nextA.bikeOwnerId = ob === nextA.userId ? '' : ob;
+      nextB.bikeOwnerId = oa === nextB.userId ? '' : oa;
+    }
+    delete nextA.fuelEstimate;
+    delete nextB.fuelEstimate;
     this._emit(groupId, 'SWAP_DONE', { kind: pending.kind, requestId: id, a: who(nextA), b: who(nextB) });
     this.emit('activity', groupId, {
       type: 'VEHICLE_SWAP', user: { userId: a.userId, name: a.name || '' }, kind: pending.kind,
@@ -2502,6 +3178,528 @@ class ConvoyManager extends EventEmitter {
     room.swaps.delete(requestId);
     this._storeSwaps(room).catch(() => {});
     this.emit('userMessage', groupId, pending.fromUserId, { type: 'SWAP_RESULT', groupId, requestId, accepted: false, kind: pending.kind, expired: true });
+  }
+
+  // ------------------------------------------------------ Item 6: unified seat & bike change requests (ask-then-approve)
+  async askSeatChange(groupId, user, msg = {}) {
+    const room = await this.getRoom(groupId);
+    this._requireGroupRide(room);
+    if (room.meta.tripStatus === 'ENDED') throw new ConvoyError('This ride has ended.', 409, 'TRIP_ENDED');
+    if (this._hasOpenEmergency(room)) throw new ConvoyError('An SOS or safety check is in progress. Finish that first.', 409, 'SOS_ACTIVE');
+    const me = room.riders.get(user.userId);
+    if (!me) throw new ConvoyError('Not a member of this convoy.', 403, 'NOT_MEMBER');
+    const kind = typeof msg.kind === 'string' && SEAT_CHANGE_KINDS.has(msg.kind.toUpperCase()) ? msg.kind.toUpperCase() : '';
+    if (!kind) throw new ConvoyError('Unsupported seat change request.', 400, 'BAD_SEAT_CHANGE');
+    const legacyErr = msg.legacyPillionErrorCodes === true;
+    const targetUserId = typeof msg.targetUserId === 'string' && msg.targetUserId.length <= 64 ? msg.targetUserId : '';
+    const handoverToUserId = typeof msg.handoverToUserId === 'string' && msg.handoverToUserId.length <= 64 ? msg.handoverToUserId : '';
+    const park = msg.park === true;
+    const validated = this._validateSeatChange(room, me.userId, { kind, targetUserId, handoverToUserId, park, legacyErr });
+    const t = now();
+    const pendingMap = this._seatChangesOf(room, t);
+    const involved = new Set([me.userId, ...validated.approvers]);
+    for (const x of pendingMap.values()) {
+      const otherSet = [x.fromUserId, ...(Array.isArray(x.approvers) ? x.approvers : [])];
+      if (otherSet.some((uid) => involved.has(uid))) {
+        throw new ConvoyError('One open seat request per rider at a time.', 409, 'SEAT_CHANGE_PENDING');
+      }
+    }
+    const log = room.seatChangeLog || (room.seatChangeLog = new Map());
+    const recent = (log.get(me.userId) || []).filter((x) => t - x < SEAT_CHANGE_RATE_WINDOW_MS);
+    if (recent.length >= SEAT_CHANGE_RATE_MAX) {
+      throw new ConvoyError('Too many seat change requests. Try again in a few minutes.', 409, 'SEAT_CHANGE_RATE');
+    }
+    recent.push(t);
+    log.set(me.userId, recent);
+    const requestId = `SCA-${crypto.randomBytes(6).toString('hex').toUpperCase()}`;
+    const pending = {
+      requestId,
+      kind,
+      fromUserId: me.userId,
+      fromName: me.name || user.name || '',
+      targetUserId: validated.target.userId,
+      targetName: validated.target.name || '',
+      handoverToUserId: validated.handover ? validated.handover.userId : '',
+      handoverToName: validated.handover ? (validated.handover.name || '') : '',
+      park: !!park,
+      approvers: validated.approvers,
+      approvals: {},
+      at: t,
+      expiresAt: t + SEAT_CHANGE_TTL_MS,
+      timer: null,
+    };
+    pendingMap.set(requestId, pending);
+    this._seatChangeTimer(room, pending, t);
+    await this._storeSeatChanges(room);
+    for (const approverId of validated.approvers) {
+      const roleForYou = kind === 'BECOME_PILLION'
+        ? (approverId === pending.handoverToUserId ? 'TAKE_BIKE' : 'HOST_PILLION')
+        : (kind === 'HAND_OVER_BIKE' ? 'TAKE_BIKE' : (kind === 'SIT_PILLION' ? 'HOST_PILLION' : kind));
+      this.emit('userMessage', groupId, approverId, {
+        type: 'SEAT_CHANGE_ASK',
+        groupId,
+        requestId,
+        kind,
+        fromUserId: pending.fromUserId,
+        fromName: pending.fromName,
+        targetUserId: pending.targetUserId,
+        targetName: pending.targetName,
+        handoverToUserId: pending.handoverToUserId,
+        handoverToName: pending.handoverToName,
+        park: pending.park,
+        roleForYou,
+        approvalsRequired: validated.approvers.length,
+        expiresAt: pending.expiresAt,
+      });
+    }
+    return { requestId, expiresAt: pending.expiresAt, approvers: validated.approvers, pending: true };
+  }
+
+  _validateSeatChange(room, callerId, { kind, targetUserId, handoverToUserId, park, legacyErr = false }) {
+    const me = room.riders.get(callerId);
+    if (!me) throw new ConvoyError('Not a member of this convoy.', 403, 'NOT_MEMBER');
+    if (!targetUserId) {
+      throw new ConvoyError(legacyErr ? 'Pick the rider whose bike you sit on.' : 'Pick a rider for this seat change.', 400, legacyErr ? 'BAD_PILLION' : 'BAD_SEAT_CHANGE');
+    }
+    if (targetUserId === me.userId) {
+      throw new ConvoyError(legacyErr ? 'You cannot ride pillion on your own bike.' : 'Pick another rider.', 400, legacyErr ? 'BAD_PILLION' : 'BAD_SEAT_CHANGE');
+    }
+    const target = room.riders.get(targetUserId);
+    if (!target) throw new ConvoyError('That rider is not in this convoy.', 404, 'NOT_MEMBER');
+    const mePillion = this._isPillionRecord(me);
+    const targetPillion = this._isPillionRecord(target);
+    const mySeatedPillion = this._pillionOf(room, me.userId);
+    const targetSeatedPillion = this._pillionOf(room, target.userId);
+
+    switch (kind) {
+      case 'SWAP_BIKES': {
+        if (mePillion || targetPillion) {
+          throw new ConvoyError('Both riders need an active bike to swap bikes.', 409, 'PILLION_RIDER');
+        }
+        return { target, handover: null, approvers: [target.userId] };
+      }
+      case 'CHANGE_PLACES': {
+        if (!this._pillionPair(me, target)) {
+          throw new ConvoyError('You can only change places with your own rider or pillion.', 409, 'NOT_PAIRED');
+        }
+        return { target, handover: null, approvers: [target.userId] };
+      }
+      case 'SIT_PILLION': {
+        if (!mePillion) {
+          throw new ConvoyError('Choose whether to hand over or park your own bike first.', 409, 'HAS_OWN_BIKE');
+        }
+        if (mySeatedPillion) {
+          throw new ConvoyError('Someone rides pillion on your bike. Hand it over or unseat first.', 409, 'HAS_PILLION');
+        }
+        if (targetPillion) {
+          throw new ConvoyError('That rider is a pillion and has no bike in this ride.', 409, 'TARGET_PILLION');
+        }
+        if (me.isCoRiding && me.ridingWithUserId === target.userId) {
+          throw new ConvoyError('You are already seated on this bike.', 409, 'ALREADY_SEATED');
+        }
+        if (targetSeatedPillion && targetSeatedPillion.userId !== me.userId) {
+          throw new ConvoyError('That bike already has a pillion.', 409, 'SEAT_TAKEN');
+        }
+        return { target, handover: null, approvers: [target.userId] };
+      }
+      case 'HAND_OVER_BIKE': {
+        if (mePillion) {
+          throw new ConvoyError('You have no active bike to hand over.', 409, 'PILLION_RIDER');
+        }
+        if (!targetPillion) {
+          throw new ConvoyError('That rider already has a bike in this ride.', 409, 'TARGET_HAS_BIKE');
+        }
+        if (mySeatedPillion && mySeatedPillion.userId !== target.userId) {
+          throw new ConvoyError('Your current pillion must approve or unseat before handing over to someone else.', 409, 'HAS_PILLION');
+        }
+        return { target, handover: null, approvers: [target.userId] };
+      }
+      case 'BECOME_PILLION': {
+        if (mePillion) {
+          throw new ConvoyError('You are already without an active bike; ask to sit pillion instead.', 409, 'NOT_RIDING_BIKE');
+        }
+        if (targetPillion) {
+          throw new ConvoyError('That rider has no bike in this ride.', 409, 'TARGET_PILLION');
+        }
+        if (targetSeatedPillion && targetSeatedPillion.userId !== me.userId) {
+          throw new ConvoyError('That bike already has a pillion.', 409, 'SEAT_TAKEN');
+        }
+        const hasHandover = !!handoverToUserId;
+        if (hasHandover === park) {
+          throw new ConvoyError('Choose either to hand over your bike or leave it parked.', 400, 'NEED_BIKE_DISPOSAL');
+        }
+        if (park) {
+          if (mySeatedPillion) {
+            throw new ConvoyError('Someone rides pillion on your bike. Hand over to them instead of parking.', 409, 'HAS_PILLION');
+          }
+          return { target, handover: null, approvers: [target.userId] };
+        }
+        if (handoverToUserId === me.userId || handoverToUserId === target.userId) {
+          throw new ConvoyError('Pick another rider to take over your bike.', 400, 'BAD_SEAT_CHANGE');
+        }
+        const handover = room.riders.get(handoverToUserId);
+        if (!handover) throw new ConvoyError('Hand-over rider is not in this convoy.', 404, 'NOT_MEMBER');
+        if (!this._isPillionRecord(handover)) {
+          throw new ConvoyError('Hand-over rider already has a bike.', 409, 'TARGET_HAS_BIKE');
+        }
+        if (mySeatedPillion && mySeatedPillion.userId !== handover.userId) {
+          throw new ConvoyError('Hand over your bike to the pillion currently seated with you.', 409, 'HAS_PILLION');
+        }
+        return { target, handover, approvers: [target.userId, handover.userId] };
+      }
+      default:
+        throw new ConvoyError('Unsupported seat change request.', 400, 'BAD_SEAT_CHANGE');
+    }
+  }
+
+  async answerSeatChange(groupId, user, requestId, accept) {
+    const room = await this.getRoom(groupId);
+    if (room.meta.tripStatus === 'ENDED') throw new ConvoyError('This ride has ended.', 409, 'TRIP_ENDED');
+    const t = now();
+    const pendingMap = this._seatChangesOf(room, t);
+    const id = typeof requestId === 'string' && SEAT_CHANGE_ID.test(requestId) ? requestId : '';
+    const pending = id ? pendingMap.get(id) : null;
+    if (!pending) throw new ConvoyError('This seat change request has expired.', 404, 'SEAT_CHANGE_EXPIRED');
+    if (!Array.isArray(pending.approvers) || !pending.approvers.includes(user.userId)) {
+      throw new ConvoyError('Only the asked rider can answer.', 403, 'NOT_SEAT_TARGET');
+    }
+    if (this._hasOpenEmergency(room)) {
+      throw new ConvoyError('An SOS or safety check is in progress. Finish that first.', 409, 'SOS_ACTIVE');
+    }
+    const responder = room.riders.get(user.userId);
+    const byName = responder?.name || user.name || '';
+    if (accept !== true) {
+      pendingMap.delete(id);
+      clearTimeout(pending.timer);
+      await this._storeSeatChanges(room);
+      const notifyIds = new Set([pending.fromUserId, ...pending.approvers.filter((uid) => uid !== user.userId)]);
+      for (const uid of notifyIds) {
+        this.emit('userMessage', groupId, uid, {
+          type: 'SEAT_CHANGE_RESULT',
+          groupId,
+          requestId: id,
+          accepted: false,
+          kind: pending.kind,
+          byUserId: user.userId,
+          byName,
+          fromUserId: pending.fromUserId,
+          fromName: pending.fromName,
+        });
+      }
+      return { accepted: false };
+    }
+    pending.approvals = { ...(pending.approvals || {}), [user.userId]: true };
+    const missing = pending.approvers.filter((uid) => !pending.approvals[uid]);
+    if (missing.length > 0) {
+      await this._storeSeatChanges(room);
+      this.emit('userMessage', groupId, pending.fromUserId, {
+        type: 'SEAT_CHANGE_PROGRESS',
+        groupId,
+        requestId: id,
+        kind: pending.kind,
+        approvedByUserId: user.userId,
+        approvedByName: byName,
+        approvedCount: pending.approvers.length - missing.length,
+        approvalsRequired: pending.approvers.length,
+        remainingUserIds: missing,
+      });
+      return { accepted: true, pending: true, approvals: Object.keys(pending.approvals) };
+    }
+    pendingMap.delete(id);
+    clearTimeout(pending.timer);
+    await this._storeSeatChanges(room);
+
+    // Re-validate seats right before applying (members or seats might have changed while waiting).
+    try {
+      this._validateSeatChange(room, pending.fromUserId, {
+        kind: pending.kind,
+        targetUserId: pending.targetUserId,
+        handoverToUserId: pending.handoverToUserId,
+        park: pending.park,
+      });
+    } catch (e) {
+      this.emit('userMessage', groupId, pending.fromUserId, {
+        type: 'SEAT_CHANGE_RESULT',
+        groupId,
+        requestId: id,
+        accepted: false,
+        kind: pending.kind,
+        reason: e.reason || 'BAD_SEAT_CHANGE',
+      });
+      throw e;
+    }
+
+    return this._applySeatChange(room, pending, t);
+  }
+
+  async _applySeatChange(room, pending, t) {
+    const groupId = room.groupId;
+    const me = room.riders.get(pending.fromUserId);
+    const target = room.riders.get(pending.targetUserId);
+    const handover = pending.handoverToUserId ? room.riders.get(pending.handoverToUserId) : null;
+    const changed = [];
+    const bikeFuelHints = {};
+    const freshFuelOf = (r) => (r?.fuelEstimate && Number.isFinite(Number(r.fuelEstimate.usableKm)) && (t - (Number(r.fuelEstimate.updatedAt) || 0) < 120000))
+      ? Number(r.fuelEstimate.usableKm) : null;
+    const ownerOf = (r) => (r && r.bikeOwnerId) ? r.bikeOwnerId : r.userId;
+
+    switch (pending.kind) {
+      case 'SWAP_BIKES': {
+        const ba = this._bikeDetailsOf(me);
+        const bb = this._bikeDetailsOf(target);
+        const ownerA = ownerOf(me);
+        const ownerB = ownerOf(target);
+        const fuelA = freshFuelOf(me);
+        const fuelB = freshFuelOf(target);
+        if (fuelB !== null) bikeFuelHints[me.userId] = fuelB;
+        if (fuelA !== null) bikeFuelHints[target.userId] = fuelA;
+        const nextMe = { ...me, ...bb, rideVehicle: bb, bikeOwnerId: ownerB === me.userId ? '' : ownerB, bikeParked: false };
+        const nextTarget = { ...target, ...ba, rideVehicle: ba, bikeOwnerId: ownerA === target.userId ? '' : ownerA, bikeParked: false };
+        delete nextMe.fuelEstimate;
+        delete nextTarget.fuelEstimate;
+        changed.push(nextMe, nextTarget);
+        this.emit('activity', groupId, {
+          type: 'VEHICLE_SWAP', user: { userId: me.userId, name: me.name || '' }, kind: 'BIKES',
+          withUserId: target.userId, withName: target.name || '', vehicleNo: nextMe.vehicleNo || '', withVehicleNo: nextTarget.vehicleNo || '',
+        });
+        break;
+      }
+      case 'CHANGE_PLACES': {
+        const pillion = me.isCoRiding && me.ridingWithUserId === target.userId ? me : target;
+        const driver = pillion === me ? target : me;
+        const drive = this._bikeDetailsOf(driver);
+        const driveOwner = ownerOf(driver);
+        const driverFuel = freshFuelOf(driver);
+        if (driverFuel !== null) bikeFuelHints[pillion.userId] = driverFuel;
+        const ride = this._pillionBikeRecord(driver, drive.vehicleColor);
+        const nextDriver = {
+          ...pillion, ...drive, rideVehicle: drive,
+          isCoRiding: false, ridingWithUserId: '', pillionSeatAt: 0, bikeParked: false,
+          bikeOwnerId: driveOwner === pillion.userId ? '' : driveOwner,
+        };
+        const nextPillion = {
+          ...driver, ...ride, rideVehicle: ride,
+          isCoRiding: true, ridingWithUserId: pillion.userId, pillionSeatAt: t, bikeParked: !!driver.bikeParked, bikeOwnerId: '',
+        };
+        delete nextDriver.fuelEstimate;
+        delete nextPillion.fuelEstimate;
+        changed.push(nextDriver, nextPillion);
+        this.emit('activity', groupId, {
+          type: 'VEHICLE_SWAP', user: { userId: me.userId, name: me.name || '' }, kind: 'PILLION',
+          withUserId: target.userId, withName: target.name || '', vehicleNo: nextDriver.vehicleNo || '', withVehicleNo: nextPillion.vehicleNo || '',
+        });
+        for (const r of [nextDriver, nextPillion]) {
+          this.emit('activity', groupId, { type: 'CORIDE', user: { userId: r.userId, name: r.name || '' }, withUserId: r.isCoRiding ? r.ridingWithUserId : '' });
+        }
+        break;
+      }
+      case 'SIT_PILLION': {
+        if (me.isCoRiding && me.ridingWithUserId && room.riders.has(me.ridingWithUserId)) {
+          this._emit(groupId, 'PILLION_UNSEATED', {
+            pillion: this._who(me), rider: this._who(room.riders.get(me.ridingWithUserId)), reason: 'MOVED', byUserId: me.userId,
+          });
+        }
+        const pRec = this._pillionBikeRecord(me);
+        const nextMe = {
+          ...me, ...pRec, rideVehicle: pRec,
+          isCoRiding: true, ridingWithUserId: target.userId, pillionSeatAt: t, bikeOwnerId: '',
+        };
+        delete nextMe.fuelEstimate;
+        changed.push(nextMe);
+        const targetFuel = freshFuelOf(target);
+        if (targetFuel !== null) bikeFuelHints[me.userId] = targetFuel;
+        this._emit(groupId, 'PILLION_SEATED', {
+          pillion: this._who(nextMe),
+          rider: { ...this._who(target), vehicleModel: target.vehicleModel || '', vehicleColor: target.vehicleColor || '', vehicleKind: target.vehicleKind || '' },
+          at: t, declineBy: t, approved: true,
+        });
+        this.emit('activity', groupId, { type: 'CORIDE', user: { userId: me.userId, name: me.name || '' }, withUserId: target.userId });
+        break;
+      }
+      case 'HAND_OVER_BIKE': {
+        if (target.isCoRiding && target.ridingWithUserId && target.ridingWithUserId !== me.userId && room.riders.has(target.ridingWithUserId)) {
+          this._emit(groupId, 'PILLION_UNSEATED', {
+            pillion: this._who(target), rider: this._who(room.riders.get(target.ridingWithUserId)), reason: 'MOVED', byUserId: me.userId,
+          });
+        }
+        const bike = this._bikeDetailsOf(me);
+        const owner = ownerOf(me);
+        const myFuel = freshFuelOf(me);
+        if (myFuel !== null) bikeFuelHints[target.userId] = myFuel;
+        const pRec = this._pillionBikeRecord(me, bike.vehicleColor);
+        const nextTarget = {
+          ...target, ...bike, rideVehicle: bike,
+          isCoRiding: false, ridingWithUserId: '', pillionSeatAt: 0, bikeParked: false,
+          bikeOwnerId: owner === target.userId ? '' : owner,
+        };
+        const nextMe = {
+          ...me, ...pRec, rideVehicle: pRec,
+          isCoRiding: false, ridingWithUserId: '', pillionSeatAt: 0, bikeParked: false, bikeOwnerId: '',
+        };
+        delete nextTarget.fuelEstimate;
+        delete nextMe.fuelEstimate;
+        changed.push(nextTarget, nextMe);
+        if (target.isCoRiding) {
+          this.emit('activity', groupId, { type: 'CORIDE', user: { userId: target.userId, name: target.name || '' }, withUserId: '' });
+        }
+        break;
+      }
+      case 'BECOME_PILLION': {
+        const myBike = this._bikeDetailsOf(me);
+        const myOwner = ownerOf(me);
+        const myFuel = freshFuelOf(me);
+        const targetFuel = freshFuelOf(target);
+        if (targetFuel !== null) bikeFuelHints[me.userId] = targetFuel;
+        const pRec = this._pillionBikeRecord(me, myBike.vehicleColor);
+        const nextMe = {
+          ...me, ...pRec, rideVehicle: pRec,
+          isCoRiding: true, ridingWithUserId: target.userId, pillionSeatAt: t,
+          bikeParked: !!pending.park,
+          ...(pending.park ? { parkedBike: myBike } : {}),
+          bikeOwnerId: '',
+        };
+        delete nextMe.fuelEstimate;
+        if (handover) {
+          if (handover.isCoRiding && handover.ridingWithUserId && handover.ridingWithUserId !== me.userId && room.riders.has(handover.ridingWithUserId)) {
+            this._emit(groupId, 'PILLION_UNSEATED', {
+              pillion: this._who(handover), rider: this._who(room.riders.get(handover.ridingWithUserId)), reason: 'MOVED', byUserId: me.userId,
+            });
+          }
+          if (myFuel !== null) bikeFuelHints[handover.userId] = myFuel;
+          const nextHandover = {
+            ...handover, ...myBike, rideVehicle: myBike,
+            isCoRiding: false, ridingWithUserId: '', pillionSeatAt: 0, bikeParked: false,
+            bikeOwnerId: myOwner === handover.userId ? '' : myOwner,
+          };
+          delete nextHandover.fuelEstimate;
+          if (handover.isCoRiding) {
+            this.emit('activity', groupId, { type: 'CORIDE', user: { userId: handover.userId, name: handover.name || '' }, withUserId: '' });
+          }
+          changed.push(nextHandover);
+        }
+        changed.push(nextMe);
+        this.emit('activity', groupId, { type: 'CORIDE', user: { userId: me.userId, name: me.name || '' }, withUserId: target.userId });
+        break;
+      }
+    }
+
+    for (const r of changed) {
+      room.riders.set(r.userId, r);
+      room.dirty.add(r.userId);
+      this._schedulePersist(room);
+      await this.repo.upsertRider(groupId, r).catch((e) => this.log.warn('[convoys] seat change save failed', e.message));
+      this._emit(groupId, 'RIDER_UPDATE', { rider: publicRider(r) });
+    }
+    this._touch(room);
+    const byUid = new Map(changed.map((r) => [r.userId, r]));
+    const leadInfoLine = this._seatLeadInfoLine({
+      kind: pending.kind,
+      fromRider: byUid.get(me.userId) || me,
+      targetRider: byUid.get(target.userId) || target,
+      handoverRider: handover ? (byUid.get(handover.userId) || handover) : null,
+      park: !!pending.park,
+    });
+    const summaryRiders = changed.map((r) => ({ userId: r.userId, name: r.name || '', vehicleNo: r.vehicleNo || '', vehicleType: r.vehicleType || '', bikeParked: !!r.bikeParked, bikeOwnerId: r.bikeOwnerId || '' }));
+    this._emit(groupId, 'SEAT_CHANGED', {
+      kind: pending.kind,
+      requestId: pending.requestId,
+      fromUserId: me.userId,
+      fromName: me.name || '',
+      targetUserId: target.userId,
+      targetName: target.name || '',
+      handoverToUserId: handover ? handover.userId : '',
+      handoverToName: handover ? (handover.name || '') : '',
+      park: !!pending.park,
+      leadInfoLine,
+      ...(Object.keys(bikeFuelHints).length ? { bikeFuelHints } : {}),
+      riders: summaryRiders,
+    });
+    this.emit('fleet');
+    return { accepted: true, kind: pending.kind, leadInfoLine, riders: summaryRiders };
+  }
+
+  _seatLeadInfoLine({ kind, fromRider, targetRider, handoverRider, park }) {
+    const f = firstNameOf(fromRider?.name) || 'Rider';
+    const r = firstNameOf(targetRider?.name) || 'Rider';
+    const h = firstNameOf(handoverRider?.name) || 'Rider';
+    switch (kind) {
+      case 'SWAP_BIKES': return `${f} and ${r} swapped bikes`;
+      case 'CHANGE_PLACES': return fromRider && !fromRider.isCoRiding ? `${f} now rides; ${r} rides pillion` : `${r} now rides; ${f} rides pillion`;
+      case 'SIT_PILLION': return `${f} now rides pillion with ${r}`;
+      case 'HAND_OVER_BIKE': return `${r} now rides ${f}'s bike`;
+      case 'BECOME_PILLION':
+        if (park) return `${f} parked their bike and rides pillion with ${r}`;
+        return `${f} rides pillion with ${r}; ${h} now rides ${f}'s bike`;
+      default: return 'Seat change applied';
+    }
+  }
+
+  _seatChangesOf(room, t) {
+    const map = room.seatChanges || (room.seatChanges = new Map());
+    const stored = room.meta.pendingSeatChanges && typeof room.meta.pendingSeatChanges === 'object' ? room.meta.pendingSeatChanges : {};
+    if (room.meta.tripStatus === 'ENDED') {
+      for (const x of map.values()) clearTimeout(x.timer);
+      map.clear();
+      return map;
+    }
+    for (const [id, x] of map) if (!stored[id]) { clearTimeout(x.timer); map.delete(id); }
+    for (const [id, x] of Object.entries(stored)) {
+      if (!SEAT_CHANGE_ID.test(id) || !x || typeof x !== 'object' || !Number.isFinite(x.expiresAt)) continue;
+      if (!map.has(id)) map.set(id, { ...x, requestId: id, timer: null });
+      this._seatChangeTimer(room, map.get(id), t);
+    }
+    for (const [id, x] of map) if (x.expiresAt <= t) this._expireSeatChange(room.groupId, id);
+    return map;
+  }
+
+  _seatChangeTimer(room, pending, t, delay = null) {
+    if (pending.timer) return;
+    const ms = delay ?? Math.max(0, pending.expiresAt - t);
+    pending.timer = setTimeout(() => { pending.timer = null; this._expireSeatChange(room.groupId, pending.requestId); }, ms);
+    if (pending.timer.unref) pending.timer.unref();
+  }
+
+  async _storeSeatChanges(room) {
+    const plain = {};
+    for (const [id, x] of room.seatChanges || []) {
+      const { timer, ...rest } = x;
+      plain[id] = rest;
+    }
+    if (Object.keys(plain).length) room.meta.pendingSeatChanges = plain; else delete room.meta.pendingSeatChanges;
+    this._touch(room);
+    if (this.mirror) this.mirror.replicate(room.groupId, { meta: room.meta });
+    await this.repo.saveConvoyMeta(room.meta).catch((e) => this.log.warn('[convoys] seat change save failed', e.message));
+  }
+
+  _expireSeatChange(groupId, requestId) {
+    const room = this.rooms.get(groupId);
+    const pending = room?.seatChanges?.get(requestId);
+    if (!pending) return;
+    clearTimeout(pending.timer);
+    pending.timer = null;
+    if (this.passive(groupId) && now() - pending.expiresAt < SEAT_CHANGE_TTL_MS) {
+      this._seatChangeTimer(room, pending, now(), 5000);
+      return;
+    }
+    room.seatChanges.delete(requestId);
+    this._storeSeatChanges(room).catch(() => {});
+    this.emit('userMessage', groupId, pending.fromUserId, {
+      type: 'SEAT_CHANGE_RESULT', groupId, requestId, accepted: false, kind: pending.kind, expired: true,
+    });
+  }
+
+  async _cancelSeatChangesFor(room, userId) {
+    const map = room?.seatChanges;
+    if (!map || !map.size) return;
+    let changed = false;
+    for (const [id, x] of [...map.entries()]) {
+      if (x.fromUserId === userId || (Array.isArray(x.approvers) && x.approvers.includes(userId))) {
+        clearTimeout(x.timer);
+        map.delete(id);
+        changed = true;
+      }
+    }
+    if (changed) await this._storeSeatChanges(room);
   }
 
   // ------------------------------------------------------ outbox dedupe (3.14)
@@ -2955,6 +4153,139 @@ class ConvoyManager extends EventEmitter {
     return prev;
   }
 
+  /**
+   * Phase 2 Ride Together: Lead/co-lead sets or clears an ephemeral safe meeting point.
+   * Validated against safe-place category or stopped speed; never logged with coordinates.
+   */
+  async setMeetPoint(groupId, user, payload = {}) {
+    const room = await this.getRoom(groupId);
+    if (!room.riders.has(user.userId)) throw new ConvoyError('Not a member of this convoy.', 403, 'NOT_MEMBER');
+    this._requireGroupRide(room);
+    const flagOn = (id) => !this.featureFlags || this.featureFlags.isOn(id);
+    if (!flagOn('rideTogether') || !flagOn('meetPoint')) {
+      throw new ConvoyError('This feature is turned off for now.', 403, 'FEATURE_OFF');
+    }
+    const rider = room.riders.get(user.userId);
+    const isCoLead = rider?.role === 'CO_LEAD' && room.meta.autoRoles !== true;
+    if (!this.isLead(room, user) && !isCoLead) {
+      throw new ConvoyError('Only the Trip owner, Lead or co-lead can set a meeting point.', 403, 'NOT_AUTHORIZED');
+    }
+    const t = now();
+    if (payload.clear === true) {
+      room.meetPoint = null;
+      this._touch(room);
+      this._emit(groupId, 'MEET_POINT', { groupId, meetPoint: null, clearedBy: user.userId, ts: t });
+      return null;
+    }
+    if (room.lastMeetPointAt && t - room.lastMeetPointAt < 20000) {
+      throw new ConvoyError('Wait 20 seconds before changing the meeting point.', 429, 'RATE_LIMIT');
+    }
+    const lat = num(payload.lat);
+    const lng = num(payload.lng);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng) || (lat === 0 && lng === 0)) {
+      throw new ConvoyError('Valid coordinates required for meeting point.', 400, 'BAD_MEET_POINT');
+    }
+    const rawCat = String(payload.category || '').trim().toUpperCase();
+    const fallbackWait = payload.fallbackWait === true;
+    // Review fix (Claude): a meeting point is ALWAYS a safe place (fuel, food, rest, parking, junction bay, lay-by)
+    // or the "Lead will wait ahead" fallback, stopped or not (plan: never a highway median). Being stopped is not
+    // enough, and an unknown category is never relabelled as PARKING.
+    const isSafePlace = (SAFE_MEET_CATEGORIES.has(rawCat) && rawCat !== 'LEAD_WAIT') || fallbackWait;
+    if (!isSafePlace) {
+      throw new ConvoyError('Pick a safe place (fuel, food, rest stop, lay-by) for the meeting point.', 400, 'BAD_MEET_POINT');
+    }
+    const cleanName = String(payload.placeName || (fallbackWait ? 'Lead will wait ahead' : 'Meeting point'))
+      .replace(/[\u0000-\u001f]/g, ' ')
+      .trim()
+      .slice(0, 48) || (fallbackWait ? 'Lead will wait ahead' : 'Meeting point');
+    const first = String(user.name || rider?.name || 'Lead').trim().split(/\s+/)[0] || 'Lead';
+    room.lastMeetPointAt = t;
+    room.meetPoint = {
+      meetId: `MP-${shortId(4)}`,
+      lat: clampLat(lat),
+      lng: clampLng(lng),
+      placeName: cleanName,
+      category: fallbackWait ? 'LEAD_WAIT' : rawCat,
+      fallbackWait,
+      setBy: user.userId,
+      setByName: first,
+      ts: t,
+    };
+    this._touch(room);
+    this._emit(groupId, 'MEET_POINT', { groupId, meetPoint: room.meetPoint, ts: t });
+    return room.meetPoint;
+  }
+
+  /**
+   * Phase 2 Ride Together: Lead updates route when detouring > 300 m off planned line.
+   * Detours <= 300 m are ignored without spamming followers. Zero coordinates are logged.
+   */
+  async setRouteFollow(groupId, user, payload = {}) {
+    const room = await this.getRoom(groupId);
+    if (!room.riders.has(user.userId)) throw new ConvoyError('Not a member of this convoy.', 403, 'NOT_MEMBER');
+    this._requireGroupRide(room);
+    const flagOn = (id) => !this.featureFlags || this.featureFlags.isOn(id);
+    if (!flagOn('rideTogether') || !flagOn('followLead')) {
+      throw new ConvoyError('This feature is turned off for now.', 403, 'FEATURE_OFF');
+    }
+    const rider = room.riders.get(user.userId);
+    const isCoLead = rider?.role === 'CO_LEAD' && room.meta.autoRoles !== true;
+    if (!this.isLead(room, user) && !isCoLead) {
+      throw new ConvoyError('Only the Trip owner, Lead or co-lead can update group route.', 403, 'NOT_AUTHORIZED');
+    }
+
+    const lat = num(payload.lat ?? rider?.lat, NaN);
+    const lng = num(payload.lng ?? rider?.lng, NaN);
+    let detourM = payload.detourM !== undefined && payload.detourM !== null ? Number(payload.detourM) : NaN;
+    if (!Number.isFinite(detourM) && room.meta.route && room.meta.route.polyline && Number.isFinite(lat) && Number.isFinite(lng) && (lat !== 0 || lng !== 0)) {
+      const line = decodePolyline(room.meta.route.polyline, 20000);
+      if (line.length >= 2) {
+        const distRes = distanceToPolyline({ lat, lng }, line);
+        if (distRes && Number.isFinite(distRes.dist)) detourM = distRes.dist;
+      }
+    }
+    if (room.meta.route && Number.isFinite(detourM) && detourM <= 300 && payload.force !== true) {
+      return { updated: false, detourM: Math.round(detourM), reason: 'WITHIN_300M' };
+    }
+
+    let poly = typeof payload.polyline === 'string' && payload.polyline.trim() ? payload.polyline.trim().slice(0, 120000) : '';
+    if (!poly && Array.isArray(payload.points) && payload.points.length >= 2) {
+      const pts = payload.points
+        .map((p) => (Array.isArray(p) ? { lat: num(p[0]), lng: num(p[1]) } : { lat: num(p?.lat), lng: num(p?.lng) }))
+        .filter((p) => Number.isFinite(p.lat) && Number.isFinite(p.lng));
+      if (pts.length >= 2) poly = encodePolyline(pts);
+    }
+    if (!poly && room.meta.route && room.meta.route.polyline) {
+      poly = room.meta.route.polyline;
+    }
+    if (!poly) throw new ConvoyError('Route geometry required.', 400, 'BAD_ROUTE');
+
+    const t = now();
+    const nextRoute = {
+      distanceM: Math.max(0, Math.round(num(payload.distanceM) || room.meta.route?.distanceM || 0)),
+      durationS: Math.max(0, Math.round(num(payload.durationS) || room.meta.route?.durationS || 0)),
+      polyline: poly,
+      legs: Array.isArray(payload.legs) ? payload.legs : (room.meta.route?.legs || []),
+      approximate: payload.approximate === true,
+      computedAt: t,
+    };
+    room.meta.route = nextRoute;
+    this._touch(room);
+    await this.repo.saveConvoyMeta(room.meta);
+    const first = String(user.name || rider?.name || 'Lead').trim().split(/\s+/)[0] || 'Lead';
+    const pub = publicRoute(nextRoute);
+    this._emit(groupId, 'ROUTE_FOLLOW', {
+      groupId,
+      route: pub,
+      leadUserId: user.userId,
+      leadName: first,
+      detourM: Number.isFinite(detourM) ? Math.round(detourM) : 0,
+      ts: t,
+    });
+    this._emit(groupId, 'ROUTE', { route: pub });
+    return { updated: true, route: pub, detourM: Number.isFinite(detourM) ? Math.round(detourM) : 0 };
+  }
+
   async updateConfig(groupId, user, patch) {
     const room = await this.getRoom(groupId);
     const operation = (room.configWrite || Promise.resolve()).catch(() => {}).then(() => this._updateConfig(groupId, user, patch));
@@ -3168,6 +4499,9 @@ class ConvoyManager extends EventEmitter {
         // v3.57.4: a quiet ride with an emergency nobody closed is NOT tidied away: ending it would close the SOS
         // as "ride ended" and take it off the emergency screens. It stays open (and visible to admins) for up to
         // STALE_EMERGENCY_KEEP_MS after the ride's last update; then it ends like any other stale ride.
+        if (m.overnightHalt && now() - (Number(m.updatedAt) || 0) < STALE_EMERGENCY_KEEP_MS) {
+          continue;
+        }
         if (now() - (Number(m.updatedAt) || 0) < STALE_EMERGENCY_KEEP_MS) {
           const open = (await this.repo.listAlerts(m.groupId).catch(() => [])).filter((a) => !a.resolved);
           if (open.length) { this.log.warn(`[convoys] stale ride ${m.groupId} kept: ${open.length} emergency alert(s) still open`); continue; }
@@ -3392,6 +4726,8 @@ function publicRider(r) {
     statusReason: r.statusReason || '', statusMessage: r.statusMessage || '', lastSeenEpochMs: r.lastSeenEpochMs || 0,
     phone: r.phone || '', emergencyContact: r.emergencyContact || '', emergencyContactName: r.emergencyContactName || '',
     vehicleNo: r.vehicleNo || '', isCoRiding: !!r.isCoRiding, ridingWithUserId: r.ridingWithUserId || '', stoppedSince: r.stoppedSince || 0,
+    ...(r.bikeParked ? { bikeParked: true } : {}),
+    ...(r.bikeOwnerId && r.bikeOwnerId !== r.userId ? { bikeOwnerId: r.bikeOwnerId } : {}),
     presence: r.presence || '', presenceAt: r.presenceAt || 0,
     fuelEstimate: r.fuelEstimate && now() - r.fuelEstimate.updatedAt < 120000 ? r.fuelEstimate : null,
     micMuted: !!r.micMuted,
@@ -3460,17 +4796,50 @@ function respondersList(map) {
     .sort((a, b) => a.at - b.at);
 }
 
+/** Sanitized Calm Alerts summary (never carries coordinates). */
+function publicCheck(a) {
+  const c = a && a.check;
+  if (!c || typeof c !== 'object') return null;
+  if (!Array.isArray(c.askedIds) && !c.askOkBy && !c.vetoUntil && !c.escalatedReason) return null;
+  return {
+    askedIds: Array.isArray(c.askedIds) ? [...c.askedIds] : [],
+    askedNames: c.askedNames && typeof c.askedNames === 'object' ? { ...c.askedNames } : {},
+    askedDistances: c.askedDistances && typeof c.askedDistances === 'object' ? { ...c.askedDistances } : {},
+    votes: Array.isArray(c.votes) ? c.votes.map((v) => ({ by: v.by, byName: v.byName || '', vote: v.vote, distM: v.distM ?? null, at: v.at || 0 })) : [],
+    deadlineAt: c.deadlineAt || 0,
+    vetoUntil: c.vetoUntil || 0,
+    countdownEndsAt: c.countdownEndsAt || 0,
+    checkerId: c.checkerId || '',
+    checkerName: c.checkerName || '',
+    reason: c.reason || '',
+    escalatedReason: c.escalatedReason || '',
+    rollUpRequired: c.rollUpRequired === true,
+    ...(c.askOkBy ? { askOkBy: c.askOkBy, askOkByName: c.askOkByName || '', askOkAt: c.askOkAt || 0 } : {}),
+  };
+}
+
 /**
  * An alert as sent on the wire: responders as a list; medical info only for the convoy room
  * (`medical: false` for admins and the fleet feed), and only while the alert is open.
  */
-function publicAlert(a, { medical = true, summary = null } = {}) {
-  const { key, groupId, medical: med, responders, network, ownNearest, liveLink, liveLinkCount, hospitalTried, ...rest } = a;
+function publicAlert(a, { medical = true, summary = null, calm = true, viewerUserId = null } = {}) {
+  const { key, groupId, medical: med, responders, network, ownNearest, liveLink, liveLinkCount, hospitalTried, check: rawCheck, pendingClose, ...rest } = a;
   const source = sourceOf(a);
+  const st = statusOf(a);
+  const isLegacyStatusCheck = !calm && st === 'CHECKING';
+  const isLegacyPeerSafe = !calm && st === 'PEER_VERIFIED_SAFE';
+  const wireStatus = isLegacyStatusCheck
+    ? (a.auto || source === 'CRASH_AUTO' ? 'CONFIRMED_ACCIDENT' : 'ASSISTANCE_REQUESTED')
+    : (isLegacyPeerSafe ? 'FALSE_ALARM' : st);
+  const hideCoordsForPack = calm && st === 'CHECKING' && viewerUserId && viewerUserId !== a.userId
+    && !(Array.isArray(rawCheck?.askedIds) && rawCheck.askedIds.includes(viewerUserId));
   const out = {
-    ...rest, auto: !!a.auto, details: a.details || {}, occurredAt: a.occurredAt || a.timestamp || 0, responders: respondersList(responders),
+    ...rest,
+    ...(hideCoordsForPack ? { lat: 0, lng: 0 } : {}),
+    auto: !!a.auto, details: a.details || {}, occurredAt: a.occurredAt || a.timestamp || 0, responders: respondersList(responders),
     // 3.15 EmergencyEvent fields (old docs get derived values; old apps ignore them).
-    status: statusOf(a), source, severity: a.severity || severityOf(a.alertType, source),
+    status: wireStatus, source, severity: a.severity || severityOf(a.alertType, source),
+    ...(isLegacyStatusCheck ? { legacyStatus: 'CHECKING', resolved: false } : {}),
     heading: Number.isFinite(a.heading) ? a.heading : null,
     speedKmh: Number.isFinite(a.speedKmh) ? a.speedKmh : null,
     accuracyM: Number.isFinite(a.accuracyM) ? a.accuracyM : null,
@@ -3478,13 +4847,19 @@ function publicAlert(a, { medical = true, summary = null } = {}) {
     confirmedAt: a.confirmedAt || a.timestamp || 0,
     lastUpdateAt: a.lastUpdateAt || a.timestamp || 0,
     reportedBy: a.reportedBy || '', reportedByName: a.reportedByName || '',
-    resolveReason: a.resolveReason || null,
+    resolveReason: isLegacyPeerSafe ? 'FALSE_ALARM' : (a.resolveReason || null),
     // Round 10 rescue beacon id (older stored alerts: derived the same way).
     rescueId: a.rescueId || rescueIdFor({ clientId: a.clientId, alertId: a.alertId }),
   };
-  if (summary && summary.network) out.network = summary.network;
-  if (summary && summary.ownNearest !== undefined) out.ownNearest = summary.ownNearest;
-  if (medical && med && !a.resolved) out.medical = med;
+  if (calm) {
+    out.level = levelOf(a);
+    const pc = publicCheck(a);
+    if (pc) out.check = pc;
+    if (pendingClose) out.pendingClose = { by: pendingClose.by, byName: pendingClose.byName, vetoUntil: pendingClose.vetoUntil };
+  }
+  if (summary && summary.network && !hideCoordsForPack) out.network = summary.network;
+  if (summary && summary.ownNearest !== undefined && !hideCoordsForPack) out.ownNearest = summary.ownNearest;
+  if (medical && med && !a.resolved && st !== 'CHECKING') out.medical = med;
   // 3.16: the live link's times only (never the hash), and the nearest hospital once known.
   if (liveLink && liveLink.hash) out.liveLink = { expiresAt: liveLink.expiresAt || 0, revokedAt: liveLink.revokedAt || 0 };
   if (a.nearestHospital && a.nearestHospital.name) out.nearestHospital = a.nearestHospital;
@@ -3507,10 +4882,11 @@ function sanitizeBreadcrumbs(list) {
 }
 
 module.exports = {
-  ConvoyManager, ConvoyError, publicRider, publicAlert, sanitizeTelemetry, TELEMETRY_FIELDS, WAIT_MESSAGE, LIVE_STATUSES,
-  statusOf, sourceOf, severityOf, falseAlarmCount, ownerInfo, EMERGENCY_OPEN, EMERGENCY_TERMINAL, EMERGENCY_SOURCES,
+  ConvoyManager, ConvoyError, publicRider, publicAlert, publicCheck, levelOf, sanitizeTelemetry, TELEMETRY_FIELDS, WAIT_MESSAGE, LIVE_STATUSES,
+  statusOf, sourceOf, severityOf, falseAlarmCount, ownerInfo, EMERGENCY_OPEN, EMERGENCY_TERMINAL, EMERGENCY_SOURCES, CHECK_VOTES,
   townLimit, sha256, riderVehicleInput, VEHICLE_RATE_MS,
   // v3.64 planned trips (src/trip_plans.js) use the same rules for places, stops, times, codes and limits.
   newJoinCode, sanitizePlace, cleanScheduledAt, speedLimit, firstNameOfUser, SCHEDULE_MAX_MS,
   VEHICLE_KINDS, PILLION_DECLINE_MS, PILLION_RATE_MAX, PILLION_RATE_WINDOW_MS,
+  SEAT_CHANGE_KINDS, SEAT_CHANGE_TTL_MS, SEAT_CHANGE_RATE_MAX, SEAT_CHANGE_RATE_WINDOW_MS,
 };

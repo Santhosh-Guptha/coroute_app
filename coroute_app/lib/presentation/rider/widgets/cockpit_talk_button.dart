@@ -8,19 +8,16 @@ import '../../../data/models/convoy_model.dart';
 import '../../../data/models/rider_model.dart';
 import '../../../data/services/intercom_service.dart';
 import '../../../data/services/settings_service.dart';
+import '../../../data/services/voice/nearby_channel_service.dart';
 import '../../../domain/audio/talk_button_state.dart';
+import '../../../domain/voice/channels_policy.dart';
 import '../../widgets/feature_switch.dart';
+import 'channel_pills.dart';
 
-/// v3.61 compact talk control for the short ride sheet (owner, 15 Nov 2026).
-///
-/// Two glove-sized parts in one capsule:
-/// * the mic (60 x 56 dp): hold to talk; in hands-free a tap stops hands-free; muted: tap unmutes;
-/// * the options part (44 x 56 dp): Hold to talk / Hands-free, who hears me (everyone or one rider:
-///   private talk) and which side of the screen the talk button sits on.
-///
-/// Uses the same IntercomService calls as the full-width bar (beginTransmission / endTransmission,
-/// toggleHandsFreeTalk, setTalkTarget), so the voice path, permissions and the admin switch are
-/// unchanged. Hidden when talk is switched off or not part of this ride.
+/// Compact Voice Mic toggle for the short ride sheet:
+/// * the mic (60 x 56 dp): single tap turns Voice mic ON or OFF;
+/// * the options part (44 x 56 dp): Voice mic toggle, who hears me (everyone or one rider:
+///   private talk), and which side of the screen the button sits on.
 class CockpitTalkButton extends StatefulWidget {
   const CockpitTalkButton({super.key, required this.convoy, required this.me});
 
@@ -32,11 +29,6 @@ class CockpitTalkButton extends StatefulWidget {
 }
 
 class _CockpitTalkButtonState extends State<CockpitTalkButton> {
-  bool _pressed = false;
-  bool _swipeCancelled = false;
-  Offset? _downPos;
-  DateTime? _downTime;
-
   void _note(String text, {Duration duration = const Duration(seconds: 2)}) {
     if (!mounted) return;
     final m = ScaffoldMessenger.maybeOf(context);
@@ -48,20 +40,15 @@ class _CockpitTalkButtonState extends State<CockpitTalkButton> {
   Widget build(BuildContext context) {
     final ic = context.watch<IntercomService?>();
     if (ic == null || !context.featureOn('intercom') || !widget.convoy.allowsGroupFeature('intercom')) return const SizedBox.shrink();
-    final vox = ic.mode == IntercomMode.vox;
-    // v3.64: hands-free could not open in the wind while riding: suggest holding to talk, once.
-    if (vox && ic.windyHandsFree) {
+    final micOn = ic.isVoiceOn;
+    if (micOn && ic.windyHandsFree) {
       ic.clearWindyHint();
-      WidgetsBinding.instance.addPostFrameCallback((_) => _note(
-            'Too windy for hands-free. Hold the talk button (or your helmet button) to talk.',
-            duration: const Duration(seconds: 6),
-          ));
     }
     final st = TalkButtonState.of(
       transmitting: ic.isTransmitting,
       receiving: ic.isReceiving,
-      handsFree: vox,
-      muted: ic.isMicMuted,
+      handsFree: micOn,
+      muted: !micOn,
       available: !ic.isMicrophoneRevoked && !ic.isPausedByPhoneCall,
       privateName: ic.talkTargetName ?? (ic.isPrivateTalk ? 'one rider' : null),
       speakerName: ic.activeSpeakerName,
@@ -77,79 +64,75 @@ class _CockpitTalkButtonState extends State<CockpitTalkButton> {
     final IconData icon = switch (st.look) {
       TalkButtonLook.muted || TalkButtonLook.off => Icons.mic_off_rounded,
       TalkButtonLook.hearing => Icons.volume_up_rounded,
-      TalkButtonLook.handsFree => Icons.record_voice_over_rounded,
+      TalkButtonLook.handsFree => st.private ? Icons.lock_rounded : Icons.mic_rounded,
       _ => st.private ? Icons.lock_rounded : Icons.mic_rounded,
     };
+
+    final threeWayOn = context.featureOn('threeWayVoice');
+    final chip = threeWayOn ? ic.barChip : null;
+    final clipSec = threeWayOn ? ic.meshClipRemainingSec : null;
+    final Color? chipTextColor = chip == null
+        ? null
+        : (chip.isAmber ? AppTheme.warnText : AppTheme.primary);
+    final Color? chipBgColor = chip == null
+        ? null
+        : (chip.isAmber ? AppTheme.accentSoft : AppTheme.primarySoft);
 
     final mic = Semantics(
       button: true,
       label: st.hint,
       excludeSemantics: true,
-      child: Listener(
+      child: InkWell(
         key: const Key('cockpit_talk_mic'),
-        onPointerDown: (e) async {
-          if (vox) {
-            HapticFeedback.lightImpact();
-            await ic.disableHandsFree();
-            _note('Hands-free off · hold to talk');
-            return;
-          }
-          if (ic.isMicMuted) {
-            HapticFeedback.lightImpact();
-            ic.setMicMuted(false);
-            return;
-          }
-          _pressed = true;
-          _swipeCancelled = false;
-          _downPos = e.position;
-          _downTime = DateTime.now();
-          HapticFeedback.selectionClick();
-          final ok = await ic.beginTransmission();
-          if (ok && (!_pressed || _swipeCancelled)) {
-            await ic.endTransmission();
-            return;
-          }
-          if (!ok && !_swipeCancelled) _note('Cannot talk: check the microphone permission and the connection.');
-        },
-        onPointerMove: (e) {
-          final start = _downPos;
-          final at = _downTime;
-          if (!_pressed || _swipeCancelled || start == null || at == null) return;
-          final dy = (e.position.dy - start.dy).abs();
-          final dx = (e.position.dx - start.dx).abs();
-          final quick = DateTime.now().difference(at) < const Duration(milliseconds: 350);
-          // A vertical drag that starts here is the rider moving the sheet, not holding to talk.
-          if (dy > dx * 1.5 && ((quick && dy > 24) || dy > 48)) {
-            _swipeCancelled = true;
-            if (ic.isTransmitting) ic.endTransmission();
+        onTap: () async {
+          HapticFeedback.lightImpact();
+          final wantOn = !ic.isVoiceOn;
+          final ok = await ic.toggleMic();
+          if (wantOn && !ok) {
+            _note('Cannot turn mic on: check microphone permission and connection.');
           }
         },
-        onPointerUp: (_) {
-          final was = _pressed;
-          _pressed = false;
-          if (!vox && was && ic.isTransmitting) {
-            HapticFeedback.selectionClick();
-            ic.endTransmission();
-          }
-        },
-        onPointerCancel: (_) {
-          _pressed = false;
-          if (!vox && ic.isTransmitting) ic.endTransmission();
-        },
-        child: SizedBox(
-          width: 60,
-          height: 56,
-          child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-            Icon(icon, size: 24, color: fg),
-            Text(st.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.caption.copyWith(color: fg, fontWeight: FontWeight.w700, height: 1.1)),
-          ]),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minWidth: threeWayOn ? 68 : 60, maxWidth: threeWayOn ? 76 : 64, minHeight: 56),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+            child: Column(mainAxisAlignment: MainAxisAlignment.center, mainAxisSize: MainAxisSize.min, children: [
+              Icon(icon, size: chip != null ? 20 : 24, color: fg),
+              Text(
+                clipSec != null ? '${clipSec}s' : st.label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppText.caption.copyWith(color: fg, fontWeight: FontWeight.w700, height: 1.05),
+              ),
+              if (chip != null)
+                Container(
+                  key: const Key('intercom_path_chip'),
+                  margin: const EdgeInsets.only(top: 1),
+                  padding: const EdgeInsets.symmetric(horizontal: 5),
+                  decoration: BoxDecoration(
+                    color: chipBgColor,
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: Text(
+                    chip.label,
+                    maxLines: 1,
+                    style: TextStyle(
+                      fontSize: 13,
+                      height: 1.1,
+                      fontWeight: FontWeight.w700,
+                      color: chipTextColor,
+                    ),
+                  ),
+                ),
+            ]),
+          ),
         ),
       ),
     );
 
     final options = Semantics(
       button: true,
-      label: 'Talk options: hands-free, private talk, button side',
+      label: 'Voice mic options: mic on or off, private talk, button side',
       excludeSemantics: true,
       child: InkWell(
         key: const Key('cockpit_talk_options'),
@@ -158,7 +141,7 @@ class _CockpitTalkButtonState extends State<CockpitTalkButton> {
       ),
     );
 
-    return AnimatedContainer(
+    final talkButton = AnimatedContainer(
       key: const Key('cockpit_talk_button'),
       duration: Motion.button,
       curve: Motion.curve,
@@ -176,6 +159,65 @@ class _CockpitTalkButtonState extends State<CockpitTalkButton> {
           options,
         ]),
       ),
+    );
+
+    final nc = context.watch<NearbyChannelService?>();
+    final friendsVisible = context.featureOn('friendsChannel') && (nc?.friendsOptIn ?? false);
+    final nearbyVisible = context.featureOn('nearbyChannel') && (nc?.nearbyOptIn ?? false) && !(nc?.nearbyDisabled ?? false);
+    if (!friendsVisible && !nearbyVisible) return talkButton;
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        if (ic.talkChannel == TalkChannel.nearby && nc?.latestQuickCard != null) ...[
+          NearbyIncomingBanner(
+            event: nc!.latestQuickCard!,
+            speedKmh: widget.me.speedKmh,
+            onDismiss: nc.clearLatestQuickCard,
+            onStoppedRequired: () => _note('Stop to report a rider.'),
+            onReport: () async {
+              final spk = nc.latestQuickCard!.speakerMeta;
+              final res = await showNearbyBlockReportSheet(context, speaker: spk);
+              if (res != null) {
+                final err = await nc.reportRider(targetUserId: spk.userId, reason: res.reason, blockAlso: res.block);
+                if (mounted) _note(err ?? 'Reported ${spk.firstName}.');
+              }
+            },
+          ),
+          const SizedBox(height: 6),
+        ],
+        if (ic.talkChannel == TalkChannel.nearby && nc != null) ...[
+          NearbyQuickCardsRow(
+            speedKmh: widget.me.speedKmh,
+            lastSpeaker: nc.lastNearbySpeaker,
+            onSendCard: (card) {
+              final err = nc.sendQuickCard(card);
+              if (err != null) _note(err);
+            },
+            onStoppedRequiredForReport: () => _note('Stop to report a rider.'),
+            onReportSpeaker: (spk) async {
+              final res = await showNearbyBlockReportSheet(context, speaker: spk);
+              if (res != null) {
+                final err = await nc.reportRider(targetUserId: spk.userId, reason: res.reason, blockAlso: res.block);
+                if (mounted) _note(err ?? 'Reported ${spk.firstName}.');
+              }
+            },
+          ),
+          const SizedBox(height: 6),
+        ],
+        ChannelPillsRow(
+          activeChannel: ic.talkChannel,
+          friendsVisible: friendsVisible,
+          nearbyVisible: nearbyVisible,
+          inGroupRide: widget.convoy.riders.length > 1,
+          speedKmh: widget.me.speedKmh,
+          onStoppedRequired: () => _note('Stop to switch channels (or use voice).'),
+          onSelect: (ch) => ic.setTalkChannel(ch, speedKmh: widget.me.speedKmh),
+        ),
+        const SizedBox(height: 6),
+        talkButton,
+      ],
     );
   }
 }
@@ -201,68 +243,65 @@ class _TalkOptions extends StatelessWidget {
     final ic = context.watch<IntercomService?>();
     final settings = context.watch<SettingsService?>();
     if (ic == null) return const SizedBox.shrink();
-    final vox = ic.mode == IntercomMode.vox;
+    final micOn = ic.isVoiceOn;
     final target = ic.talkTargetUserId;
     final others = [for (final r in convoy.riders.values) if (r.userId != me.userId) r]..sort((a, b) => a.name.compareTo(b.name));
-
-    Widget modeTile({required Key key, required IconData icon, required String title, required String sub, required bool on, required VoidCallback onTap}) {
-      return Padding(
-        padding: const EdgeInsets.only(bottom: Space.s8),
-        child: Material(
-          color: on ? AppTheme.primarySoft : AppTheme.surfaceAlt,
-          shape: RoundedRectangleBorder(borderRadius: Radii.lgAll, side: BorderSide(color: on ? AppTheme.primary : AppTheme.border, width: on ? 2 : 1)),
-          child: InkWell(
-            key: key,
-            customBorder: RoundedRectangleBorder(borderRadius: Radii.lgAll),
-            onTap: onTap,
-            child: Container(
-              constraints: const BoxConstraints(minHeight: 64),
-              padding: const EdgeInsets.symmetric(horizontal: Space.s16, vertical: Space.s8),
-              child: Row(children: [
-                Icon(icon, color: AppTheme.primary, size: 28),
-                const SizedBox(width: Space.s12),
-                Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                    Text(title, style: AppText.title.copyWith(fontSize: 16)),
-                    Text(sub, style: AppText.caption),
-                  ]),
-                ),
-                if (on) Icon(Icons.check_circle_rounded, color: AppTheme.primary),
-              ]),
-            ),
-          ),
-        ),
-      );
-    }
 
     return SingleChildScrollView(
       padding: EdgeInsets.fromLTRB(Space.s16, 0, Space.s16, Space.s16 + MediaQuery.paddingOf(context).bottom),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-        Text('Talk', style: AppText.headline.copyWith(fontSize: 18)),
+        Text('Voice mic', style: AppText.headline.copyWith(fontSize: 18)),
         const SizedBox(height: Space.s12),
-        modeTile(
-          key: const Key('talk_mode_hold'),
-          icon: Icons.touch_app_rounded,
-          title: 'Hold to talk',
-          sub: 'Hold the mic button, let go to stop',
-          on: !vox,
-          onTap: () async {
-            if (vox) await ic.disableHandsFree();
-          },
-        ),
-        modeTile(
-          key: const Key('talk_mode_hands_free'),
-          icon: Icons.record_voice_over_rounded,
-          title: 'Hands-free',
-          sub: 'Just speak: the mic opens on your voice. Best with a helmet headset',
-          on: vox,
-          onTap: () async {
-            if (vox) return;
-            final on = await ic.toggleHandsFreeTalk();
-            if (!on && context.mounted) {
-              ScaffoldMessenger.maybeOf(context)?.showSnackBar(const SnackBar(content: Text('Hands-free could not start: check the microphone permission and the connection.')));
-            }
-          },
+        Padding(
+          padding: const EdgeInsets.only(bottom: Space.s8),
+          child: Material(
+            color: micOn ? AppTheme.primarySoft : AppTheme.surfaceAlt,
+            shape: RoundedRectangleBorder(
+              borderRadius: Radii.lgAll,
+              side: BorderSide(color: micOn ? AppTheme.primary : AppTheme.border, width: micOn ? 2 : 1),
+            ),
+            child: InkWell(
+              key: const Key('talk_mic_toggle'),
+              customBorder: RoundedRectangleBorder(borderRadius: Radii.lgAll),
+              onTap: () async {
+                final wantOn = !micOn;
+                final ok = await ic.setMicOn(wantOn);
+                if (wantOn && !ok && context.mounted) {
+                  ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+                    const SnackBar(content: Text('Voice mic could not turn on: check microphone permission and connection.')),
+                  );
+                }
+              },
+              child: Container(
+                constraints: const BoxConstraints(minHeight: 64),
+                padding: const EdgeInsets.symmetric(horizontal: Space.s16, vertical: Space.s8),
+                child: Row(children: [
+                  Icon(micOn ? Icons.mic_rounded : Icons.mic_off_rounded, color: micOn ? AppTheme.primary : AppTheme.textMuted, size: 28),
+                  const SizedBox(width: Space.s12),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                      Text(micOn ? 'Voice mic ON' : 'Voice mic OFF', style: AppText.title.copyWith(fontSize: 16)),
+                      Text(
+                        micOn ? 'Mic is active while on. Tap to turn off.' : 'Microphone is closed. Tap to turn on.',
+                        style: AppText.caption,
+                      ),
+                    ]),
+                  ),
+                  Switch(
+                    value: micOn,
+                    onChanged: (v) async {
+                      final ok = await ic.setMicOn(v);
+                      if (v && !ok && context.mounted) {
+                        ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+                          const SnackBar(content: Text('Voice mic could not turn on: check microphone permission and connection.')),
+                        );
+                      }
+                    },
+                  ),
+                ]),
+              ),
+            ),
+          ),
         ),
         const SizedBox(height: Space.s8),
         Text('Who hears me', style: AppText.label.copyWith(fontWeight: FontWeight.w700)),

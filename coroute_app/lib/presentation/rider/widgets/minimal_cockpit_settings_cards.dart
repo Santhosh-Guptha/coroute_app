@@ -7,6 +7,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/ui/ui.dart';
 import '../../../data/models/convoy_model.dart';
 import '../../../data/models/rider_model.dart';
+import '../../../domain/ride/ride_kind.dart';
 
 /// Structured, ultra-minimal cockpit settings cards for the live ride bottom sheet.
 ///
@@ -206,6 +207,9 @@ class GloveQuickActionGrid extends StatelessWidget {
   /// False in a solo ride (Community host): no Talk and no Messages tiles.
   final bool groupFeatures;
 
+  /// v3.58: false on quiet modes such as daily commute where intercom is hidden.
+  final bool showIntercom;
+
   const GloveQuickActionGrid({
     super.key,
     required this.convoy,
@@ -225,6 +229,7 @@ class GloveQuickActionGrid extends StatelessWidget {
     this.isSafetyHealthy = true,
     this.isSolo = false,
     this.groupFeatures = true,
+    this.showIntercom = true,
   });
 
   @override
@@ -255,7 +260,7 @@ class GloveQuickActionGrid extends StatelessWidget {
       children: [
         Row(
           children: [
-            if (groupFeatures) ...[
+            if (groupFeatures && showIntercom) ...[
               Expanded(
                 child: GloveActionTile(
                   icon: Icons.headset_mic_rounded,
@@ -431,8 +436,8 @@ class CompactConvoyRoster extends StatelessWidget {
           ),
           const SizedBox(height: Space.s12),
           SizedBox(
-            // 72 dp at normal text size; taller with large text so the names are not clipped.
-            height: (58 + MediaQuery.textScalerOf(context).scale(14)).clamp(72.0, 120.0).toDouble(),
+            // 84 dp minimum so 32 px avatar + 4 px gap + name + padding never overflows by 7 px.
+            height: (68 + MediaQuery.textScalerOf(context).scale(16)).clamp(84.0, 128.0).toDouble(),
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
               itemCount: riders.length,
@@ -445,17 +450,20 @@ class CompactConvoyRoster extends StatelessWidget {
                     ? r.name.trim().split(' ').map((p) => p.isNotEmpty ? p[0] : '').take(2).join().toUpperCase()
                     : 'R';
 
+                final showRoles = RideKindPolicy.showsGroupRoles(convoy.rideKind);
                 final isOwner = convoy.isTripOwner(r.userId);
                 final isHead = convoy.isTripHead(r.userId);
                 String roleTag = '';
-                if (isOwner) {
-                  roleTag = 'OWNER';
-                } else if (isHead) {
-                  roleTag = 'HEAD';
-                } else if (r.role == 'LEAD') {
-                  roleTag = 'LEAD';
-                } else if (r.role == 'SWEEPER') {
-                  roleTag = 'SWEEPER';
+                if (showRoles) {
+                  if (isOwner) {
+                    roleTag = 'OWNER';
+                  } else if (isHead) {
+                    roleTag = 'HEAD';
+                  } else if (r.role == 'LEAD') {
+                    roleTag = 'LEAD';
+                  } else if (r.role == 'SWEEPER') {
+                    roleTag = 'SWEEPER';
+                  }
                 }
 
                 return InkWell(
@@ -463,7 +471,7 @@ class CompactConvoyRoster extends StatelessWidget {
                   borderRadius: BorderRadius.circular(12),
                   child: Container(
                     width: 68,
-                    padding: const EdgeInsets.all(6),
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
                     decoration: BoxDecoration(
                       color: isMe ? AppTheme.brand.withOpacity(0.08) : AppTheme.bg,
                       borderRadius: BorderRadius.circular(12),
@@ -502,7 +510,7 @@ class CompactConvoyRoster extends StatelessWidget {
                               ),
                           ],
                         ),
-                        const SizedBox(height: 5),
+                        const SizedBox(height: 4),
                         Text(
                           isMe ? 'You' : r.name.split(' ').first,
                           maxLines: 1,
@@ -544,6 +552,7 @@ class SecondaryManagementGroup extends StatelessWidget {
 
   /// False in a solo ride (Community host): no invite code, audio or group settings.
   final bool groupFeatures;
+  final bool showIntercom;
 
   const SecondaryManagementGroup({
     super.key,
@@ -559,6 +568,7 @@ class SecondaryManagementGroup extends StatelessWidget {
     this.etaSubtitle,
     this.isSolo = false,
     this.groupFeatures = true,
+    this.showIntercom = true,
   });
 
   @override
@@ -583,7 +593,7 @@ class SecondaryManagementGroup extends StatelessWidget {
             ),
             const Divider(height: 1),
           ],
-          if (!isSolo && groupFeatures) ...[
+          if (!isSolo && groupFeatures && showIntercom) ...[
             _CardTile(
               icon: Icons.tune_rounded,
               iconColor: AppTheme.accentText,
@@ -592,6 +602,8 @@ class SecondaryManagementGroup extends StatelessWidget {
               onTap: onOpenAudioSettings,
             ),
             const Divider(height: 1),
+          ],
+          if (!isSolo && groupFeatures) ...[
             _CardTile(
               icon: Icons.admin_panel_settings_rounded,
               iconColor: AppTheme.warnText,

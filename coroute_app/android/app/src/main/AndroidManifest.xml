@@ -46,6 +46,9 @@
     <uses-permission android:name="android.permission.BLUETOOTH_ADVERTISE"/>
     <uses-permission android:name="android.permission.BLUETOOTH_SCAN" android:usesPermissionFlags="neverForLocation"
         tools:targetApi="s"/>
+    <!-- Android 13+ Nearby Connections Wi-Fi upgrade (never derives location). -->
+    <uses-permission android:name="android.permission.NEARBY_WIFI_DEVICES" android:usesPermissionFlags="neverForLocation"
+        tools:targetApi="tiramisu"/>
     <uses-feature android:name="android.hardware.bluetooth_le" android:required="false"/>
     <!-- ==== Round 10 rescue beacon END -->
     <!-- ==== Round 10 offline link (docs/features_355/offline_long_range_link.md): uses the SAME Bluetooth entries
@@ -185,6 +188,17 @@
             android:showWhenLocked="true"
             android:turnScreenOn="true"
             android:taskAffinity="space.devmonks.coroute_app.sos"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+        <!-- Single-tap cockpit trampoline from the ride notification / Live Update over the lock screen.
+             Re-checks RideKeepAlive.rideLive && lockScreenCockpitWanted at launch time; never exported. -->
+        <activity
+            android:name=".RideCockpitActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:showWhenLocked="true"
+            android:turnScreenOn="true"
+            android:taskAffinity="space.devmonks.coroute_app.cockpit"
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
         <!-- Agent 4: another rider's SOS over the lock screen (full-screen intent of the urgent alert;
              heads-up only when Android 14+ denies full-screen alerts). Shows names only; "Open
@@ -330,6 +344,10 @@
         <!-- Spoken ride alerts (3.15): Android 11+ hides text-to-speech engines without this. -->
         <intent>
             <action android:name="android.intent.action.TTS_SERVICE"/>
+        </intent>
+        <!-- Offline speech command recognizer (Android 11+ package visibility). -->
+        <intent>
+            <action android:name="android.speech.RecognitionService"/>
         </intent>
         <!-- image_picker: group photo from the camera app (no CAMERA permission is declared, so the
              camera app takes the picture; Android 11+ hides camera apps without this). -->

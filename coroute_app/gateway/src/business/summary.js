@@ -10,6 +10,7 @@
  * The e-mail holds counts only: no rider names, no addresses, no positions.
  */
 const { validEmail } = require('../mailer');
+const { renderBrandedEmail } = require('../email_layout');
 const { weekOf, weekStart } = require('./brain');
 
 const DAY = 86400000;
@@ -27,8 +28,9 @@ function isSummaryTime(now) {
 }
 
 class WeeklySummary {
-  constructor({ brain, soda, repo, mailer, templates, servers = null, config = {}, logger = console, clock = Date.now } = {}) {
+  constructor({ brain, soda, repo, mailer, templates, servers = null, branded = null, config = {}, logger = console, clock = Date.now } = {}) {
     this.brain = brain; this.soda = soda; this.repo = repo; this.mailer = mailer; this.templates = templates; this.servers = servers;
+    this.branded = typeof branded === 'function' ? branded : () => !!branded;
     this.config = config; this.log = logger; this.clock = clock;
   }
 
@@ -58,18 +60,60 @@ class WeeklySummary {
 
   /** SOS and crash alerts of the last 7 days and how they ended (counts only). */
   async alerts(now) {
-    const out = { sos: 0, crash: 0, resolved: 0, falseAlarm: 0, cancelled: 0, open: 0 };
+    const out = { sos: 0, crash: 0, resolved: 0, falseAlarm: 0, cancelled: 0, peerVerifiedSafe: 0, open: 0 };
+    const bySource = {};
+    let checkingTotal = 0; let checkingToClear = 0; let checkingToRed = 0;
+    const toClearMs = []; const toRedMs = [];
+    const median = (arr) => {
+      if (!arr.length) return null;
+      const a = [...arr].sort((x, y) => x - y);
+      const mid = Math.floor(a.length / 2);
+      return a.length % 2 ? a[mid] : Math.round((a[mid - 1] + a[mid]) / 2);
+    };
     for (let offset = 0; offset < 5000; offset += 200) {
       const rows = await this.soda.query('alerts', { timestamp: { $gte: now - 7 * DAY } }, { limit: 200, offset }).catch(() => []);
       for (const r of rows) {
         const a = r.value;
         if (!a) continue;
         if (a.auto === true) out.crash++; else out.sos++;
+        const src = String(a.source || (a.auto ? 'CRASH_AUTO' : 'MANUAL')).toUpperCase();
+        bySource[src] = (bySource[src] || 0) + 1;
         const st = String(a.status || (a.resolved ? 'RESOLVED' : 'OPEN'));
-        if (st === 'FALSE_ALARM') out.falseAlarm++; else if (st === 'CANCELLED') out.cancelled++; else if (a.resolved || st === 'RESOLVED' || st === 'EXPIRED') out.resolved++; else out.open++;
+        if (st === 'FALSE_ALARM') out.falseAlarm++;
+        else if (st === 'CANCELLED') out.cancelled++;
+        else if (st === 'PEER_VERIFIED_SAFE') out.peerVerifiedSafe++;
+        else if (a.resolved || st === 'RESOLVED' || st === 'EXPIRED') out.resolved++;
+        else out.open++;
+
+        const startedAt = Number(a.timestamp) || 0;
+        const hadCheck = !!(a.check && typeof a.check === 'object');
+        if (hadCheck) {
+          checkingTotal++;
+          const cleared = ['PEER_VERIFIED_SAFE', 'FALSE_ALARM', 'CANCELLED'].includes(st);
+          const escalated = !!a.check.escalatedReason || ['CONFIRMED_ACCIDENT', 'ASSISTANCE_REQUESTED', 'RESPONDER_ASSIGNED', 'ASSISTANCE_ARRIVED', 'RESOLVED'].includes(st);
+          if (cleared) {
+            checkingToClear++;
+            if (startedAt > 0 && a.resolvedAt >= startedAt) toClearMs.push(a.resolvedAt - startedAt);
+          } else if (escalated) {
+            checkingToRed++;
+            if (startedAt > 0 && a.confirmedAt >= startedAt) toRedMs.push(a.confirmedAt - startedAt);
+          }
+        } else if (startedAt > 0 && a.confirmedAt >= startedAt && !['FALSE_ALARM', 'CANCELLED', 'PEER_VERIFIED_SAFE'].includes(st)) {
+          toRedMs.push(a.confirmedAt - startedAt);
+        }
       }
       if (rows.length < 200) break;
     }
+    out.calm = {
+      bySource,
+      checkingTotal,
+      checkingToClear,
+      checkingToRed,
+      checkingClearPct: checkingTotal ? Math.round((checkingToClear / checkingTotal) * 100) : null,
+      checkingRedPct: checkingTotal ? Math.round((checkingToRed / checkingTotal) * 100) : null,
+      medianTimeToClearMs: median(toClearMs),
+      medianTimeToRedMs: median(toRedMs),
+    };
     return out;
   }
 
@@ -91,7 +135,10 @@ class WeeklySummary {
     }
     const alerts = al.sos + al.crash;
     lines.push(alerts === 0 ? 'No SOS or crash alert was raised.'
-      : `${plural(al.sos, 'SOS alert', 'SOS alerts')} and ${plural(al.crash, 'crash alert', 'crash alerts')}: ${al.resolved} closed as handled, ${al.falseAlarm} false ${al.falseAlarm === 1 ? 'alarm' : 'alarms'}, ${al.cancelled} cancelled${al.open ? `, ${al.open} still open` : ''}.`);
+      : `${plural(al.sos, 'SOS alert', 'SOS alerts')} and ${plural(al.crash, 'crash alert', 'crash alerts')}: ${al.resolved} closed as handled, ${al.falseAlarm} false ${al.falseAlarm === 1 ? 'alarm' : 'alarms'}, ${al.cancelled} cancelled${al.peerVerifiedSafe ? `, ${al.peerVerifiedSafe} peer-verified safe` : ''}${al.open ? `, ${al.open} still open` : ''}.`);
+    if (al.calm && al.calm.checkingTotal > 0) {
+      lines.push(`Calm checks: ${al.calm.checkingTotal} (${al.calm.checkingClearPct ?? 0}% cleared, ${al.calm.checkingRedPct ?? 0}% escalated; median clear ${al.calm.medianTimeToClearMs != null ? `${Math.round(al.calm.medianTimeToClearMs / 1000)} s` : '-'}, median red ${al.calm.medianTimeToRedMs != null ? `${Math.round(al.calm.medianTimeToRedMs / 1000)} s` : '-'}).`);
+    }
     lines.push(`Revenue: ${inr(last7.netInr)} net from ${plural(last7.orders || 0, 'paid order', 'paid orders')}${last7.refundsInr ? ` (after ${inr(last7.refundsInr)} refunded)` : ''}. ${plural(renew.in7 || 0, 'plan ends', 'plans end')} in the next 7 days.`);
     lines.push(atRisk ? `${plural(atRisk, 'rider is', 'riders are')} on the at-risk list this week. You can send them a win-back e-mail from the Business pages.` : 'No rider is on the at-risk list this week.');
     if (health) {
@@ -109,10 +156,29 @@ class WeeklySummary {
     const c = await this.compose(now);
     const t = await this.templates.render('owner_weekly_summary', c.vars);
     const text = [t.heading, '', t.intro, '', ...c.lines.map((l) => `- ${l}`), '', t.footer, ''].join('\n');
-    const html = `<!doctype html><html><body style="margin:0;padding:24px;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#111827;line-height:1.55">`
-      + `<div style="max-width:560px;margin:0 auto"><h1 style="font-size:20px;margin:0 0 12px">${esc(t.heading)}</h1><p style="margin:0 0 12px">${esc(t.intro)}</p>`
-      + `<ul style="padding-left:20px;margin:0 0 16px">${c.lines.map((l) => `<li style="margin:0 0 8px">${esc(l)}</li>`).join('')}</ul>`
-      + `<p style="margin:0;color:#6b7280;font-size:13px">${esc(t.footer)}</p></div></body></html>`;
+    const isBranded = !!(this.branded && this.branded());
+    let html;
+    if (isBranded) {
+      const origin = String(this.config.publicOrigin || this.config.linkOrigin || '').replace(/\/+$/, '');
+      const listHtml = `<tr><td class="cr-text" style="padding:0 0 16px 0;font-size:15px;line-height:1.58;color:#2F363E;"><ul style="padding-left:20px;margin:0;">${c.lines.map((l) => `<li style="margin:0 0 8px;">${esc(l)}</li>`).join('')}</ul></td></tr>`;
+      html = renderBrandedEmail({
+        subject: t.subject,
+        preheader: t.intro,
+        heading: t.heading,
+        intro: t.intro,
+        blocks: [listHtml],
+        cta: c.vars.adminUrl ? { url: c.vars.adminUrl, label: 'Open Business admin' } : null,
+        footerNote: t.footer,
+        whyLine: 'Weekly CoRoute owner summary.',
+        origin,
+        category: 'account',
+      }).html;
+    } else {
+      html = `<!doctype html><html><body style="margin:0;padding:24px;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#111827;line-height:1.55">`
+        + `<div style="max-width:560px;margin:0 auto"><h1 style="font-size:20px;margin:0 0 12px">${esc(t.heading)}</h1><p style="margin:0 0 12px">${esc(t.intro)}</p>`
+        + `<ul style="padding-left:20px;margin:0 0 16px">${c.lines.map((l) => `<li style="margin:0 0 8px">${esc(l)}</li>`).join('')}</ul>`
+        + `<p style="margin:0;color:#6b7280;font-size:13px">${esc(t.footer)}</p></div></body></html>`;
+    }
     return { subject: t.subject, text, html, lines: c.lines, vars: c.vars };
   }
 

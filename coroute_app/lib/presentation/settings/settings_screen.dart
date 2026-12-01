@@ -22,11 +22,13 @@ import '../onboarding/permissions_screen.dart';
 import '../ride/fuel_sheet.dart';
 import '../ride/messages_sheet.dart' show QuickActionOrderView, showQuickActionOrderSheet;
 import '../safety/safety_settings_sheet.dart';
+import '../widgets/feature_switch.dart';
 import 'features_guide_screen.dart';
 import 'map_around_me_sheet.dart';
 import 'notification_settings_screen.dart';
 import '../../data/services/notification_prefs_service.dart';
 import 'road_safety_screen.dart';
+import 'voice_settings_screen.dart';
 
 /// The one Settings screen, minimal by design (3.55, docs/SETTINGS_MINIMAL_v3.55.md; round 9,
 /// docs/quality/ROUND9_SETTINGS_NOTES.md: the app works with zero configuration).
@@ -265,6 +267,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     // v3.60: siren alerts are always on (no switch); the admin switch 'sirenDetector' still applies.
                     _Section('Ride', [
                       _LanguageRow(settings: s),
+                      if (context.featureOn('voiceCommands'))
+                        _Row(
+                          key: const ValueKey('settings_voice'),
+                          icon: Icons.mic_rounded,
+                          title: 'Voice',
+                          subtitle: s.voiceCommandsEnabled ? 'Commands & road reports on' : 'Off',
+                          onTap: () => VoiceSettingsScreen.open(context),
+                        ),
                       _Row(
                         key: const ValueKey('settings_data_saver'),
                         icon: Icons.data_saver_on_rounded,

@@ -52,7 +52,7 @@ const HAZARD_TYPES = new Set(['CRASH', 'CRASH_OR_EMERGENCY', 'RIDER_DOWN']);
 const SEVERITY_RANK = { LOW: 0, HIGH: 1, CRITICAL: 2 };
 /** Notified riders who still count against the caps (asked and not out: not declined, timed out, closed, cancelled, unable). */
 const LIVE_ASK = new Set(['REQUESTED', 'ACCEPTED', 'EN_ROUTE', 'ARRIVING', 'ARRIVED']);
-const CLOSE_REASON = { RESOLVED: 'RESOLVED', FALSE_ALARM: 'FALSE_ALARM', CANCELLED: 'CANCELLED', EXPIRED: 'EXPIRED', TRIP_ENDED: 'RESOLVED' };
+const CLOSE_REASON = { RESOLVED: 'RESOLVED', FALSE_ALARM: 'FALSE_ALARM', CANCELLED: 'CANCELLED', PEER_VERIFIED_SAFE: 'FALSE_ALARM', EXPIRED: 'EXPIRED', TRIP_ENDED: 'RESOLVED' };
 
 const r100 = (m) => Math.round(m / 100) * 100;
 const r30 = (s) => Math.round(s / 30) * 30;

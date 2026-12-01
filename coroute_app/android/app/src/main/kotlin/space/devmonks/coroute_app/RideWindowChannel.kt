@@ -7,6 +7,9 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -102,20 +105,31 @@ class RideWindowChannel(private val activity: Activity, private val channel: Met
     private var lastLocked: Boolean? = null
     private var receiverRegistered = false
     private var thermalListener: Any? = null
+    private var networkCallback: ConnectivityManager.NetworkCallback? = null
+    private var networkSignature: String? = null
     private var legacyUnlock: MethodChannel.Result? = null
     private val checkNow = Runnable { checkKeyguard() }
+    private val networkNotify = Runnable { notifyNetworkChanged() }
     private val legacyTimeout = Runnable { finishLegacyUnlock("cancelled") }
 
     private val receiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             when (intent.action) {
                 Intent.ACTION_SCREEN_ON -> {
+                    if (LockWindow.cockpitOn || RideKeepAlive.lockScreenCockpitWanted) {
+                        notifyScreenWoke()
+                    }
                     checkKeyguard()
                     // The keyguard state can settle a moment after the screen comes on.
+                    main.postDelayed(checkNow, 150)
                     main.postDelayed(checkNow, 400)
                     main.postDelayed(checkNow, 1200)
                 }
-                Intent.ACTION_SCREEN_OFF -> main.postDelayed(checkNow, 600)
+                Intent.ACTION_SCREEN_OFF -> {
+                    checkKeyguard()
+                    main.postDelayed(checkNow, 150)
+                    main.postDelayed(checkNow, 600)
+                }
                 Intent.ACTION_USER_PRESENT -> {
                     finishLegacyUnlock("ok")
                     checkKeyguard()
@@ -143,12 +157,15 @@ class RideWindowChannel(private val activity: Activity, private val channel: Met
             }
         }
         if (Build.VERSION.SDK_INT >= 29) addThermalListener()
+        addNetworkListener()
     }
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
             "setCockpitOverKeyguard" -> {
-                LockWindow.setCockpit(activity, call.argument<Boolean>("on") == true)
+                val on = call.argument<Boolean>("on") == true
+                RideKeepAlive.lockScreenCockpitWanted = on
+                LockWindow.setCockpit(activity, on)
                 checkKeyguard()
                 result.success(null)
             }
@@ -174,6 +191,22 @@ class RideWindowChannel(private val activity: Activity, private val channel: Met
         lastLocked = now
         try {
             channel.invokeMethod("onKeyguardChanged", mapOf("locked" to now))
+        } catch (_: Exception) {
+            // engine going away
+        }
+    }
+
+    /** Called when MainActivity resumes: checks keyguard and refreshes the wake window if over keyguard. */
+    fun noteResumed() {
+        checkKeyguard()
+        if (LockWindow.cockpitOn || RideKeepAlive.lockScreenCockpitWanted) {
+            notifyScreenWoke()
+        }
+    }
+
+    private fun notifyScreenWoke() {
+        try {
+            channel.invokeMethod("onScreenWoke", null)
         } catch (_: Exception) {
             // engine going away
         }
@@ -276,6 +309,65 @@ class RideWindowChannel(private val activity: Activity, private val channel: Met
         }
     }
 
+    private fun notifyNetworkChanged() {
+        try {
+            channel.invokeMethod("onNetworkChanged", null)
+        } catch (_: Exception) {
+            // engine going away
+        }
+    }
+
+    private fun currentNetworkSignature(cm: ConnectivityManager): String {
+        val net = cm.activeNetwork ?: return "none"
+        val caps = cm.getNetworkCapabilities(net) ?: return "none"
+        val transport = when {
+            caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> "wifi"
+            caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> "cell"
+            caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> "eth"
+            else -> "other"
+        }
+        val validated = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+        return "$transport:$validated"
+    }
+
+    private fun addNetworkListener() {
+        if (networkCallback != null || Build.VERSION.SDK_INT < 24) return
+        val cm = app.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return
+        networkSignature = try { currentNetworkSignature(cm) } catch (_: Exception) { null }
+        val cb = object : ConnectivityManager.NetworkCallback() {
+            private fun scheduleIfChanged() {
+                main.post {
+                    val next = try { currentNetworkSignature(cm) } catch (_: Exception) { "err" }
+                    if (next == networkSignature) return@post
+                    networkSignature = next
+                    main.removeCallbacks(networkNotify)
+                    main.postDelayed(networkNotify, 250L)
+                }
+            }
+
+            override fun onAvailable(network: Network) = scheduleIfChanged()
+            override fun onLost(network: Network) = scheduleIfChanged()
+            override fun onCapabilitiesChanged(network: Network, networkCapabilities: NetworkCapabilities) = scheduleIfChanged()
+        }
+        try {
+            cm.registerDefaultNetworkCallback(cb)
+            networkCallback = cb
+        } catch (_: Exception) {
+            networkCallback = null
+        }
+    }
+
+    private fun removeNetworkListener() {
+        main.removeCallbacks(networkNotify)
+        val cb = networkCallback ?: return
+        networkCallback = null
+        try {
+            (app.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager)?.unregisterNetworkCallback(cb)
+        } catch (_: Exception) {
+            // already gone
+        }
+    }
+
     fun dispose() {
         main.removeCallbacks(checkNow)
         finishLegacyUnlock("cancelled")
@@ -283,6 +375,7 @@ class RideWindowChannel(private val activity: Activity, private val channel: Met
             try { app.unregisterReceiver(receiver) } catch (_: Exception) { /* already gone */ }
             receiverRegistered = false
         }
+        removeNetworkListener()
         if (Build.VERSION.SDK_INT >= 29) removeThermalListener()
         // Never left over the keyguard without a Dart side deciding it (sign-out, engine gone).
         LockWindow.setCockpit(activity, false)

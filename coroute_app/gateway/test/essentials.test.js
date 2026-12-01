@@ -144,3 +144,13 @@ test('Overpass identifies and prioritizes COCO and verified Indian fuel pumps (I
   assert.equal(result.places[1].priority, 1); // verified Indian brand
   assert.equal(result.places[2].priority, 2); // unbranded
 });
+test('Overpass accepts EV charging category query', async () => {
+  let request;
+  const p = new OverpassPlacesProvider({ url: 'https://provider.invalid', fetchImpl: async (_, opts) => {
+    request = decodeURIComponent(opts.body);
+    return { ok: true, json: async () => ({ elements: [{ type: 'node', id: 2, lat: 17.1, lon: 78, tags: { name: 'Ather Grid' } }] }) };
+  } });
+  const result = await p.corridor(requestOf({ ...body, category: 'EV' }));
+  assert.match(request, /amenity=charging_station/);
+  assert.equal(result.places[0].category, 'EV');
+});

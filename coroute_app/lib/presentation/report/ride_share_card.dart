@@ -22,6 +22,10 @@ class RideShareData {
   /// Metres; 0 or less = not known.
   final double distanceM;
 
+  /// Item 6: optional split into distance ridden vs distance sat pillion (when > 0).
+  final double? riddenM;
+  final double? pillionM;
+
   /// Riding (moving) time; null or 0 = not known.
   final int? ridingMs;
 
@@ -55,6 +59,8 @@ class RideShareData {
     required this.tripName,
     required this.date,
     required this.distanceM,
+    this.riddenM,
+    this.pillionM,
     this.ridingMs,
     required this.riders,
     required this.stops,
@@ -70,6 +76,7 @@ class RideShareData {
   });
 
   bool get hasDistance => distanceM > 0 && distanceM.isFinite;
+  bool get hasSplitSeats => (pillionM ?? 0) > 0 && pillionM!.isFinite;
   bool get hasRiding => (ridingMs ?? 0) > 0;
 
   String get dateText => DateFormat('EEE d MMM yyyy').format(date);
@@ -143,7 +150,17 @@ class RideShareCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final score = RideCard.scoreOf(data.score, data.scoreLevel);
     final stats = <_CardStat>[
-      if (data.hasDistance) _distanceStat(data.distanceM),
+      if (data.hasDistance && data.hasSplitSeats) ...[
+        _CardStat(
+          value: '${((data.riddenM ?? math.max(0.0, data.distanceM - data.pillionM!)) / 1000).round()}',
+          label: 'km ridden',
+        ),
+        _CardStat(
+          value: '${(data.pillionM! / 1000).round()}',
+          label: 'km pillion',
+        ),
+      ] else if (data.hasDistance)
+        _distanceStat(data.distanceM),
       if (data.hasRiding) _CardStat(value: formatDuration(Duration(milliseconds: data.ridingMs!)), label: 'Riding time'),
       if (score != null) _CardStat(value: score.value, label: score.label),
       if (data.riders > 0) _CardStat(value: '${data.riders}', label: data.riders == 1 ? 'Rider' : 'Riders'),

@@ -480,16 +480,54 @@ async function createApp({ soda = createSoda(), intelSoda = null, logger = conso
   });
   app.get('/watch', (req, res) => {
     if (process.env.GUARDIAN_ENABLED !== 'true') return notFoundPage(req, res);
+    const IC = require('./invite_cards');
+    const vars = {
+      ...pageVars(req),
+      __OG_TAGS__: IC.ogTags(IC.inviteMeta('guardian', null, originOf(req), '/watch', {
+        assetHash: site.assetHash,
+        dynamic: featureFlags.isOn('dynamicOgImages'),
+      })),
+    };
     res.set('Cache-Control', 'no-store').set('Referrer-Policy', 'no-referrer')
       .set('X-Robots-Tag', 'noindex, nofollow')
       .set('Content-Security-Policy', "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'; worker-src 'self'; manifest-src 'self'")
-      .type('html').send(site.render('watch.html', pageVars(req)));
+      .type('html').send(site.render('watch.html', vars));
   });
   // 3.57 ride summary e-mail link: /trip/<tripId> shows the signed-in owner's own ride (numbers only; the page
   // reads GET /api/trips/:tripId, which answers 404 for anyone else). Shop page headers: strict CSP, no-store, noindex.
   app.get('/trip/:tripId', require('./web_shop').shopPageHeaders('/trip'), (req, res) => {
     if (!/^[A-Za-z0-9_.:-]{3,120}$/.test(String(req.params.tripId || ''))) return notFoundPage(req, res);
     res.type('html').send(site.render('trip.html', pageVars(req)));
+  });
+  // Share Kit: dynamic 1200x630 Open Graph PNG link previews (@resvg/resvg-js) with 7d cache & static fallback.
+  const ogRenderer = new (require('./og_renderer').OgRenderer)({ diskCache: process.env.NODE_ENV !== 'test', logger });
+  const ogLimiter = rateLimit({ windowMs: 60 * 1000, limit: 60, standardHeaders: 'draft-7', legacyHeaders: false, message: 'Too many requests.' });
+  app.get('/og/:kind/:key', ogLimiter, async (req, res) => {
+    const kind = String(req.params.kind || '').toLowerCase();
+    if (!['ride', 'trip', 'friend', 'club', 'guardian', 'report', 'badge'].includes(kind)) {
+      return notFoundPage(req, res);
+    }
+    const rawKey = String(req.params.key || '').replace(/\.png$/i, '');
+    res.set('X-Content-Type-Options', 'nosniff').set('X-Robots-Tag', 'noindex');
+    if (!featureFlags.isOn('dynamicOgImages')) {
+      const fb = ogRenderer.fallbackPng(kind);
+      return fb ? res.status(200).type('image/png').set('Cache-Control', 'public, max-age=300').send(fb) : res.status(404).end();
+    }
+    let specData = {};
+    try {
+      const IC = require('./invite_cards');
+      const upper = rawKey.toUpperCase();
+      if (kind === 'ride' || kind === 'trip') {
+        const facts = await IC.rideInviteFacts({ convoys, repo, tripPlans }, upper);
+        if (facts) specData = { ...facts, whenText: IC.whenText(facts.startsAt) };
+      } else if (kind === 'club') {
+        const OP = require('./operators');
+        const op = await OP.operatorByInviteCode(repo.soda, upper).catch(() => null);
+        if (op) specData = { clubName: op.name, city: op.city, typeLabel: op.type };
+      }
+    } catch { /* fallback cleanly to generic spec */ }
+    const out = await ogRenderer.render(kind, specData);
+    return res.status(200).type('image/png').set('Cache-Control', 'public, max-age=300').send(out.png);
   });
   // Join link shared from the app: opens the app via its custom scheme, with the download as fallback.
   // v3.63: rich invite card (Open Graph): host first name, ride name, destination, day and rider count only
@@ -498,9 +536,13 @@ async function createApp({ soda = createSoda(), intelSoda = null, logger = conso
     const code = String(req.params.code || '').toUpperCase();
     if (!/^[A-Z0-9]{4,10}$/.test(code)) return res.redirect(302, '/');
     const IC = require('./invite_cards');
-    const facts = await IC.rideInviteFacts({ convoys, repo }, code).catch(() => null);
+    const facts = await IC.rideInviteFacts({ convoys, repo, tripPlans }, code).catch(() => null);
     const vars = { ...pageVars(req), __CODE__: code };
-    vars.__OG_TAGS__ = IC.ogTags(IC.inviteMeta('ride', facts, originOf(req), `/join/${code}`, { assetHash: site.assetHash }));
+    vars.__OG_TAGS__ = IC.ogTags(IC.inviteMeta('ride', facts, originOf(req), `/join/${code}`, {
+      assetHash: site.assetHash,
+      dynamic: featureFlags.isOn('dynamicOgImages'),
+      code,
+    }));
     const html = site.render('join.html', vars);
     res.type('html').set('Cache-Control', 'private, max-age=60').set('X-Robots-Tag', 'noindex').send(html);
   });
@@ -590,7 +632,7 @@ async function createApp({ soda = createSoda(), intelSoda = null, logger = conso
   // 3.56 notifications (src/notifications.js): admin push campaigns, purchase / refund e-mails, server SOS SMS
   // (emergencyGateway.sosSms) and the editable message templates. Jobs start with retention.start().
   const notifications = require('./notifications').attachNotifications({ app, repo, soda, gate, push, emergencyGateway, lease, config, logger,
-    accessMode, ...(mailTransport !== undefined ? { mailTransport } : {}), ...(smsProviders ? { smsProviders } : {}), ...(smsFetch ? { smsFetch } : {}), ...(pushImageStore ? { imageStore: pushImageStore } : {}) });
+    accessMode, flagsOf: () => featureFlags, ...(mailTransport !== undefined ? { mailTransport } : {}), ...(smsProviders ? { smsProviders } : {}), ...(smsFetch ? { smsFetch } : {}), ...(pushImageStore ? { imageStore: pushImageStore } : {}) });
   // 3.57 ride summary e-mail: TimelineEngine.finishTrip -> convoys.tripMemory.onTripFinished (never awaited).
   convoys.tripMemory = notifications.lifecycle;
   if (guardianPush) guardianPush.texts = notifications.guardianArrivalText;
@@ -626,7 +668,7 @@ async function createApp({ soda = createSoda(), intelSoda = null, logger = conso
   // Round 6 business brain (src/business/, docs/intelligence/BUSINESS_ANALYTICS.md): nightly aggregates under the job
   // lease, the web admin "Business" pages and "Servers", the weekly owner summary. MASTER_ADMIN only.
   const business = require('./business').attachBusiness({ app, soda, rawSoda, repo, gate, lease, config, logger, metrics, studio: notifications.studio,
-    mailer: notifications.mailer, templates: notifications.templates, node: nodeName, ...(clock ? { clock } : {}) });
+    mailer: notifications.mailer, templates: notifications.templates, flagsOf: () => featureFlags, node: nodeName, ...(clock ? { clock } : {}) });
   // "Send at each rider's best time" in the e-mail wizard reads the riders' preferred hour from the business brain.
   notifications.studio.sendTimes = business.brain;
   // v3.57.9 cluster placement (src/cluster/, docs/CLUSTER_PLACEMENT.md): nodes report in, the admin places services on
@@ -672,12 +714,27 @@ async function createApp({ soda = createSoda(), intelSoda = null, logger = conso
   if (migrate) await roadCells.init().catch((e) => logger.warn(`[roads] collection setup failed: ${e.message}`));
   // 3.57 sessions & security endpoints (refresh, sign out, sign out everywhere, sessions list, password reset, re-auth,
   // e-mail change, 2-step verification). Before the main router (its requireAuth catch-all would answer first).
-  const security = require('./security_routes').attachSecurityRoutes({ app, auth, gate, sessions, rideLock, logger, mailerOf: () => notifications.mailer });
+  const security = require('./security_routes').attachSecurityRoutes({ app, auth, gate, sessions, rideLock, flagsOf: () => featureFlags, logger, mailerOf: () => notifications.mailer });
   // v3.64 push notifications for everything (src/push_events.js, docs/push_catalogue_v364.md): ride room events, security
   // events (chained after the e-mail notice set just above), moderation, community rides, app updates, e-mail reminders.
   const pushEvents = new (require('./push_events').PushEvents)({ convoys, auth, repo, pushOf: () => convoys.push || push, logger }).attach();
   // ROUND 8 realtime: shard lookup for stage 4 group placement (src/shards.js; SHARDS=1 default = one pair, off).
   app.use('/api', require('./shards').shardRouter({ repo, gate, requireAuth, config }));
+  // Share Kit transactional invite e-mails (host's own ride, 10/ride/day cap, brandedEmails + shareKit).
+  app.use('/api', require('./share_kit_emails').shareEmailRouter({
+    convoys,
+    tripPlans,
+    repo,
+    gate,
+    requireAuth,
+    featureFlags,
+    mailer: notifications.mailer,
+    templates: notifications.templates,
+    config,
+    originOf,
+    logger,
+    ...(clock ? { clock } : {}),
+  }));
   // ---------------------------------------------------------------------------------------------------------
   // ROUND 8 jobs mount block (src/jobs/, docs/features_355/job_queue.md). JOBS_QUEUE=off (default): every producer
   // works inline as before. On: e-mails, push fan-out, road fetches, photo clean-up and the leased batch ticks are

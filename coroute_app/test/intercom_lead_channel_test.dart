@@ -294,12 +294,12 @@ void main() {
       );
 
       expect(find.text('Remote or headset button'), findsOneWidget);
-      expect(find.text('Disabled. Use on-screen talk button.'), findsOneWidget);
+      expect(find.text('Disabled. Use on-screen mic button.'), findsOneWidget);
 
       await tester.tap(find.byType(Switch).last);
       await tester.pumpAndSettle();
       expect(settings.hardwarePtt, isTrue);
-      expect(find.text('Volume down or headset button talks.'), findsOneWidget);
+      expect(find.text('Volume down or headset button toggles voice mic.'), findsOneWidget);
 
       ic.dispose();
     });

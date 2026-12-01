@@ -94,6 +94,8 @@ class PhoneCheckFix {
 
   /// Background use blocked for CoRoute: opens the app's battery page (not the app settings root).
   static const String backgroundUse = 'backgroundUse';
+  /// v3.58: Android Data Saver is restricting background mobile data for CoRoute.
+  static const String dataSaver = 'dataSaver';
   static const String crashDetection = 'crashDetection';
 
   /// 3.57: the emergency texts disclosure, then the SEND_SMS prompt.
@@ -105,6 +107,12 @@ class PhoneCheckFix {
 
   /// v3.57.4: no usable emergency contact: opens the profile's safety details.
   static const String emergencyContact = 'emergencyContact';
+
+  /// Switches a flaky hardware path (e.g. wake-up motion sensor / Coded PHY BLE) to standard fallback mode.
+  static const String safeFallback = 'safeFallback';
+
+  /// Allows overriding a non-critical compatibility or sensor-rate check after local verification.
+  static const String compatOverride = 'compatOverride';
 }
 
 /// Pre-ride item "Nearby devices" (Android 12+ only). A warning, never a blocker: without it the offline mesh and
@@ -244,6 +252,8 @@ class DiagnosticCategoryResult {
 /// Prohibited fields (IMEI, serial numbers) are NEVER collected or stored.
 class DiagnosticDeviceInfo {
   final String manufacturer;
+  final String brand;
+  final String canonicalOem;
   final String model;
   final String osVersion;
   final int apiLevel;
@@ -254,6 +264,8 @@ class DiagnosticDeviceInfo {
 
   const DiagnosticDeviceInfo({
     required this.manufacturer,
+    this.brand = '',
+    this.canonicalOem = '',
     required this.model,
     required this.osVersion,
     required this.apiLevel,
@@ -265,6 +277,8 @@ class DiagnosticDeviceInfo {
 
   Map<String, dynamic> toJson() => {
         'manufacturer': manufacturer,
+        if (brand.isNotEmpty) 'brand': brand,
+        if (canonicalOem.isNotEmpty) 'canonicalOem': canonicalOem,
         'model': model,
         'osVersion': osVersion,
         'apiLevel': apiLevel,
@@ -277,6 +291,8 @@ class DiagnosticDeviceInfo {
   factory DiagnosticDeviceInfo.fromJson(Map<String, dynamic> json) {
     return DiagnosticDeviceInfo(
       manufacturer: json['manufacturer']?.toString() ?? 'Unknown',
+      brand: json['brand']?.toString() ?? '',
+      canonicalOem: json['canonicalOem']?.toString() ?? '',
       model: json['model']?.toString() ?? 'Unknown',
       osVersion: json['osVersion']?.toString() ?? 'Unknown',
       apiLevel: (json['apiLevel'] as num?)?.toInt() ?? 0,

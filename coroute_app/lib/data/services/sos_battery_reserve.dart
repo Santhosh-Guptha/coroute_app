@@ -179,7 +179,7 @@ class SosBatteryReserveBinding {
     this.reserve.onHeavyWorkPause = (on) {
       if (on) {
         tiles?.handleLowBattery(true);
-        if (intercom != null && intercom.isVoxArmed) intercom.disableHandsFree().ignore();
+        if (intercom != null && (intercom.isVoiceOn || intercom.isVoxArmed)) intercom.setMicOn(false).ignore();
       } else {
         // Back to what the ride's own battery policy wants (paused below 20% or with the saver on).
         tiles?.handleLowBattery(_convoys.batterySaverActive);

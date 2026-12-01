@@ -79,6 +79,9 @@ class MyProfile {
 
   /// v3.64: trips and km on my public profile for every rider (friends always see them).
   final bool publicStats;
+  final bool adultConfirmed;
+  final bool friendsChannelOn;
+  final bool nearbyDisabled;
   final int usernameChangedAt;
   final int memberSince;
   final String? inviteCode;
@@ -96,6 +99,9 @@ class MyProfile {
     this.publicLeaderboard = true,
     this.discoverable = true,
     this.publicStats = true,
+    this.adultConfirmed = false,
+    this.friendsChannelOn = false,
+    this.nearbyDisabled = false,
     this.usernameChangedAt = 0,
     this.memberSince = 0,
     this.inviteCode,
@@ -115,6 +121,9 @@ class MyProfile {
         publicLeaderboard: raw['publicLeaderboard'] != false,
         discoverable: raw['discoverable'] != false,
         publicStats: raw['publicStats'] != false,
+        adultConfirmed: raw['adultConfirmed'] == true,
+        friendsChannelOn: raw['friendsChannelOn'] == true,
+        nearbyDisabled: raw['nearbyDisabled'] == true,
         usernameChangedAt: raw['usernameChangedAt'] is num ? (raw['usernameChangedAt'] as num).toInt() : 0,
         memberSince: raw['memberSince'] is num ? (raw['memberSince'] as num).toInt() : 0,
         inviteCode: raw['inviteCode']?.toString(),
@@ -694,6 +703,55 @@ class FriendsService extends ChangeNotifier {
       return e.message;
     } catch (_) {
       return 'Could not save. Check your connection.';
+    }
+  }
+
+  /// Phase 1 Talk build 3: persists 18+ confirmation for Opt-in Nearby Riders channel.
+  Future<String?> confirmNearbyAdult18Plus() async {
+    try {
+      await _api.post('/me/nearby/adult', {'confirmed': true});
+      await refreshProfile();
+      return null;
+    } on ApiException catch (e) {
+      return e.message;
+    } catch (_) {
+      return 'Could not save confirmation. Check your connection.';
+    }
+  }
+
+  /// Phase 1 Talk build 3: persists Friends channel opt-in (off by default).
+  Future<String?> setFriendsChannelOn(bool enabled) async {
+    try {
+      await _api.put('/me/friends-channel', {'enabled': enabled});
+      await refreshProfile();
+      return null;
+    } on ApiException catch (e) {
+      return e.message;
+    } catch (_) {
+      return 'Could not update Friends channel. Check your connection.';
+    }
+  }
+
+  /// Phase 1 Talk build 3: reports and optionally blocks a Nearby speaker (zero audio stored).
+  Future<String?> reportNearbyRider({
+    required String targetUserId,
+    String reason = 'nearby_voice',
+    String note = '',
+    bool blockAlso = true,
+  }) async {
+    try {
+      await _api.post('/nearby/report', {
+        'targetUserId': targetUserId,
+        'reason': reason,
+        if (note.trim().isNotEmpty) 'note': note.trim(),
+        'block': blockAlso,
+      });
+      if (blockAlso) await refreshFriends();
+      return null;
+    } on ApiException catch (e) {
+      return e.message;
+    } catch (_) {
+      return 'Could not send report. Check your connection.';
     }
   }
 

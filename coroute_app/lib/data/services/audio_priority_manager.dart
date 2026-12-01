@@ -199,7 +199,40 @@ class AudioPriorityManager extends ChangeNotifier {
   /// Lines cut by a preempting line wait in [_queue] until it ends (estimate or 'done' event).
   int _holdQueueUntilMs = 0;
   Timer? _holdTimer;
+  Timer? _safetyEndTimer;
+  bool _safetyDuckSent = false;
   bool _disposed = false;
+
+  /// Notifies the intercom when P0/P1/P2 safety speech starts or stops so non-emergency intercom ducks cleanly.
+  void Function(bool active)? onSafetySpeechChanged;
+
+  /// True while a critical or immediate hazard alert (P0..P2) is actively speaking.
+  bool get isSpeakingSafety {
+    _pruneInFlight(_clock());
+    return _inFlight.any((f) => f.item.priority <= AudioPriority.p2ImmediateHazard);
+  }
+
+  void _syncSafetyDucking() {
+    if (_disposed) return;
+    final now = _clock();
+    _pruneInFlight(now);
+    int maxEnd = 0;
+    for (final f in _inFlight) {
+      if (f.item.priority <= AudioPriority.p2ImmediateHazard && f.endMs > now && f.endMs > maxEnd) {
+        maxEnd = f.endMs;
+      }
+    }
+    final want = maxEnd > now;
+    _safetyEndTimer?.cancel();
+    _safetyEndTimer = null;
+    if (want && onSafetySpeechChanged != null) {
+      _safetyEndTimer = Timer(Duration(milliseconds: math.max(10, maxEnd - now + 20)), _syncSafetyDucking);
+    }
+    if (want != _safetyDuckSent) {
+      _safetyDuckSent = want;
+      onSafetySpeechChanged?.call(want);
+    }
+  }
 
   /// CoRoute is saying something right now (siren detection ignores the phone's own speaker).
   bool get isSpeaking {
@@ -224,6 +257,7 @@ class AudioPriorityManager extends ChangeNotifier {
     }
     if (event == 'done' && i >= 0) {
       _inFlight.removeRange(0, i + 1); // the engine speaks in order
+      _syncSafetyDucking();
       if (_inFlight.isEmpty && _holdQueueUntilMs > 0) {
         _holdQueueUntilMs = 0;
         _holdTimer?.cancel();
@@ -306,6 +340,7 @@ class AudioPriorityManager extends ChangeNotifier {
       _inFlight.clear();
       _engine.stop().ignore();
     }
+    _syncSafetyDucking();
     if (moved.isNotEmpty) notifyListeners();
   }
 
@@ -613,6 +648,7 @@ class AudioPriorityManager extends ChangeNotifier {
     final start = _inFlight.isEmpty ? at : _inFlight.map((f) => f.endMs).reduce((a, b) => a > b ? a : b);
     final end = start + VoiceService.estimateMs(said);
     _inFlight.add(_InFlight(item, end));
+    _syncSafetyDucking();
     if (isEmergency && end > _criticalUntilMs) _criticalUntilMs = end;
     if (interrupt && _queue.isNotEmpty) _holdQueue(end);
     AudioDiagLog.add('P${item.priority.level} ${AudioDiagLog.safeKey(item.dedupeKey)} to engine: waited ${startMs - item.createdAtMs}ms, '
@@ -729,6 +765,8 @@ class AudioPriorityManager extends ChangeNotifier {
     _queue.clear();
     _inFlight.clear();
     _holdTimer?.cancel();
+    _safetyEndTimer?.cancel();
+    _syncSafetyDucking();
     _holdQueueUntilMs = 0;
     _preemptedItem = null;
     _current = null;
@@ -754,6 +792,12 @@ class AudioPriorityManager extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     _holdTimer?.cancel();
+    _safetyEndTimer?.cancel();
+    _safetyEndTimer = null;
+    if (_safetyDuckSent) {
+      _safetyDuckSent = false;
+      onSafetySpeechChanged?.call(false);
+    }
     final e = _engine;
     if (e is VoiceEngineLive) (e as VoiceEngineLive).onSpeechEvent = null;
     _phoneCall?.removeListener(_onPhoneCallChanged);

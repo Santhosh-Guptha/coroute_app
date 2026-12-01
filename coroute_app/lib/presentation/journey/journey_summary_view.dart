@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/ui/ui.dart';
 import '../../domain/journey/journey_insights.dart';
+import '../../domain/ride/ride_kind.dart';
 import '../widgets/person.dart';
 import 'journey_data.dart';
 import 'journey_map.dart';
@@ -34,6 +35,8 @@ class JourneySummaryView extends StatefulWidget {
   final VoidCallback? onCrew;
   final Widget? banner;
   final List<Widget> footer;
+  final RideKind? rideKind;
+  final int tripDay;
 
   const JourneySummaryView({
     super.key,
@@ -50,6 +53,8 @@ class JourneySummaryView extends StatefulWidget {
     this.onCrew,
     this.banner,
     this.footer = const [],
+    this.rideKind,
+    this.tripDay = 1,
   });
 
   /// SharedPreferences: every badge this rider has earned (ids), and per ride the ones new on it.
@@ -154,7 +159,15 @@ class _JourneySummaryViewState extends State<JourneySummaryView> {
   }
 
   String _subtitle(JourneyData d) {
+    final kindLabel = switch (widget.rideKind) {
+      RideKind.commute => 'Commute',
+      RideKind.destination => 'Meet there',
+      RideKind.meetup => 'Meet & ride',
+      RideKind.long => widget.tripDay > 1 ? 'Long tour · ${widget.tripDay} days' : 'Long tour',
+      RideKind.together || null => null,
+    };
     final parts = <String>[
+      ?kindLabel,
       if (d.startMs > 0) DateFormat('EEE d MMM yyyy').format(DateTime.fromMillisecondsSinceEpoch(d.startMs)),
       if (d.startPlace.isNotEmpty && d.finishPlace.isNotEmpty && '${d.startPlace} to ${d.finishPlace}' != d.title) '${d.startPlace} to ${d.finishPlace}',
       if (d.startMs > 0 && d.endMs > d.startMs) '${_hm(d.startMs)} to ${_hm(d.endMs)}',
@@ -213,8 +226,13 @@ class _JourneySummaryViewState extends State<JourneySummaryView> {
 
   Widget _stats(JourneyData d) {
     final dur = d.durationMs > 0 ? Duration(milliseconds: d.durationMs) : null;
+    final hasSplit = (d.pillionKm ?? 0) > 0;
     final cells = <(String, String)>[
-      if (d.distanceKm > 0) (d.distanceKm.round().toString(), 'km ridden'),
+      if (hasSplit) ...[
+        ((d.riddenKm ?? (d.distanceKm - d.pillionKm!)).round().toString(), 'km ridden'),
+        (d.pillionKm!.round().toString(), 'km pillion'),
+      ] else if (d.distanceKm > 0)
+        (d.distanceKm.round().toString(), 'km ridden'),
       if (dur != null) ('${dur.inHours}:${(dur.inMinutes % 60).toString().padLeft(2, '0')}', 'hours on the road'),
       if (d.avgKmh != null) (d.avgKmh!.round().toString(), 'km/h average'),
     ];

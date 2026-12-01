@@ -7,6 +7,7 @@ import '../../core/ui/ui.dart';
 import '../../data/services/notification_prefs_service.dart';
 import '../../data/services/push_service.dart';
 import '../../domain/notify/notification_categories.dart';
+import '../widgets/offline_status.dart';
 
 /// v3.64 Settings > Notifications: one switch per category (Safety alerts locked on), quiet hours, and a prompt
 /// when Android notifications are off for CoRoute. The gateway applies the choices to every push
@@ -80,6 +81,10 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
         child: ListView(
           padding: const EdgeInsets.symmetric(vertical: Space.s8),
           children: [
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: Space.s16),
+              child: PendingChangesNote(prefix: '/me/'),
+            ),
             if (_permitted == false)
               Padding(
                 padding: const EdgeInsets.fromLTRB(Space.s16, Space.s8, Space.s16, Space.s8),

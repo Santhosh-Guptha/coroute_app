@@ -77,7 +77,12 @@ class FakeIntercomService extends ChangeNotifier implements IntercomService {
   bool onMicrophoneRestoredCalled = false;
   @override
   bool isTransmitting = false;
+  @override
   bool isMicOpen = false;
+  @override
+  bool isMicMuted = true;
+  @override
+  bool get isVoiceOn => !isMicMuted && isMicOpen;
 
   @override
   bool isMicrophoneRevoked = false;

@@ -105,7 +105,7 @@ void main() {
     expect(find.text('Guardian on'), findsOneWidget);
   });
 
-  testWidgets('MinimalHoldToTalkBar renders glove-friendly PTT button with waveform', (tester) async {
+  testWidgets('MinimalHoldToTalkBar renders glove-friendly ON/OFF Voice Mic bar with waveform', (tester) async {
     final rt = _MockRealtime();
     final intercom = IntercomService(rt);
 
@@ -123,10 +123,10 @@ void main() {
       ),
     );
 
-    expect(find.text('HOLD TO TALK'), findsOneWidget);
-    expect(find.byIcon(Icons.mic_rounded), findsOneWidget);
+    expect(find.text('VOICE MIC OFF - TAP TO TURN ON'), findsOneWidget);
+    expect(find.byIcon(Icons.mic_off_rounded), findsOneWidget);
 
-    // Verify touch target height is at least 48dp (it is 54dp)
+    // Verify touch target height is at least 48dp (it is 56dp)
     final renderBox = tester.renderObject<RenderBox>(find.byType(AnimatedContainer));
     expect(renderBox.size.height, greaterThanOrEqualTo(48.0));
   });

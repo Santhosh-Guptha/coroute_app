@@ -92,6 +92,15 @@ const CODECS = new Set(['pcm16', 'opus1']);
 const OPUS = 'opus1', PCM = 'pcm16';
 /** HELLO feature of a gateway with this relay (apps then send VOICE_CAPS). */
 const VOICE_FEATURE = 'voice2';
+const TALK_ID_RE = /^[A-Za-z0-9_-]{4,64}$/;
+const { FRIENDS_MAX_STREAM_MS, NEARBY_MAX_STREAM_MS, firstNameOf } = require('./nearby_channel');
+
+const TALK_DEDUPE_WINDOW_MS = 60000;
+function sanitizeTalkId(v) {
+  if (typeof v !== 'string') return null;
+  const s = v.trim();
+  return TALK_ID_RE.test(s) ? s : null;
+}
 
 function encodeVoice(kind, header, payload) {
   const h = Buffer.from(JSON.stringify(header), 'utf8');
@@ -239,8 +248,13 @@ class VoiceRelay {
 
   /** A socket left a room (ws.js _unbind / close / safety-only): end its stream, re-check the codec afterwards. */
   endStreamsOf(ws) {
+    if (ws.pendingCrossStart) ws.pendingCrossStart.cancelled = true;
     const gid = ws.groupId;
-    if (ws.voiceStream && gid) this.endStream(gid, ws.voiceStream, 'disconnect');
+    if (ws.voiceStream) {
+      const streamGid = ws.voiceStream.gid || gid || null;
+      const isCross = ws.voiceStream.channel === 'FRIENDS' || ws.voiceStream.channel === 'NEARBY';
+      if (streamGid || isCross) this.endStream(streamGid, ws.voiceStream, 'disconnect');
+    }
     if (gid) {
       setImmediate(() => {
         if (!this.hub.rooms.get(gid)) { this.codecOf.delete(gid); return; }
@@ -253,20 +267,35 @@ class VoiceRelay {
   // ------------------------------------------------------------------ inbound
   /** A binary voice frame from a /ws socket. */
   onBinary(ws, data) {
-    const gid = ws.groupId;
-    if (!gid) return; // not in a room: drop silently
     const buf = Buffer.isBuffer(data) ? data : Buffer.from(data);
     this.stats.voiceBytesIn += buf.length;
     if (buf.length > config.voiceMaxFrameBytes + 2100) { this.stats.voiceCapped++; return; }
     const pkt = decodeVoice(buf);
     if (!pkt) return;
-    const spk = { ws, cid: null, user: ws.user, userId: ws.user.userId, name: ws.user.name, role: ws.user.role, gid };
-    if (pkt.kind === VOICE_START) return this._start(spk, pkt.header);
+    const gid = ws.groupId || null;
+    const reqCh = typeof pkt.header?.channel === 'string' ? pkt.header.channel.toUpperCase() : '';
+    const isCross = reqCh === 'FRIENDS' || reqCh === 'NEARBY';
+    const activeCross = ws.voiceStream && (ws.voiceStream.channel === 'FRIENDS' || ws.voiceStream.channel === 'NEARBY');
+    if (!gid && !isCross && !ws.pendingCrossStart && !activeCross) return; // not in a room and not cross-ride
+    const spk = { ws, cid: null, user: ws.user, userId: ws.user && ws.user.userId, name: (ws.user && ws.user.name) || 'Rider', role: ws.user && ws.user.role, gid };
+    if (pkt.kind === VOICE_START) {
+      if (isCross) return void this._startCrossRide(spk, pkt.header, reqCh);
+      if (!gid) return;
+      return this._start(spk, pkt.header);
+    }
+    if (ws.pendingCrossStart) {
+      if (pkt.kind === VOICE_END) { ws.pendingCrossStart.cancelled = true; return; }
+      if (pkt.kind === VOICE_FRAME && ws.pendingCrossStart.frames.length < 25) {
+        ws.pendingCrossStart.frames.push({ header: pkt.header, payload: pkt.payload });
+      }
+      return;
+    }
     const stream = ws.voiceStream;
     const to = pkt.header.to ? String(pkt.header.to) : null;
     if (!stream || (stream.to || null) !== to) return; // frame without a stream: drop
-    if (pkt.kind === VOICE_FRAME) return this._frame(gid, stream, pkt.header, pkt.payload);
-    if (pkt.kind === VOICE_END) this.endStream(gid, stream, 'end');
+    const streamGid = stream.gid || gid;
+    if (pkt.kind === VOICE_FRAME) return this._frame(streamGid, stream, pkt.header, pkt.payload);
+    if (pkt.kind === VOICE_END) this.endStream(streamGid, stream, 'end');
   }
 
   /** Errors and busy notices for a speaker go to its /ws socket (edge speakers: their /ws sockets in the room). */
@@ -302,26 +331,35 @@ class VoiceRelay {
       this.stats.voiceCodecRefused++;
       return this._reply(spk, { type: 'VOICE_CODEC', groupId: gid, codec: PCM, reason: 'old_listener', refused: true, ts: t });
     }
+    const threeWay = this._threeWayOn();
+    const talkId = threeWay ? sanitizeTalkId(header.talkId) : null;
+    if (talkId && this._seenDuplicateTalk(gid, spk.userId, talkId, { ws: spk.ws || null, cid: spk.cid || null, t })) {
+      return this._reply(spk, { type: 'VOICE_DEDUPED', talkId, ts: t });
+    }
     const isLeader = this._isLeader(gid, spk.user);
     if (to) {
       // Target must be a current room member, and not yourself.
       const target = this._members(gid).find((c) => c.user.userId === to);
       if (!target || to === spk.userId) return this._reply(spk, null, { code: 404, message: 'Rider is not online in this convoy.' });
     } else {
+      const priorityPreempt = isLeader && !!(header.priority === true || header.emergency === true);
       const cur = state.group;
       const mine = cur && (spk.ws ? cur.ws === spk.ws : cur.edgeCid === spk.cid);
       if (cur && !mine && t - cur.lastAt < config.voiceStreamIdleMs) {
-        // Round 8 talk-time fairness: a long hold yields to the next rider who presses talk (not the Lead / sweeper).
-        if (VOICE_FAIR_HOLD_MS > 0 && t - cur.startedAt >= VOICE_FAIR_HOLD_MS && !cur.leader) {
+        // Road Captain / emergency priority preempts ordinary chatter immediately.
+        if (priorityPreempt && !cur.leader) {
+          this.endStream(gid, cur, 'preempted');
+        } else if (VOICE_FAIR_HOLD_MS > 0 && t - cur.startedAt >= VOICE_FAIR_HOLD_MS && !cur.leader) {
+          // Round 8 talk-time fairness: a long hold yields to the next rider who presses talk (not the Lead / sweeper).
           this.stats.voiceFairShare++;
           this.endStream(gid, cur, 'fair-share');
         } else {
           return this._reply(spk, { type: 'VOICE_BUSY', speaker: cur.fromName, ts: t });
         }
       }
-      // The floor held by a rider on the peer gateway (hand-back window) is busy too.
+      // The floor held by a rider on the peer gateway (hand-back window) is busy unless preempted by Lead/emergency.
       const rem = state.remote;
-      if (rem && t - rem.lastAt < config.voiceStreamIdleMs) return this._reply(spk, { type: 'VOICE_BUSY', speaker: rem.fromName, ts: t });
+      if (rem && t - rem.lastAt < config.voiceStreamIdleMs && !priorityPreempt) return this._reply(spk, { type: 'VOICE_BUSY', speaker: rem.fromName, ts: t });
       state.remote = null;
       const cur2 = state.group;
       if (cur2 && !(spk.ws ? cur2.ws === spk.ws : cur2.edgeCid === spk.cid)) this.endStream(gid, cur2, 'preempted');
@@ -330,12 +368,16 @@ class VoiceRelay {
     if (channel === 'LEAD_ONLY' && !isLeader) {
       return this._reply(spk, null, { code: 403, message: 'The lead channel is for the Trip owner, Lead and sweeper.' });
     }
+    const skipUsers = threeWay && Array.isArray(header.skipUsers)
+      ? new Set(header.skipUsers.slice(0, 64).map((x) => (typeof x === 'string' ? x.trim() : '')).filter(Boolean))
+      : null;
     // A new START from the same speaker replaces its old stream.
     const old = spk.ws ? spk.ws.voiceStream : null;
     if (old && !old.ended) this.endStream(gid, old, 'replaced');
     const stream = {
       streamId: crypto.randomBytes(6).toString('hex'), gid, ws: spk.ws || null, edgeCid: spk.cid || null, from: spk.userId, fromName: spk.name, to,
-      channel, leader: isLeader, startedAt: t, lastAt: t, frames: 0, codec,
+      channel, leader: isLeader, startedAt: t, lastAt: t, frames: 0, codec, talkId,
+      skipUsers: skipUsers && skipUsers.size ? skipUsers : null,
       sampleRate: VOICE_RATES.has(Number(header.sampleRate)) ? Number(header.sampleRate) : 16000,
     };
     if (to) state.private.set(spk.userId, stream); else state.group = stream;
@@ -351,9 +393,121 @@ class VoiceRelay {
     return stream;
   }
 
+  async _startCrossRide(spk, header, channel) {
+    const ws = spk.ws;
+    if (!ws || !spk.user || !spk.userId || !ws.allowed || ws.safetyOnly) return null;
+    const t = Date.now();
+    const C = this.hub.convoys;
+    const flagId = channel === 'FRIENDS' ? 'friendsChannel' : 'nearbyChannel';
+    if (firstOff(C && C.featureFlags, [flagId])) {
+      return this._reply(spk, null, { code: 403, message: FEATURE_OFF_MESSAGE, reason: FEATURE_OFF });
+    }
+    const channels = this.hub.channels;
+    if (!channels) return this._reply(spk, null, { code: 503, message: 'Channels are not ready.' });
+
+    const fullUser = (await channels.resolveUser(spk.userId)) || spk.user;
+    let maxDurationMs;
+    if (channel === 'FRIENDS') {
+      if (!channels.hasFriendsOn(fullUser)) {
+        return this._reply(spk, null, { code: 403, message: 'Turn Friends channel on in voice settings first.', reason: 'FRIENDS_OFF' });
+      }
+      if (!channels.isRidingNow(spk.userId, t)) {
+        return this._reply(spk, null, { code: 403, message: 'Friends channel works while you are riding.', reason: 'NOT_RIDING' });
+      }
+      maxDurationMs = FRIENDS_MAX_STREAM_MS;
+    } else {
+      const elig = channels.checkNearbyEligibility(fullUser, t);
+      if (!elig.ok) {
+        return this._reply(spk, null, { code: elig.status || 403, message: elig.message, reason: elig.code });
+      }
+      if (!channels.nearby.has(spk.userId)) {
+        return this._reply(spk, null, { code: 409, message: 'Turn Nearby on for this ride first.', reason: 'NEARBY_NOT_JOINED' });
+      }
+      const rate = channels.checkAndConsumeNearbyRate(spk.userId, t);
+      if (!rate.ok) {
+        return this._reply(spk, null, { code: 429, message: rate.message, reason: rate.code });
+      }
+      maxDurationMs = NEARBY_MAX_STREAM_MS;
+    }
+
+    const pending = { channel, cancelled: false, frames: [] };
+    if (ws.pendingCrossStart) ws.pendingCrossStart.cancelled = true;
+    ws.pendingCrossStart = pending;
+
+    let targetUserIds;
+    let targetMetaByUser = null;
+    try {
+      if (channel === 'FRIENDS') {
+        const list = await channels.friendListenersFor(spk.userId, t);
+        targetUserIds = new Set(list);
+      } else {
+        const list = await channels.nearbyListenersFor(spk.userId, t);
+        targetUserIds = new Set();
+        targetMetaByUser = new Map();
+        for (const item of list) {
+          targetUserIds.add(item.userId);
+          targetMetaByUser.set(item.userId, item);
+        }
+      }
+    } finally {
+      if (ws.pendingCrossStart === pending) ws.pendingCrossStart = null;
+    }
+    if (pending.cancelled || !isOpen(ws) || ws.safetyOnly) return null;
+
+    const codec = CODECS.has(header.codec) ? header.codec : PCM;
+    if (codec === OPUS) {
+      for (const uid of targetUserIds) {
+        const socks = this.hub.byUser && this.hub.byUser.get(uid);
+        if (!socks) continue;
+        for (const c of socks) {
+          if (isOpen(c) && !c.safetyOnly && !VoiceRelay.opusCapable(c)) {
+            this.stats.voiceCodecRefused++;
+            return this._reply(spk, { type: 'VOICE_CODEC', codec: PCM, reason: 'old_listener', refused: true, channel, ts: t });
+          }
+        }
+      }
+    }
+
+    const old = ws.voiceStream;
+    if (old && !old.ended) this.endStream(old.gid || null, old, 'replaced');
+
+    const stream = {
+      streamId: crypto.randomBytes(6).toString('hex'),
+      gid: spk.gid || null,
+      ws,
+      edgeCid: null,
+      from: spk.userId,
+      fromName: firstNameOf(spk.name),
+      to: null,
+      channel,
+      leader: false,
+      startedAt: t,
+      lastAt: t,
+      frames: 0,
+      codec,
+      talkId: null,
+      maxDurationMs,
+      targetUserIds,
+      targetMetaByUser,
+      sampleRate: VOICE_RATES.has(Number(header.sampleRate)) ? Number(header.sampleRate) : 16000,
+    };
+    ws.voiceStream = stream;
+    this.stats.voiceStreams++;
+    this.speakers++;
+    this.stats.voiceSpeakers = this.speakers;
+    const hdr = { ...this._hdr(stream), channel: stream.channel, sampleRate: stream.sampleRate, codec: stream.codec };
+    this.fanout(null, stream, VOICE_START, hdr, null);
+    for (const f of pending.frames) {
+      if (stream.ended) break;
+      this._frame(null, stream, f.header, f.payload);
+    }
+    return stream;
+  }
+
   _frame(gid, stream, header, payload) {
     const t = Date.now();
-    if (t - stream.startedAt > config.voiceMaxStreamMs) return this.endStream(gid, stream, 'max-duration');
+    const maxMs = stream.maxDurationMs || config.voiceMaxStreamMs;
+    if (t - stream.startedAt > maxMs) return this.endStream(gid, stream, 'max-duration');
     if (payload.length === 0 || payload.length > config.voiceMaxFrameBytes) { this.stats.voiceCapped++; return; }
     // Frame and byte budget per stream: a flooding client cannot multiply audio across the whole room.
     if (!stream.rateAt || t - stream.rateAt >= 1000) { stream.rateAt = t; stream.rateN = 0; stream.rateB = 0; }
@@ -363,10 +517,58 @@ class VoiceRelay {
     this.stats.voiceFramesIn++;
     const hdr = { ...this._hdr(stream), seq: header.seq | 0 };
     this.fanout(gid, stream, VOICE_FRAME, hdr, payload);
-    if (this.hub.mirror) this.hub.mirror.voice(gid, VOICE_FRAME, hdr, payload);
+    if (this.hub.mirror && !stream.targetUserIds) this.hub.mirror.voice(gid, VOICE_FRAME, hdr, payload);
   }
 
-  _hdr(s) { return { streamId: s.streamId, from: s.from, fromName: s.fromName, to: s.to, channel: s.channel || 'ALL', ts: Date.now() }; }
+  _threeWayOn() {
+    const ff = this.hub && this.hub.convoys && this.hub.convoys.featureFlags;
+    return !(ff && firstOff(ff, ['threeWayVoice']));
+  }
+
+  _seenDuplicateTalk(gid, from, talkId, opts = Date.now()) {
+    if (!talkId || !from) return false;
+    const state = this.state.get(gid);
+    if (!state) return false;
+    const isNum = typeof opts === 'number';
+    const ws = isNum ? null : (opts.ws || null);
+    const cid = isNum ? null : (opts.cid || null);
+    const remoteStreamId = isNum ? null : (opts.remoteStreamId || null);
+    const t = isNum ? opts : (opts.t || Date.now());
+
+    const candidates = [state.group, state.private ? state.private.get(from) : null, state.remote];
+    if (state.remotePrivate) {
+      for (const rs of state.remotePrivate.values()) candidates.push(rs);
+    }
+    for (const s of candidates) {
+      if (!s || s.ended) continue;
+      if (s.from !== from || s.talkId !== talkId) continue;
+      const lastAt = s.lastAt || s.startedAt || t;
+      if (t - lastAt >= config.voiceStreamIdleMs) continue;
+      if (remoteStreamId != null) {
+        if (s.streamId === remoteStreamId) continue;
+        return true;
+      }
+      if (ws != null) {
+        if (s.ws === ws) continue;
+        return true;
+      }
+      if (cid != null) {
+        if (s.edgeCid === cid) continue;
+        return true;
+      }
+      return true;
+    }
+    return false;
+  }
+
+  _hdr(s) {
+    if (s.channel === 'FRIENDS' || s.channel === 'NEARBY') {
+      return { streamId: s.streamId, from: s.from, fromName: s.fromName, channel: s.channel, ts: Date.now() };
+    }
+    const hdr = { streamId: s.streamId, from: s.from, fromName: s.fromName, to: s.to, channel: s.channel || 'ALL', ts: Date.now() };
+    if (s.talkId) hdr.talkId = s.talkId;
+    return hdr;
+  }
 
   /** Trip owner / Lead (convoys.isLead), sweeper, or an admin account: may use the lead channel; fairness-exempt. */
   _isLeader(gid, user) {
@@ -380,6 +582,7 @@ class VoiceRelay {
 
   /** May this listener hear the stream (1:1 target, lead channel)? (The speaker's own socket is skipped by callers.) */
   _hears(gid, stream, userId, accountRole, room) {
+    if (stream.skipUsers && stream.skipUsers.has(userId)) return false;
     if (stream.to && userId !== stream.to) return false; // 1:1: only the chosen rider hears it
     if (stream.channel === 'LEAD_ONLY') {
       const rider = room && room.riders ? room.riders.get(userId) : null;
@@ -395,6 +598,39 @@ class VoiceRelay {
 
   /** Sends a voice packet to the room's /ws listeners (and, in process mode, hands /voice listeners to the edge). */
   fanout(gid, stream, kind, header, payload) {
+    if (stream.targetUserIds) {
+      let compactCross = null;
+      let sharedFrame = null;
+      for (const uid of stream.targetUserIds) {
+        const socks = this.hub.byUser && this.hub.byUser.get(uid);
+        if (!socks) continue;
+        const meta = stream.targetMetaByUser ? stream.targetMetaByUser.get(uid) : null;
+        for (const client of socks) {
+          if (!client.user || client === stream.ws || !isOpen(client) || client.safetyOnly) continue;
+          if (!VoiceRelay.voiceMaySend(client)) { this.stats.voiceDropped++; continue; }
+          if (stream.codec === OPUS && !VoiceRelay.opusCapable(client)) { this.stats.voiceCodecSkipped++; continue; }
+          let frame;
+          if (kind === VOICE_FRAME && stream.codec === OPUS) {
+            const cf = { streamId: header.streamId, from: header.from, seq: header.seq, codec: OPUS, channel: stream.channel };
+            frame = compactCross || (compactCross = encodeVoice(kind, cf, payload));
+          } else if (meta) {
+            const listenerHdr = {
+              ...header,
+              fromName: meta.speakerFirstName || header.fromName,
+              distanceLabel: meta.distanceLabel,
+              ...(meta.speakerBikeType ? { bikeType: meta.speakerBikeType } : {}),
+            };
+            frame = encodeVoice(kind, listenerHdr, payload);
+          } else {
+            frame = sharedFrame || (sharedFrame = encodeVoice(kind, header, payload));
+          }
+          client.send(frame);
+          this.stats.voiceBytesOut += frame.length;
+          if (kind === VOICE_FRAME) this.stats.voiceFramesOut++;
+        }
+      }
+      return;
+    }
     const set = this.hub.rooms.get(gid);
     const room = this.hub.convoys.rooms.get(gid);
     const t = Date.now();
@@ -422,7 +658,10 @@ class VoiceRelay {
         if (!VoiceRelay.voiceMaySend(client)) { this.stats.voiceDropped++; continue; } // slow link: drop audio
         let frame;
         if (kind === VOICE_FRAME && stream.codec === OPUS) {
-          frame = compact || (compact = encodeVoice(kind, { streamId: header.streamId, from: header.from, seq: header.seq, codec: OPUS }, payload));
+          const cf = { streamId: header.streamId, from: header.from, seq: header.seq, codec: OPUS };
+          const tid = stream.talkId || header.talkId;
+          if (tid) cf.talkId = tid;
+          frame = compact || (compact = encodeVoice(kind, cf, payload));
         } else {
           frame = full || (full = encodeVoice(kind, header, payload));
         }
@@ -438,7 +677,8 @@ class VoiceRelay {
   }
 
   endStream(gid, stream, reason) {
-    const state = this.state.get(gid);
+    const isCross = stream.channel === 'FRIENDS' || stream.channel === 'NEARBY';
+    const state = gid && !isCross ? this.state.get(gid) : null;
     if (state) {
       if (state.group === stream) state.group = null;
       if (state.private.get(stream.from) === stream) state.private.delete(stream.from);
@@ -454,11 +694,17 @@ class VoiceRelay {
     this.stats.voiceSpeakers = this.speakers;
     const hdr = { ...this._hdr(stream), reason };
     this.fanout(gid, stream, VOICE_END, hdr, null);
-    if (this.hub.mirror) this.hub.mirror.voice(gid, VOICE_END, hdr, null);
-    this.hub.roomSend(gid, { type: 'MIC_STATUS', userId: stream.from, isSpeaking: false, ts: Date.now() });
+    if (!isCross) {
+      if (this.hub.mirror) this.hub.mirror.voice(gid, VOICE_END, hdr, null);
+      if (gid) this.hub.roomSend(gid, { type: 'MIC_STATUS', userId: stream.from, isSpeaking: false, ts: Date.now() });
+    }
     const durationMs = Date.now() - stream.startedAt;
     if (stream.frames > 0 && this.hub.repo && typeof this.hub.repo.logVoiceSession === 'function') {
-      this.hub.repo.logVoiceSession({ groupId: gid, from: stream.from, to: stream.to, startedAt: stream.startedAt, durationMs, frames: stream.frames, reason });
+      if (isCross) {
+        this.hub.repo.logVoiceSession({ groupId: null, channel: stream.channel, startedAt: stream.startedAt, durationMs, frames: stream.frames, reason });
+      } else {
+        this.hub.repo.logVoiceSession({ groupId: gid, from: stream.from, to: stream.to, startedAt: stream.startedAt, durationMs, frames: stream.frames, reason });
+      }
     }
   }
 
@@ -473,17 +719,20 @@ class VoiceRelay {
     const state = this.voiceState(gid);
     const rp = state.remotePrivate || (state.remotePrivate = new Map());
     const t = Date.now();
-    const pseudo = { ws: null, from: header.from, to: header.to || null, channel: header.channel === 'LEAD_ONLY' ? 'LEAD_ONLY' : 'ALL', codec: CODECS.has(header.codec) ? header.codec : PCM };
+    const threeWay = this._threeWayOn();
+    const talkId = threeWay ? sanitizeTalkId(header.talkId) : null;
+    const pseudo = { ws: null, from: header.from, to: header.to || null, channel: header.channel === 'LEAD_ONLY' ? 'LEAD_ONLY' : 'ALL', codec: CODECS.has(header.codec) ? header.codec : PCM, talkId };
     if (kind === VOICE_START) {
+      if (talkId && this._seenDuplicateTalk(gid, header.from, talkId, { remoteStreamId: header.streamId, t })) return;
       if (!header.to) {
         const cur = state.group;
         if (cur && t - cur.lastAt < config.voiceStreamIdleMs) {
           if (!peerHasFloorAuthority) return;
           this.endStream(gid, cur, 'preempted');
         }
-        state.remote = { streamId: header.streamId, from: header.from, fromName: header.fromName, lastAt: t, codec: pseudo.codec };
+        state.remote = { streamId: header.streamId, from: header.from, fromName: header.fromName, lastAt: t, codec: pseudo.codec, talkId };
       } else {
-        rp.set(header.streamId, { lastAt: t, codec: pseudo.codec });
+        rp.set(header.streamId, { from: header.from, lastAt: t, codec: pseudo.codec, talkId });
       }
       this.fanout(gid, pseudo, kind, header, null);
       return;
@@ -492,10 +741,12 @@ class VoiceRelay {
     if (!known) return;
     known.lastAt = t;
     pseudo.codec = known.codec || PCM;
+    pseudo.talkId = known.talkId || talkId || null;
     if (kind === VOICE_END) {
       if (state.remote === known) state.remote = null; else rp.delete(header.streamId);
     }
-    this.fanout(gid, pseudo, kind, header, kind === VOICE_FRAME ? payload : null);
+    const outHdr = pseudo.talkId && !header.talkId ? { ...header, talkId: pseudo.talkId } : header;
+    this.fanout(gid, pseudo, kind, outHdr, kind === VOICE_FRAME ? payload : null);
   }
 
   /** The group floor of a room for the mirror snapshot, or null. */
@@ -803,8 +1054,10 @@ class VoiceEdge {
         for (const ws of set) {
           if (!targets.has(ws.uid) || ws.uid === m.from || !isOpen(ws)) continue;
           if (!VoiceRelay.voiceMaySend(ws)) { this.delta.voiceDropped++; continue; }
+          const compactHeader = { streamId: m.header.streamId, from: m.header.from, seq: m.header.seq, codec: OPUS };
+          if (m.header.talkId) compactHeader.talkId = m.header.talkId;
           frame = frame || (m.kind === VOICE_FRAME && m.codec === OPUS
-            ? encodeVoice(m.kind, { streamId: m.header.streamId, from: m.header.from, seq: m.header.seq, codec: OPUS }, payload)
+            ? encodeVoice(m.kind, compactHeader, payload)
             : encodeVoice(m.kind, m.header, payload));
           ws.send(frame);
           this.delta.voiceBytesOut += frame.length;
@@ -870,8 +1123,10 @@ class VoiceEdge {
     for (const ws of set) {
       if (ws === st.ws || !st.targets.has(ws.uid) || !isOpen(ws)) continue;
       if (!VoiceRelay.voiceMaySend(ws)) { this.delta.voiceDropped++; continue; }
+      const compactHeader = { streamId: header.streamId, from: header.from, seq: header.seq, codec: OPUS };
+      if (header.talkId) compactHeader.talkId = header.talkId;
       frame = frame || (kind === VOICE_FRAME && st.codec === OPUS
-        ? encodeVoice(kind, { streamId: header.streamId, from: header.from, seq: header.seq, codec: OPUS }, payload)
+        ? encodeVoice(kind, compactHeader, payload)
         : encodeVoice(kind, header, payload));
       ws.send(frame);
       this.delta.voiceBytesOut += frame.length;

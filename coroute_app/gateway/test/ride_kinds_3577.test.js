@@ -226,3 +226,127 @@ test('checklist: cleaning, readiness, ticks, host view, nudge and the 1 h remind
   assert.equal(hour.length, 1);
   assert.match(hour[0].msg.body, /Still to do: Helmet and riding gear/);
 });
+
+test('live arrival board nudge and guest_service 404 silence', async () => {
+  const h = await reg('NudgeHost');
+  const r = await reg('NudgeRider');
+  const created = await api('POST', '/convoys', { name: 'Coffee Ride', rideKind: 'destination', destination: DEST.name, destLat: DEST.lat, destLng: DEST.lng }, h);
+  assert.equal(created.status, 201);
+  const gid = created.json.groupId;
+  await api('POST', '/convoys/join', { code: created.json.joinCode }, r);
+
+  const n1 = await api('POST', `/convoys/${gid}/nudge`, { userId: r.userId }, h);
+  assert.equal(n1.status, 200);
+  assert.equal(n1.json.sent, true);
+
+  const n2 = await api('POST', `/convoys/${gid}/nudge`, { userId: r.userId }, h);
+  assert.equal(n2.status, 200);
+  assert.equal(n2.json.sent, false);
+  assert.equal(n2.json.reason, 'cooldown');
+
+  // Guest service endGroup must swallow 404 when collection does not exist yet.
+  const { GuestService } = require('../src/guest_service');
+  const gs = new GuestService({
+    repo: { soda: { query: async () => { const e = new Error('404'); e.status = 404; throw e; } } },
+    log: { warn: () => { throw new Error('must not warn on 404'); } },
+  });
+  await gs.endGroup(gid);
+  await api('POST', `/convoys/${gid}/status`, { status: 'ENDED' }, h);
+});
+
+test('v3.58 all 5 ride kinds: thresholds, commute auto-end, parking notes, meetup delay, and long halt', async () => {
+  // 1. Per-kind spacing & stop thresholds + commute 3 min auto-end rules.
+  assert.deepEqual(RK.defaultThresholds('together'), { distanceThresholdMeters: 800, stopThresholdSeconds: 180 });
+  assert.deepEqual(RK.defaultThresholds('long'), { distanceThresholdMeters: 2000, stopThresholdSeconds: 300 });
+  const commuteMeta = { rideKind: 'commute', tripStatus: 'STARTED', destinationAllReachedAt: BASE - RK.COMMUTE_AUTO_END_MS - 1 };
+  assert.equal(RK.commuteDone(commuteMeta, BASE, { openAlerts: 0 }), true);
+  assert.equal(RK.commuteDone(commuteMeta, BASE, { openAlerts: 1 }), false, 'open alert blocks commute auto-end');
+  assert.equal(RK.shouldAutoEnd(commuteMeta, BASE, { openAlerts: 0 }), true);
+
+  // 2. Destination ride: parking notes + report keeps rideKind.
+  const h = await reg('FiveHost');
+  const r = await reg('FiveRider');
+  const destRes = await api('POST', '/convoys', {
+    name: 'PVR Meetup',
+    rideKind: 'destination',
+    destination: DEST.name,
+    destLat: DEST.lat,
+    destLng: DEST.lng,
+  }, h);
+  assert.equal(destRes.status, 201);
+  const destId = destRes.json.groupId;
+  await api('POST', '/convoys/join', { code: destRes.json.joinCode }, r);
+  const park = await api('POST', `/convoys/${destId}/parking`, { note: 'Basement B1' }, h);
+  assert.equal(park.status, 200);
+  assert.equal(park.json.parkingNotes[h.userId].note, 'Basement B1');
+  const snapDest = await api('GET', `/convoys/${destId}`, null, r);
+  assert.equal(snapDest.json.parkingNotes[h.userId].note, 'Basement B1');
+  await api('POST', `/convoys/${destId}/status`, { status: 'ENDED' }, h);
+
+  // 3. Meet-up ride: host +15m start shift.
+  const meetRes = await api('POST', '/convoys', {
+    name: 'Morning Meet',
+    rideKind: 'meetup',
+    start: MEET,
+    destination: DEST.name,
+    destLat: DEST.lat,
+    destLng: DEST.lng,
+  }, h);
+  assert.equal(meetRes.status, 201);
+  const meetId = meetRes.json.groupId;
+  await api('POST', '/convoys/join', { code: meetRes.json.joinCode }, r);
+  const dly = await api('POST', `/convoys/${meetId}/gathering`, { delayMin: 15 }, h);
+  assert.equal(dly.status, 200, JSON.stringify(dly.json));
+  assert.equal(dly.json.gatheringDelayMin, 15);
+  const snapMeet = await api('GET', `/convoys/${meetId}`, null, r);
+  assert.equal(snapMeet.json.gatheringDelayMin, 15);
+  await api('POST', `/convoys/${meetId}/status`, { status: 'ENDED' }, h);
+
+  // 4. Long trip: 2km spacing + multi-day overnight halt (day increment on resume & stale exemption).
+  const longRes = await api('POST', '/convoys', {
+    name: 'Coastal Tour',
+    rideKind: 'long',
+    startPoint: MEET.name,
+    start: MEET,
+    destination: DEST.name,
+    destLat: DEST.lat,
+    destLng: DEST.lng,
+  }, h);
+  assert.equal(longRes.status, 201);
+  assert.equal(longRes.json.distanceThresholdMeters, 2000);
+  assert.equal(longRes.json.stopThresholdSeconds, 300);
+  const longId = longRes.json.groupId;
+  assert.equal((await api('POST', `/convoys/${longId}/halt`, { halt: true }, r)).status, 403);
+  const haltOn = await api('POST', `/convoys/${longId}/halt`, { halt: true }, h);
+  assert.equal(haltOn.status, 200);
+  assert.equal(haltOn.json.overnightHalt, true);
+  assert.equal(haltOn.json.tripDay, 1);
+  await t.gw.convoys.autoEndStaleConvoys();
+  assert.ok(t.gw.convoys.rooms.has(longId), 'overnight halt exempts long tour from stale auto-end');
+  const haltOff = await api('POST', `/convoys/${longId}/halt`, { halt: false }, h);
+  assert.equal(haltOff.status, 200);
+  assert.equal(haltOff.json.overnightHalt, false);
+  assert.equal(haltOff.json.tripDay, 2);
+
+  // Device trip upload keeps rideKind & tripDay through tripRecord validation.
+  const saveTrip = await api('POST', '/trips', {
+    tripId: `TRIP_${longId}_H`,
+    groupId: longId,
+    tripName: 'Coastal Tour',
+    startTimeEpochMs: BASE - 3600000,
+    endTimeEpochMs: BASE,
+    totalDistanceKm: 120,
+    topSpeedKmh: 90,
+    avgSpeedKmh: 60,
+    rideKind: 'long',
+    tripDay: 2,
+    breadcrumbTrail: [],
+  }, h);
+  assert.equal(saveTrip.status, 201);
+  const tripsRes = await api('GET', '/trips?summary=1', null, h);
+  const uploaded = tripsRes.json.trips.find((x) => x.tripId === `TRIP_${longId}_H`);
+  assert.equal(uploaded.rideKind, 'long');
+  assert.equal(uploaded.tripDay, 2);
+
+  await api('POST', `/convoys/${longId}/status`, { status: 'ENDED' }, h);
+});

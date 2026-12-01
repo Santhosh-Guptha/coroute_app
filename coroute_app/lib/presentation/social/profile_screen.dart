@@ -19,6 +19,7 @@ import '../map_places/review_points_card.dart';
 import '../score/leaderboard_screen.dart';
 import '../score/rider_score_card.dart';
 import '../widgets/feature_switch.dart';
+import '../widgets/offline_status.dart';
 import 'avatar_crop_screen.dart';
 import 'people_screen.dart';
 import 'user_avatar.dart';
@@ -193,6 +194,7 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
                   else if (p == null)
                     DsCard(child: Text('Your profile could not be loaded. Pull down to try again.', style: AppText.body))
                   else ...[
+                    const PendingChangesNote(prefix: '/me'),
                     DsCard(
                       radius: Radii.xl,
                       padding: const EdgeInsets.all(18),

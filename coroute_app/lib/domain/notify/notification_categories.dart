@@ -46,7 +46,7 @@ class NotificationCategories {
   static String categoryOf(String? type, {String? cat}) {
     if (cat != null && byId(cat) != null) return cat;
     final t = type ?? '';
-    if (t == 'GROUP_SOS' || t == 'GROUP_SOS_RESOLVED') return 'safety';
+    if (t == 'GROUP_SOS' || t == 'GROUP_SOS_RESOLVED' || t == 'SOS_CHECK_ASK' || t == 'SOS_CLEAR') return 'safety';
     if (t.startsWith('RIDE_') || t.startsWith('TRIP_')) return 'rides';
     if (t == 'CHAT_MESSAGE') return 'messages';
     if (t.startsWith('FRIEND_') || t == 'CREW_INVITE' || t == 'CREW_JOIN_REQUEST' || t == 'CREW_JOIN_APPROVED' ||

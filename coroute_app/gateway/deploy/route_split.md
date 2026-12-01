@@ -42,6 +42,9 @@ Path syntax: `:param` = one segment, trailing `/*` = the path itself and everyth
 | LIVE | POST | /api/convoys | routes.js | `convoys.createConvoy` creates the room |
 | LIVE | POST | /api/convoys/join | routes.js | `convoys.joinByCode` (room membership, join limits in memory) |
 | LIVE | POST | /api/convoys/:groupId/gathering | routes.js | v3.60 meet first: start from the meeting point / move it (`convoys.updateGathering`, room meta) |
+| LIVE | POST | /api/convoys/:groupId/nudge | routes.js | v3.58 live arrival board nudge (`convoys.nudgeMember`, room state) |
+| LIVE | POST | /api/convoys/:groupId/parking | routes.js | v3.58 parking spot note (`convoys.setParkingNote`, room meta) |
+| LIVE | POST | /api/convoys/:groupId/halt | routes.js | v3.58 multi-day overnight halt (`convoys.setOvernightHalt`, room meta) |
 | LIVE | POST | /api/convoys/:groupId/join-requests/:userId | routes.js | v3.60 host approves / declines a waiting rider (`convoys.decideJoin`, room meta) |
 | LIVE | GET | /api/convoys/:groupId/weather | routes.js | v3.64 latest live route weather of a ride (`convoys.isMember`, in-memory report) |
 | LIVE | GET | /api/convoys/:groupId/expenses | expenses.js | v3.63 expense split: membership from the room (`convoys.getRoom`) |
@@ -67,6 +70,12 @@ Path syntax: `:param` = one segment, trailing `/*` = the path itself and everyth
 | LIVE | POST | /api/v1/sos/dispatch-external | routes.js | `emergencyGateway.dispatchExternal`; in-memory dedupe and live links |
 | LIVE | POST | /api/sos/dispatch-external | routes.js | same handler (legacy path) |
 | LIVE | POST | /api/convoys/:groupId/sos | routes.js | round 7: the SOS over HTTP next to the socket frame (`convoys.raiseSos`, idempotent per rider + clientId; room alerts in memory) |
+| LIVE | POST | /api/convoys/:groupId/sos/:alertId/vote | routes.js | v3.58.2 Calm Alerts: peer confirmation vote (`OK` / `HELP` / `NOT_IN_SIGHT`) REST twin (`convoys.checkVote`) |
+| LIVE | POST | /api/convoys/:groupId/sos/:alertId/veto | routes.js | v3.58.2 Calm Alerts: rider keeps alert open during veto REST twin (`convoys.vetoKeep`) |
+| LIVE | POST | /api/convoys/:groupId/sos/:alertId/ask-ok | routes.js | v3.58.2 Calm Alerts: ask rider if OK REST twin (`convoys.askOk`) |
+| LIVE | POST | /api/convoys/:groupId/voice-note | routes.js | Phase 1 voice commands: ephemeral short voice note REST twin (`hub.ingestVoiceNote`) |
+| LIVE | POST | /api/convoys/:groupId/road-hazards/gone | routes.js | Phase 1 voice commands: live spoken report "gone" vote REST twin (`hub.voteRoadHazardGone`) |
+| LIVE | POST | /api/share/email-invite | share_kit_emails.js | Share Kit transactional e-mail invite (host check via `convoys.rooms` / `tripPlans`, 10/ride/day cap, `brandedEmails` + `shareKit`) |
 | LIVE | PATCH | /api/me | routes.js | `auth.updateProfile` -> `convoys.applyProfile` updates (or loads) the rider's live room: SOS roster phone / opt-out |
 | LIVE | DELETE | /api/me | routes.js | `prepareErase`: leaves rooms, `hub.disconnectUser`, `timeline.forgetUser` |
 | LIVE | POST | /api/geo/essentials | routes.js | `convoys.getRoom` / `isMember` |
@@ -97,6 +106,8 @@ Path syntax: `:param` = one segment, trailing `/*` = the path itself and everyth
 | Class | Methods | Path | Source | Why |
 |---|---|---|---|---|
 | WEB | GET | /api/meta | routes.js | static metadata |
+| WEB | GET | /api/device-compat | device_compat.js | mobile requirements and manufacturer/model compatibility rules (database) |
+| WEB | POST | /api/device-compat/validate | device_compat.js | validate device specs against compatibility rules (database) |
 | WEB | GET | /api/public/tester-checks | tester_reports.js | v3.64 tester checklist (static) |
 | WEB | POST | /api/public/tester-report | tester_reports.js | v3.64 tester report (database) |
 | WEB | GET | /api/admin/tester-reports | tester_reports.js | v3.64 web admin tester reports (database) |
@@ -142,6 +153,11 @@ Path syntax: `:param` = one segment, trailing `/*` = the path itself and everyth
 | WEB | GET | /api/users/:username/rides-together | social_routes.js | v3.60 rides two friends shared (database) |
 | WEB | POST | /api/users/:username/report | social_routes.js | v3.64 report a rider (database) |
 | WEB | GET | /api/admin/user-reports | social_routes.js | v3.64 rider reports for admins (database) |
+| WEB | POST | /api/me/nearby/adult | social_routes.js | Phase 1 Talk build 3: persisted 18+ confirmation for Nearby channel (database) |
+| WEB | PUT | /api/me/friends-channel | social_routes.js | Phase 1 Talk build 3: Friends voice channel opt-in preference (database) |
+| WEB | POST | /api/nearby/report | social_routes.js | Phase 1 Talk build 3: report Nearby rider + auto-disable 3/24h (database; optional block) |
+| WEB | GET | /api/admin/nearby-disabled | social_routes.js | Phase 1 Talk build 3: list accounts with Nearby disabled for admin review (database) |
+| WEB | POST | /api/admin/nearby-disabled/:userId/restore | social_routes.js | Phase 1 Talk build 3: admin restores Nearby access for an account (database; `hub.sendToUser` via mirror) |
 | WEB | GET | /api/admin/chat-reports | chat.js | v3.64 reported chat messages for admins (database) |
 | WEB | PATCH | /api/me/privacy/public-stats | social_routes.js | v3.64 show my ride totals to everyone (database) |
 | WEB | * | /api/friends/* | social_routes.js | friends, requests, suggestions (database; `hub.sendToUser` notices are relayed to VM1 by the mirror) |
@@ -177,6 +193,7 @@ Path syntax: `:param` = one segment, trailing `/*` = the path itself and everyth
 | WEB | POST | /api/geo/link | routes.js | map link resolver (outbound HTTP, allow-listed hosts) |
 | WEB | GET | /api/alltime-stats | admin_analytics.js | aggregates (database) |
 | WEB | GET | /metrics | metrics.js | this node's own metrics (loopback / METRICS_ALLOW only; Caddy answers 404 publicly) |
+| WEB | GET | /og/:kind/:key | og_renderer.js | Share Kit: dynamic 1200x630 Open Graph PNG link previews (@resvg/resvg-js) |
 | WEB | GET | /download/ios | app.js | redirect |
 | WEB | GET | /security.txt | app.js | static |
 | WEB | GET | /.well-known/security.txt | app.js | static |

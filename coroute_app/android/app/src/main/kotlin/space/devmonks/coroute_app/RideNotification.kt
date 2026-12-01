@@ -41,7 +41,11 @@ import java.util.UUID
  * Built with the framework Notification.Builder (Android 7+ only), so no AndroidX
  * dependency is needed. Nothing here logs notification text.
  */
-class RideNotification(private val activity: Activity, private val channel: MethodChannel) : MethodChannel.MethodCallHandler {
+class RideNotification(
+    context: Context,
+    private val channel: MethodChannel,
+    private val activity: () -> Activity? = { null },
+) : MethodChannel.MethodCallHandler {
 
     companion object {
         const val ACTION_ACTIVITY = "space.devmonks.coroute_app.RIDE_ACTION"
@@ -101,7 +105,7 @@ class RideNotification(private val activity: Activity, private val channel: Meth
 
     }
 
-    private val app: Context = activity.applicationContext
+    private val app: Context = context.applicationContext
     private var receiverRegistered = false
 
     /** The button that launched the activity before Dart was listening (taken once). */
@@ -193,6 +197,8 @@ class RideNotification(private val activity: Activity, private val channel: Meth
             // From our own lock-screen trampoline: show over the lock screen for this launch.
             // The hold screen calls alarmWindow(false) when it closes.
             showOverLockScreen()
+        } else if (action != END && RideKeepAlive.rideLive && RideKeepAlive.lockScreenCockpitWanted) {
+            activity()?.let { LockWindow.setCockpit(it, true) }
         }
         // Consumed: a later recreation of the activity must not replay it.
         intent.removeExtra(EXTRA_ACTION)
@@ -206,7 +212,7 @@ class RideNotification(private val activity: Activity, private val channel: Meth
 
     /** Over the lock screen and screen on for this SOS launch ([LockWindow] alarm; the hold screen clears it). */
     private fun showOverLockScreen() {
-        LockWindow.setAlarm(activity, true, keepScreenOn = false)
+        activity()?.let { LockWindow.setAlarm(it, true, keepScreenOn = false) }
     }
 
     /** Sends the press to Dart; if nobody answers, keeps it (activity) or opens the app (broadcast). */
@@ -254,12 +260,16 @@ class RideNotification(private val activity: Activity, private val channel: Meth
     private fun immutable(): Int = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
 
     private fun activityIntent(action: String, ref: String, requestCode: Int): PendingIntent {
-        val i = Intent(app, MainActivity::class.java)
+        val overKeyguard = RideKeepAlive.rideLive && RideKeepAlive.lockScreenCockpitWanted && action != END
+        val target = if (overKeyguard) RideCockpitActivity::class.java else MainActivity::class.java
+        val i = Intent(app, target)
             .setAction(ACTION_ACTIVITY)
             .putExtra(EXTRA_ACTION, action)
             .putExtra(EXTRA_REF, ref)
             .putExtra(EXTRA_TOKEN, processToken)
-            .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        if (!overKeyguard) {
+            i.addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        }
         return PendingIntent.getActivity(app, requestCode, i, immutable())
     }
 
@@ -819,6 +829,51 @@ class RideSosActivity : Activity() {
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
                 )
             } catch (e: Exception) {
+                // nothing to open
+            }
+        }
+        finish()
+    }
+}
+
+/**
+ * Invisible trampoline for single-tap cockpit entry from the lock-screen ride notification / Live Update.
+ * Declared showWhenLocked + turnScreenOn in the manifest so a single tap wakes and opens the cockpit over
+ * the keyguard without requiring PIN first when a ride is active and the lock-screen cockpit setting is on.
+ * Re-validates rideLive and lockScreenCockpitWanted at launch time so stale intents never bypass keyguard.
+ */
+class RideCockpitActivity : Activity() {
+    @Suppress("DEPRECATION")
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        if (intent?.getStringExtra(RideNotification.EXTRA_TOKEN) == RideNotification.processToken) {
+            val action = intent?.getStringExtra(RideNotification.EXTRA_ACTION) ?: RideNotification.MAP
+            val ref = intent?.getStringExtra(RideNotification.EXTRA_REF) ?: ""
+            val allowOverKeyguard =
+                RideKeepAlive.rideLive && RideKeepAlive.lockScreenCockpitWanted && action != RideNotification.END
+            if (allowOverKeyguard) {
+                if (Build.VERSION.SDK_INT < 27) {
+                    window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON)
+                }
+                RideKeepAlive.activity?.let { LockWindow.setCockpit(it, true) }
+            } else {
+                if (Build.VERSION.SDK_INT >= 27) {
+                    setShowWhenLocked(false)
+                    setTurnScreenOn(false)
+                } else {
+                    window.clearFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON)
+                }
+            }
+            try {
+                startActivity(
+                    Intent(this, MainActivity::class.java)
+                        .setAction(RideNotification.ACTION_ACTIVITY)
+                        .putExtra(RideNotification.EXTRA_ACTION, action)
+                        .putExtra(RideNotification.EXTRA_REF, ref)
+                        .putExtra(RideNotification.EXTRA_TOKEN, RideNotification.processToken)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                )
+            } catch (_: Exception) {
                 // nothing to open
             }
         }

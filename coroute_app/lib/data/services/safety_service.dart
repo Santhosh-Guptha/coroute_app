@@ -18,12 +18,14 @@ import '../../domain/places/fuel_advisor.dart';
 import '../../domain/fuel/fuel_reroute_advisor.dart';
 import '../../domain/fuel/fuel_level.dart';
 import '../../domain/ride/bike_markers.dart';
+import '../../domain/ride/seat_change.dart';
 import '../../domain/places/fuel_match.dart';
 import '../../domain/places/fuel_ahead.dart';
 import '../../domain/safety/fuel_range.dart';
 import '../../domain/safety/fuel_profile.dart';
 import '../../domain/safety/hard_brake_counter.dart';
 import '../../domain/safety/emergency_texts.dart';
+import '../../domain/safety/calm_alert_policy.dart';
 import '../../domain/safety/sms_plan.dart';
 import '../../domain/safety/solo_check_in.dart';
 import '../../domain/safety/sun_helper.dart';
@@ -42,6 +44,7 @@ import 'auth_service.dart';
 import 'background_service.dart';
 import 'biometric_safety_bridge.dart';
 import 'convoy_service.dart';
+import 'feature_flags_service.dart';
 import 'fuel_economy_service.dart';
 import '../../core/config/feature_gates.dart';
 import 'safety_native.dart';
@@ -122,6 +125,7 @@ class CrashAlarmState {
   /// FEAT-04: Smartwatch biometric trauma & pulse verification vitals during crash alarm.
   final int? currentBpm;
   final BiometricTraumaLevel? traumaLevel;
+  final String? checkerName;
 
   const CrashAlarmState({
     required this.startedAtMs,
@@ -135,6 +139,7 @@ class CrashAlarmState {
     this.isSirenActive = false,
     this.currentBpm,
     this.traumaLevel,
+    this.checkerName,
   });
 
   CrashAlarmState copyWith({
@@ -144,6 +149,8 @@ class CrashAlarmState {
     bool? isSirenActive,
     int? currentBpm,
     BiometricTraumaLevel? traumaLevel,
+    String? checkerName,
+    bool clearCheckerName = false,
   }) => CrashAlarmState(
         startedAtMs: startedAtMs,
         secondsLeft: secondsLeft ?? this.secondsLeft,
@@ -156,6 +163,7 @@ class CrashAlarmState {
         isSirenActive: isSirenActive ?? this.isSirenActive,
         currentBpm: currentBpm ?? this.currentBpm,
         traumaLevel: traumaLevel ?? this.traumaLevel,
+        checkerName: clearCheckerName ? null : (checkerName ?? this.checkerName),
       );
 }
 
@@ -286,8 +294,45 @@ abstract class SafetyStatusReasonPort {
   void updateStatusReason({required String userId, required String reason, String message = ''});
 }
 
+/// Optional extension of [SafetyPort] (v3.58.2): Calm Alerts support (CHECKING crash countdown,
+/// peer check banner state, canceling Checking alert).
+abstract class SafetyCalmPort {
+  SosDelivery raiseCheckingCrash({
+    required String type,
+    required double lat,
+    required double lng,
+    required int countdownEndsAtMs,
+    double? speedBeforeKmh,
+    double? impactG,
+    int? occurredAtMs,
+    Map<String, dynamic>? biometrics,
+    String? traumaLevel,
+  });
+  SosDelivery raiseImmediateHelp({
+    required String type,
+    required double lat,
+    required double lng,
+    double? speedBeforeKmh,
+    double? impactG,
+    int? occurredAtMs,
+    Map<String, dynamic>? biometrics,
+    String? traumaLevel,
+  });
+  void cancelCheckingCrash({ResolveReason reason = ResolveReason.cancelled});
+  String? get activeCheckingCheckerName;
+  bool get hasActiveCheckingForMe;
+}
+
+/// Optional extension of [SafetyPort] (v3.58.2 review): exposes the active CHECKING/SOS
+/// clientId and live link token so phone-first emergency texts fire at countdown end even when
+/// the server already echoed CHECKING and cleared [PendingSos].
+abstract class SafetyCalmTextPort {
+  String? get activeCrashClientId;
+  String? get activeCrashLinkToken;
+}
+
 /// Adapts the real ConvoyService and AuthService.
-class ConvoySafetyPort implements SafetyPort, SafetySourcePort, SafetyCheckInPort, SafetyStatusReasonPort, SafetyLinkPort {
+class ConvoySafetyPort implements SafetyPort, SafetySourcePort, SafetyCheckInPort, SafetyStatusReasonPort, SafetyLinkPort, SafetyCalmPort, SafetyCalmTextPort {
   ConvoySafetyPort(this._convoys, this._auth);
 
   final ConvoyService _convoys;
@@ -395,6 +440,104 @@ class ConvoySafetyPort implements SafetyPort, SafetySourcePort, SafetyCheckInPor
   @override
   void updateStatusReason({required String userId, required String reason, String message = ''}) =>
       _convoys.updateStatusReason(userId: userId, reason: reason, message: message);
+
+  @override
+  SosDelivery raiseCheckingCrash({
+    required String type,
+    required double lat,
+    required double lng,
+    required int countdownEndsAtMs,
+    double? speedBeforeKmh,
+    double? impactG,
+    int? occurredAtMs,
+    Map<String, dynamic>? biometrics,
+    String? traumaLevel,
+  }) =>
+      _convoys.raiseSos(
+        type: type,
+        lat: lat,
+        lng: lng,
+        auto: true,
+        speedBeforeKmh: speedBeforeKmh,
+        impactG: impactG,
+        occurredAtMs: occurredAtMs,
+        source: EmergencySource.crashAuto,
+        biometrics: biometrics,
+        traumaLevel: traumaLevel,
+        countdownEndsAtMs: countdownEndsAtMs,
+      );
+
+  @override
+  SosDelivery raiseImmediateHelp({
+    required String type,
+    required double lat,
+    required double lng,
+    double? speedBeforeKmh,
+    double? impactG,
+    int? occurredAtMs,
+    Map<String, dynamic>? biometrics,
+    String? traumaLevel,
+  }) =>
+      _convoys.raiseSos(
+        type: type,
+        lat: lat,
+        lng: lng,
+        auto: true,
+        speedBeforeKmh: speedBeforeKmh,
+        impactG: impactG,
+        occurredAtMs: occurredAtMs,
+        source: EmergencySource.needHelp,
+        biometrics: biometrics,
+        traumaLevel: traumaLevel,
+        immediateRed: true,
+      );
+
+  @override
+  void cancelCheckingCrash({ResolveReason reason = ResolveReason.cancelled}) =>
+      _convoys.cancelMySos(reason: reason);
+
+  @override
+  String? get activeCheckingCheckerName {
+    final uid = _convoys.myUserId;
+    final c = _convoys.activeConvoy;
+    if (uid == null || c == null) return null;
+    for (final a in c.activeAlerts.reversed) {
+      if (a.userId == uid && !a.resolved && a.isChecking) {
+        final n = a.check?.checkerName ?? '';
+        if (n.isNotEmpty) return n;
+        if ((a.check?.asked ?? const []).isNotEmpty) {
+          final firstAsked = a.check!.asked.first;
+          final rName = c.riders[firstAsked]?.name ?? '';
+          if (rName.isNotEmpty) return rName;
+        }
+      }
+    }
+    return null;
+  }
+
+  @override
+  bool get hasActiveCheckingForMe {
+    final uid = _convoys.myUserId;
+    final c = _convoys.activeConvoy;
+    if (uid == null || c == null) return false;
+    return c.activeAlerts.any((a) => a.userId == uid && !a.resolved && a.isChecking);
+  }
+
+  @override
+  String? get activeCrashClientId {
+    final direct = _convoys.activeSosClientId;
+    if (direct != null && direct.isNotEmpty) return direct;
+    final uid = _convoys.myUserId;
+    final c = _convoys.activeConvoy;
+    if (uid == null || c == null) return null;
+    for (final a in c.activeAlerts.reversed) {
+      if (a.userId == uid && !a.resolved && a.clientId.isNotEmpty) return a.clientId;
+    }
+    return null;
+  }
+
+  @override
+  String? get activeCrashLinkToken => _convoys.activeSosLinkToken;
 }
 
 /// Rider safety on the phone: crash detection with a 30 s alarm ("Possible accident
@@ -515,6 +658,10 @@ class SafetyService extends ChangeNotifier {
   bool _textsViaComposer = false;
   bool _testAlarmRaise = false;
   final Map<String, EmergencyTextStatus> _textStatus = {};
+  final Set<String> _sentAlertIds = <String>{};
+  String? _closeReason;
+  String? _closeCheckerName;
+  bool _closeWasChecking = false;
 
   // Offline solo ride (3.54): crash detection and a local SOS without a convoy or internet.
   final Stream<TrackPoint> Function() _soloFixSource;
@@ -738,10 +885,13 @@ class SafetyService extends ChangeNotifier {
   static const String alarmRideOnCancelled = 'Crash alarm cancelled. You are riding.';
   Timer? _alarmTimer;
   Timer? _bystanderSirenTimer;
+  Timer? _calmSirenFallbackTimer;
 
   /// Set for an alarm raised through [externalImpact] (sent as source WEARABLE; the
   /// developer action never schedules a follow-up).
   ExternalImpactSource? _alarmExternal;
+  /// v3.58: incident id of a pre-armed native crash countdown text (survives OS process kill).
+  String? _countdownTextIncident;
   _FollowUp? _followUp;
   double _lastImpactG = 0;
 
@@ -779,6 +929,16 @@ class SafetyService extends ChangeNotifier {
   final Map<String, Object?> _fuelBikes = {};
   String? _fuelCurKey;
   int _fuelGaugeAskedAt = 0;
+  // Item 6: fuel follows the bike (own vs borrowed vs pillion/no bike).
+  bool _detachedFuelForNoBike = false;
+  bool _borrowedFuelActive = false;
+  String? _borrowedBikeOwnerId;
+  FuelProfile? _borrowedFuelProfile;
+  bool _borrowedBikeHasFuel = false;
+  bool _borrowedGaugeAsked = false;
+  double? _driverSharedFuelKm;
+  final Map<String, FuelProfile> _borrowedFuelProfiles = {};
+  double? Function()? sharedBorrowedBikeFuelSource;
   final PassedPumpWatch _passedPump = PassedPumpWatch();
   bool _fuelSavedUncertain = false;
   Future<void> _fuelWrites = Future.value();
@@ -963,10 +1123,27 @@ class SafetyService extends ChangeNotifier {
   }
   bool isStationClosed(String stationId) => _fuel.isStationClosed(stationId);
 
+  /// Item 6: true while riding as a pillion on another rider's bike. Crash detection stays ON.
+  bool get isPillionMode => _fuelPillion();
+  bool get isRidingBorrowedBike => _borrowedFuelActive;
+  bool get isRidingUntrackedBike =>
+      (_detachedFuelForNoBike && _driverSharedFuelKm == null && _rideOn) ||
+      (_borrowedFuelActive && !_borrowedBikeHasFuel && _rideOn);
+  String? get fuelNotTrackedText => isRidingUntrackedBike ? 'Fuel: not tracked on this bike' : null;
+  FuelProfile get _activeFuelProfile =>
+      _borrowedFuelActive
+          ? (_borrowedFuelProfile ?? (_settings.fuelProfile.valid ? _settings.fuelProfile : const FuelProfile(fullRangeKm: 300, bufferKm: 20)))
+          : _settings.fuelProfile;
+
   double? get estimatedUsableKm {
-    final p = _settings.fuelProfile;
+    if (_detachedFuelForNoBike) return _driverSharedFuelKm;
+    if (_borrowedFuelActive && !_borrowedBikeHasFuel) return null;
+    final p = _activeFuelProfile;
     final explicit = _fuel.usableKm(p);
-    if (explicit != null) return fuelEconomy.adjust(p, baselineKm: _fuel.baselineKm!, riddenKm: _fuel.riddenM / 1000) ?? explicit;
+    if (explicit != null) {
+      if (_borrowedFuelActive) return explicit;
+      return fuelEconomy.adjust(p, baselineKm: _fuel.baselineKm!, riddenKm: _fuel.riddenM / 1000) ?? explicit;
+    }
     // v3.64 (A1): never confirmed on this bike (no fill, no gauge answer): no number. Assuming a full tank
     // was the "405 km" report; the ride start asks the gauge instead (needsFuelGauge).
     return null;
@@ -974,19 +1151,24 @@ class SafetyService extends ChangeNotifier {
 
   /// v3.64 fuel round (A1, A6): how sure the estimate is, and its band.
   FuelConfidence get fuelEstimateConfidence => fuelConfidence(confirmedAtMs: _fuel.lastFillAt,
-      hasBaseline: _fuel.confirmedFor(_settings.fuelProfile), gapRides: _fuel.gapRides, gpsUncertain: _fuel.uncertain, nowMs: _now());
+      hasBaseline: _fuel.confirmedFor(_activeFuelProfile), gapRides: _fuel.gapRides, gpsUncertain: _fuel.uncertain, nowMs: _now());
 
   FuelBand? get fuelRangeBand {
-    final p = _settings.fuelProfile;
+    if (_detachedFuelForNoBike) return null;
+    final p = _activeFuelProfile;
     if (!p.valid) return null;
     return fuelBand(usableKm: estimatedUsableKm, confidence: fuelEstimateConfidence, kmSinceConfirm: _fuel.riddenM / 1000,
         gapRides: _fuel.gapRides, gpsUncertain: _fuel.uncertain, fullRangeKm: p.rangeKm);
   }
 
   /// Ask the one-tap gauge at ride start (A1): a fuel setup exists and the level is unknown or stale.
-  bool get needsFuelGauge => _settings.fuelProfile.valid && !_fuelPillion() &&
-      needsGaugeAsk(confirmedAtMs: _fuel.lastFillAt, hasBaseline: _fuel.confirmedFor(_settings.fuelProfile),
-          gapRides: _fuel.gapRides, nowMs: _now(), askedAtMs: _fuelGaugeAskedAt);
+  bool get needsFuelGauge {
+    if (_detachedFuelForNoBike || _fuelPillion()) return false;
+    if (_borrowedFuelActive) return !_borrowedBikeHasFuel && _borrowedGaugeAsked;
+    return _settings.fuelProfile.valid &&
+        needsGaugeAsk(confirmedAtMs: _fuel.lastFillAt, hasBaseline: _fuel.confirmedFor(_settings.fuelProfile),
+            gapRides: _fuel.gapRides, nowMs: _now(), askedAtMs: _fuelGaugeAskedAt);
+  }
 
   /// On reserve (or below): the range before the reserve is used up.
   bool get fuelOnReserve {
@@ -1005,12 +1187,19 @@ class SafetyService extends ChangeNotifier {
 
   /// The rider answered the gauge (A1) or tapped "On reserve" (A5). Not a fill: mileage learning is untouched.
   bool setFuelGauge(GaugeLevel level) {
-    final p = _settings.fuelProfile;
+    if (_detachedFuelForNoBike) return false;
+    final p = _activeFuelProfile;
     if (!p.valid) return false;
+    if (_borrowedFuelActive) {
+      _borrowedFuelProfile = p;
+      if (_fuelCurKey != null) _borrowedFuelProfiles[_fuelCurKey!] = p;
+      _borrowedBikeHasFuel = true;
+      _borrowedGaugeAsked = true;
+    }
     final ok = p.litresMode
         ? _fuel.refuel(p, _now(), currentL: level == GaugeLevel.reserve ? p.reserveL : (p.capacityL * level.fraction))
         : _fuel.refuel(p, _now(), currentKm: kmAtGauge(level, fullRangeKm: p.rangeKm, reserveKm: p.marginKm));
-    _fuelGaugeAskedAt = _now();
+    if (!_borrowedFuelActive) _fuelGaugeAskedAt = _now();
     if (!ok) return false;
     _fuelMutation++;
     _fuelFlow.withdraw();
@@ -1021,13 +1210,14 @@ class SafetyService extends ChangeNotifier {
   }
 
   /// A fuel setup exists on this phone for this rider (the gauge can be set from the cockpit any time).
-  bool get needsFuelGaugeAvailable => _settings.fuelProfile.valid && !_fuelPillion();
+  bool get needsFuelGaugeAvailable => !_detachedFuelForNoBike && !_fuelPillion() && (_settings.fuelProfile.valid || _borrowedFuelActive);
 
-  /// "Filled up?" answered with an amount (A3): adds [litres] to a known level, else asks the gauge (false).
-  bool answerRefuelPartial(double litres) {
+  /// "Filled up?" answered with an amount (A3): adds [litres] (or marks [full] with exact
+  /// litres for mileage learning), else asks the gauge (false).
+  bool answerRefuelPartial(double litres, {bool full = false}) {
     _refuelAsk = null;
     _removePrompt(SafetyConstants.promptRefuelCheck, notify: false);
-    final ok = refuel(addedL: litres);
+    final ok = refuel(full: full, addedL: litres);
     if (!ok) notifyListeners();
     return ok;
   }
@@ -1049,9 +1239,14 @@ class SafetyService extends ChangeNotifier {
   int get fuelConfirmedAt => _fuel.lastFillAt;
   bool refuel({bool full = false, double? addedL, double? currentL, double? currentKm}) {
     final sinceKm = _fuel.riddenM / 1000, reliable = !_fuel.uncertain;
-    if (!_fuel.refuel(_settings.fuelProfile, _now(), full: full, addedL: addedL, currentL: currentL, currentKm: currentKm)) return false;
+    final p = _settings.fuelProfile;
+    final learned = p.litresMode && fuelEconomy.learning.learnedKmPerUnit != null
+        ? fuelEconomy.learning.effectiveKmPerUnit(p.mileageKmL)
+        : null;
+    final kmpu = (learned ?? p.mileageKmL) * fuelEconomy.style.factor;
+    if (!_fuel.refuel(p, _now(), full: full, addedL: addedL, currentL: currentL, currentKm: currentKm, effectiveKmPerUnit: kmpu)) return false;
     fuelEconomy.recordFill(kmSincePrev: sinceKm, amount: addedL, full: full, reliable: reliable,
-        ratedKmPerUnit: _settings.fuelProfile.mileageKmL, at: _now()).ignore();
+        ratedKmPerUnit: p.mileageKmL, at: _now()).ignore();
     _fuelMutation++;
     _fuelRefilled();
     _removePrompt(SafetyConstants.promptFuel, notify: false);
@@ -1136,6 +1331,11 @@ class SafetyService extends ChangeNotifier {
     silenceSiren();
     _alarmTimer?.cancel();
     _alarmTimer = null;
+    _disarmCountdownTexts();
+    final port = _port;
+    if (!_soloOnly && port is SafetyCalmPort) {
+      (port as SafetyCalmPort).cancelCheckingCrash(reason: ResolveReason.cancelled);
+    }
     final e = _alarmEvent;
     _alarm = null;
     _alarmEvent = null;
@@ -1174,6 +1374,7 @@ class SafetyService extends ChangeNotifier {
     silenceSiren();
     _alarmTimer?.cancel();
     _alarmTimer = null;
+    _disarmCountdownTexts();
     _alarm = null;
     _alarmEvent = null;
     _alarmRiderDown = false;
@@ -1183,6 +1384,8 @@ class SafetyService extends ChangeNotifier {
   /// Silences the piercing bystander audio beacon when the rider confirms consciousness,
   /// while keeping the SOS distress broadcast active for the convoy and responders.
   void silenceSiren() {
+    _calmSirenFallbackTimer?.cancel();
+    _calmSirenFallbackTimer = null;
     _bystanderSirenTimer?.cancel();
     _bystanderSirenTimer = null;
     _voice?.stop();
@@ -1336,6 +1539,14 @@ class SafetyService extends ChangeNotifier {
         _fuelBikes.clear();
         _fuelCurKey = null;
         _fuelGaugeAskedAt = 0;
+        _detachedFuelForNoBike = false;
+        _borrowedFuelActive = false;
+        _borrowedBikeOwnerId = null;
+        _borrowedFuelProfile = null;
+        _borrowedBikeHasFuel = false;
+        _borrowedGaugeAsked = false;
+        _driverSharedFuelKm = null;
+        _borrowedFuelProfiles.clear();
       } else {
         _saveFuel(force: true); // the ride that just ended keeps its km for the next one (A2)
       }
@@ -1364,6 +1575,7 @@ class SafetyService extends ChangeNotifier {
       }
     }
     _intel(intel.routeChanged); // round 4: a new plan or re-route gets its tiles (no-op when unchanged)
+    _syncFuelBikeContext(convoy);
     final status = convoy?.tripStatus;
     if (status != _tripStatus) {
       _tripStatus = status;
@@ -1373,6 +1585,33 @@ class SafetyService extends ChangeNotifier {
       }
     }
     if (_rideActive && _hasOpenSos) _rideSos = true;
+    final port = _port;
+    if (port is SafetyCalmPort && _alarm != null) {
+      final calmOn = _featureOn('calmAlerts');
+      final peerOn = calmOn && _featureOn('peerCheck');
+      final checking = calmOn && (port as SafetyCalmPort).hasActiveCheckingForMe;
+      final checker = peerOn ? (port as SafetyCalmPort).activeCheckingCheckerName : null;
+      if (checker != _alarm!.checkerName) {
+        _alarm = _alarm!.copyWith(checkerName: checker, clearCheckerName: checker == null);
+        notifyListeners();
+      }
+      // v3.58.2 review: Checking never disarms the phone's own pre-armed crash text. The family texts follow
+      // the countdown exactly as before Calm Alerts; a false alarm cleared later gets the all-clear text instead.
+      if (!checking && _alarm!.sent && _alarm!.isUnresponsive && !_alarm!.isSirenActive) {
+        final serverRed = !calmOn ||
+            (_port.activeConvoy?.activeAlerts.any((a) => a.userId == _port.myUserId && !a.resolved && !a.isChecking) ?? false);
+        if (serverRed) {
+          _calmSirenFallbackTimer?.cancel();
+          _calmSirenFallbackTimer = null;
+          _alarm = _alarm!.copyWith(isSirenActive: true);
+          _startBystanderSiren();
+          notifyListeners();
+        } else if (!_port.hasOpenSos) {
+          _calmSirenFallbackTimer?.cancel();
+          _calmSirenFallbackTimer = null;
+        }
+      }
+    }
     _watchPendingSos();
     _evalCheckIn();
     _evalFollowUp(convoy);
@@ -1510,7 +1749,15 @@ class SafetyService extends ChangeNotifier {
 
   void _onHudStatsFix(TrackPoint p) {
     try {
-      if (_hudStats.onFix(ts: p.ts, lat: p.lat, lng: p.lng, speedKmh: p.speedKmh, accuracyM: p.accuracyM, limitKmh: _hudLimitKmh()) ||
+      if (_hudStats.onFix(
+            ts: p.ts,
+            lat: p.lat,
+            lng: p.lng,
+            speedKmh: p.speedKmh,
+            accuracyM: p.accuracyM,
+            limitKmh: _hudLimitKmh(),
+            pillion: _fuelPillion(),
+          ) ||
           hudStatsRevision.value != _hudStats.revision) {
         hudStatsRevision.value = _hudStats.revision;
       }
@@ -1547,9 +1794,27 @@ class SafetyService extends ChangeNotifier {
   }
   // ---- end round 11
 
-  /// 3.55 admin feature switches (set in main.dart to FeatureFlagsService.on). Null = on. Only
-  /// non-safety extras read it (engine care); crash detection, SOS and texts never do.
+  /// 3.55 admin feature switches (set in main.dart to FeatureFlagsService.on). Null = on.
   bool Function(String id)? featureOn;
+
+  bool _featureOn(String id) => featureOn?.call(id) ?? FeatureFlagsService.on(id);
+
+  /// Called when remote feature switches change so alarm/banner listeners refresh at once.
+  void featureSwitchesChanged() {
+    if (_disposed) return;
+    if (!_featureOn('calmAlerts')) {
+      final a = _alarm;
+      if (a != null && a.sent && a.isUnresponsive && !a.isSirenActive && _port.hasOpenSos) {
+        _calmSirenFallbackTimer?.cancel();
+        _calmSirenFallbackTimer = null;
+        _alarm = a.copyWith(isSirenActive: true, clearCheckerName: true);
+        _startBystanderSiren();
+      } else if (a != null && a.checkerName != null) {
+        _alarm = a.copyWith(clearCheckerName: true);
+      }
+    }
+    notifyListeners();
+  }
 
   /// Engine care (3.55): once per hard stretch, spoken and shown for a minute.
   void _onEngineFix(TrackPoint p) {
@@ -1855,6 +2120,25 @@ class SafetyService extends ChangeNotifier {
       movementState: e.movementState,
     );
     final bioSnap = BiometricSafetyBridge().isActive ? BiometricSafetyBridge().snapshot : null;
+    final port = _port;
+    final external = _alarmExternal;
+    final calmOn = _featureOn('calmAlerts');
+    final peerOn = calmOn && _featureOn('peerCheck');
+    if (calmOn && port is SafetyCalmPort && !_soloOnly && external != ExternalImpactSource.developer) {
+      final endsAt = now + SafetyConstants.crashCountdown.inMilliseconds;
+      final calmPort = port as SafetyCalmPort;
+      calmPort.raiseCheckingCrash(
+        type: (bioSnap?.isCritical ?? false) ? 'CRITICAL_TRAUMA_L1' : SosTypes.crash,
+        lat: lat,
+        lng: lng,
+        countdownEndsAtMs: endsAt,
+        speedBeforeKmh: e.speedBeforeKmh,
+        impactG: e.impactG,
+        occurredAtMs: e.impactAtMs,
+        biometrics: BiometricSafetyBridge().isActive ? BiometricSafetyBridge().toBiometricPayload(bloodGroup: _port.myBloodGroup) : null,
+        traumaLevel: bioSnap?.traumaLevel.wire,
+      );
+    }
     _alarm = CrashAlarmState(
       startedAtMs: now,
       secondsLeft: seconds,
@@ -1864,6 +2148,7 @@ class SafetyService extends ChangeNotifier {
       lng: lng,
       currentBpm: bioSnap?.currentBpm,
       traumaLevel: bioSnap?.traumaLevel,
+      checkerName: (peerOn && port is SafetyCalmPort) ? (port as SafetyCalmPort).activeCheckingCheckerName : null,
     );
     _alarmRideOn = RideOnRun(minKmh: SafetyConstants.crashResumeKmh, minSpan: SafetyConstants.crashRideOnFor);
     _alarmTimer?.cancel();
@@ -1871,9 +2156,13 @@ class SafetyService extends ChangeNotifier {
     if (_native) {
       SafetyNative.alarmWindow(true).ignore();
       AlarmNotifier.showCrashAlarm(
-        title: _alarmRiderDown ? riderDownTitle : L10n.t('notif.crash.title'),
+        title: _alarmRiderDown ? riderDownTitle : CalmAlertCopy.mainTitle,
         body: L10n.t('notif.crash.body', {'n': seconds}),
       ).ignore();
+      if (_alarmExternal != ExternalImpactSource.developer && _texts != null) {
+        _countdownTextIncident = 'countdown-${e.impactAtMs}';
+        _armCountdownTexts(_countdownTextIncident!, lat, lng, now);
+      }
     }
     DiagLog.warn(DiagCat.crash, 'alarm_open', {
       'scenario': e.scenario, 'g': e.impactG, 'speedBefore': e.speedBeforeKmh, 'conf': e.confidence, 'jerk': e.peakJerkGPerS,
@@ -1882,13 +2171,13 @@ class SafetyService extends ChangeNotifier {
     });
     DiagLogService.instance.noteSafetyMoment(_alarmRiderDown ? 'rider_down' : 'crash_alarm');
     _haptic();
-    // v3.64 C3: say it too (a rider in a helmet with a headset may not see the screen). Emergency
-    // priority: music pauses. Nothing changes in what is sent or when.
-    _voice?.speakEmergency(
+    // v3.58.2 Calm Alerts: countdown Checking never plays the loud red alarm (soft spoken prompt only).
+    _voice?.speak(
       _alarmRiderDown
-          ? 'Bike down? If you are fine, tap I am OK. Otherwise help is called in $seconds seconds.'
-          : 'Possible crash. If you are fine, tap I am OK. Otherwise help is called in $seconds seconds.',
-      dedupeKey: 'crash_alarm_open:${e.impactAtMs}',
+          ? 'Bike down? Tap I am OK to cancel.'
+          : 'Possible fall. If you are fine, tap I am OK.',
+      priority: VoicePriority.important,
+      key: 'crash_alarm_open:${e.impactAtMs}',
     );
     notifyListeners();
   }
@@ -1923,6 +2212,7 @@ class SafetyService extends ChangeNotifier {
     final e = _alarmEvent;
     _alarmTimer?.cancel();
     _alarmTimer = null;
+    _disarmCountdownTexts();
     if (a == null || e == null) return;
     if (!_alarmRiderDown && _alarmExternal == null) sensorSafety.onRealAlarm(e.scenario); // 3.55 learning
     {
@@ -1951,6 +2241,8 @@ class SafetyService extends ChangeNotifier {
     }
 
     final port = _port;
+    final calmOn = _featureOn('calmAlerts');
+    final stillChecking = calmOn && port is SafetyCalmPort && (port as SafetyCalmPort).hasActiveCheckingForMe;
     if (_soloOnly) {
       _raiseSoloSos(
         type: alertType,
@@ -1961,6 +2253,54 @@ class SafetyService extends ChangeNotifier {
         impactG: e.impactG,
         occurredAtMs: e.impactAtMs,
       );
+    } else if (port is SafetyCalmPort && source == EmergencySource.needHelp && !external) {
+      (port as SafetyCalmPort).raiseImmediateHelp(
+        type: alertType,
+        lat: e.lat,
+        lng: e.lng,
+        speedBeforeKmh: e.speedBeforeKmh,
+        impactG: e.impactG,
+        occurredAtMs: e.impactAtMs,
+        biometrics: bioPayload,
+        traumaLevel: traumaLevel,
+      );
+    } else if (port is SafetyCalmPort && stillChecking && source == EmergencySource.crashAuto && !external) {
+      // Gateway already holds CHECKING until countdownEndsAt + 15 s; wait for peer check or escalation.
+      // v3.58.2 review: server ACK cleared PendingSos during the countdown, so trigger the phone's own
+      // emergency contact text now at countdown end (never skipped, never held past countdown).
+      if (_port.pendingSos == null) {
+        final gid = _port.activeConvoy?.groupId;
+        final textPort = port is SafetyCalmTextPort ? (port as SafetyCalmTextPort) : null;
+        String? cid = textPort?.activeCrashClientId;
+        if (cid == null || cid.isEmpty) {
+          final uid = _port.myUserId;
+          final active = _port.activeConvoy?.activeAlerts;
+          if (uid != null && active != null) {
+            for (final al in active.reversed) {
+              if (al.userId == uid && !al.resolved && al.clientId.isNotEmpty) {
+                cid = al.clientId;
+                break;
+              }
+            }
+          }
+        }
+        if (gid != null && gid.isNotEmpty) {
+          _maybeAutoText(PendingSos(
+            clientId: (cid != null && cid.isNotEmpty) ? cid : 'crash-${e.impactAtMs}',
+            linkToken: textPort?.activeCrashLinkToken ?? '',
+            groupId: gid,
+            lat: e.lat,
+            lng: e.lng,
+            positionAtMs: _lastFix?.ts,
+            type: alertType,
+            createdAt: e.impactAtMs,
+            auto: true,
+            speedBeforeKmh: e.speedBeforeKmh,
+            impactG: e.impactG,
+            source: EmergencySource.crashAuto,
+          ));
+        }
+      }
     } else if (port is SafetySourcePort) {
       (port as SafetySourcePort).raiseSosFrom(
         external ? EmergencySource.wearable : source,
@@ -1987,17 +2327,35 @@ class SafetyService extends ChangeNotifier {
     }
     _testAlarmRaise = false;
     final isUnresponsive = source == EmergencySource.crashAuto;
+    final holdCalmUntilEscalate = calmOn && stillChecking && isUnresponsive && !external;
+    _calmSirenFallbackTimer?.cancel();
+    _calmSirenFallbackTimer = null;
     _alarm = a.copyWith(
       sent: true,
       secondsLeft: 0,
       isUnresponsive: isUnresponsive,
-      isSirenActive: isUnresponsive,
+      isSirenActive: isUnresponsive && !holdCalmUntilEscalate,
     );
     _detector.cooldown(_now());
     _endAlarmNative();
-    if (isUnresponsive) {
+    if (isUnresponsive && !holdCalmUntilEscalate) {
       _startBystanderSiren();
+    } else if (holdCalmUntilEscalate) {
+      // Review item 3: if the link drops after the countdown while CHECKING, start the bystander siren
+      // at countdown end + 15 s at the latest when no server red arrives.
+      _calmSirenFallbackTimer = Timer(CalmAlertPolicy.checkExtraAfterCountdown, _onCalmSirenFallback);
     }
+    notifyListeners();
+  }
+
+  void _onCalmSirenFallback() {
+    _calmSirenFallbackTimer = null;
+    if (_disposed) return;
+    final a = _alarm;
+    if (a == null || !a.sent || !a.isUnresponsive || a.isSirenActive) return;
+    if (!_port.hasOpenSos) return;
+    _alarm = a.copyWith(isSirenActive: true);
+    _startBystanderSiren();
     notifyListeners();
   }
 
@@ -2216,14 +2574,32 @@ class SafetyService extends ChangeNotifier {
 
   // ------------------------------------------------------------------ fuel range (item 2)
   void _onFuelFix(TrackPoint p) {
+    if (_detachedFuelForNoBike) return; // Item 6: never count own bike's fuel while pillion or bike parked/handed over
+    if (_borrowedFuelActive && !_borrowedBikeHasFuel) {
+      if (p.speedKmh < 5 && !_borrowedGaugeAsked) {
+        _borrowedGaugeAsked = true;
+        _showPrompt(
+          const SafetyPrompt(
+            key: SafetyConstants.promptFuel,
+            kind: SafetyPromptKind.fuel,
+            title: 'Fuel: not tracked on this bike',
+            message: 'Set the fuel gauge once for this bike at this stop.',
+            primaryLabel: 'OK',
+            secondaryLabel: 'Not now',
+          ),
+          notifyAlways: true,
+        );
+      }
+      return;
+    }
     _fuel.onFix(p);
-    fuelEconomy.onFix(p);
-    final range = _settings.fuelRangeKm;
-    final useProfile = _settings.hasFuelProfile;
+    if (!_borrowedFuelActive) fuelEconomy.onFix(p);
+    final range = _settings.fuelProfile.valid || _borrowedFuelActive ? 0 : _settings.fuelRangeKm;
+    final useProfile = _borrowedFuelActive ? _borrowedBikeHasFuel : _settings.hasFuelProfile;
 
     if (useProfile) {
       final usableKm = estimatedUsableKm;
-      final profile = _settings.fuelProfile;
+      final profile = _activeFuelProfile;
       // Stations ahead for this bike's fuel type, matched on the phone from the
       // map places along the route (null without a route: range-only warnings).
       FuelAheadView? ahead;
@@ -2420,8 +2796,8 @@ class SafetyService extends ChangeNotifier {
     _fuelSavedUncertain = _fuel.uncertain;
     final stamp = _fuelCurKey ??= _fuelBikeKey(_settings.fuelProfile);
     _fuelBikes[stamp] = _fuel.toJson();
-    while (_fuelBikes.length > 5) {
-      _fuelBikes.remove(_fuelBikes.keys.firstWhere((k) => k != stamp));
+    while (_fuelBikes.length > 8) {
+      _fuelBikes.remove(_fuelBikes.keys.firstWhere((k) => k != stamp && !k.startsWith('borrowed:'), orElse: () => _fuelBikes.keys.firstWhere((k) => k != stamp)));
     }
     final json = jsonEncode({'v': 2, 'u': uid, 'cur': stamp, 'asked': _fuelGaugeAskedAt, 'bikes': _fuelBikes});
     _fuelWrites = _fuelWrites.then((_) async {
@@ -2436,8 +2812,7 @@ class SafetyService extends ChangeNotifier {
   /// A short stable key for the bike's fuel profile (tank, reserve, mileage or simple range).
   static String _fuelBikeKey(FuelProfile p) {
     if (!p.valid) return 'none';
-    final j = p.toJson();
-    return '${j['capacityL']}|${j['mileageKmL']}|${j['fullRangeKm']}|${j['reserveL']}|${j['reserveKm']}';
+    return p.bikeStamp;
   }
 
   /// Loads the rider's saved fuel count once per sign-in (v2), or an older per-ride record (v1) of the same
@@ -2474,6 +2849,7 @@ class SafetyService extends ChangeNotifier {
       if (extra > 0) saved.addRiddenM(extra);
       _fuel = saved;
       _fuelSavedM = saved.riddenM;
+      _syncFuelBikeContext(_port.activeConvoy);
       notifyListeners();
     } catch (_) {}
   }
@@ -2484,6 +2860,7 @@ class SafetyService extends ChangeNotifier {
   /// Settings changed (bike switched in the Garage, A18): the matching bike's own count comes back, or a new one.
   void _onFuelProfileChanged() {
     if (_disposed || _fuelRestoredFor == null) return;
+    if (_borrowedFuelActive || _detachedFuelForNoBike) return; // Item 6: keep active ride bike slot isolated
     final key = _fuelBikeKey(_settings.fuelProfile);
     final was = _fuelCurKey;
     if (was == null || was == key) {
@@ -2500,6 +2877,115 @@ class SafetyService extends ChangeNotifier {
     _passedPump.clear();
     _saveFuel(force: true);
   }
+
+  /// Item 6: switches fuel tracking between own bike, another rider's bike, or paused pillion/parked state.
+  void _syncFuelBikeContext(ConvoyModel? convoy) {
+    final uid = _port.myUserId;
+    final me = uid == null ? null : convoy?.riders[uid];
+    if (convoy == null || !_port.rideActive || me == null) {
+      if (_borrowedFuelActive || _detachedFuelForNoBike) {
+        _restoreOwnBikeFuelSlot();
+      }
+      _detachedFuelForNoBike = false;
+      _borrowedFuelActive = false;
+      _borrowedBikeOwnerId = null;
+      _borrowedFuelProfile = null;
+      _borrowedBikeHasFuel = false;
+      _borrowedGaugeAsked = false;
+      _driverSharedFuelKm = null;
+      return;
+    }
+    if (!SeatChangeRules.hasActiveBike(me)) {
+      if (!_detachedFuelForNoBike) {
+        _snapshotCurrentFuelSlot();
+        _detachedFuelForNoBike = true;
+        _borrowedFuelActive = false;
+        _borrowedBikeOwnerId = null;
+        _borrowedFuelProfile = null;
+        _borrowedBikeHasFuel = false;
+        _borrowedGaugeAsked = false;
+      }
+      final driver = BikeMarkerPlan.riderOf(me, convoy.riders);
+      _driverSharedFuelKm = driver?.fuelUsableKm;
+      return;
+    }
+    _detachedFuelForNoBike = false;
+    _driverSharedFuelKm = null;
+    if (SeatChangeRules.isRidingBorrowedBike(me)) {
+      final ownerId = me.bikeOwnerId.trim();
+      final key = 'borrowed:${convoy.groupId}:$ownerId';
+      final switched = !_borrowedFuelActive || _borrowedBikeOwnerId != ownerId || _fuelCurKey != key;
+      _borrowedFuelActive = true;
+      if (switched) {
+        _snapshotCurrentFuelSlot();
+        _borrowedBikeOwnerId = ownerId;
+        final saved = _fuelBikes[key];
+        if (saved is Map && _borrowedFuelProfiles[key] != null) {
+          _borrowedFuelProfile = _borrowedFuelProfiles[key];
+          _fuel = FuelRangeTracker.fromJson(saved) ?? FuelRangeTracker();
+          _borrowedBikeHasFuel = _fuel.baselineKm != null;
+        } else {
+          final hintKm = sharedBorrowedBikeFuelSource?.call() ?? convoy.riders[ownerId]?.fuelUsableKm;
+          if (hintKm != null && hintKm.isFinite && hintKm >= 0) {
+            final margin = _settings.fuelProfile.valid ? _settings.fuelProfile.marginKm : 20.0;
+            final p = FuelProfile(fullRangeKm: math.max(margin + 10, hintKm + margin), bufferKm: margin);
+            final t = FuelRangeTracker();
+            t.refuel(p, _now(), currentKm: hintKm + margin);
+            _borrowedFuelProfile = p;
+            _borrowedFuelProfiles[key] = p;
+            _fuel = t;
+            _borrowedBikeHasFuel = true;
+          } else {
+            _borrowedFuelProfile = null;
+            _fuel = FuelRangeTracker();
+            _borrowedBikeHasFuel = false;
+          }
+          _borrowedGaugeAsked = false;
+        }
+        _fuelCurKey = key;
+        _fuelSavedM = _fuel.riddenM;
+        _passedPump.clear();
+        notifyListeners();
+      }
+      return;
+    }
+    // Riding own bike again: restore saved own-bike tracker.
+    if (_borrowedFuelActive || _fuelCurKey == null || _fuelCurKey!.startsWith('borrowed:')) {
+      _restoreOwnBikeFuelSlot();
+    }
+  }
+
+  void _snapshotCurrentFuelSlot() {
+    final key = _fuelCurKey ?? _fuelBikeKey(_settings.fuelProfile);
+    _fuelCurKey = key;
+    _fuelBikes[key] = _fuel.toJson();
+  }
+
+  void _restoreOwnBikeFuelSlot() {
+    if (_fuelCurKey != null && _fuelCurKey!.startsWith('borrowed:')) {
+      _fuelBikes[_fuelCurKey!] = _fuel.toJson();
+    }
+    _borrowedFuelActive = false;
+    _borrowedBikeOwnerId = null;
+    _borrowedFuelProfile = null;
+    _borrowedBikeHasFuel = false;
+    _borrowedGaugeAsked = false;
+    final ownKey = _fuelBikeKey(_settings.fuelProfile);
+    final saved = _fuelBikes[ownKey];
+    if (saved is Map) {
+      final restored = FuelRangeTracker.fromJson(saved);
+      if (restored != null) {
+        _fuel = restored;
+      }
+    }
+    _fuelCurKey = ownKey;
+    _fuelSavedM = _fuel.riddenM;
+    _passedPump.clear();
+    notifyListeners();
+  }
+
+  @visibleForTesting
+  void syncFuelBikeForTest() => _syncFuelBikeContext(_port.activeConvoy);
 
   // ------------------------------------------------------------------ hard stops (item 14)
   /// 3.55 rider score: called (fire-and-forget) once a finished ride's stats are on disk, so its
@@ -2534,6 +3020,8 @@ class SafetyService extends ChangeNotifier {
       sos: _rideSos,
       crashAlert: _rideCrash,
       safety: sensorSafety.buildSummary(hardBrakes: _brakes.count, breaks: _rideBreaks), // 3.55, phone only
+      riddenM: _hudStats.riddenM,
+      pillionM: _hudStats.pillionM,
     ));
     saving.ignore();
     return saving;
@@ -2735,9 +3223,14 @@ class SafetyService extends ChangeNotifier {
     // The wait counts from when this phone first had the SOS waiting, not from p.createdAt:
     // a crash SOS carries the impact time (about a minute earlier, after the stillness check
     // and the countdown), which would text everyone before the socket could deliver it.
+    final nowMs = _now();
+    // v3.58.2 review: only the rider's own countdown holds these texts (it can still be cancelled). A server-side
+    // Checking state never holds them: it may be stale when the link drops, and the texts must not wait on it.
+    final inCountdown = p.countdownEndsAt != null && !p.immediateRed && !p.confirmedLate && nowMs < p.countdownEndsAt!;
+    if (inCountdown) return;
     if (_pendingSeenFor != p.clientId) {
       _pendingSeenFor = p.clientId;
-      _pendingSeenAt = _now();
+      _pendingSeenAt = nowMs;
     }
     _maybeAutoText(p); // 3.57: the emergency contacts get a text from this phone at once
     if (!_settings.smsFallback || _smsRounds.contains(p.clientId) || _smsTimerFor == p.clientId) return;
@@ -2803,6 +3296,7 @@ class SafetyService extends ChangeNotifier {
         convoyName: convoy?.name,
         // 3.56: the live link the gateway registers when this SOS reaches it (also via a relay).
         liveLink: SmsText.liveLinkFor(AppConfig.apiBaseUrl, p.linkToken),
+        fixAt: _fixTimeFor(p.lat, p.lng, positionAtMs: p.positionAtMs),
       );
       final perMessage = SmsText.parts(body);
       final roster = _port.emergencyRoster;
@@ -2936,11 +3430,15 @@ class SafetyService extends ChangeNotifier {
 
   /// v3.57.4: when the position that goes into an emergency text was taken: the time of my last GPS fix when
   /// the text carries that fix (within ~30 m), else unknown (null: the text then says nothing about its age).
-  DateTime? _fixTimeFor(double lat, double lng) {
+  DateTime? _fixTimeFor(double lat, double lng, {int? positionAtMs}) {
     final f = _lastFix;
-    if (f == null || f.ts <= 0 || (lat == 0 && lng == 0)) return null;
-    if ((f.lat - lat).abs() > 0.0003 || (f.lng - lng).abs() > 0.0003) return null;
-    return DateTime.fromMillisecondsSinceEpoch(f.ts);
+    if (f != null && f.ts > 0 && !(lat == 0 && lng == 0) && (f.lat - lat).abs() <= 0.0003 && (f.lng - lng).abs() <= 0.0003) {
+      return DateTime.fromMillisecondsSinceEpoch(f.ts);
+    }
+    if (positionAtMs != null && positionAtMs > 0 && !(lat == 0 && lng == 0)) {
+      return DateTime.fromMillisecondsSinceEpoch(positionAtMs);
+    }
+    return null;
   }
 
   void _maybeAutoText(PendingSos p) {
@@ -2997,7 +3495,7 @@ class SafetyService extends ChangeNotifier {
       at: DateTime.fromMillisecondsSinceEpoch(p.createdAt > 0 ? p.createdAt : now),
       liveLink: SmsText.liveLinkFor(AppConfig.apiBaseUrl, p.linkToken),
       convoyName: _port.activeConvoy?.name,
-      fixAt: _fixTimeFor(p.lat, p.lng),
+      fixAt: _fixTimeFor(p.lat, p.lng, positionAtMs: p.positionAtMs),
     );
     final jobs = ledger.planAlert(
       incident: p.clientId,
@@ -3131,26 +3629,67 @@ class SafetyService extends ChangeNotifier {
   /// The rider's SOS was cancelled or resolved (ConvoyService.onMySosClosed, the solo ride's
   /// "I'm safe now"): texts still in their grace window or waiting for a retry are cancelled, and
   /// every contact whose alert text left the phone gets "I'm safe now" (always on).
-  void noteMySosClosed() {
-    final texts = _texts;
-    if (texts == null || _disposed) return;
-    _serialText(() => _closeTexts(texts)).ignore();
+  void noteMySosClosedWith({String? reason, String? checkerName, bool wasChecking = false}) {
+    _closeReason = reason;
+    _closeCheckerName = checkerName;
+    _closeWasChecking = wasChecking;
+    if (reason == 'PEER_VERIFIED_SAFE' && _alarm != null) {
+      closeAlarm();
+    }
+    noteMySosClosed();
   }
 
-  Future<void> _closeTexts(EmergencyTextQueue texts) async {
+  /// Whether at least one initial emergency SMS actually left the phone for [incident].
+  bool hasSentInitialAlertSms(String incident) => _sentAlertIds.contains(incident);
+
+  void noteMySosClosed() {
+    _calmSirenFallbackTimer?.cancel();
+    _calmSirenFallbackTimer = null;
+    final texts = _texts;
+    if (texts == null || _disposed) return;
+    final reason = _closeReason;
+    final checkerName = _closeCheckerName;
+    final wasChecking = _closeWasChecking;
+    _closeReason = null;
+    _closeCheckerName = null;
+    _closeWasChecking = false;
+    _serialText(() => _closeTexts(texts, reason: reason, checkerName: checkerName, wasChecking: wasChecking)).ignore();
+  }
+
+  Future<void> _closeTexts(EmergencyTextQueue texts, {String? reason, String? checkerName, bool wasChecking = false}) async {
     final ledger = await _loadLedger();
     final incident = ledger.openIncidentAt(_now());
     if (incident == null || _disposed) return;
     final before = await texts.statuses();
     final cancel = ledger.toCancel(incident, before);
     if (cancel.isNotEmpty) await texts.cancel(cancel);
+    // Rule 9 (v3.58.2 review): ALL CLEAR only if a first alert text really went out (checked below), whether
+    // the alert was still in Checking or already red: texts that went at the countdown end are always followed up.
+    if (wasChecking) DiagLog.info(DiagCat.sos, 'contact_texts_close_from_checking', {'cancelled': cancel.length});
     final after = cancel.isEmpty ? before : await texts.statuses();
+    for (final s in after) {
+      final inc = s.incident;
+      if (s.kind == EmergencyTextKind.alert && s.state.reached && inc != null && inc.isNotEmpty) {
+        _sentAlertIds.add(inc);
+      }
+    }
+    final anySent = _sentAlertIds.contains(incident) ||
+        after.any((s) => s.incident == incident && s.kind == EmergencyTextKind.alert && s.state.reached);
+    if (!anySent) {
+      DiagLog.warn(DiagCat.sos, 'contact_texts_closed', {'cancelled': cancel.length, 'safeNow': 0, 'noInitialAlert': true});
+      await _refreshTextStatus(texts);
+      return;
+    }
     final now = _now();
+    final allClearOn = _featureOn('calmAlerts') && _featureOn('allClearText');
+    final useAllClear = allClearOn && (reason == 'PEER_VERIFIED_SAFE' || reason == 'FALSE_ALARM' || reason == 'CANCELLED');
     final jobs = ledger.planSafe(
       incident: incident,
       contacts: _emergencyContacts,
       statuses: after,
-      body: EmergencyTexts.safeNow(name: _port.myName, at: DateTime.fromMillisecondsSinceEpoch(now)),
+      body: useAllClear
+          ? CalmAlertCopy.allClearSms(name: _port.myName, checkerName: checkerName, at: DateTime.fromMillisecondsSinceEpoch(now))
+          : EmergencyTexts.safeNow(name: _port.myName, at: DateTime.fromMillisecondsSinceEpoch(now)),
       nowMs: now,
     );
     await EmergencyTextStore.save(ledger);
@@ -3159,11 +3698,79 @@ class SafetyService extends ChangeNotifier {
     await _refreshTextStatus(texts);
   }
 
+  /// v3.58: pre-arms native EmergencyTexts (AlarmManager) with countdown + 4s grace so even
+  /// an OS process kill during the 30s countdown still notifies emergency contacts.
+  void _armCountdownTexts(String incident, double lat, double lng, int nowMs) {
+    final texts = _texts;
+    if (texts == null || _disposed) return;
+    _serialText(() async {
+      final contacts = _emergencyContacts;
+      if (contacts.isEmpty || _countdownTextIncident != incident) return;
+      final cap = await _sms.capability();
+      if (_disposed || !cap.hasTelephony || !cap.permission || _countdownTextIncident != incident) return;
+      final ledger = await _loadLedger();
+      if (_disposed || _countdownTextIncident != incident || ledger.hasIncident(incident)) return;
+      final body = EmergencyTexts.alert(
+        name: _port.myName,
+        crash: true,
+        lat: lat,
+        lng: lng,
+        at: DateTime.fromMillisecondsSinceEpoch(nowMs),
+        convoyName: _port.activeConvoy?.name,
+        fixAt: _fixTimeFor(lat, lng),
+      );
+      // v3.58.2 review: no extra wait for Checking: texts go at the countdown end, as before Calm Alerts.
+      const extraGrace = Duration.zero;
+      final jobs = ledger.planAlert(
+        incident: incident,
+        contacts: contacts,
+        body: body,
+        nowMs: nowMs,
+        grace: SafetyConstants.crashCountdown + extraGrace + const Duration(seconds: 4),
+        selfPhone: _port.myPhone,
+      );
+      await EmergencyTextStore.save(ledger);
+      if (jobs.isNotEmpty) await texts.enqueue(jobs, retryDelaysMs: EmergencyTextPolicy.retryDelaysMs);
+    }).ignore();
+  }
+
+  void _disarmCountdownTexts() {
+    final incident = _countdownTextIncident;
+    _countdownTextIncident = null;
+    final texts = _texts;
+    if (incident == null || texts == null || _disposed) return;
+    _serialText(() async {
+      final ledger = await _loadLedger();
+      if (_disposed || !ledger.hasIncident(incident)) return;
+      final before = await texts.statuses();
+      final cancel = ledger.toCancel(incident, before);
+      if (cancel.isNotEmpty) await texts.cancel(cancel);
+      final after = cancel.isEmpty ? before : await texts.statuses();
+      final now = _now();
+      final allClearOn = _featureOn('calmAlerts') && _featureOn('allClearText');
+      final jobs = ledger.planSafe(
+        incident: incident,
+        contacts: _emergencyContacts,
+        statuses: after,
+        body: allClearOn
+            ? CalmAlertCopy.allClearSms(name: _port.myName, at: DateTime.fromMillisecondsSinceEpoch(now))
+            : EmergencyTexts.safeNow(name: _port.myName, at: DateTime.fromMillisecondsSinceEpoch(now)),
+        nowMs: now,
+      );
+      await EmergencyTextStore.save(ledger);
+      if (jobs.isNotEmpty) await texts.enqueue(jobs, retryDelaysMs: EmergencyTextPolicy.retryDelaysMs);
+    }).ignore();
+  }
+
   Future<void> _refreshTextStatus(EmergencyTextQueue texts) async {
     final list = await texts.statuses();
     if (_disposed) return;
     for (final s in list) {
       _textStatus[s.id] = s;
+      final inc = s.incident;
+      if (s.kind == EmergencyTextKind.alert && s.state.reached && inc != null && inc.isNotEmpty) {
+        _sentAlertIds.add(inc);
+      }
     }
     notifyListeners();
   }
@@ -3173,6 +3780,10 @@ class SafetyService extends ChangeNotifier {
     for (final s in list) {
       final was = _textStatus[s.id];
       _textStatus[s.id] = s;
+      final inc = s.incident;
+      if (s.kind == EmergencyTextKind.alert && s.state.reached && inc != null && inc.isNotEmpty) {
+        _sentAlertIds.add(inc);
+      }
       if (was?.state != s.state || was?.attempts != s.attempts) {
         DiagLog.info(DiagCat.sos, 'contact_text', {
           'kind': s.kind?.name ?? '?',

@@ -523,6 +523,24 @@ class NotificationSnapshotBuilder {
       );
     }
     final name = _first(sos.userName);
+    if (sos.isChecking) {
+      final askedMe = sos.check?.asked.contains(myUserId) == true;
+      final checker = sos.check?.checkerName ?? '';
+      return NotificationSnapshot(
+        mode: NotifMode.groupEmergency,
+        tone: askedMe ? NotifTone.warning : NotifTone.normal,
+        title: askedMe ? '$name may have fallen. Close to you' : 'Checking on $name',
+        subtitle: askedMe
+            ? 'You are the closest rider. Confirm only if you can see them.'
+            : (checker.isEmpty ? 'Checking on $name. Hold steady.' : 'Checking on $name. $checker is closest. Hold steady.'),
+        header: header,
+        statusLine: rideStatus,
+        ahead: ladder.ahead,
+        behind: ladder.behind,
+        lockScreenPublic: lockScreenPublic,
+        showWait: false,
+      );
+    }
     final where = _whereFromMe(convoy, me, sos.lat, sos.lng);
     final when = updated.isEmpty ? '' : 'updated $updated';
     final sub = [if (where.isNotEmpty) where, if (when.isNotEmpty) when].join(', ');

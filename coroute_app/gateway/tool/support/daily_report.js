@@ -234,9 +234,15 @@ async function buildReport(rawSoda, { date, tz = 'Asia/Kolkata', env = process.e
       eventCounts: events.reduce((o, e) => { o[e.type] = (o[e.type] || 0) + 1; return o; }, {}),
       alerts: alerts.filter((a) => (a.timestamp || 0) >= start - DAY && (a.timestamp || 0) < end + DAY).map((a) => {
         const fix = fixAt(pointsByUser.get(a.userId) || [], a.timestamp || 0, 60000);
+        const hadCheck = !!(a.check && typeof a.check === 'object');
+        const cleared = ['PEER_VERIFIED_SAFE', 'FALSE_ALARM', 'CANCELLED'].includes(a.status);
         return { at: fmt(a.timestamp, offsetMin), kind: a.alertType || a.kind || 'SOS', source: a.source || (a.auto ? 'CRASH_AUTO' : 'MANUAL'), auto: !!a.auto,
           rider: alias.get(a.userId) || '', status: a.status || (a.resolved ? 'RESOLVED' : 'ACTIVE'), resolvedAfterMin: a.resolvedAt ? Math.round((a.resolvedAt - a.timestamp) / MIN) : null,
           resolvedBy: a.resolvedBy === 'SYSTEM' ? 'SYSTEM' : (a.resolvedBy ? (alias.get(a.resolvedBy) || 'other') : ''), resolveReason: a.resolveReason || '',
+          hadCheck,
+          checkOutcome: hadCheck ? (cleared ? 'CLEAR' : (a.check.escalatedReason || ['CONFIRMED_ACCIDENT', 'ASSISTANCE_REQUESTED', 'RESPONDER_ASSIGNED', 'ASSISTANCE_ARRIVED', 'RESOLVED'].includes(a.status) ? 'RED' : 'OPEN')) : null,
+          toClearSec: hadCheck && cleared && a.resolvedAt >= (a.timestamp || 0) ? Math.round((a.resolvedAt - a.timestamp) / 1000) : null,
+          toRedSec: a.confirmedAt >= (a.timestamp || 0) && !cleared ? Math.round((a.confirmedAt - a.timestamp) / 1000) : null,
           riderSpeedKmh: fix && Number.isFinite(fix.v) ? fix.v : null, impactG: a.details && Number.isFinite(a.details.impactG) ? a.details.impactG : null };
       }),
       groupStop: null,
@@ -287,6 +293,31 @@ async function buildReport(rawSoda, { date, tz = 'Asia/Kolkata', env = process.e
 
   const audit = await q(soda, 'safety_audit', { at: { $gte: start, $lt: end } }, 5000);
   report.safetyAudit = audit.reduce((o, a) => { const k = a.kind || a.code || 'UNKNOWN'; o[k] = (o[k] || 0) + 1; return o; }, {});
+
+  report.calmAlerts = (() => {
+    const all = report.rides.flatMap((x) => x.alerts);
+    const bySource = {};
+    let checkingTotal = 0; let checkingToClear = 0; let checkingToRed = 0;
+    const toClearSec = []; const toRedSec = [];
+    for (const a of all) {
+      bySource[a.source] = (bySource[a.source] || 0) + 1;
+      if (a.hadCheck) {
+        checkingTotal++;
+        if (a.checkOutcome === 'CLEAR') { checkingToClear++; if (a.toClearSec != null) toClearSec.push(a.toClearSec); }
+        else if (a.checkOutcome === 'RED') { checkingToRed++; if (a.toRedSec != null) toRedSec.push(a.toRedSec); }
+      } else if (a.toRedSec != null) toRedSec.push(a.toRedSec);
+    }
+    return {
+      bySource,
+      checkingTotal,
+      checkingToClear,
+      checkingToRed,
+      clearPct: checkingTotal ? Math.round((checkingToClear / checkingTotal) * 100) : null,
+      redPct: checkingTotal ? Math.round((checkingToRed / checkingTotal) * 100) : null,
+      medianToClearSec: pct(toClearSec, 50),
+      medianToRedSec: pct(toRedSec, 50),
+    };
+  })();
 
   report.detectors = detectors(report);
   return report;
@@ -352,6 +383,7 @@ function toMarkdown(r) {
     }
   }
   L.push('## Push notifications', '', r.push ? '```json\n' + JSON.stringify(r.push, null, 2) + '\n```' : 'No push_log rows.', '');
+  if (r.calmAlerts) L.push('## Calm Alerts (counts only)', '', '```json\n' + JSON.stringify(r.calmAlerts, null, 2) + '\n```', '');
   L.push('## Diagnostic logs', '');
   for (const d of r.diag) L.push(`- ${d.at} ${d.reason} ${d.rideId} build ${d.build} ${d.device} lines ${d.lines} errors ${d.errors}${d.digest ? ` · crash ${d.digest.crashTriggers} · sos ${d.digest.sos} · reconnects ${d.digest.reconnects} · intercom issues ${d.digest.intercomIssues}${d.digest.rideSummary ? ` · RIDE_SUMMARY ${JSON.stringify(d.digest.rideSummary)}` : ''}` : (d.note ? ` · ${d.note}` : '')}`);
   if (!r.diag.length) L.push('None.');

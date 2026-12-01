@@ -1,15 +1,15 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:coroute_app/domain/audio/talk_button_state.dart';
 
-/// v3.61 compact talk button: hold, hands-free and private talk, always clear about who hears me.
+/// Compact Voice Mic button: single ON / OFF toggle and private talk, always clear about who hears me.
 void main() {
   TalkButtonState st({bool tx = false, bool rx = false, bool vox = false, bool muted = false, bool ok = true, String? priv, String? who}) =>
       TalkButtonState.of(transmitting: tx, receiving: rx, handsFree: vox, muted: muted, available: ok, privateName: priv, speakerName: who);
 
-  test('idle: hold to talk, the group hears', () {
+  test('idle: mic off, the group hears when turned on', () {
     final s = st();
     expect(s.look, TalkButtonLook.idle);
-    expect(s.label, 'Talk');
+    expect(s.label, 'Mic off');
     expect(s.hint, contains('group hears you'));
     expect(s.private, isFalse);
   });
@@ -21,13 +21,14 @@ void main() {
     expect(st(priv: 'Anu Rao', tx: true).label, 'Anu');
     expect(st(priv: '  ').private, isFalse);
   });
-  test('hands-free says just speak and how to stop', () {
+  test('voice mic on says just speak and tap to turn off', () {
     final s = st(vox: true);
     expect(s.look, TalkButtonLook.handsFree);
+    expect(s.label, 'Mic on');
     expect(s.hint, contains('just speak'));
-    expect(s.hint, contains('Tap to stop'));
+    expect(s.hint, contains('Tap to turn off'));
   });
-  test('talking wins over hands-free and hearing; muted and off win over all', () {
+  test('talking wins over mic on and hearing; muted and off win over all', () {
     expect(st(tx: true, vox: true, rx: true).look, TalkButtonLook.talking);
     expect(st(tx: true).label, 'Live');
     expect(st(muted: true, tx: true).look, TalkButtonLook.muted);

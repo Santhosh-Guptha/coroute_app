@@ -21,9 +21,11 @@ import 'p2p_mesh_service.dart';
 import 'tile_cache_service.dart';
 import '../models/ride_feature_policy.dart';
 import 'dart:async';
-import 'dart:convert' show jsonDecode, jsonEncode;
+import 'dart:convert' show base64Decode, base64Encode, jsonDecode, jsonEncode;
 import 'dart:io' show Platform;
 import 'dart:math' as math;
+import '../../domain/mesh/mesh_messages.dart';
+import '../../domain/voice/road_report_policy.dart';
 import 'package:battery_plus/battery_plus.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart' show AppLifecycleListener;
@@ -48,6 +50,7 @@ import '../models/rider_vehicle.dart';
 import '../models/route_model.dart';
 import '../models/safety_wire.dart';
 import '../models/sos_alert_model.dart';
+import '../../domain/safety/calm_alert_policy.dart';
 import '../models/road_hazard_telemetry.dart';
 import '../../domain/safety/road_surface_detector.dart';
 import '../models/stop_point_model.dart';
@@ -59,6 +62,7 @@ import '../../domain/tracking/track_cleaner.dart';
 import '../../domain/tracking/track_point.dart';
 import 'api_client.dart';
 import 'background_service.dart';
+import 'feature_flags_service.dart';
 import 'geo_service.dart';
 import 'realtime_service.dart';
 import 'settings_service.dart';
@@ -68,6 +72,7 @@ import 'trip_storage_service.dart';
 import '../../domain/ride/ride_roles.dart';
 import '../../domain/ride/vehicle_swap.dart';
 import '../../domain/ride/pillion_seat.dart'; // 3.55 pillion seat
+import '../../domain/ride/seat_change.dart'; // Item 6: unified ask-then-approve seat changes
 import '../../domain/ride/ride_chat.dart'; // 3.55 ride chat
 import '../../domain/notify/notice_dedupe.dart';
 import 'ride_chat_store.dart';
@@ -119,8 +124,8 @@ class ConvoyService extends ChangeNotifier {
     // onDetach: the app is closing on purpose, so the group sees "App closed" rather than "No signal".
     try {
       _lifecycle = AppLifecycleListener(
-        onHide: _pauseCompass,
-        onPause: _pauseCompass,
+        onHide: _onAppPausedOrHidden,
+        onPause: _onAppPausedOrHidden,
         onResume: _resumeCompass,
         onShow: _resumeCompass,
         onDetach: _onDetach,
@@ -241,7 +246,28 @@ class ConvoyService extends ChangeNotifier {
   /// so tests and older wiring never lose a feature.
   bool Function(String id)? featureOn;
   /// The admin switch of [id] AND (3.56) the active ride including it (hybrid free tier).
-  bool _featureOn(String id) => (featureOn?.call(id) ?? true) && (activeConvoy?.allowsGroupFeature(id) ?? true);
+  bool _featureOn(String id) => (featureOn?.call(id) ?? FeatureFlagsService.on(id)) && (activeConvoy?.allowsGroupFeature(id) ?? true);
+
+  /// Called when remote admin feature switches change so gated cards/prompts update at once.
+  void featureSwitchesChanged() {
+    if (_disposed) return;
+    if ((!_featureOn('calmAlerts') || !_featureOn('lateSosPrompt')) && _lateSosPrompt != null) {
+      _lateSosAutoTimer?.cancel();
+      _lateSosAutoTimer = null;
+      _lateSosPrompt = null;
+      _sendPendingSos(bypassLatePrompt: true);
+    }
+    if (!_featureOn('calmAlerts')) {
+      _calmClearTimer?.cancel();
+      _calmClearTimer = null;
+      _calmClears.clear();
+    }
+    if (!_featureOn('calmAlerts') || !_featureOn('guardedClose')) {
+      _guardedClosePrompt = null;
+      _askOkNotice = null;
+    }
+    notifyListeners();
+  }
 
   RoleNotice? _roleNotice;
   Timer? _roleNoticeClear;
@@ -359,6 +385,19 @@ class ConvoyService extends ChangeNotifier {
   final List<AssistNotice> _assistNotices = [];
   final Map<String, HazardWarning> _hazards = {};
   final Map<String, RoadHazardObservation> _roadHazards = {};
+  final StreamController<RoadHazardObservation> _incomingRoadHazards = StreamController<RoadHazardObservation>.broadcast();
+  final StreamController<VoiceNoteEvent> _voiceNotes = StreamController<VoiceNoteEvent>.broadcast();
+  final List<_QueuedVoiceNote> _voiceNoteQueue = [];
+  int _lastSpokenReportSentMs = 0;
+
+  /// Broadcast stream of live spoken/sensor road hazard alerts received by this rider.
+  Stream<RoadHazardObservation> get incomingRoadHazards => _incomingRoadHazards.stream;
+
+  /// Ephemeral incoming voice notes relayed for the active ride only.
+  Stream<VoiceNoteEvent> get voiceNotes => _voiceNotes.stream;
+
+  /// Optional mesh bridge hook wired by main.dart for offline spoken road reports.
+  bool Function(MeshRoadReport report)? onSendMeshRoadReport;
 
   // 3.55 road history: saved road reports along the ride's route (GET /road-hazards/near),
   // fetched after a SNAPSHOT at most every [_roadHistoryEvery] and again when the route changes.
@@ -390,6 +429,19 @@ class ConvoyService extends ChangeNotifier {
   bool _leaveRequestedFromNotification = false;
   final Map<String, LiveLink> _liveLinks = {};
 
+  // v3.58.2 Calm Alerts state.
+  final List<CalmClearNotice> _calmClears = [];
+  Timer? _calmClearTimer;
+  GuardedClosePrompt? _guardedClosePrompt;
+  String? _lastGuardedCloseAttemptAlertId;
+  final Map<String, SosAlertModel> _guardedResolveStash = {};
+  AskOkNotice? _askOkNotice;
+  LateSosPrompt? _lateSosPrompt;
+  Timer? _lateSosAutoTimer;
+  String? _lastSosClientId;
+  String? _lastSosLinkToken;
+  void Function(String reason, String? checkerName, bool wasChecking)? onMySosClosedDetailed;
+
   // ------------------------------------------------------------- getters
   Map<String, ConvoyModel> get allConvoys => Map.unmodifiable(_allConvoys);
   String? get activeGroupId => _activeGroupId;
@@ -416,6 +468,88 @@ class ConvoyService extends ChangeNotifier {
       final g = res is Map ? RideGathering.fromJson(res['gathering']) : null;
       if (c != null && g != null) {
         _allConvoys[gid] = c.copyWith(gathering: g);
+        notifyListeners();
+      }
+      return null;
+    } on ApiException catch (e) {
+      return e.message;
+    } catch (_) {
+      return 'Could not reach CoRoute. Try again.';
+    }
+  }
+
+  /// v3.58: nudges a rider on the live "Who's on the way" arrival board. Returns an error or null.
+  Future<String?> nudgeArrivalRider(String userId) async {
+    final gid = _activeGroupId;
+    if (gid == null) return 'You are not in a ride.';
+    try {
+      final res = await _api.post('/convoys/${Uri.encodeComponent(gid)}/nudge', {'userId': userId});
+      if (res is Map && res['sent'] == false && res['reason'] == 'cooldown') {
+        return 'Already nudged recently.';
+      }
+      return null;
+    } on ApiException catch (e) {
+      return e.message;
+    } catch (_) {
+      return 'Could not reach CoRoute. Try again.';
+    }
+  }
+
+  /// v3.58: shares an "I'm parked here" note for riders arriving later. Returns error or null.
+  Future<String?> postParkingNote(String note, {double? lat, double? lng}) async {
+    final gid = _activeGroupId;
+    if (gid == null) return 'You are not in a ride.';
+    try {
+      final res = await _api.post('/convoys/${Uri.encodeComponent(gid)}/parking', {
+        'note': note,
+        if (lat != null && lat != 0) 'lat': lat,
+        if (lng != null && lng != 0) 'lng': lng,
+      });
+      final c = _allConvoys[gid];
+      if (c != null && res is Map && res['parkingNotes'] != null) {
+        _allConvoys[gid] = c.copyWith(parkingNotes: ParkingNote.mapFrom(res['parkingNotes']));
+        notifyListeners();
+      }
+      return null;
+    } on ApiException catch (e) {
+      return e.message;
+    } catch (_) {
+      return 'Could not reach CoRoute. Try again.';
+    }
+  }
+
+  /// v3.58: host delays a meet-up start by [minutes] (5..60).
+  Future<String?> delayGathering(int minutes) async {
+    final gid = _activeGroupId;
+    if (gid == null) return 'You are not in a ride.';
+    try {
+      final res = await _api.post('/convoys/${Uri.encodeComponent(gid)}/gathering', {'delayMin': minutes});
+      final c = _allConvoys[gid];
+      if (c != null && res is Map) {
+        _allConvoys[gid] = c.copyWith(gatheringDelayMin: (res['gatheringDelayMin'] as num?)?.toInt() ?? minutes);
+        notifyListeners();
+      }
+      return null;
+    } on ApiException catch (e) {
+      return e.message;
+    } catch (_) {
+      return 'Could not reach CoRoute. Try again.';
+    }
+  }
+
+  /// v3.58: host toggles multi-day overnight halt on a long trip.
+  Future<String?> toggleOvernightHalt(bool halt) async {
+    final gid = _activeGroupId;
+    if (gid == null) return 'You are not in a ride.';
+    try {
+      final res = await _api.post('/convoys/${Uri.encodeComponent(gid)}/halt', {'halt': halt});
+      final c = _allConvoys[gid];
+      if (c != null && res is Map) {
+        _allConvoys[gid] = c.copyWith(
+          overnightHalt: res['overnightHalt'] == true,
+          tripDay: (res['tripDay'] as num?)?.toInt() ?? c.tripDay,
+          tripStatus: res['overnightHalt'] == true ? 'PAUSED' : 'STARTED',
+        );
         notifyListeners();
       }
       return null;
@@ -609,6 +743,23 @@ class ConvoyService extends ChangeNotifier {
   bool get isCharging => _isCharging;
   String? get myUserId => _myUserId;
 
+  bool get supportsCalmAlerts => _rt.supports(ProtocolFeatures.calmAlerts);
+  String? get activeSosClientId => _pendingSos?.clientId ?? _lastSosClientId;
+  String? get activeSosLinkToken => _pendingSos?.linkToken ?? _lastSosLinkToken;
+
+  List<CalmClearNotice> get calmClears {
+    if (!_featureOn('calmAlerts')) return const [];
+    final now = _clock();
+    return List.unmodifiable(_calmClears.where((c) => c.expiresAtMs > now));
+  }
+
+  GuardedClosePrompt? get guardedClosePrompt =>
+      (_featureOn('calmAlerts') && _featureOn('guardedClose')) ? _guardedClosePrompt : null;
+  AskOkNotice? get askOkNotice =>
+      (_featureOn('calmAlerts') && _featureOn('guardedClose')) ? _askOkNotice : null;
+  LateSosPrompt? get lateSosPrompt =>
+      (_featureOn('calmAlerts') && _featureOn('lateSosPrompt')) ? _lateSosPrompt : null;
+
   // ------------------------------------------------ 3.15 safety network getters
   /// Changes whenever a network or discovery list, or an emergency's status, changed
   /// (cheap change check for listeners that should not rebuild on every GPS fix).
@@ -762,9 +913,30 @@ class ConvoyService extends ChangeNotifier {
     }).catchError((Object _) {});
   }
 
+  bool get hasJoinedLiveTrip => _hasJoinedLiveTrip;
+
+  bool get _hasJoinedLiveTrip {
+    final c = activeConvoy;
+    return _activeGroupId != null && c != null && c.tripStatus != 'ENDED' && !isPlannedTrip(c.tripStatus);
+  }
+
+  void _onAppPausedOrHidden() {
+    _pauseCompass();
+    if (!_hasJoinedLiveTrip) {
+      if (_isRealGpsActive) stopRealGpsTracking();
+      BackgroundService.stopOrphan().ignore();
+    }
+  }
+
   /// The app is closing on purpose: say BYE so the group sees "App closed", not "No signal".
   void _onDetach() {
-    if (_activeGroupId == null) return;
+    if (!_hasJoinedLiveTrip) {
+      if (_isRealGpsActive) stopRealGpsTracking();
+      _compassSub?.cancel();
+      _compassSub = null;
+      BackgroundService.stopOrphan().ignore();
+      return;
+    }
     // v3.57.4: with the keep-alive patch the screen closed but the ride goes on in this engine: no BYE (the
     // group keeps seeing positions) and the ride stays marked alive.
     if (RideKeepAlive.engineKept) {
@@ -775,9 +947,18 @@ class ConvoyService extends ChangeNotifier {
     _writeRideAlive(false);
   }
 
+  /// v3.58: optional commute saved-place label to prompt "Reached safely" SMS on arrival.
+  String? _commuteArrivalPlace;
+  String? get commuteArrivalPlace => _commuteArrivalPlace;
+  void setCommuteArrivalPlace(String? label) {
+    _commuteArrivalPlace = label;
+    notifyListeners();
+  }
+
   /// Call on sign-out.
   Future<void> endSession() async {
     _unconfirmedRideGid = null;
+    _commuteArrivalPlace = null;
     if (_activeGroupId != null) _rt.sendBye('SIGN_OUT');
     _writeRideAlive(false);
     _clearPendingSos(); // never carried over to the next account on this phone
@@ -787,6 +968,8 @@ class ConvoyService extends ChangeNotifier {
     _clearRoster();
     _clearNetwork();
     _deliveredSosAlertId = null;
+    _lastSosClientId = null;
+    _lastSosLinkToken = null;
     _clearRideSnapshot();
     _stopStatus();
     recorder?.stop().ignore();
@@ -884,6 +1067,10 @@ class ConvoyService extends ChangeNotifier {
         _unconfirmedRideGid = null;
         if (LegacyPlanRules.keepOutOfCockpit(convoy.tripStatus, alreadyActive: _activeGroupId == convoy.groupId)) {
           _legacyPlan = convoy;
+          if (!_hasJoinedLiveTrip) {
+            if (_isRealGpsActive) stopRealGpsTracking();
+            BackgroundService.stopOrphan().ignore();
+          }
           if (!_disposed) notifyListeners();
           return;
         }
@@ -903,6 +1090,7 @@ class ConvoyService extends ChangeNotifier {
           // v3.57.4: the ride ended while the app was closed. Its copy on the phone goes, and so does a ride
           // service (and its "Position sharing is active" notification) left running by the closed app.
           _clearRideSnapshot();
+          if (_isRealGpsActive) stopRealGpsTracking();
           BackgroundService.stopOrphan().ignore();
         }
       }
@@ -930,6 +1118,10 @@ class ConvoyService extends ChangeNotifier {
     }
     // Nothing active on the server → clear any stale local pointer.
     _unconfirmedRideGid = null;
+    if (!_hasJoinedLiveTrip) {
+      if (_isRealGpsActive) stopRealGpsTracking();
+      BackgroundService.stopOrphan().ignore();
+    }
     SharedPreferences.getInstance().then((p) => p.remove(AppConstants.keyActiveGroupId)).ignore();
   }
 
@@ -1353,19 +1545,47 @@ class ConvoyService extends ChangeNotifier {
       }
       final cid = e['clientId']?.toString();
       final code = e['code'];
+      final errCode = code is num ? code.toInt() : int.tryParse('$code');
+      final reason = e['reason']?.toString();
+      // Rule 7 (Calm Alerts): remote non-owner close rejected because rider is >100m away.
+      if (reason == 'CLOSE_NEEDS_PRESENCE') {
+        final gid = _activeGroupId;
+        final errAlertId = e['alertId']?.toString() ?? _lastGuardedCloseAttemptAlertId;
+        if (errAlertId != null && errAlertId.isNotEmpty) {
+          _pendingResolves.remove(errAlertId);
+          _savePendingResolves();
+          final stashed = _guardedResolveStash.remove(errAlertId);
+          final c = gid == null ? null : _allConvoys[gid];
+          if (stashed != null && c != null && !c.activeAlerts.any((a) => a.alertId == errAlertId)) {
+            _allConvoys[gid!] = c.copyWith(activeAlerts: [...c.activeAlerts, stashed]);
+          }
+          final target = (_allConvoys[gid]?.activeAlerts.where((a) => a.alertId == errAlertId).firstOrNull) ?? stashed;
+          final riders = _allConvoys[gid]?.riders ?? const <String, RiderModel>{};
+          if (_featureOn('calmAlerts') && _featureOn('guardedClose')) {
+            _guardedClosePrompt = GuardedClosePrompt(
+              alertId: errAlertId,
+              riderName: target?.userName.isNotEmpty == true ? target!.userName : 'Rider',
+              withThemName: e['withThemName']?.toString() ?? (target == null ? null : CalmAlertPolicy.withThemRiderName(target, riders)),
+            );
+          }
+          _lastError = null;
+          notifyListeners();
+          return;
+        }
+      }
       // 3.55 live bike change: a refused RIDER_VEHICLE is retried later or dropped, quietly.
-      if ((cid == null || cid.isEmpty) && _onVehicleRefused(e['reason']?.toString())) return;
+      if ((cid == null || cid.isEmpty) && _onVehicleRefused(reason)) return;
       if (cid != null && cid.isNotEmpty) {
-        _onOutboxError(cid, code is num ? code.toInt() : int.tryParse('$code'), e['message']?.toString(), e['reason']?.toString());
-        _onSwapRefused(e['reason']?.toString(), e['message']?.toString()); // 3.55
-        _onPillionRefused(e['reason']?.toString(), e['message']?.toString()); // 3.55 pillion seat
+        _onOutboxError(cid, errCode, e['message']?.toString(), reason);
+        _onSwapRefused(reason, e['message']?.toString()); // 3.55
+        _onPillionRefused(reason, e['message']?.toString()); // 3.55 pillion seat
+        _onSeatChangeRefused(reason, e['message']?.toString()); // Item 6 seat approvals
       }
       _lastError = e['message']?.toString();
       debugPrint('gateway error ${e['code']}: ${e['message']}');
       // Leave the convoy only when the server says we are no longer in it, and only after
       // double-checking: a slow link, a restart or an unrelated error (for example a 1:1 call
       // to a rider who is offline) must never throw a rider out of their group.
-      final reason = e['reason']?.toString();
       if (reason == 'NOT_MEMBER' || reason == 'CONVOY_GONE') _confirmMembershipOrDrop().ignore();
       if (reason == 'RIDE_ENDED') {
         _lastError = 'This ride has ended.';
@@ -1388,7 +1608,28 @@ class ConvoyService extends ChangeNotifier {
     }
 
     final gid = _activeGroupId;
-    if (gid == null) return;
+    if (gid == null) {
+      final legacy = _legacyPlan;
+      if (legacy != null && type == 'TRIP_STATUS') {
+        final status = e['tripStatus']?.toString();
+        if (status == 'STARTED' || status == 'PAUSED') {
+          _legacyPlan = null;
+          _activate(legacy.copyWith(
+            tripStatus: status,
+            startedAtEpochMs: (e['startedAtEpochMs'] as num?)?.toInt(),
+            pausedAt: (e['pausedAt'] as num?)?.toInt(),
+            pausedTotalMs: (e['pausedTotalMs'] as num?)?.toInt(),
+          ));
+        } else if (status == 'ENDED') {
+          _legacyPlan = null;
+          notifyListeners();
+        }
+      } else if (legacy != null && type == 'DISSOLVED') {
+        _legacyPlan = null;
+        notifyListeners();
+      }
+      return;
+    }
     final convoy = _allConvoys[gid];
 
     switch (type) {
@@ -1422,6 +1663,7 @@ class ConvoyService extends ChangeNotifier {
         }
         _resetSendingItems();
         _flushOutbox();
+        _flushVoiceNotes();
         _maybeFetchRoadHistory();
         break;
       case 'RIDER_UPDATE':
@@ -1448,7 +1690,22 @@ class ConvoyService extends ChangeNotifier {
       case 'GATHERING':
         if (convoy == null) return;
         final g = RideGathering.fromJson(e['gathering']);
-        if (g != null) _allConvoys[gid] = convoy.copyWith(gathering: g);
+        final dly = (e['gatheringDelayMin'] as num?)?.toInt();
+        _allConvoys[gid] = convoy.copyWith(
+          gathering: g ?? convoy.gathering,
+          gatheringDelayMin: dly ?? convoy.gatheringDelayMin,
+        );
+        break;
+      case 'PARKING_NOTES':
+        if (convoy == null) return;
+        _allConvoys[gid] = convoy.copyWith(parkingNotes: ParkingNote.mapFrom(e['parkingNotes']));
+        break;
+      case 'LONG_DAY':
+        if (convoy == null) return;
+        _allConvoys[gid] = convoy.copyWith(
+          tripDay: (e['tripDay'] as num?)?.toInt() ?? convoy.tripDay,
+          overnightHalt: e['overnightHalt'] == true,
+        );
         break;
       // v3.60 join approval: riders waiting to be let in (the host / head sees them in the cockpit).
       case 'JOIN_REQUEST':
@@ -1500,6 +1757,13 @@ class ConvoyService extends ChangeNotifier {
       case 'SWAP_RESULT':
       case 'SWAP_DONE':
         _onSwapEvent(type!, e, gid);
+        return;
+      // Item 6: unified ask-then-approve seat and bike changes.
+      case 'SEAT_CHANGE_ASK':
+      case 'SEAT_CHANGE_RESULT':
+      case 'SEAT_CHANGE_PROGRESS':
+      case 'SEAT_CHANGED':
+        _onSeatChangeEvent(type!, e, gid);
         return;
       case 'AUTO_ROLES':
         if (convoy == null) return;
@@ -1555,18 +1819,45 @@ class ConvoyService extends ChangeNotifier {
         if (convoy == null) return;
         final resolvedId = e['alertId']?.toString();
         final by = e['by']?.toString();
+        final reasonStr = e['reason']?.toString();
+        SosAlertModel? resolvedAlert;
         for (final a in convoy.activeAlerts) {
-          if (a.alertId == resolvedId && by != null && by == a.userId && a.userId != _myUserId) {
-            _showSosOk('${a.userName.isNotEmpty ? a.userName : 'The rider'} says they are OK.');
+          if (a.alertId == resolvedId) {
+            resolvedAlert = a;
+            if (by != null && by == a.userId && a.userId != _myUserId) {
+              _showSosOk('${a.userName.isNotEmpty ? a.userName : 'The rider'} says they are OK.');
+            }
           }
         }
+        resolvedAlert ??= resolvedId == null ? null : _guardedResolveStash.remove(resolvedId);
+        final wasChecking = resolvedAlert?.isChecking ?? false;
+        final checkerName = e['checkerName']?.toString() ??
+            resolvedAlert?.check?.checkerName ??
+            (by != null ? convoy.riders[by]?.name : null);
         // 3.57: my own SOS closed by someone else (the lead, "Help reached"): the contacts I texted hear I'm safe.
         final mineResolved = resolvedId != null &&
             (resolvedId == _deliveredSosAlertId || convoy.activeAlerts.any((a) => a.alertId == resolvedId && a.userId == _myUserId));
         if (resolvedId != null && resolvedId == _deliveredSosAlertId) _deliveredSosAlertId = null;
+        if (mineResolved) {
+          _lastSosClientId = null;
+          _lastSosLinkToken = null;
+        }
         _sosSeenBy.remove(resolvedId);
         _sosSeenSent.remove(resolvedId);
-        if (mineResolved) _mySosClosed();
+        if (_guardedClosePrompt?.alertId == resolvedId) _guardedClosePrompt = null;
+        if (_askOkNotice?.alertId == resolvedId) _askOkNotice = null;
+        if (mineResolved) _mySosClosed(reason: reasonStr, checkerName: checkerName, wasChecking: wasChecking);
+        if (resolvedId != null && resolvedAlert != null && !mineResolved && _featureOn('calmAlerts')) {
+          final isCalmClear = reasonStr == 'PEER_VERIFIED_SAFE' || reasonStr == 'FALSE_ALARM' || reasonStr == 'CANCELLED';
+          if (isCalmClear) {
+            _addCalmClear(
+              alertId: resolvedId,
+              userId: resolvedAlert.userId,
+              riderName: resolvedAlert.userName.isNotEmpty ? resolvedAlert.userName : 'Rider',
+              checkerName: reasonStr == 'PEER_VERIFIED_SAFE' ? checkerName : null,
+            );
+          }
+        }
         if (_pendingResolves.remove(resolvedId) != null) _savePendingResolves();
         _liveLinks.remove(resolvedId);
         _allConvoys[gid] = convoy.copyWith(activeAlerts: convoy.activeAlerts.where((a) => a.alertId != resolvedId).toList());
@@ -1586,6 +1877,24 @@ class ConvoyService extends ChangeNotifier {
         if (id == null || !convoy.activeAlerts.any((a) => a.alertId == id)) return;
         _allConvoys[gid] = convoy.copyWith(activeAlerts: [for (final a in convoy.activeAlerts) a.alertId == id ? _patchEmergency(a, e) : a]);
         _networkRevision++;
+        break;
+      case 'SOS_CHECK_ASK':
+        _networkRevision++;
+        break;
+      case 'SOS_ASK_OK':
+        if (!_featureOn('calmAlerts') || !_featureOn('guardedClose')) break;
+        final askId = e['alertId']?.toString() ?? '';
+        final byUid = e['by']?.toString() ?? '';
+        final byName = (e['byName']?.toString() ?? '').trim();
+        if (askId.isNotEmpty) {
+          _askOkNotice = AskOkNotice(
+            alertId: askId,
+            byUserId: byUid,
+            byName: byName.isNotEmpty ? byName : (convoy?.riders[byUid]?.name ?? 'A rider'),
+            atMs: _clock(),
+          );
+          _networkRevision++;
+        }
         break;
       case 'ASSIST_REQUEST':
         if (!_onAssistRequest(e)) return;
@@ -1608,9 +1917,24 @@ class ConvoyService extends ChangeNotifier {
           _roadHazards.removeWhere((_, h) =>
               h.fromHistory && h.classification == obs.classification && GeoMath.haversine(h.lat, h.lng, obs.lat, obs.lng) <= 80);
           _roadHazards[obs.eventId] = obs;
+          if (!_incomingRoadHazards.isClosed) _incomingRoadHazards.add(obs);
           _networkRevision++;
           notifyListeners();
         } catch (_) {}
+        break;
+      case 'ROAD_HAZARD_REMOVED':
+        final rid = e['hazardId']?.toString();
+        if (rid != null && _roadHazards.remove(rid) != null) {
+          _networkRevision++;
+          notifyListeners();
+        }
+        break;
+      case 'VOICE_NOTE':
+        if (!_featureOn('voiceNotes')) return;
+        final vn = VoiceNoteEvent.fromJson(e);
+        if (vn != null && vn.fromUserId != _myUserId && !_voiceNotes.isClosed) {
+          _voiceNotes.add(vn);
+        }
         break;
       case 'ROAD_HAZARD_ACK':
         // The gateway confirms ROAD_HAZARD with its own ACK (no clientId): the outbox item is done
@@ -2541,6 +2865,11 @@ class ConvoyService extends ChangeNotifier {
 
   /// Starts adaptive GPS tracking: fine + frequent while moving, coarse + sparse when stopped.
   Future<bool> startRealGpsTracking(String userId) async {
+    if (!_hasJoinedLiveTrip) {
+      if (_isRealGpsActive) stopRealGpsTracking();
+      BackgroundService.stopOrphan().ignore();
+      return false;
+    }
     _myUserId = userId;
     // v3.57.4: a ride that cannot start GPS (location off, or no permission, e.g. a ride restored in the
     // background) used to fail silently here. The reason is kept so the ride service's watchdog can tell the rider.
@@ -3053,6 +3382,20 @@ class ConvoyService extends ChangeNotifier {
     // clock was a few seconds off looked "without GPS" for ever (or never) and coasted wrongly.
     _lastGpsFixTime = _clock();
     _lastFixAccuracyM = accuracy;
+    if (_pendingSos != null) {
+      final prevLat = _pendingSos!.lastTrackLat ?? _pendingSos!.lat;
+      final prevLng = _pendingSos!.lastTrackLng ?? _pendingSos!.lng;
+      final stepM = (prevLat != 0 || prevLng != 0)
+          ? GeoMath.haversine(prevLat, prevLng, position.latitude, position.longitude)
+          : 0.0;
+      _pendingSos = _pendingSos!.copyWith(
+        movedSinceM: _pendingSos!.movedSinceM + (stepM.isFinite ? stepM : 0.0),
+        lastTrackLat: position.latitude,
+        lastTrackLng: position.longitude,
+        speedKmh: speedKmh,
+      );
+      PendingSosStore.save(_pendingSos!).ignore();
+    }
     final fix = TrackPoint(
       ts: now,
       lat: position.latitude,
@@ -4034,6 +4377,9 @@ class ConvoyService extends ChangeNotifier {
       setCoRiderDriver(me.userId, riderUserId); // older gateway / switch off: the old link
       return true;
     }
+    if (seatChangeApprovalOn) {
+      return askSeatChange(kind: SeatChangeKind.sitPillion, targetUserId: riderUserId);
+    }
     if (_enqueue('PILLION_SEAT', PillionSeat.seatMessage(riderUserId)) == null) return false;
     _pillionPick = false;
     _setMyRiderLocally(me.copyWith(isCoRiding: true, ridingWithUserId: riderUserId, pillionSeatAt: _clock()));
@@ -4122,6 +4468,184 @@ class ConvoyService extends ChangeNotifier {
     if (n != null) _showSwapNotice(n);
   }
 
+  // ------------------------------------------------------------ Item 6 seat & bike change approvals
+  SeatChangeAsk? _seatChangeAsk;
+  Timer? _seatChangeAskClear;
+  SeatChangeNotice? _seatChangeNotice;
+  Timer? _seatChangeNoticeClear;
+  double? _borrowedBikeFuelHintKm;
+
+  bool get seatChangeApprovalOn => _featureOn('seatChangeApproval');
+  SeatChangeAsk? get seatChangeAsk => _seatChangeAsk;
+  SeatChangeNotice? get seatChangeNotice => _seatChangeNotice;
+
+  /// One-shot opt-in shared fuel range (km) from a rider whose bike we just switched onto.
+  double? consumeBorrowedBikeFuelHintKm() {
+    final v = _borrowedBikeFuelHintKm;
+    _borrowedBikeFuelHintKm = null;
+    return v;
+  }
+
+  bool get hasOpenSafetyAlertInConvoy {
+    final c = activeConvoy;
+    if (c != null && c.activeAlerts.any((a) => !a.resolved)) return true;
+    return _pendingSos != null;
+  }
+
+  bool askSeatChange({
+    required SeatChangeKind kind,
+    required String targetUserId,
+    String? handoverToUserId,
+    bool park = false,
+  }) {
+    final c = activeConvoy;
+    final me = c?.riders[_myUserId];
+    final target = c?.riders[targetUserId];
+    if (c == null || me == null || target == null || c.isSoloRide || !supportsRideRoles) return false;
+    if (hasOpenSafetyAlertInConvoy) {
+      _showSeatChangeNotice(const SeatChangeNotice(
+        title: 'Seat change unavailable',
+        message: 'Wait until the active alert is clear.',
+      ));
+      return false;
+    }
+    if (!seatChangeApprovalOn) {
+      if (kind == SeatChangeKind.swapBikes) return requestSwap(targetUserId, SwapKind.bikes);
+      if (kind == SeatChangeKind.changePlaces) return requestSwap(targetUserId, SwapKind.pillion);
+      if (kind == SeatChangeKind.sitPillion) return seatPillion(targetUserId);
+      return false;
+    }
+    final ok = switch (kind) {
+      SeatChangeKind.swapBikes => SeatChangeRules.canSwapBikes(me, target),
+      SeatChangeKind.changePlaces => SeatChangeRules.canChangePlaces(me, target),
+      SeatChangeKind.sitPillion => SeatChangeRules.canSitPillion(me, target, c.riders),
+      SeatChangeKind.handOverBike => SeatChangeRules.canHandOverBike(me, target, c.riders),
+      SeatChangeKind.becomePillion => SeatChangeRules.canBecomePillion(me, target, c.riders) &&
+          ((handoverToUserId != null && handoverToUserId.isNotEmpty) != park),
+    };
+    if (!ok) return false;
+    if (_enqueue('SEAT_CHANGE_ASK', {
+          'kind': kind.wire,
+          'targetUserId': targetUserId,
+          if (handoverToUserId != null && handoverToUserId.isNotEmpty) 'handoverToUserId': handoverToUserId,
+          if (park) 'park': true,
+        }) ==
+        null) {
+      return false;
+    }
+    final handoverFirst = handoverToUserId == null ? null : c.riders[handoverToUserId]?.name.split(' ').first;
+    _showSeatChangeNotice(
+      SeatChangeNotice.asked(
+        targetFirstName: target.name.split(' ').first,
+        kind: kind,
+        handoverFirstName: handoverFirst,
+        park: park,
+      ),
+      duration: const Duration(seconds: 20),
+    );
+    return true;
+  }
+
+  bool answerSeatChange(String requestId, bool accept) {
+    final ask = _seatChangeAsk;
+    if (ask == null || ask.requestId != requestId) return false;
+    if (accept && hasOpenSafetyAlertInConvoy) {
+      _showSeatChangeNotice(const SeatChangeNotice(
+        title: 'Seat change unavailable',
+        message: 'Finish the open SOS or safety check first.',
+      ));
+      return false;
+    }
+    _seatChangeAskClear?.cancel();
+    _seatChangeAsk = null;
+    _enqueue('SEAT_CHANGE_ANSWER', {'requestId': requestId, 'accept': accept});
+    notifyListeners();
+    return true;
+  }
+
+  void dismissSeatChangeNotice() {
+    _seatChangeNoticeClear?.cancel();
+    _seatChangeNotice = null;
+    notifyListeners();
+  }
+
+  void _showSeatChangeNotice(
+    SeatChangeNotice n, {
+    String? speakKey,
+    Duration duration = SeatChangeNotice.displayDuration,
+  }) {
+    _seatChangeNotice = n;
+    _seatChangeNoticeClear?.cancel();
+    _seatChangeNoticeClear = Timer(duration, () {
+      _seatChangeNotice = null;
+      notifyListeners();
+    });
+    final line = n.speech;
+    if (line != null && speakKey != null) _say(line, speakKey);
+    notifyListeners();
+  }
+
+  void _onSeatChangeEvent(String type, Map<String, dynamic> e, String gid) {
+    final eg = e['groupId']?.toString();
+    if (eg != null && eg.isNotEmpty && eg != gid) return;
+    switch (type) {
+      case 'SEAT_CHANGE_ASK':
+        final ask = SeatChangeAsk.fromWire(e);
+        if (ask == null || ask.fromUserId == _myUserId) return;
+        _seatChangeAsk = ask;
+        _seatChangeAskClear?.cancel();
+        _seatChangeAskClear = Timer(SeatChangeAsk.showFor, () {
+          _seatChangeAsk = null;
+          notifyListeners();
+        });
+        _say(ask.speech, 'SEAT_CHANGE_ASK:${ask.requestId}');
+        notifyListeners();
+      case 'SEAT_CHANGE_PROGRESS':
+        final count = e['approvedCount'] is num ? (e['approvedCount'] as num).toInt() : 1;
+        final total = e['approvalsRequired'] is num ? (e['approvalsRequired'] as num).toInt() : 2;
+        final who = (e['approvedByName']?.toString() ?? 'Rider').trim().split(RegExp(r'\s+')).first;
+        _showSeatChangeNotice(
+          SeatChangeNotice.progress(approvedByFirstName: who, approvedCount: count, requiredCount: total),
+          duration: const Duration(seconds: 20),
+        );
+      case 'SEAT_CHANGE_RESULT':
+        if (e['accepted'] == true) return;
+        if (_seatChangeAsk?.requestId == e['requestId']?.toString()) {
+          _seatChangeAskClear?.cancel();
+          _seatChangeAsk = null;
+        }
+        final who = (e['byName']?.toString() ?? '').trim().split(RegExp(r'\s+')).first;
+        _showSeatChangeNotice(
+          SeatChangeNotice.declined(
+            byFirstName: who,
+            kind: SeatChangeKind.fromWire(e['kind']),
+            expired: e['expired'] == true,
+          ),
+        );
+      case 'SEAT_CHANGED':
+        if (_seatChangeAsk?.requestId == e['requestId']?.toString()) {
+          _seatChangeAskClear?.cancel();
+          _seatChangeAsk = null;
+        }
+        final hints = e['bikeFuelHints'];
+        if (hints is Map && _myUserId != null && hints[_myUserId] is num) {
+          _borrowedBikeFuelHintKm = (hints[_myUserId] as num).toDouble();
+        }
+        final isLead = (activeConvoy?.ridingLeadId == _myUserId) || canEditRoute;
+        final n = SeatChangeNotice.changed(e, myUserId: _myUserId, isLead: isLead);
+        if (n != null) {
+          _showSeatChangeNotice(n, speakKey: n.mine ? 'SEAT_CHANGED:${e['requestId'] ?? _clock()}' : null);
+        } else {
+          notifyListeners();
+        }
+    }
+  }
+
+  void _onSeatChangeRefused(String? reason, String? message) {
+    final n = SeatChangeNotice.refused(reason, message);
+    if (n != null) _showSeatChangeNotice(n);
+  }
+
   /// Raises an SOS for the active convoy. It is kept on the phone (memory and disk) until
   /// the server echoes it back, and sent again after every reconnect with the same
   /// clientId, so it is never lost in a dead zone and never delivered twice.
@@ -4141,6 +4665,9 @@ class ConvoyService extends ChangeNotifier {
     EmergencySource? source,
     Map<String, dynamic>? biometrics,
     String? traumaLevel,
+    int? countdownEndsAtMs,
+    bool confirmedLate = false,
+    bool immediateRed = false,
   }) =>
       _raise(
         type: type,
@@ -4154,6 +4681,9 @@ class ConvoyService extends ChangeNotifier {
         source: source ?? (auto ? EmergencySource.crashAuto : EmergencySource.manual),
         biometrics: biometrics,
         traumaLevel: traumaLevel,
+        countdownEndsAtMs: countdownEndsAtMs,
+        confirmedLate: confirmedLate,
+        immediateRed: immediateRed,
       );
 
   SosDelivery _raise({
@@ -4168,6 +4698,9 @@ class ConvoyService extends ChangeNotifier {
     EmergencySource source = EmergencySource.manual,
     Map<String, dynamic>? biometrics,
     String? traumaLevel,
+    int? countdownEndsAtMs,
+    bool confirmedLate = false,
+    bool immediateRed = false,
   }) {
     // Restarted in a dead zone during a ride: the SOS is queued for that ride (sent after the
     // re-join; the SMS fallback uses its cached roster meanwhile) instead of being refused.
@@ -4185,13 +4718,16 @@ class ConvoyService extends ChangeNotifier {
     final accuracy = _lastFixAccuracyM;
     // No fix passed in (0, 0): never send a point in the sea, and never overwrite a known position of a
     // waiting SOS with it. Falls back to the waiting SOS's position, then my last known position.
+    int? posAtMs = (lat != 0 || lng != 0) ? now : null;
     if (lat == 0 && lng == 0) {
       if (existing != null && existing.groupId == gid && (existing.lat != 0 || existing.lng != 0)) {
         lat = existing.lat;
         lng = existing.lng;
+        posAtMs = existing.positionAtMs;
       } else if (me != null && (me.lat != 0 || me.lng != 0)) {
         lat = me.lat;
         lng = me.lng;
+        posAtMs = me.lastSeenEpochMs > 0 ? me.lastSeenEpochMs : null;
       }
     }
     final PendingSos pending;
@@ -4202,6 +4738,7 @@ class ConvoyService extends ChangeNotifier {
           ? existing.copyWith(
               lat: lat,
               lng: lng,
+              positionAtMs: posAtMs,
               type: type,
               auto: auto,
               speedBeforeKmh: speedBeforeKmh,
@@ -4213,10 +4750,14 @@ class ConvoyService extends ChangeNotifier {
               accuracyM: accuracy,
               biometrics: biometrics ?? existing.biometrics,
               traumaLevel: traumaLevel ?? existing.traumaLevel,
+              countdownEndsAt: countdownEndsAtMs ?? existing.countdownEndsAt,
+              confirmedLate: confirmedLate || existing.confirmedLate,
+              immediateRed: immediateRed || existing.immediateRed,
             )
           : existing.copyWith(
               lat: lat,
               lng: lng,
+              positionAtMs: posAtMs,
               // A manual press never downgrades crash detection; an automatic one upgrades a manual SOS.
               source: existing.source == EmergencySource.manual ? source : null,
               heading: heading,
@@ -4224,17 +4765,31 @@ class ConvoyService extends ChangeNotifier {
               accuracyM: accuracy,
               biometrics: biometrics ?? existing.biometrics,
               traumaLevel: traumaLevel ?? existing.traumaLevel,
+              countdownEndsAt: countdownEndsAtMs ?? existing.countdownEndsAt,
+              confirmedLate: confirmedLate || existing.confirmedLate,
+              immediateRed: immediateRed || existing.immediateRed,
             );
     } else {
       final who = (idHint != null && idHint.isNotEmpty) ? idHint : (_myUserId ?? 'rider');
+      final openChecking = immediateRed
+          ? _allConvoys[gid]
+              ?.activeAlerts
+              .where((a) => a.userId == _myUserId && !a.resolved && a.isChecking && a.clientId.isNotEmpty)
+              .firstOrNull
+          : null;
+      final reuseCid = openChecking?.clientId;
+      final reuseLink = (reuseCid != null && reuseCid == _lastSosClientId && _lastSosLinkToken != null)
+          ? _lastSosLinkToken!
+          : PendingSos.newLinkToken();
       pending = PendingSos(
-        clientId: '$who-$now',
-        linkToken: PendingSos.newLinkToken(),
+        clientId: reuseCid ?? '$who-$now',
+        linkToken: reuseLink,
         groupId: gid,
         lat: lat,
         lng: lng,
         type: type,
         createdAt: occurredAtMs ?? now,
+        positionAtMs: posAtMs,
         auto: auto,
         speedBeforeKmh: speedBeforeKmh,
         impactG: impactG,
@@ -4244,8 +4799,13 @@ class ConvoyService extends ChangeNotifier {
         accuracyM: accuracy,
         biometrics: biometrics,
         traumaLevel: traumaLevel,
+        countdownEndsAt: countdownEndsAtMs,
+        confirmedLate: confirmedLate,
+        immediateRed: immediateRed,
       );
     }
+    _lastSosClientId = pending.clientId;
+    _lastSosLinkToken = pending.linkToken;
     _pendingSos = pending;
     PendingSosStore.save(pending).ignore();
     _syncHeat(); // B12: an SOS always gets the full-rate GPS, even on a hot phone
@@ -4370,8 +4930,8 @@ class ConvoyService extends ChangeNotifier {
             (now - i.createdAt > NetConstants.outboxMaxAge.inMilliseconds && !_keepForRide(i)) ||
             (i.type == 'WAIT' && now - i.createdAt > NetConstants.outboxWaitMaxAge.inMilliseconds) ||
             (i.type == 'WAVE' && now - i.createdAt > NetworkConstants.waveMaxAge.inMilliseconds) ||
-            // 3.55: a swap ask or answer is over after the gateway's 2 minutes.
-            ((i.type == 'SWAP_REQUEST' || i.type == 'SWAP_ANSWER') && now - i.createdAt > SwapAsk.showFor.inMilliseconds)));
+            // 3.55 / Item 6: a swap / seat-change ask or answer is over after the gateway's 2 minutes.
+            ((i.type == 'SWAP_REQUEST' || i.type == 'SWAP_ANSWER' || i.type == 'SEAT_CHANGE_ASK' || i.type == 'SEAT_CHANGE_ANSWER') && now - i.createdAt > SwapAsk.showFor.inMilliseconds)));
     changed = _outbox.length != before;
     final wall = DateTime.now().millisecondsSinceEpoch;
     if (wall - _burstStartMs >= 1000) {
@@ -4641,40 +5201,73 @@ class ConvoyService extends ChangeNotifier {
   }
 
   /// Sends the waiting SOS if there is one for the active convoy. Event-driven only (no timer).
-  bool _sendPendingSos() {
+  bool _sendPendingSos({bool bypassLatePrompt = false}) {
     final p = _pendingSos;
     if (p == null) return false;
+    final now = _clock();
+    if (!bypassLatePrompt &&
+        _featureOn('calmAlerts') &&
+        _featureOn('lateSosPrompt') &&
+        p.groupId == _activeGroupId &&
+        !p.confirmedLate &&
+        !p.immediateRed) {
+      final me = _myUserId == null ? null : _allConvoys[p.groupId]?.riders[_myUserId];
+      final eval = CalmAlertPolicy.evaluateLateSos(
+        queuedForMs: p.queuedForMs(now),
+        movedSinceM: p.movedSinceM,
+        speedKmh: me?.speedKmh ?? p.speedKmh ?? 0.0,
+        confirmedLate: p.confirmedLate,
+      );
+      if (eval.decision == LateSosDecision.promptChecking) {
+        if (_lateSosPrompt?.clientId != p.clientId) {
+          _lateSosPrompt = LateSosPrompt(
+            clientId: p.clientId,
+            groupId: p.groupId,
+            queuedSec: (eval.queuedForMs / 1000).round().clamp(1, 86400),
+            movedSinceM: eval.movedSinceM,
+            speedKmh: eval.speedKmh,
+            askedAtMs: now,
+          );
+          _lateSosAutoTimer?.cancel();
+          _lateSosAutoTimer = Timer(CalmAlertPolicy.lateAutoSendDelay, () {
+            if (_disposed) return;
+            sendLateSosNow(confirmed: false);
+          });
+          notifyListeners();
+        }
+        return false;
+      }
+      // v3.58.2 review (rule 8): a late SOS from a stopped or slow rider goes red at once, never into Checking.
+      if (eval.isLate && eval.decision == LateSosDecision.sendDirect) {
+        _pendingSos = p.copyWith(confirmedLate: true);
+        PendingSosStore.save(_pendingSos!).ignore();
+        return _sendPendingSos(bypassLatePrompt: true); // sends the updated copy (confirmedLate on the wire)
+      }
+    }
     if (p.groupId != _activeGroupId) {
       // Restarted mid-ride, not re-joined yet: the socket frame waits for the re-join, but the HTTP lane can
       // already reach the server (still a rider there), so the group hears the SOS without waiting.
-      if (p.groupId == _unconfirmedRideGid) _sendSosOverHttp(p);
+      if (p.groupId == _unconfirmedRideGid) _sendSosOverHttp(p, nowMs: now);
       return false;
     }
-    final sent = _rt.send(p.toMessage());
-    if (sent) _sosSentAt = _clock();
-    DiagLog.info(DiagCat.sos, 'send', {'ok': sent, 'ageMs': _clock() - p.createdAt});
-    _sendSosOverHttp(p); // round 7: the second lane, never awaited
+    final sent = _rt.send(p.toMessage(nowMs: now));
+    if (sent) _sosSentAt = now;
+    DiagLog.info(DiagCat.sos, 'send', {'ok': sent, 'ageMs': now - p.createdAt});
+    _sendSosOverHttp(p, nowMs: now); // round 7: the second lane, never awaited
     return sent;
   }
 
   String? _sosHttpFor;
   int _sosHttpAt = 0;
 
-  /// Round 7 faster SOS: the same SOS over HTTP (POST /convoys/:groupId/sos), next to the socket
-  /// frame and never instead of it. A socket can look connected for many seconds after the
-  /// network changed (the stale-link check takes up to 100 s); a fresh HTTP request often gets
-  /// through sooner. The gateway raises one alert per (rider, clientId) whichever copy arrives
-  /// first, so this can not double an SOS. Nothing waits for it and a failure changes nothing:
-  /// the pending SOS stays until the server's echo, exactly as before (an older gateway answers
-  /// 404, which is ignored). At most once per 10 s per SOS.
-  void _sendSosOverHttp(PendingSos p) {
-    final now = _clock();
+  void _sendSosOverHttp(PendingSos p, {int? nowMs}) {
+    final now = nowMs ?? _clock();
     if (!_api.hasToken) return;
     if (_sosHttpFor == p.clientId && now - _sosHttpAt < 10000) return;
     _sosHttpFor = p.clientId;
     _sosHttpAt = now;
     try {
-      final body = Map<String, dynamic>.of(p.toMessage())..remove('type');
+      final body = Map<String, dynamic>.of(p.toMessage(nowMs: now))..remove('type');
       _api.post('/convoys/${Uri.encodeComponent(p.groupId)}/sos', body, const Duration(seconds: 8)).then((r) {
         DiagLog.info(DiagCat.sos, 'http', {'ok': true, 'ms': _clock() - now, 'dup': r is Map && r['duplicate'] == true});
       }).catchError((Object e) {
@@ -4700,6 +5293,9 @@ class ConvoyService extends ChangeNotifier {
   }
 
   void _clearPendingSos() {
+    _lateSosAutoTimer?.cancel();
+    _lateSosAutoTimer = null;
+    _lateSosPrompt = null;
     if (_pendingSos == null) return;
     _pendingSos = null;
     PendingSosStore.clear().ignore();
@@ -4738,7 +5334,16 @@ class ConvoyService extends ChangeNotifier {
   /// (SafetyService.noteMySosClosed; repeated calls are harmless).
   void Function()? onMySosClosed;
 
-  void _mySosClosed() {
+  void _mySosClosed({String? reason, String? checkerName, bool wasChecking = false}) {
+    _lastSosClientId = null;
+    _lastSosLinkToken = null;
+    final detailed = onMySosClosedDetailed;
+    if (detailed != null) {
+      try {
+        detailed(reason ?? '', checkerName, wasChecking);
+        return;
+      } catch (_) {}
+    }
     final hook = onMySosClosed;
     if (hook == null) return;
     try {
@@ -4753,6 +5358,11 @@ class ConvoyService extends ChangeNotifier {
     final waiting = _pendingSos;
     DiagLog.warn(DiagCat.sos, 'cancel', {'reason': reason, 'stillWaiting': waiting != null});
     if (reason == ResolveReason.falseAlarm) DiagLogService.instance.noteSafetyMoment('sos_false_alarm');
+    final gid = _activeGroupId;
+    final openAlert = (gid != null ? _allConvoys[gid]?.activeAlerts : null)
+        ?.where((a) => a.userId == _myUserId && !a.resolved)
+        .firstOrNull;
+    final wasChecking = openAlert?.isChecking ?? (waiting?.countdownEndsAt != null);
     if (waiting != null) {
       // v3.57.4: its frame (or HTTP copy) may already have reached the server without the echo getting back.
       // Remembered, so the alert is closed the moment the server shows it (ALERT / SNAPSHOT).
@@ -4762,8 +5372,11 @@ class ConvoyService extends ChangeNotifier {
       notifyListeners();
     }
     final id = myOpenSosAlertId ?? _deliveredSosAlertId;
-    if (id != null) resolveSosAlert(id, reason: reason);
-    _mySosClosed();
+    if (id != null) {
+      resolveSosAlert(id, reason: reason);
+    } else {
+      _mySosClosed(reason: reason.wire, wasChecking: wasChecking);
+    }
   }
 
   /// Closes an SOS. The [reason] goes to a gateway with the safety network only.
@@ -4772,9 +5385,15 @@ class ConvoyService extends ChangeNotifier {
   void resolveSosAlert(String alertId, {ResolveReason reason = ResolveReason.resolved}) {
     final gid = _activeGroupId;
     if (gid == null) return;
-    final mine = alertId == myOpenSosAlertId || alertId == _deliveredSosAlertId;
-    _liveLinks.remove(alertId); // the server revokes it with the alert
     final convoy = _allConvoys[gid];
+    final target = convoy?.activeAlerts.where((a) => a.alertId == alertId).firstOrNull;
+    final mine = (target != null && target.userId == _myUserId) || alertId == myOpenSosAlertId || alertId == _deliveredSosAlertId;
+    final wasChecking = target?.isChecking ?? false;
+    _liveLinks.remove(alertId); // the server revokes it with the alert
+    if (!mine && target != null) {
+      _guardedResolveStash[alertId] = target;
+      _lastGuardedCloseAttemptAlertId = alertId;
+    }
     if (convoy != null) {
       _allConvoys[gid] = convoy.copyWith(activeAlerts: convoy.activeAlerts.where((a) => a.alertId != alertId).toList());
       notifyListeners();
@@ -4783,7 +5402,169 @@ class ConvoyService extends ChangeNotifier {
     _pendingResolvesGid = gid;
     _savePendingResolves();
     if (_rt.send({'type': 'SOS_RESOLVE', 'alertId': alertId, if (_netOn) 'reason': reason.wire})) _resolvesSentAt = _clock();
-    if (mine) _mySosClosed();
+    if (mine) _mySosClosed(reason: reason.wire, wasChecking: wasChecking);
+  }
+
+  // ---- v3.58.2 Calm Alerts actions ----
+
+  void _addCalmClear({required String alertId, required String userId, required String riderName, String? checkerName}) {
+    final now = _clock();
+    final expires = now + CalmAlertPolicy.clearBannerDuration.inMilliseconds;
+    _calmClears.removeWhere((c) => c.alertId == alertId || c.expiresAtMs <= now);
+    _calmClears.add(CalmClearNotice(
+      alertId: alertId,
+      userId: userId,
+      riderName: riderName,
+      checkerName: checkerName,
+      clearedAtMs: now,
+      expiresAtMs: expires,
+    ));
+    _calmClearTimer?.cancel();
+    _calmClearTimer = Timer(CalmAlertPolicy.clearBannerDuration, () {
+      if (_disposed) return;
+      final t = _clock();
+      final before = _calmClears.length;
+      _calmClears.removeWhere((c) => c.expiresAtMs <= t);
+      if (_calmClears.length != before) notifyListeners();
+    });
+  }
+
+  void dismissCalmClear(String alertId) {
+    final before = _calmClears.length;
+    _calmClears.removeWhere((c) => c.alertId == alertId);
+    if (_calmClears.length != before) notifyListeners();
+  }
+
+  void dismissGuardedClose() {
+    if (_guardedClosePrompt == null) return;
+    _guardedClosePrompt = null;
+    notifyListeners();
+  }
+
+  void dismissAskOkNotice() {
+    if (_askOkNotice == null) return;
+    _askOkNotice = null;
+    notifyListeners();
+  }
+
+  /// Sends a peer vote on a CHECKING alert (OK / HELP / NOT_IN_SIGHT).
+  Future<void> voteCheck(String alertId, CalmCheckVoteKind vote) async {
+    final gid = _activeGroupId;
+    if (gid == null || alertId.isEmpty) return;
+    _rt.send({'type': 'SOS_CHECK_VOTE', 'alertId': alertId, 'vote': vote.wire});
+    if (_api.hasToken) {
+      try {
+        await _api.post('/convoys/${Uri.encodeComponent(gid)}/sos/${Uri.encodeComponent(alertId)}/vote', {'vote': vote.wire});
+      } catch (_) {}
+    }
+  }
+
+  /// Owner vetoes a peer-safe or remote-close countdown ("Keep it open").
+  Future<void> vetoKeep(String alertId) async {
+    final gid = _activeGroupId;
+    if (gid == null || alertId.isEmpty) return;
+    _rt.send({'type': 'SOS_VETO_KEEP', 'alertId': alertId});
+    if (_api.hasToken) {
+      try {
+        await _api.post('/convoys/${Uri.encodeComponent(gid)}/sos/${Uri.encodeComponent(alertId)}/veto', {});
+      } catch (_) {}
+    }
+  }
+
+  /// Distant non-owner asks the distressed rider / nearby responder to confirm OK.
+  Future<void> askOk(String alertId) async {
+    final gid = _activeGroupId;
+    if (gid == null || alertId.isEmpty) return;
+    _rt.send({'type': 'SOS_ASK_OK', 'alertId': alertId});
+    if (_guardedClosePrompt?.alertId == alertId) {
+      _guardedClosePrompt = null;
+      notifyListeners();
+    }
+    if (_api.hasToken) {
+      try {
+        await _api.post('/convoys/${Uri.encodeComponent(gid)}/sos/${Uri.encodeComponent(alertId)}/ask-ok', {});
+      } catch (_) {}
+    }
+  }
+
+  /// Remote non-owner close attempt with Rule 7 guarded check (handles 403 CLOSE_NEEDS_PRESENCE).
+  Future<CloseSosOutcome> closeRemoteSos(String alertId, {ResolveReason reason = ResolveReason.resolved}) async {
+    final gid = _activeGroupId;
+    if (gid == null || alertId.isEmpty) return CloseSosOutcome.failed;
+    if (!_api.hasToken) {
+      resolveSosAlert(alertId, reason: reason);
+      return CloseSosOutcome.closed;
+    }
+    try {
+      final res = await _api.post(
+        '/convoys/${Uri.encodeComponent(gid)}/sos/${Uri.encodeComponent(alertId)}/resolve',
+        {'reason': reason.wire},
+      );
+      if (res is Map && res['pendingClose'] != null) {
+        final c = _allConvoys[gid];
+        if (c != null) {
+          _allConvoys[gid] = c.copyWith(
+            activeAlerts: [for (final a in c.activeAlerts) a.alertId == alertId ? _patchEmergency(a, {'pendingClose': res['pendingClose']}) : a],
+          );
+          notifyListeners();
+        }
+        return CloseSosOutcome.vetoStarted;
+      }
+      _guardedResolveStash.remove(alertId);
+      final c = _allConvoys[gid];
+      if (c != null) {
+        _allConvoys[gid] = c.copyWith(activeAlerts: c.activeAlerts.where((a) => a.alertId != alertId).toList());
+        notifyListeners();
+      }
+      return CloseSosOutcome.closed;
+    } on ApiException catch (e) {
+      if (e.statusCode == 403 && _featureOn('calmAlerts') && _featureOn('guardedClose')) {
+        final c = _allConvoys[gid];
+        final target = c?.activeAlerts.where((a) => a.alertId == alertId).firstOrNull;
+        _guardedClosePrompt = GuardedClosePrompt(
+          alertId: alertId,
+          riderName: target?.userName.isNotEmpty == true ? target!.userName : 'Rider',
+          withThemName: target == null ? null : CalmAlertPolicy.withThemRiderName(target, c?.riders ?? const {}),
+        );
+        notifyListeners();
+        return CloseSosOutcome.guardedNeedsPresence;
+      }
+      return CloseSosOutcome.failed;
+    } catch (_) {
+      resolveSosAlert(alertId, reason: reason);
+      return CloseSosOutcome.closed;
+    }
+  }
+
+  /// Rule 8: Send the queued late SOS now (if [confirmed] is true -> immediate Red, else server CHECKING).
+  void sendLateSosNow({bool confirmed = true}) {
+    _lateSosAutoTimer?.cancel();
+    _lateSosAutoTimer = null;
+    _lateSosPrompt = null;
+    final p = _pendingSos;
+    if (p == null) {
+      notifyListeners();
+      return;
+    }
+    if (confirmed) {
+      _pendingSos = p.copyWith(confirmedLate: true);
+      PendingSosStore.save(_pendingSos!).ignore();
+    }
+    _sendPendingSos(bypassLatePrompt: true);
+    notifyListeners();
+  }
+
+  /// Rule 8: Rider tapped "I'm safe, cancel it" on the LateSos prompt; drops queued SOS & logs drop.
+  void dropLateSosSafe() {
+    _lateSosAutoTimer?.cancel();
+    _lateSosAutoTimer = null;
+    final p = _pendingSos;
+    _lateSosPrompt = null;
+    DiagLog.info(DiagCat.sos, 'sos_late_dropped_safe', {
+      'queuedForMs': p?.queuedForMs(_clock()) ?? 0,
+      'movedSinceM': p?.movedSinceM.round() ?? 0,
+    });
+    cancelMySos(reason: ResolveReason.falseAlarm);
   }
 
   /// Resolves not yet confirmed by the server (alertId -> reason), for the active ride only.
@@ -4867,6 +5648,11 @@ class ConvoyService extends ChangeNotifier {
       nearestHospital: NearbyPlace.fromJson(e['nearestHospital']),
       liveLinkExpiresAt: link == null ? null : ((link['expiresAt'] as num?)?.toInt() ?? 0),
       liveLinkRevokedAt: link == null ? null : ((link['revokedAt'] as num?)?.toInt() ?? 0),
+      level: e['level']?.toString(),
+      check: e.containsKey('check') && e['check'] == null ? null : CalmCheckState.fromJson(e['check']),
+      clearCheck: e.containsKey('check') && e['check'] == null,
+      pendingClose: e.containsKey('pendingClose') && e['pendingClose'] == null ? null : CalmPendingClose.fromJson(e['pendingClose']),
+      clearPendingClose: e.containsKey('pendingClose') && e['pendingClose'] == null,
     );
   }
 
@@ -4955,6 +5741,8 @@ class ConvoyService extends ChangeNotifier {
 
   /// Everything of the safety and discovery networks goes (subject, medical, positions).
   void _clearNetwork() {
+    _voiceNoteQueue.clear();
+    _lastSpokenReportSentMs = 0;
     _netUnconfirmed.clear();
     _liveLinks.clear();
     _roadHistoryAt = 0;
@@ -5086,6 +5874,185 @@ class ConvoyService extends ChangeNotifier {
     if (!_featureOn('roadHazards')) return false; // 3.55: switched off by the admin (the gateway refuses it too)
     final item = _enqueue('ROAD_HAZARD', observation.toJson());
     return item != null;
+  }
+
+  /// Sends a rider-spoken road report (`source: 'VOICE'`), gated by `spokenReports` and 20 s cooldown.
+  /// Also broadcasts via the BLE mesh when offline or cellular is dropped.
+  ({bool sent, String? errorReason, String? hazardId}) sendSpokenRoadReport(
+    SpokenRoadReportType type, {
+    required double lat,
+    required double lng,
+    double heading = 0,
+    double accuracyM = 0,
+    double speedKmh = 0,
+    String? hazardId,
+  }) {
+    if (!_featureOn('spokenReports')) return (sent: false, errorReason: 'FEATURE_OFF', hazardId: null);
+    final gid = _activeGroupId;
+    final convoy = gid == null ? null : _allConvoys[gid];
+    if (convoy == null || gid == null) return (sent: false, errorReason: 'NO_RIDE', hazardId: null);
+    final now = _clock();
+    if (_lastSpokenReportSentMs > 0 && now - _lastSpokenReportSentMs < RoadReportPolicy.reportCooldown.inMilliseconds) {
+      return (sent: false, errorReason: 'RATE_LIMITED', hazardId: null);
+    }
+    if (!lat.isFinite || !lng.isFinite || (lat == 0 && lng == 0)) {
+      return (sent: false, errorReason: 'NO_FIX', hazardId: null);
+    }
+
+    final projected = RoadReportPolicy.projectAhead(lat: lat, lng: lng, headingDeg: heading);
+    final id = hazardId ?? 'vr_${now.toRadixString(36)}_${math.Random().nextInt(0xffff).toRadixString(16)}';
+    final meName = (_myUserId != null ? convoy.riders[_myUserId]?.name : null) ?? 'Rider';
+    final firstName = meName.trim().split(RegExp(r'\s+')).firstOrNull ?? 'Rider';
+
+    _lastSpokenReportSentMs = now;
+
+    if (_rt.isConnected && _roomConfirmed) {
+      _rt.send({
+        'type': 'ROAD_HAZARD',
+        'hazardId': id,
+        'source': 'VOICE',
+        'classification': type.wireName,
+        'lat': projected.lat,
+        'lng': projected.lng,
+        'heading': heading,
+        'accuracyM': accuracyM,
+        'speedKmh': speedKmh,
+        'severity': type == SpokenRoadReportType.accident || type == SpokenRoadReportType.roadClosed ? 'CRITICAL' : 'HIGH',
+        'confidence': 0.9,
+        'timestamp': now,
+        'reporterFirstName': firstName,
+      });
+    } else {
+      final typeIdx = meshSpokenRoadReportTypes.indexOf(type.wireName);
+      if (typeIdx >= 0) {
+        onSendMeshRoadReport?.call(MeshRoadReport(
+          typeIndex: typeIdx,
+          lat: projected.lat,
+          lng: projected.lng,
+          heading: heading,
+          occurredAtMs: now,
+          clientId: id,
+          reporterFirstName: firstName,
+        ));
+      }
+    }
+    return (sent: true, errorReason: null, hazardId: id);
+  }
+
+  /// Applies an offline BLE-mesh spoken road report received from another rider.
+  void applyMeshRoadReport(MeshRoadReport rr, {required String userId}) {
+    if (!_featureOn('spokenReports')) return;
+    final obs = RoadHazardObservation(
+      eventId: rr.clientId,
+      timestamp: rr.occurredAtMs,
+      lat: rr.lat,
+      lng: rr.lng,
+      accuracyM: 0,
+      speedKmh: 0,
+      heading: rr.heading,
+      peakVerticalG: 0,
+      peakYawRateDegS: 0,
+      confidence: 0.85,
+      severity: RoadHazardSeverity.high,
+      classification: RoadHazardClassification.fromWire(rr.classification),
+      rawClassification: rr.classification,
+      reporterFirstName: rr.reporterFirstName,
+      source: 'VOICE',
+      fromHistory: false,
+    );
+    _roadHazards[obs.eventId] = obs;
+    if (!_incomingRoadHazards.isClosed) _incomingRoadHazards.add(obs);
+    _networkRevision++;
+    notifyListeners();
+  }
+
+  /// Rider votes "gone" within 150 m of an active live road report; 2 votes remove it for the ride.
+  Future<bool> voteRoadHazardGone({
+    String hazardId = '',
+    required double lat,
+    required double lng,
+    double heading = 0,
+  }) async {
+    if (!_featureOn('spokenReports')) return false;
+    final gid = _activeGroupId;
+    if (gid == null) return false;
+    if (hazardId.isNotEmpty) {
+      _roadHazards.remove(hazardId);
+      notifyListeners();
+    }
+    if (_rt.isConnected && _roomConfirmed) {
+      _rt.send({
+        'type': 'ROAD_HAZARD_GONE',
+        if (hazardId.isNotEmpty) 'hazardId': hazardId,
+        'lat': lat,
+        'lng': lng,
+        'heading': heading,
+      });
+      return true;
+    }
+    try {
+      await _api.post('/convoys/${Uri.encodeComponent(gid)}/road-hazards/gone', {
+        if (hazardId.isNotEmpty) 'hazardId': hazardId,
+        'lat': lat,
+        'lng': lng,
+        'heading': heading,
+      });
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Sends an ephemeral short voice note (<= 8 s, <= 24 KB Opus). Queued in memory up to 10 min when offline.
+  ({bool queuedOrSent, String? errorReason}) sendVoiceNote({
+    required String clientId,
+    required Uint8List opusBytes,
+    required int durationMs,
+    required String transcript,
+    int? sentAtMs,
+  }) {
+    if (!_featureOn('voiceNotes')) return (queuedOrSent: false, errorReason: 'FEATURE_OFF');
+    final gid = _activeGroupId;
+    if (gid == null || _allConvoys[gid] == null) return (queuedOrSent: false, errorReason: 'NO_RIDE');
+    if (opusBytes.isEmpty || opusBytes.length > RoadReportPolicy.voiceNoteMaxBytes) {
+      return (queuedOrSent: false, errorReason: 'TOO_LARGE');
+    }
+    if (durationMs <= 0 || durationMs > 8500) {
+      return (queuedOrSent: false, errorReason: 'TOO_LONG');
+    }
+    final now = _clock();
+    final msg = <String, dynamic>{
+      'type': 'VOICE_NOTE',
+      'clientId': clientId,
+      'codec': 'opus1',
+      'audio': base64Encode(opusBytes),
+      'durationMs': durationMs,
+      'transcript': transcript,
+      'sentAt': sentAtMs ?? now,
+    };
+    if (_rt.isConnected && _roomConfirmed) {
+      _rt.send(msg);
+      return (queuedOrSent: true, errorReason: null);
+    }
+    if (_voiceNoteQueue.length >= 10) _voiceNoteQueue.removeAt(0);
+    _voiceNoteQueue.add(_QueuedVoiceNote(groupId: gid, createdAtMs: sentAtMs ?? now, payload: msg));
+    return (queuedOrSent: true, errorReason: null);
+  }
+
+  void _flushVoiceNotes() {
+    if (!_rt.isConnected || !_roomConfirmed || _voiceNoteQueue.isEmpty) return;
+    final gid = _activeGroupId;
+    if (gid == null) {
+      _voiceNoteQueue.clear();
+      return;
+    }
+    final now = _clock();
+    final maxAge = RoadReportPolicy.offlineVoiceNoteExpiry.inMilliseconds;
+    _voiceNoteQueue.removeWhere((n) => n.groupId != gid || now - n.createdAtMs > maxAge);
+    for (final n in _voiceNoteQueue) {
+      _rt.send(n.payload);
+    }
+    _voiceNoteQueue.clear();
   }
 
   /// "Report false alert" for a request or an accident warning I received; once per id.
@@ -5295,6 +6262,8 @@ class ConvoyService extends ChangeNotifier {
       groupId: convoy.groupId,
       source: 'device',
       clientStats: s?.toJson(),
+      rideKind: convoy.rideKind.wire,
+      tripDay: convoy.tripDay,
     );
   }
 
@@ -5315,13 +6284,20 @@ class ConvoyService extends ChangeNotifier {
     _idleHeartbeat?.cancel();
     _broadcastClear?.cancel();
     _sosOkClear?.cancel();
+    _calmClearTimer?.cancel();
+    _lateSosAutoTimer?.cancel();
     _roleNoticeClear?.cancel();
     _swapAskClear?.cancel(); // 3.55
     _swapNoticeClear?.cancel();
+    _seatChangeAskClear?.cancel();
+    _seatChangeNoticeClear?.cancel();
     _statusTimer?.cancel();
     _deadReckoningTimer?.cancel();
     _deadReckoningAccelSub?.cancel();
     _disposed = true;
+    _voiceNoteQueue.clear();
+    _incomingRoadHazards.close();
+    _voiceNotes.close();
     _outboxTimer?.cancel();
     _vehicleTimer?.cancel();
     _rosterTimer?.cancel();
@@ -5337,4 +6313,59 @@ class PendingJoin {
   final String groupId;
   final String rideName;
   const PendingJoin({required this.groupId, this.rideName = ''});
+}
+
+class _QueuedVoiceNote {
+  final String groupId;
+  final int createdAtMs;
+  final Map<String, dynamic> payload;
+  const _QueuedVoiceNote({required this.groupId, required this.createdAtMs, required this.payload});
+}
+
+/// Ephemeral incoming ride voice note (not stored after ride ends).
+@immutable
+class VoiceNoteEvent {
+  final String noteId;
+  final String groupId;
+  final String fromUserId;
+  final String fromName;
+  final String codec;
+  final Uint8List audioBytes;
+  final int durationMs;
+  final String transcript;
+  final int sentAtMs;
+
+  const VoiceNoteEvent({
+    required this.noteId,
+    required this.groupId,
+    required this.fromUserId,
+    required this.fromName,
+    required this.codec,
+    required this.audioBytes,
+    required this.durationMs,
+    required this.transcript,
+    required this.sentAtMs,
+  });
+
+  static VoiceNoteEvent? fromJson(Map<String, dynamic> j) {
+    final b64 = j['audio']?.toString() ?? '';
+    if (b64.isEmpty) return null;
+    try {
+      final bytes = base64Decode(b64);
+      if (bytes.isEmpty || bytes.length > RoadReportPolicy.voiceNoteMaxBytes) return null;
+      return VoiceNoteEvent(
+        noteId: j['noteId']?.toString() ?? '',
+        groupId: j['groupId']?.toString() ?? '',
+        fromUserId: j['from']?.toString() ?? '',
+        fromName: j['fromName']?.toString() ?? 'Rider',
+        codec: j['codec']?.toString() ?? 'opus1',
+        audioBytes: bytes,
+        durationMs: (j['durationMs'] as num?)?.toInt() ?? 1000,
+        transcript: j['transcript']?.toString() ?? '',
+        sentAtMs: (j['sentAt'] as num?)?.toInt() ?? (j['ts'] as num?)?.toInt() ?? DateTime.now().millisecondsSinceEpoch,
+      );
+    } catch (_) {
+      return null;
+    }
+  }
 }

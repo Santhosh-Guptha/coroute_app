@@ -5,6 +5,7 @@ import '../../data/models/network_wire.dart';
 import '../../data/models/safety_wire.dart';
 import '../../data/models/sos_alert_model.dart';
 import '../../data/models/timeline_event_model.dart';
+import '../safety/calm_alert_policy.dart';
 import '../timeline/timeline_text.dart';
 import '../tracking/bearing.dart';
 import '../tracking/geo_math.dart';
@@ -211,7 +212,11 @@ class AlertPolicy {
   /// [speechLang] (3.16) is the language of the spoken lines ('en', 'hi', 'te'): what the
   /// phone's voice can say, which may differ from the screen language.
   List<AlertSpec> standing(Iterable<TimelineEventModel> events, AlertViewer me,
-      {required int nowMs, Iterable<SosAlertModel> alerts = const [], String speechLang = 'en'}) {
+      {required int nowMs,
+      Iterable<SosAlertModel> alerts = const [],
+      String speechLang = 'en',
+      bool calmAlertsOn = true,
+      bool peerCheckOn = true}) {
     final out = <AlertSpec>[];
     final live = <String, SosAlertModel>{for (final a in alerts) a.alertId: a};
     for (final e in events) {
@@ -232,6 +237,22 @@ class AlertPolicy {
             break;
           }
           if (mine) break; // the sender already knows
+          // Calm Alerts round 3: a CHECKING alert never raises red SOS on pack phones even when this phone's
+          // calmAlerts switch reads off; server turns it red at countdown end. Asked riders get the gentle ask only
+          // when calmAlerts and peerCheck are both on.
+          if (a != null && a.isChecking) {
+            final askedMe = calmAlertsOn && peerCheckOn && (a.check?.asked.contains(me.userId) == true);
+            if (askedMe) {
+              out.add(AlertSpec(
+                key,
+                AlertChannel.alerts,
+                CalmAlertCopy.nearbyAskTitle(who),
+                CalmAlertCopy.nearbyAskBody,
+                speech: CalmAlertCopy.voiceAsk(who),
+              ));
+            }
+            break;
+          }
           if (a != null || e.data.containsKey('status') || e.data.containsKey('source') || (kind == SosTypes.crash && e.data['auto'] == true) || kind == SosTypes.riderDown) {
             out.add(emergency(key, who: who, event: e, alert: a, me: me, nowMs: nowMs, speechLang: speechLang));
             break;

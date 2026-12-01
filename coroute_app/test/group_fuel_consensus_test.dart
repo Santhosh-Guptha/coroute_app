@@ -98,6 +98,53 @@ void main() {
       expect(consensus.recommendedStation?.name, equals('Shell Highway'));
       expect(consensus.distanceToStationKm, closeTo(15.0, 0.1));
     });
+
+    test('Includes rider at 0 km (on reserve) as bottleneck and supports EV stations', () {
+      final zeroRangeRider = RiderModel(
+        userId: 'user_reserve',
+        name: 'Vikram K',
+        lat: 12.9712,
+        lng: 77.5942,
+        fuelUsableKm: 0.0,
+        lastSeenEpochMs: 1000,
+      );
+      final evCharger = RouteEssential(
+        placeId: 'ev_1',
+        visitId: 'ev_v1',
+        name: 'Ather Grid Hub',
+        category: 'EV',
+        source: 'OSM',
+        lat: 12.9800,
+        lng: 77.5950,
+        routePositionM: 3000,
+        entryM: 2900,
+        exitM: 3100,
+        accessDistanceM: 50,
+        detourDistanceM: 100,
+        detourDurationS: 60,
+      );
+      final convoy = ConvoyModel(
+        groupId: 'grp_ev',
+        name: 'EV City Ride',
+        joinCode: 'EV001',
+        createdByUserId: 'user_lead',
+        createdByUserName: 'Santhosh',
+        createdAtEpochMs: 1000,
+        riders: {'user_lead': lead, 'user_reserve': zeroRangeRider},
+      );
+
+      final consensus = GroupFuelConsensus.evaluate(
+        convoy: convoy,
+        upcomingStations: [evCharger],
+        progressM: 0,
+      );
+
+      expect(consensus, isNotNull);
+      expect(consensus!.bottleneckUserId, equals('user_reserve'));
+      expect(consensus.lowestRangeKm, equals(0.0));
+      expect(consensus.alertLead, isTrue);
+      expect(consensus.recommendedStation?.name, equals('Ather Grid Hub'));
+    });
   });
 
   group('GroupFuelConsensus UI Action Stack Tests', () {

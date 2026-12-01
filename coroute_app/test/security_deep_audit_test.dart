@@ -128,6 +128,7 @@ void main() {
         if (st == EmergencyStatus.resolved ||
             st == EmergencyStatus.falseAlarm ||
             st == EmergencyStatus.cancelled ||
+            st == EmergencyStatus.peerVerifiedSafe ||
             st == EmergencyStatus.expired) {
           expect(st.isTerminal, isTrue, reason: '$st must be terminal');
           expect(st.isOpen, isFalse);

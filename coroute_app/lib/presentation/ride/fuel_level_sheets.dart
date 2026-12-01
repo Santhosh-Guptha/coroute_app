@@ -97,9 +97,10 @@ class FuelGaugeSheet extends StatelessWidget {
 
 /// "How much did you fill?" after a pump stop (A3). Returns litres, or null when skipped.
 class RefuelAmountSheet extends StatefulWidget {
-  const RefuelAmountSheet({super.key, this.tankL = 0, this.pricePerLitre = 105});
+  const RefuelAmountSheet({super.key, this.tankL = 0, this.pricePerLitre = 105, this.allowFullToggle = false});
   final double tankL;
   final double pricePerLitre;
+  final bool allowFullToggle;
 
   static Future<double?> show(BuildContext context, {double tankL = 0}) => showModalBottomSheet<double>(
         context: context,
@@ -111,12 +112,26 @@ class RefuelAmountSheet extends StatefulWidget {
         ),
       );
 
+  /// Asks litres or rupees put in at the pump, with an option to mark the tank full
+  /// so full-to-full mileage learning keeps accumulating accurate windows.
+  static Future<({double litres, bool full})?> showFillAmount(BuildContext context, {double tankL = 0}) =>
+      showModalBottomSheet<({double litres, bool full})>(
+        context: context,
+        isScrollControlled: true,
+        showDragHandle: true,
+        builder: (ctx) => Padding(
+          padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
+          child: RefuelAmountSheet(tankL: tankL, allowFullToggle: true),
+        ),
+      );
+
   @override
   State<RefuelAmountSheet> createState() => _RefuelAmountSheetState();
 }
 
 class _RefuelAmountSheetState extends State<RefuelAmountSheet> {
   bool _rupees = true;
+  bool _full = false;
   final _ctrl = TextEditingController();
   String? _error;
 
@@ -133,7 +148,11 @@ class _RefuelAmountSheetState extends State<RefuelAmountSheet> {
       setState(() => _error = 'That amount does not look right.');
       return;
     }
-    Navigator.of(context).pop(l);
+    if (widget.allowFullToggle) {
+      Navigator.of(context).pop((litres: l, full: _full));
+    } else {
+      Navigator.of(context).pop(l);
+    }
   }
 
   @override
@@ -167,6 +186,17 @@ class _RefuelAmountSheetState extends State<RefuelAmountSheet> {
               ),
               onSubmitted: (_) => _save(),
             ),
+            if (widget.allowFullToggle) ...[
+              const SizedBox(height: Space.s4),
+              SwitchListTile(
+                key: const ValueKey('refuel-full-toggle'),
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Filled to full tank'),
+                subtitle: const Text('Helps learn your real mileage'),
+                value: _full,
+                onChanged: (v) => setState(() => _full = v),
+              ),
+            ],
             const SizedBox(height: Space.s12),
             ElevatedButton(
               key: const ValueKey('refuel-amount-save'),

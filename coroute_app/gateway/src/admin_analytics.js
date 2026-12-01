@@ -53,8 +53,8 @@ async function staffIdsFor(repo) {
 }
 const memberIdsOf = (c) => Object.keys(c?.members || {});
 /** CLOSED as a real emergency (not a false alarm, cancel or expiry). */
-const sosResolvedReal = (a) => a.resolved === true && !['FALSE_ALARM', 'CANCELLED', 'EXPIRED'].includes(a.resolveReason || a.status);
-const sosFalseAlarm = (a) => a.resolved === true && ['FALSE_ALARM', 'CANCELLED'].includes(a.resolveReason || a.status);
+const sosResolvedReal = (a) => a.resolved === true && !['FALSE_ALARM', 'CANCELLED', 'PEER_VERIFIED_SAFE', 'EXPIRED'].includes(a.resolveReason || a.status);
+const sosFalseAlarm = (a) => a.resolved === true && ['FALSE_ALARM', 'CANCELLED', 'PEER_VERIFIED_SAFE'].includes(a.resolveReason || a.status);
 /** Seconds from the alert to the first rider who answered it, or null. */
 function firstResponseSec(a) {
   const at = num(a.timestamp || a.occurredAt);

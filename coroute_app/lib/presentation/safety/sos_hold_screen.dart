@@ -6,6 +6,7 @@ import '../../core/ui/ui.dart';
 import '../../data/services/auth_service.dart';
 import '../../data/services/convoy_service.dart';
 import '../../data/services/safety_native.dart';
+import '../../data/services/safety_service.dart';
 import '../../domain/security/lock_screen_cockpit_policy.dart';
 
 /// Pale rose used for secondary text on the solid red SOS screens.
@@ -262,6 +263,7 @@ class SosHoldScreen extends StatelessWidget {
   static Future<bool> show(BuildContext context) async {
     if (_open) return false;
     _open = true;
+    var sentResult = false;
     try {
       final sent = await Navigator.of(context, rootNavigator: true).push<bool>(
         MaterialPageRoute<bool>(
@@ -274,10 +276,15 @@ class SosHoldScreen extends StatelessWidget {
           ),
         ),
       );
-      return sent ?? false;
+      sentResult = sent ?? false;
+      return sentResult;
     } finally {
       _open = false;
-      SafetyNative.alarmWindow(false).ignore();
+      // Keep the lock-screen alarm window up when handing off to EmergencySosSheet.
+      if (!sentResult) {
+        final keepForCrash = SafetyService.hasInstance && SafetyService.instance.alarm != null;
+        if (!keepForCrash) SafetyNative.alarmWindow(false).ignore();
+      }
     }
   }
 

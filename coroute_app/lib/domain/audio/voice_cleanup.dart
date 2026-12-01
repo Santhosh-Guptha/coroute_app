@@ -159,8 +159,12 @@ class VoiceCleanup {
     _limiter.reset();
   }
 
+  double? _externalVad;
+
   /// Cleans [x] (16 kHz floats); returns the same number of samples, 12 ms later.
-  Float64List process(Float64List x) {
+  /// Optional [externalVad] (`0..1`, e.g. from native RNNoise) helps keep the gate open under heavy wind or Bluetooth SCO.
+  Float64List process(Float64List x, {double? externalVad}) {
+    _externalVad = externalVad;
     for (var i = 0; i < x.length; i++) {
       final raw = x[i];
       final y = _hpf.process(raw);
@@ -181,6 +185,7 @@ class VoiceCleanup {
         _in.setRange(0, n - hop, _in, hop);
       }
     }
+    _externalVad = null;
     final out = Float64List(x.length);
     final available = math.min(_outFifo.length, x.length);
     final pad = x.length - available; // start-up: zeros until the first hop is out
@@ -333,10 +338,19 @@ class VoiceCleanup {
         }
       }
     }
-    final voiced = best >= 0.42 && snrDb >= 6.0 && rawRms > 1e-4;
-    final noisy = !voiced && snrDb >= 6.0;
-    final breathLike = noisy && flatness >= 0.25 && hfFrac >= 0.45;
-    final windLike = (!voiced && lfFrac >= 0.6 && rawRms > 1e-3) || clipped >= 4;
+    final ext = _externalVad;
+    final windLike = (!((best >= 0.42 && snrDb >= 6.0 && rawRms > 1e-4) || (ext != null && ext >= 0.65)) &&
+            lfFrac >= 0.6 &&
+            rawRms > 1e-3) ||
+        clipped >= 4;
+    final strongPitch = best >= 0.42 && snrDb >= 6.0 && rawRms > 1e-4;
+    final neuralVoice = ext != null && (ext >= 0.65 || (ext >= 0.45 && !windLike)) && rawRms > 1e-4;
+    // Moving / Bluetooth SCO fallback: allow moderate pitch + SNR above elevated noise floor when not wind or breath.
+    final noisy = snrDb >= 6.0;
+    final breathPre = !strongPitch && !neuralVoice && noisy && flatness >= 0.25 && hfFrac >= 0.45;
+    final ridingVoice = snrDb >= 3.5 && best >= 0.34 && !breathPre && !windLike && rawRms > 2e-4;
+    final voiced = strongPitch || neuralVoice || ridingVoice;
+    final breathLike = !voiced && noisy && flatness >= 0.25 && hfFrac >= 0.45 && (ext == null || ext < 0.50);
 
     if (voiced) {
       _voicedRun++;

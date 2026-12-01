@@ -83,10 +83,11 @@ class TokenBucket {
 /** Never counted, never dropped, never schema-rejected. */
 // Round 10: MESH_BRIDGE can carry an SOS from a rider without signal (src/mesh_bridge.js does its own frame count,
 // size and per-second limits for everything that is not an SOS).
-const SAFETY = new Set(['SOS', 'SOS_RESPOND', 'SOS_RESOLVE', 'WAIT', 'CHECK_IN', 'REPORT_DOWN', 'LAST_GASP_BEACON', 'ASSIST_ANSWER', 'MESH_BRIDGE']);
+const SAFETY = new Set(['SOS', 'SOS_RESPOND', 'SOS_RESOLVE', 'SOS_CHECK_VOTE', 'SOS_VETO_KEEP', 'SOS_ASK_OK', 'WAIT', 'CHECK_IN', 'REPORT_DOWN', 'LAST_GASP_BEACON', 'ASSIST_ANSWER', 'MESH_BRIDGE']);
 const CLASS_OF = new Map([
-  ['TELEMETRY', 'pos'], ['P2', 'pos'],
+  ['TELEMETRY', 'pos'], ['P2', 'pos'], ['NEARBY_POSITION', 'pos'],
   ['CHAT', 'chat'], ['CHAT_REPORT', 'chat'], ['ROAD_WARN', 'chat'], ['ROAD_WARN_VOTE', 'chat'],
+  ['VOICE_NOTE', 'chat'], ['ROAD_HAZARD_GONE', 'chat'],
   ['JOIN', 'join'], ['LEAVE', 'join'],
   ['PING', 'ping'], ['AUTH', 'ping'], ['BYE', 'ping'],
 ]);
@@ -104,8 +105,9 @@ const DEFAULT_MAX = 16 * 1024;
 const MAX_BYTES = new Map([
 ['P2', 1024], ['PING', 512], ['BYE', 512], ['AUTH', 4608], ['JOIN', 2048], ['LEAVE', 512],
   ['CHAT', 8192], ['CHAT_REPORT', 4096], ['MIC_STATE', 512], ['STATUS', 2048], ['CORIDER', 1024],
-  ['ROUTE_SET', 256 * 1024], ['TRACK', 256 * 1024], ['STOP_ADD', 32 * 1024], ['STOP_SUGGEST', 32 * 1024], ['STOP_REORDER', 32 * 1024],
-  ['CONFIG', 32 * 1024], ['TIMELINE_SINCE', 1024], ['ROAD_HAZARD', 4096], ['SIGNAL_AHEAD', 8192], ['RIDER_VEHICLE', 4096],
+  ['ROUTE_SET', 256 * 1024], ['ROUTE_FOLLOW', 256 * 1024], ['TRACK', 256 * 1024], ['STOP_ADD', 32 * 1024], ['STOP_SUGGEST', 32 * 1024], ['STOP_REORDER', 32 * 1024],
+  ['CONFIG', 32 * 1024], ['TIMELINE_SINCE', 1024], ['ROAD_HAZARD', 4096], ['ROAD_HAZARD_GONE', 2048], ['VOICE_NOTE', 40 * 1024], ['SIGNAL_AHEAD', 8192], ['RIDER_VEHICLE', 4096],
+  ['MEET_POINT', 2048], ['NEARBY_POSITION', 1024], ['NEARBY_QUICK_CARD', 1024], ['NEARBY_ADULT_CONFIRM', 512], ['NEARBY_CHANNEL_SET', 512], ['FRIENDS_VOICE_PREFS', 512], ['NEARBY_REPORT', 2048],
   ['MESH_HELLO', 512],
 ]);
 const TYPE_RE = /^[A-Za-z0-9_]{1,32}$/;

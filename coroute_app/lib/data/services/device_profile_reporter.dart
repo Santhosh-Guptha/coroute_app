@@ -6,6 +6,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../domain/diagnostics/device_compatibility.dart';
 import '../../domain/diagnostics/device_profile.dart';
 import 'api_client.dart';
 import 'background_service.dart';
@@ -19,8 +20,16 @@ class DeviceProfileReporter {
   static const _atKey = 'coroute_device_profile_at_v364';
   static bool _running = false;
 
-  static Future<void> report(ApiClient api) async {
-    if (_running || kIsWeb || !api.hasToken) return;
+  static bool _underFlutterTest() {
+    try {
+      return Platform.environment.containsKey('FLUTTER_TEST');
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static Future<void> report(ApiClient api, {bool forceInTest = false}) async {
+    if ((!forceInTest && _underFlutterTest()) || _running || kIsWeb || !api.hasToken) return;
     _running = true;
     try {
       final profile = DeviceProfile.clean(await _collect());
@@ -48,14 +57,22 @@ class DeviceProfileReporter {
   }
 
   static Future<Map<String, Object?>> _collect() async {
-    final info = await _try(SafetyNative.deviceInfo);
-    final pkg = await _try(PackageInfo.fromPlatform);
-    final loc = await _try(() => Permission.location.status);
-    final always = await _try(() => Permission.locationAlways.status);
-    final notif = await _try(() => Permission.notification.status);
-    final exempt = await _try(BackgroundService.isIgnoringBatteryOptimizations);
-    final saver = await _try(() => Battery().isInBatterySaveMode);
-    final fsi = await _try(SafetyNative.canUseFullScreenIntent);
+    final infoF = _try(SafetyNative.deviceInfo);
+    final pkgF = _try(PackageInfo.fromPlatform);
+    final locF = _try(() => Permission.location.status);
+    final alwaysF = _try(() => Permission.locationAlways.status);
+    final notifF = _try(() => Permission.notification.status);
+    final exemptF = _try(BackgroundService.isIgnoringBatteryOptimizations);
+    final saverF = _try(() => Battery().isInBatterySaveMode);
+    final fsiF = _try(SafetyNative.canUseFullScreenIntent);
+    final info = await infoF;
+    final pkg = await pkgF;
+    final loc = await locF;
+    final always = await alwaysF;
+    final notif = await notifF;
+    final exempt = await exemptF;
+    final saver = await saverF;
+    final fsi = await fsiF;
     final view = PlatformDispatcher.instance.views.isEmpty ? null : PlatformDispatcher.instance.views.first;
     final dpr = view?.devicePixelRatio ?? 0;
     final now = DateTime.now();
@@ -68,6 +85,8 @@ class DeviceProfileReporter {
     return {
       'platform': Platform.isIOS ? 'ios' : 'android',
       'manufacturer': info?.manufacturer,
+      'brand': info?.brand,
+      'canonicalOem': CanonicalOem.resolve(manufacturer: info?.manufacturer, brand: info?.brand),
       'model': info?.model,
       'osVersion': info?.release.isNotEmpty == true ? info!.release : Platform.operatingSystemVersion.split(' ').first,
       'sdkInt': (info?.sdkInt ?? 0) > 0 ? info!.sdkInt : null,

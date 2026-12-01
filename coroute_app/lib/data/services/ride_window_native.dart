@@ -22,12 +22,30 @@ abstract class RideWindowPort {
   void listen({required void Function(bool locked) onKeyguard, required void Function(int status) onThermal});
 }
 
-class RideWindowNative implements RideWindowPort {
+/// Optional screen-wake signal emitted when Android wakes onto the locked cockpit.
+abstract class RideWindowScreenWakeSource {
+  void onWake(void Function()? handler);
+}
+
+class RideWindowNative implements RideWindowPort, RideWindowScreenWakeSource {
   RideWindowNative();
 
   static const MethodChannel _channel = MethodChannel('coroute/ride_window');
 
   static bool get _supported => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+
+  static final List<VoidCallback> _networkListeners = <VoidCallback>[];
+
+  static void addNetworkListener(VoidCallback cb) {
+    if (!_networkListeners.contains(cb)) _networkListeners.add(cb);
+  }
+
+  static void removeNetworkListener(VoidCallback cb) => _networkListeners.remove(cb);
+
+  void Function()? _onWake;
+
+  @override
+  void onWake(void Function()? handler) => _onWake = handler;
 
   @override
   Future<void> setCockpitOverKeyguard(bool on) async {
@@ -84,6 +102,12 @@ class RideWindowNative implements RideWindowPort {
         case 'onThermalChanged':
           final s = args is Map ? args['status'] : null;
           onThermal(s is int ? s : 0);
+        case 'onScreenWoke':
+          _onWake?.call();
+        case 'onNetworkChanged':
+          for (final cb in List<VoidCallback>.of(_networkListeners)) {
+            cb();
+          }
       }
       return null;
     });

@@ -82,9 +82,12 @@ const DEFAULTS = Object.freeze({
   // v3.61: a rider in my ride raised an SOS / it was closed (src/convoys.js _pushSos), to riders with no live socket.
   GROUP_SOS: { ttlSec: 3600, priority: 'high' },
   GROUP_SOS_RESOLVED: { ttlSec: 3600, priority: 'high' },
+  // v3.58.2 Calm Alerts: nearest-rider ask and all-clear push.
+  SOS_CHECK_ASK: { ttlSec: 3600, priority: 'high' },
+  SOS_CLEAR: { ttlSec: 3600, priority: 'high' },
 });
 /** v3.61: safety pushes: never held back by the per-rider throttle or the admin push switch (opts.urgent). */
-const URGENT_TYPES = new Set(['GROUP_SOS', 'GROUP_SOS_RESOLVED']);
+const URGENT_TYPES = new Set(['GROUP_SOS', 'GROUP_SOS_RESOLVED', 'SOS_CHECK_ASK', 'SOS_CLEAR']);
 // v3.57.3: ride kinds that make no sense once the ride has ended (RIDE_ENDED itself and SOS closes still go).
 const RIDE_SCOPED = new Set(['RIDE_JOIN_REQUEST', 'RIDE_REGROUP', 'RIDE_LEAD_CHANGED', 'RIDE_ROLE_CHANGED', 'RIDE_ROUTE_CHANGED', 'RIDE_PAUSED', 'RIDE_RESUMED', 'RIDE_WEATHER']);
 const DEDUP_COLLECTION = 'push_dedup';

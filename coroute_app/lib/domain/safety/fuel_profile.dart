@@ -14,6 +14,7 @@ class FuelProfile {
       && (litresMode ? reserveL < capacityL : reserveKm < fullRangeKm)
       && rangeKm > marginKm;
   double usableKm(double baselineKm, double riddenM) => math.max(0, baselineKm - riddenM / 1000 - marginKm);
+  String get bikeStamp => '$capacityL|$mileageKmL|$fullRangeKm|$reserveL|$reserveKm';
   Map<String, dynamic> toJson() => {'capacityL': capacityL, 'mileageKmL': mileageKmL,
     'fullRangeKm': fullRangeKm, 'reserveL': reserveL, 'reserveKm': reserveKm, 'bufferKm': bufferKm};
   static FuelProfile fromJson(Map j) {

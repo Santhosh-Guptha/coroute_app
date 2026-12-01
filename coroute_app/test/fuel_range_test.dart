@@ -4,6 +4,7 @@ import 'package:coroute_app/core/constants/safety_constants.dart';
 import 'package:coroute_app/data/models/convoy_model.dart';
 import 'package:coroute_app/data/models/rider_model.dart';
 import 'package:coroute_app/data/models/stop_point_model.dart';
+import 'package:coroute_app/data/services/fuel_economy_service.dart';
 import 'package:coroute_app/data/services/safety_service.dart';
 import 'package:coroute_app/data/services/settings_service.dart';
 import 'package:coroute_app/domain/safety/fuel_range.dart';
@@ -13,7 +14,8 @@ import 'package:coroute_app/domain/tracking/track_point.dart';
 import 'safety_service_test.dart' show FakePort, FakeAccel, FakeSms, t0;
 
 /// About 1 km north per 0.009 degrees of latitude.
-TrackPoint at(int s, double km, {double kmh = 50}) => TrackPoint(ts: t0 + s * 1000, lat: 17.0 + km * 0.009, lng: 78.0, speedKmh: kmh);
+TrackPoint at(int s, double km, {double kmh = 50, double? altM, double accuracyM = 5}) =>
+    TrackPoint(ts: t0 + s * 1000, lat: 17.0 + km * 0.009, lng: 78.0, speedKmh: kmh, altM: altM, accuracyM: accuracyM);
 
 void main() {
   group('FuelRangeTracker', () {
@@ -197,15 +199,15 @@ void main() {
       await end(tester);
     });
 
-    testWidgets('the count survives a restart of the app in the same ride', (tester) async {
+    testWidgets('the count survives a restart and carries over across groups for the same bike (v3.64)', (tester) async {
       await start(tester);
       await ride(tester, fromKm: 0, toKm: 3.0);
       expect(safety.riddenSinceFillM, closeTo(3000, 60));
       await end(tester);
       final prefs = await SharedPreferences.getInstance();
-      final saved = prefs.getString(SafetyConstants.keyFuelState);
+      final saved = prefs.getString(SafetyConstants.keyFuelStateV2);
       expect(saved, isNotNull);
-      expect(saved, contains('"g":"G"'));
+      expect(saved, contains('"u":"me"'));
 
       // A new service for the same group picks the count up.
       port = FakePort(() => now);
@@ -217,15 +219,53 @@ void main() {
       expect(safety.riddenSinceFillM, closeTo(3000, 60));
       await end(tester);
 
-      // Another group starts from zero.
+      // Same rider starting another group ride retains the tank count (v3.64).
       port = FakePort(() => now);
       safety = SafetyService.forTest(port, settings, accel: FakeAccel(), sms: FakeSms(), clock: () => now);
       port.convoy = convoy().copyWith(groupId: 'H');
       port.changed();
       await tester.pump();
       await tester.pump();
-      expect(safety.riddenSinceFillM, 0);
+      expect(safety.riddenSinceFillM, closeTo(3000, 60));
       await end(tester);
+    });
+
+    test('editing bufferKm updates usable range without wiping baselineKm', () {
+      const p15 = FuelProfile(capacityL: 12, mileageKmL: 30, reserveL: 2, bufferKm: 15);
+      const p30 = FuelProfile(capacityL: 12, mileageKmL: 30, reserveL: 2, bufferKm: 30);
+      final t = FuelRangeTracker();
+      expect(t.refuel(p15, t0, full: true), isTrue);
+      expect(t.usableKm(p15), closeTo(285, 0.01));
+      expect(t.usableKm(p30), closeTo(270, 0.01));
+      expect(t.confirmedFor(p30), isTrue);
+    });
+
+    test('partial addedL fill uses effectiveKmPerUnit to conserve litres', () {
+      const p = FuelProfile(capacityL: 10, mileageKmL: 30, reserveL: 1, bufferKm: 20); // rated 300 km, margin 50 km
+      final t = FuelRangeTracker();
+      expect(t.refuel(p, t0, full: true), isTrue);
+      t.onFix(at(0, 0));
+      t.onFix(at(10, 0.4));
+      // Simulate 160 km ridden at learned 40 km/L (= 4 L burned, 6 L remaining)
+      t.addRiddenM(160000 - t.riddenM);
+      expect(t.refuel(p, t0 + 20000, addedL: 2, effectiveKmPerUnit: 40), isTrue);
+      // 6 L left + 2 L added = 8 L in tank -> baselineKm = 8 * 30 = 240 -> usable = 240 - 50 = 190
+      expect(t.baselineKm, closeTo(240, 0.5));
+      expect(t.usableKm(p), closeTo(190, 0.5));
+    });
+
+    test('FuelEconomyService accumulates climbM from smoothed TrackPoint.altM', () async {
+      final eco = FuelEconomyService(prefs: SharedPreferences.getInstance, activeBike: () async => null);
+      SharedPreferences.setMockInitialValues({});
+      eco.startRide();
+      // 6 fixes ascending from 100 m to 250 m
+      for (var i = 0; i < 6; i++) {
+        eco.onFix(at(i * 10, i * 0.2, kmh: 45, altM: 100.0 + i * 30.0, accuracyM: 10));
+      }
+      expect(eco.climbM, greaterThan(0));
+      const p = FuelProfile(fullRangeKm: 200, bufferKm: 20);
+      final adjusted = eco.adjust(p, baselineKm: 200, riddenKm: 1.0);
+      expect(adjusted, lessThan(p.usableKm(200, 1000)));
     });
 
     testWidgets('range 0: no reminder', (tester) async {

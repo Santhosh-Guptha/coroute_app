@@ -379,3 +379,19 @@
   - Idempotency middleware verification: Verified live endpoint handles `Idempotency-Key` caching and replay detection (`Idempotent-Replayed: true`).
   - Direct APKs mirrored on `vm1` and `vm2` web download directories.
   - Safety & Database guarantees: Live rides, SOS, crash detection, and production safety databases untouched. Zero IPs, emails, or credentials stored or logged.
+
+### Release 3.57.9+10046 / Gateway v3.57.9 (2026-11-26)
+- **Operator User**: `antigravity` / `santhosh`
+- **Scope**: Production Gateway rollout of v3.57.9 (Cluster placement & dynamic workload balancer, remote voice node, `route_weather.js` `TRIP_STATUS` fix for `STARTED` trips, `/nudge`, `/parking`, `/halt` LIVE routes) + App client build `3.57.9 (10046)` published to Play Console.
+- **Node Status & Upgrades**:
+  - `vm2` (Web / mirror node): Deployed via `gateway/deploy/release.sh --only vm2 --skip-tests --yes`. Health verified: HTTP 200 `HEALTHY`, version `3.57.9`.
+  - `vm1` (Primary live node): Deployed via `gateway/deploy/release.sh --only vm1 --skip-tests --yes`. Health verified: HTTP 200 `HEALTHY`, version `3.57.9`, mirror link connected (`lagMs: 1`).
+  - `Caddy` on `vm1`: Updated `/etc/caddy/Caddyfile` from `Caddyfile.vm1` (including `/nudge`, `/parking`, `/halt` LIVE routes and `import /etc/caddy/cluster/*` globs), validated with `caddy validate`, and reloaded cleanly. `coroute-cluster-apply.timer` active.
+  - `vm3` (DR Standby node): Deployed via `gateway/deploy/release.sh --only vm3 --skip-tests --yes`. Health verified: HTTP 200 `HEALTHY`, version `3.57.9`. Standby mode preserved.
+  - `cpu1` (`DESKTOP-G89VF28` / WSL2): Registered via `coroute-node-agent` in Cluster, connected over WireGuard (`10.77.0.20` ↔ `10.77.0.1`), `coroute-gateway` (`web` role) & PostgreSQL 18.6 initialized in `E:\coroute`.
+- **Verification & Smoke Tests**:
+  - Caddy route check: `node deploy/gen_caddy_routes.js --check` passed (713 routes covered).
+  - Play Console: App `3.57.9 (10046)` published on `internal`, `alpha`, and `Groups` tracks.
+  - Reverse proxy live check: `GET https://<site>/api/health/live` returned HTTP 200 (`ok: true, state: serving, mirror connected`).
+  - Reverse proxy health check: `GET https://<site>/api/health` returned HTTP 200 (`status: HEALTHY, version: 3.57.9, role: live, db: UP`).
+  - Safety & Database guarantees: Live rides, SOS, crash detection, and production safety databases untouched. Zero IPs, emails, or credentials stored or logged.

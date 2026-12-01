@@ -39,6 +39,8 @@ const CATALOGUE = Object.freeze({
   // ---- safety (urgent path; listed for the app channel and the docs)
   GROUP_SOS: t('safety', 'high', HOUR, { quietExempt: true, lockOn: true }),
   GROUP_SOS_RESOLVED: t('safety', 'high', HOUR, { quietExempt: true, lockOn: true }),
+  SOS_CHECK_ASK: t('safety', 'high', HOUR, { quietExempt: true, lockOn: true }),
+  SOS_CLEAR: t('safety', 'high', HOUR, { quietExempt: true, lockOn: true }),
 
   // ---- rides and trips
   RIDE_INVITE: t('rides', 'high', 30 * MIN),
@@ -66,6 +68,8 @@ const CATALOGUE = Object.freeze({
   TRIP_RUNNING_LATE: t('rides', 'normal', HOUR, { ownQuiet: true }),
   TRIP_MESSAGE: t('rides', 'normal', DAY, { ownQuiet: true }),
   TRIP_CHECKLIST: t('rides', 'normal', 6 * HOUR, { ownQuiet: true }), // v3.57.7 the host's checklist nudge
+  RIDE_ARRIVAL_NUDGE: t('rides', 'normal', 15 * MIN, { ownQuiet: true }), // v3.58 live arrival board nudge
+  GATHERING_DELAY: t('rides', 'normal', 10 * MIN, { ownQuiet: true }), // v3.58 meet-up delayed by host
 
   // ---- messages
   CHAT_MESSAGE: t('messages', 'high', DAY),

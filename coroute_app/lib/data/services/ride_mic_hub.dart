@@ -99,6 +99,12 @@ class RideMicHub extends ChangeNotifier with WidgetsBindingObserver {
   /// Told once when detection is wanted but the microphone permission is missing.
   void Function(String message)? onNotice;
 
+  /// Tells PhoneCallService when CoRoute itself enters or leaves MODE_IN_COMMUNICATION (e.g. headset SCO).
+  Future<void> Function(bool active)? onOwnCommunicationMode;
+
+  /// Releases Bluetooth SCO / restores A2DP audio mode when closing a headset mic capture.
+  Future<void> Function()? onReleaseAudioRoute;
+
   // ---- state ----
   AudioRecorder? _recorderInstance;
   AudioRecorder get _recorder => _recorderInstance ??= AudioRecorder();
@@ -107,6 +113,10 @@ class RideMicHub extends ChangeNotifier with WidgetsBindingObserver {
   MicFrameListener? _intercom;
   bool _intercomClaimed = false;
   bool _intercomHandsFree = false;
+  MicFrameListener? _voiceNoteListener;
+  bool _voiceNoteClaimed = false;
+  bool _externalSpeechPaused = false;
+  bool _ownCommHeld = false;
   bool _inCall = false;
   bool _foreground = true;
   bool _fgsRunning = false;
@@ -175,9 +185,46 @@ class RideMicHub extends ChangeNotifier with WidgetsBindingObserver {
       detectionEnabled() &&
       !batteryLow() &&
       !_inCall &&
+      !_externalSpeechPaused &&
       (_foreground || _fgsRunning);
 
-  bool get _wantIntercom => _intercomClaimed && !_inCall;
+  bool get _wantIntercom => (_intercomClaimed || _voiceNoteClaimed) && !_inCall && !_externalSpeechPaused;
+
+  /// Temporarily yields the microphone so Android SpeechRecognizer can listen for <= 4 s.
+  /// Never steals the mic while intercom talk is active (Rule 1 / speech channel contract).
+  Future<bool> claimSpeechRecognizer() async {
+    if (_intercomClaimed || _inCall || _disposed) return false;
+    _externalSpeechPaused = true;
+    await reevaluate();
+    return !_intercomClaimed && !_inCall;
+  }
+
+  /// Releases the external SpeechRecognizer hold and resumes detection if active.
+  Future<void> releaseSpeechRecognizer() async {
+    if (!_externalSpeechPaused) return;
+    _externalSpeechPaused = false;
+    await reevaluate();
+  }
+
+  /// Temporarily claims the shared capture stream for a short (<= 8 s) voice note.
+  Future<bool> claimVoiceNote(MicFrameListener listener, {bool requestPermission = true}) async {
+    if (_intercomClaimed || _inCall || _externalSpeechPaused || _disposed) return false;
+    _voiceNoteListener = listener;
+    _voiceNoteClaimed = true;
+    if (!await _checkPermission(request: requestPermission)) {
+      _voiceNoteClaimed = false;
+      _voiceNoteListener = null;
+      return false;
+    }
+    await reevaluate();
+    return _open && !_intercomClaimed;
+  }
+
+  Future<void> releaseVoiceNote() async {
+    _voiceNoteClaimed = false;
+    _voiceNoteListener = null;
+    await reevaluate();
+  }
 
   /// The intercom needs the mic (push-to-talk pressed or hands-free armed). [listener] receives
   /// the frames. [requestPermission] may show the system dialog (only on a rider's tap).
@@ -276,6 +323,10 @@ class RideMicHub extends ChangeNotifier with WidgetsBindingObserver {
     // Android: capture with the screen off needs the ride service with the microphone type.
     // Only asked while the app is in front (Android 14 refuses to start it from the background).
     if (_foreground) BackgroundService.ensureMicrophoneType().ignore();
+    if (cfg.processed || cfg.bluetooth) {
+      _ownCommHeld = true;
+      await onOwnCommunicationMode?.call(true);
+    }
     try {
       // The phone's own mic for detection (never a headset / in-line mic). Unknown = default device,
       // which without SCO is the built-in mic unless a wired headset with a mic is plugged in.
@@ -311,6 +362,11 @@ class RideMicHub extends ChangeNotifier with WidgetsBindingObserver {
       _startDeviceWatch();
     } catch (e) {
       debugPrint('RideMicHub open note: $e');
+      if (_ownCommHeld) {
+        _ownCommHeld = false;
+        onReleaseAudioRoute?.call().ignore();
+        onOwnCommunicationMode?.call(false).ignore();
+      }
       _open = false;
       _config = null;
       _setState(MicHubState.error);
@@ -324,6 +380,7 @@ class RideMicHub extends ChangeNotifier with WidgetsBindingObserver {
     final sub = _sub;
     _sub = null;
     final wasOpen = _open;
+    final prevCfg = _config;
     _open = false;
     _config = null;
     await sub?.cancel();
@@ -331,6 +388,11 @@ class RideMicHub extends ChangeNotifier with WidgetsBindingObserver {
       try {
         if (await _recorder.isRecording()) await _recorder.stop();
       } catch (_) {}
+    }
+    if (_ownCommHeld || (prevCfg != null && (prevCfg.processed || prevCfg.bluetooth))) {
+      _ownCommHeld = false;
+      onReleaseAudioRoute?.call().ignore();
+      onOwnCommunicationMode?.call(false).ignore();
     }
     _fill = 0;
   }
@@ -475,6 +537,14 @@ class RideMicHub extends ChangeNotifier with WidgetsBindingObserver {
         debugPrint('RideMicHub intercom note: $e');
       }
     }
+    final vn = _voiceNoteListener;
+    if (_voiceNoteClaimed && !_intercomClaimed && vn != null) {
+      try {
+        vn(frame, info);
+      } catch (e) {
+        debugPrint('RideMicHub voice note listener: $e');
+      }
+    }
   }
 
   /// Test hook: feeds PCM16 bytes as if they came from the microphone.
@@ -530,6 +600,11 @@ class RideMicHub extends ChangeNotifier with WidgetsBindingObserver {
     _sub?.cancel();
     _sub = null;
     _open = false;
+    if (_ownCommHeld) {
+      _ownCommHeld = false;
+      onReleaseAudioRoute?.call().ignore();
+      onOwnCommunicationMode?.call(false).ignore();
+    }
     try {
       _recorderInstance?.dispose().catchError((_) {});
     } catch (_) {}

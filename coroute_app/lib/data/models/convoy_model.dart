@@ -120,6 +120,16 @@ class ConvoyModel {
   final int pausedTotalMs;
   final bool roundTrip;
 
+  /// v3.58: multi-day long tour day index (1-based) and overnight halt flag.
+  final int tripDay;
+  final bool overnightHalt;
+
+  /// v3.58: "I'm parked here" notes from arrived riders on destination / meetup rides.
+  final Map<String, ParkingNote> parkingNotes;
+
+  /// v3.58: host-announced meet-up start delay (minutes).
+  final int gatheringDelayMin;
+
   /// v3.64 one ride type: the ride has not started yet (planned or scheduled); the host starts it.
   bool get notStarted => tripStatus == 'PLANNING';
 
@@ -197,6 +207,10 @@ class ConvoyModel {
     this.pausedAt = 0,
     this.pausedTotalMs = 0,
     this.roundTrip = false,
+    this.tripDay = 1,
+    this.overnightHalt = false,
+    this.parkingNotes = const {},
+    this.gatheringDelayMin = 0,
   });
 
   ConvoyModel copyWith({
@@ -245,6 +259,10 @@ class ConvoyModel {
     int? pausedAt,
     int? pausedTotalMs,
     bool? roundTrip,
+    int? tripDay,
+    bool? overnightHalt,
+    Map<String, ParkingNote>? parkingNotes,
+    int? gatheringDelayMin,
   }) {
     return ConvoyModel(
       groupId: groupId ?? this.groupId,
@@ -291,6 +309,10 @@ class ConvoyModel {
       pausedAt: pausedAt ?? this.pausedAt,
       pausedTotalMs: pausedTotalMs ?? this.pausedTotalMs,
       roundTrip: roundTrip ?? this.roundTrip,
+      tripDay: tripDay ?? this.tripDay,
+      overnightHalt: overnightHalt ?? this.overnightHalt,
+      parkingNotes: parkingNotes ?? this.parkingNotes,
+      gatheringDelayMin: gatheringDelayMin ?? this.gatheringDelayMin,
     );
   }
 
@@ -339,6 +361,9 @@ class ConvoyModel {
       if (pausedAt > 0) 'pausedAt': pausedAt,
       if (pausedTotalMs > 0) 'pausedTotalMs': pausedTotalMs,
       if (roundTrip) 'roundTrip': true,
+      if (tripDay > 1) 'tripDay': tripDay,
+      if (overnightHalt) 'overnightHalt': true,
+      if (gatheringDelayMin > 0) 'gatheringDelayMin': gatheringDelayMin,
     };
   }
 
@@ -431,7 +456,50 @@ class ConvoyModel {
       pausedAt: (json['pausedAt'] as num?)?.toInt() ?? 0,
       pausedTotalMs: (json['pausedTotalMs'] as num?)?.toInt() ?? 0,
       roundTrip: json['roundTrip'] == true,
+      tripDay: (json['tripDay'] as num?)?.toInt() ?? 1,
+      overnightHalt: json['overnightHalt'] == true,
+      parkingNotes: ParkingNote.mapFrom(json['parkingNotes']),
+      gatheringDelayMin: (json['gatheringDelayMin'] as num?)?.toInt() ?? 0,
     );
+  }
+}
+
+/// v3.58: "I'm parked here" note shared on destination or meet-up rides.
+class ParkingNote {
+  final String userId;
+  final String name;
+  final String note;
+  final double? lat;
+  final double? lng;
+  final int at;
+
+  const ParkingNote({
+    required this.userId,
+    required this.name,
+    required this.note,
+    this.lat,
+    this.lng,
+    this.at = 0,
+  });
+
+  static Map<String, ParkingNote> mapFrom(Object? raw) {
+    if (raw is! Map) return const {};
+    final out = <String, ParkingNote>{};
+    raw.forEach((k, v) {
+      if (v is! Map) return;
+      final note = v['note']?.toString().trim() ?? '';
+      if (note.isEmpty) return;
+      final uid = v['userId']?.toString() ?? k.toString();
+      out[uid] = ParkingNote(
+        userId: uid,
+        name: v['name']?.toString() ?? 'Rider',
+        note: note,
+        lat: (v['lat'] as num?)?.toDouble(),
+        lng: (v['lng'] as num?)?.toDouble(),
+        at: (v['at'] as num?)?.toInt() ?? 0,
+      );
+    });
+    return out;
   }
 }
 

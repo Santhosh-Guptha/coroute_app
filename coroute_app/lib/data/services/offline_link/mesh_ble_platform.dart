@@ -114,6 +114,9 @@ class MeshBlePlatform {
     }
   }
 
+  Future<void> setCompat({bool legacyPhy = false, bool gattOnly = false}) =>
+      _call('setCompat', {'legacyPhy': legacyPhy, 'gattOnly': gattOnly});
+
   Future<void> stop() => _call('stop', const {});
 
   Future<void> _call(String m, Map<String, dynamic> args) async {

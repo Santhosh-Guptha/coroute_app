@@ -5,53 +5,101 @@ import 'package:flutter/services.dart';
 /// lock-screen alarm check). Off Android everything is empty / false.
 class DeviceSafetyInfo {
   final String manufacturer;
+  final String brand;
   final String model;
+  final String device;
+  final String hardware;
+  final String canonicalOem;
   final int sdkInt;
   final String release;
   final String cpuAbi;
 
   /// Accelerometer hardware queue size (0 = no batching, events come directly).
   final int accelFifo;
+  final int accelMinDelayUs;
+  final bool accelWakeUp;
   final bool hasAccel;
   final bool hasGyro;
   final int gyroFifo;
+  final int gyroMinDelayUs;
+  final bool hasLocation;
+  final bool hasTelephony;
+  final bool hasBle;
+  final bool bleCodedPhy;
+  final bool bleExtendedAdv;
 
   const DeviceSafetyInfo({
     required this.manufacturer,
+    this.brand = '',
     required this.model,
+    this.device = '',
+    this.hardware = '',
+    this.canonicalOem = '',
     required this.sdkInt,
     this.release = '',
     this.cpuAbi = '',
     required this.accelFifo,
+    this.accelMinDelayUs = 0,
+    this.accelWakeUp = false,
     required this.hasAccel,
     this.hasGyro = false,
     this.gyroFifo = 0,
+    this.gyroMinDelayUs = 0,
+    this.hasLocation = true,
+    this.hasTelephony = true,
+    this.hasBle = true,
+    this.bleCodedPhy = false,
+    this.bleExtendedAdv = false,
   });
 
   static const DeviceSafetyInfo unknown = DeviceSafetyInfo(
     manufacturer: '',
+    brand: '',
     model: '',
+    device: '',
+    hardware: '',
+    canonicalOem: '',
     sdkInt: 0,
     release: '',
     cpuAbi: '',
     accelFifo: 0,
+    accelMinDelayUs: 0,
+    accelWakeUp: false,
     hasAccel: false,
     hasGyro: false,
     gyroFifo: 0,
+    gyroMinDelayUs: 0,
+    hasLocation: true,
+    hasTelephony: true,
+    hasBle: true,
+    bleCodedPhy: false,
+    bleExtendedAdv: false,
   );
 
   static DeviceSafetyInfo fromMap(Map<String, dynamic>? m) {
     if (m == null) return unknown;
     return DeviceSafetyInfo(
       manufacturer: m['manufacturer']?.toString() ?? '',
+      brand: m['brand']?.toString() ?? '',
       model: m['model']?.toString() ?? '',
+      device: m['device']?.toString() ?? '',
+      hardware: m['hardware']?.toString() ?? '',
+      canonicalOem: m['canonicalOem']?.toString() ?? '',
       sdkInt: (m['sdkInt'] as num?)?.toInt() ?? 0,
       release: m['release']?.toString() ?? '',
       cpuAbi: m['cpuAbi']?.toString() ?? '',
       accelFifo: (m['accelFifo'] as num?)?.toInt() ?? 0,
+      accelMinDelayUs: (m['accelMinDelayUs'] as num?)?.toInt() ?? 0,
+      accelWakeUp: m['accelWakeUp'] == true,
       hasAccel: m['hasAccel'] == true,
       hasGyro: m['hasGyro'] == true,
       gyroFifo: (m['gyroFifo'] as num?)?.toInt() ?? 0,
+      gyroMinDelayUs: (m['gyroMinDelayUs'] as num?)?.toInt() ?? 0,
+      hasLocation: m['hasLocation'] != false,
+      hasTelephony: m['hasTelephony'] != false,
+      hasBle: m['hasBle'] != false,
+      bleCodedPhy: m['bleCodedPhy'] == true,
+      bleExtendedAdv: m['bleExtendedAdv'] == true,
     );
   }
 }
@@ -63,6 +111,9 @@ class SafetyNative {
 
   static const MethodChannel _channel = MethodChannel('coroute/safety');
   static DeviceSafetyInfo? _info;
+
+  @visibleForTesting
+  static void resetTestCache() => _info = null;
 
   static bool get _supported =>
       !kIsWeb && (defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS);
@@ -85,7 +136,9 @@ class SafetyNative {
     if (!_supported) return DeviceSafetyInfo.unknown;
     try {
       final info = DeviceSafetyInfo.fromMap(await _channel.invokeMapMethod<String, dynamic>('deviceInfo'));
-      _info = info;
+      if (info.sdkInt > 0 || info.manufacturer.isNotEmpty) {
+        _info = info;
+      }
       return info;
     } catch (_) {
       return DeviceSafetyInfo.unknown;
@@ -114,8 +167,27 @@ class SafetyNative {
   /// v3.64 B10: opens Android's battery saver page (power-save mode); false when the phone has none.
   static Future<bool> openBatterySaverSettings() => _bool('openBatterySaverSettings');
 
+  /// v3.58: opens Android's unrestricted background data page for CoRoute (Data Saver).
+  static Future<bool> openDataSaverSettings() => _bool('openDataSaverSettings');
+
   /// Opens the brand's autostart / battery page, or the app's settings page.
   static Future<bool> openOemBatterySettings() => _bool('openOemBatterySettings');
+
+  /// Opens the Android Location settings screen.
+  static Future<bool> openLocationSettings() => _bool('openLocationSettings');
+
+  /// Fast (instant, no sensor wait) device runtime state from SafetyChannel.
+  static Future<Map<String, dynamic>> quickState() async {
+    if (!_supported) return const <String, dynamic>{};
+    try {
+      final m = await _channel
+          .invokeMapMethod<String, dynamic>('quickState')
+          .timeout(const Duration(seconds: 2));
+      return m ?? const <String, dynamic>{};
+    } catch (_) {
+      return const <String, dynamic>{};
+    }
+  }
 
   /// Shows CoRoute over the lock screen and turns the screen on, only while a crash alarm is open.
   static Future<void> alarmWindow(bool on) async {

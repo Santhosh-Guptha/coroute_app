@@ -34,7 +34,15 @@ before(async () => {
   node = startNode();
   for (let i = 0; i < 200 && !(relay.edge && relay.edge.ready); i++) await sleep(50);
 });
-after(async () => { try { node.kill(); } catch { /* gone */ } await env.gw.shutdown(); });
+after(async () => {
+  if (node && node.exitCode === null) {
+    const exited = new Promise((r) => node.once('exit', r));
+    try { node.kill('SIGKILL'); } catch { /* gone */ }
+    await Promise.race([exited, sleep(1500)]);
+  }
+  try { env?.gw?.server?.closeAllConnections?.(); } catch { /* ignore */ }
+  if (env?.gw) await env.gw.shutdown();
+});
 
 function voiceSocket(port, ticket) {
   return new Promise((resolve, reject) => {

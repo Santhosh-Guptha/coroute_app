@@ -50,6 +50,7 @@ class LockScreenCockpitService extends ChangeNotifier {
   bool _started = false;
   bool _disposed = false;
   int _lastTapMs = 0;
+  int _lastWakeMs = 0;
 
   set signedIn(bool Function() f) => _signedIn = f;
   set settingOn(bool Function() f) => _settingOn = f;
@@ -85,10 +86,24 @@ class LockScreenCockpitService extends ChangeNotifier {
   /// Any pointer down anywhere in the app (from the gate): tells the rider's own taps from screens opening by themselves.
   void noteTap() => _lastTapMs = _clock();
 
+  /// Epoch ms when the screen last woke over the keyguard.
+  int get lastWakeMs => _lastWakeMs;
+
+  /// Called when Android wakes onto the locked cockpit so it gets a fresh interactive timeout window.
+  void noteScreenWoke() {
+    if (_disposed) return;
+    _lastWakeMs = _clock();
+    _notifySoon();
+  }
+
   Future<void> start() async {
     if (_started || _disposed) return;
     _started = true;
-    _port.listen(onKeyguard: _onKeyguard, onThermal: _onThermal);
+    final port = _port;
+    if (port case final RideWindowScreenWakeSource wake) {
+      wake.onWake(noteScreenWoke);
+    }
+    port.listen(onKeyguard: _onKeyguard, onThermal: _onThermal);
     final locked = await _port.keyguardLocked();
     final thermal = await _port.thermalStatus();
     if (_disposed) return;
@@ -228,6 +243,10 @@ class LockScreenCockpitService extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    final port = _port;
+    if (port case final RideWindowScreenWakeSource wake) {
+      wake.onWake(null);
+    }
     if (_over) _port.setCockpitOverKeyguard(false).ignore();
     _over = false;
     super.dispose();

@@ -6,10 +6,13 @@ import 'package:share_plus/share_plus.dart';
 import '../../core/config/app_config.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/ui/ui.dart';
+import '../../data/services/feature_flags_service.dart';
 import '../../data/services/trip_plans_service.dart';
 import '../../domain/ride/ride_kind.dart';
+import '../../domain/share/share_kit_models.dart';
 import '../../domain/trips/trip_plan.dart';
 import '../account/email_verify_banner.dart';
+import '../share/share_kit_sheet.dart';
 
 /// v3.64 planned trips: small shared pieces (cards, chips, dialogs, result handling).
 
@@ -23,7 +26,23 @@ String tripInviteLink(String code) {
 Future<void> shareTripInvite(BuildContext context, TripSummary t) async {
   if (t.joinCode.isEmpty) return;
   final when = TripPlanRules.whenLabel(t.scheduledAt);
-  final text = 'Ride with me: ${t.name}, $when. Join on CoRoute: ${tripInviteLink(t.joinCode)} (code ${t.joinCode})';
+  final link = tripInviteLink(t.joinCode);
+  if (FeatureFlagsService.on('shareKit')) {
+    await showShareKitSheet(
+      context,
+      payload: ShareItemPayload.plannedTrip(
+        tripName: t.name,
+        whenText: when,
+        code: t.joinCode,
+        link: link,
+        hostName: t.hostFirstName,
+        goingCount: t.counts.going,
+        canEmailInvite: t.myRole == TripRole.host,
+      ),
+    );
+    return;
+  }
+  final text = 'Ride with me: ${t.name}, $when. Join on CoRoute: $link (code ${t.joinCode})';
   await SharePlus.instance.share(ShareParams(text: text, subject: t.name));
 }
 

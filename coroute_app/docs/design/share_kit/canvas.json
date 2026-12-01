@@ -1,0 +1,24 @@
+{"v":3,"createdOnFiles":{"v":1,"at":"2026-11-30T14:00:00Z"},"title":"CoRoute Share Kit","launch":{"view":"canvas"},"pages":[],
+"boards":{
+"Main.dc.html":{"x":0,"y":0,"w":390,"h":844,"title":"1 Make your trip card"},
+"CardPhoto.dc.html":{"x":470,"y":0,"w":540,"h":960,"title":"2 Story card: photo full (1080x1920)"},
+"CardStats.dc.html":{"x":1090,"y":0,"w":540,"h":960,"title":"3 Story card: photo + stats"},
+"CardSketch.dc.html":{"x":1710,"y":0,"w":540,"h":540,"title":"4 Square card: route sketch, no photo"},
+"InviteRide.dc.html":{"x":0,"y":1303,"w":540,"h":540,"title":"5 Ride invite image (square)"},
+"InviteFriend.dc.html":{"x":620,"y":1303,"w":540,"h":540,"title":"6 Friend invite (referral)"},
+"OgRide.dc.html":{"x":1240,"y":1303,"w":600,"h":315,"title":"7 Link preview: this ride (1200x630)"},
+"OgLive.dc.html":{"x":1920,"y":1303,"w":600,"h":315,"title":"8 Link preview: live ride, generic"},
+"ShareSheet.dc.html":{"x":0,"y":2186,"w":390,"h":844,"title":"9 Share sheet before sending"},
+"ChatPreview.dc.html":{"x":470,"y":2186,"w":390,"h":844,"title":"10 How it lands in a chat"},
+"EmailInvite.dc.html":{"x":940,"y":2186,"w":600,"h":1000,"title":"11 Email: trip invite"}
+},
+"order":["Main.dc.html","CardPhoto.dc.html","CardStats.dc.html","CardSketch.dc.html","InviteRide.dc.html","InviteFriend.dc.html","OgRide.dc.html","OgLive.dc.html","ShareSheet.dc.html","ChatPreview.dc.html","EmailInvite.dc.html"],
+"notes":{
+"t1":{"x":0,"y":-300,"text":"Trip cards the rider makes","kind":"title1","maxW":2250},
+"t2":{"x":0,"y":1003,"text":"Invites and link previews","kind":"title1","maxW":2520},
+"t3":{"x":0,"y":1886,"text":"Sharing it","kind":"title1","maxW":1540},
+"r1":{"x":2330,"y":0,"w":520,"fill":"teal","size":"m","text":"Trip card rules\n\nRider can change: photo (own, from camera or gallery), layout (3), light/dark, title (40 chars), caption (80 chars), which facts show.\n\nMandatory: CoRoute wordmark on a solid plate (never on the bare photo), at least one fact.\n\nNever: speed. Start and end of the route hidden (first and last 500 m cut), privacy zones never shown.\n\nSizes: story 1080x1920, square 1080x1080, link 1200x630. Made on the phone."},
+"r2":{"x":2600,"y":1303,"w":520,"fill":"orange","size":"m","text":"Preview rules\n\nRide invite preview shows only: host first name, ride name, destination, day and time, rider count.\n\nNever: start place, positions, other riders' names, phone numbers.\n\nFriend invite never says whose code it is in the link preview (the image the rider shares can show their own first name and photo, their choice).\n\nLive ride / family link: generic image only, never a map or place.\n\nRed is never used here: it is kept for emergencies."},
+"r3":{"x":1620,"y":2186,"w":520,"fill":"blue","size":"m","text":"Message rules\n\nShort: bold first line, at most 4 lines, link on its own last line. Image and text go together in one share.\n\nNo prices or buying words in anything the app shares.\n\nEmail: 600 px, works in Gmail, Outlook and Apple Mail, dark mode friendly, plain-text copy too. One button. Footer unsubscribe only on marketing mails.\n\nSOS, emergency and safe-now texts are never decorated."}
+},
+"designSystems":[]}

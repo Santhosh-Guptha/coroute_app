@@ -156,5 +156,10 @@ void main() {
       expect(both.state, SafetyChannelState.blocked);
       expect(both.channels, ['Group alerts', 'SOS alerts']);
     });
+
+    test('commute arrivedSafely message uses plain words', () {
+      expect(SmsText.arrivedSafely(name: 'Santhosh', place: 'Office'), 'Santhosh reached Office safely (via CoRoute).');
+      expect(SmsText.arrivedSafely(name: '', place: ''), 'I reached my destination safely (via CoRoute).');
+    });
   });
 }

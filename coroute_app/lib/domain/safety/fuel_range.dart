@@ -85,11 +85,14 @@ class FuelRangeTracker {
     return false;
   }
 
-  double? usableKm(FuelProfile p) => p.valid && baselineKm != null && profileStamp == p.toJson().toString()
+  bool _matchesProfile(FuelProfile p) =>
+      profileStamp == p.bikeStamp || profileStamp == p.toJson().toString();
+
+  double? usableKm(FuelProfile p) => p.valid && baselineKm != null && _matchesProfile(p)
       ? p.usableKm(baselineKm!, _riddenM) : null;
 
   /// Explicit rider confirmation only. Partial fills need a known baseline.
-  bool refuel(FuelProfile p, int atMs, {bool full = false, double? addedL, double? currentL, double? currentKm}) {
+  bool refuel(FuelProfile p, int atMs, {bool full = false, double? addedL, double? currentL, double? currentKm, double? effectiveKmPerUnit}) {
     if (!p.valid || atMs <= 0 || atMs < _lastFillAt) return false;
     double? next;
     if (full) { next = p.rangeKm; }
@@ -98,13 +101,17 @@ class FuelRangeTracker {
     } else if (currentKm != null && !p.litresMode && currentKm.isFinite && currentKm >= 0 && currentKm <= p.rangeKm) {
       next = currentKm;
     } else if (addedL != null && p.litresMode && addedL.isFinite && addedL > 0 && addedL <= p.capacityL && usableKm(p) != null && !uncertain) {
-      next = ((baselineKm! - _riddenM / 1000).clamp(0, p.rangeKm) + addedL * p.mileageKmL).clamp(0, p.rangeKm).toDouble();
+      final kmpu = (effectiveKmPerUnit != null && effectiveKmPerUnit.isFinite && effectiveKmPerUnit > 0)
+          ? effectiveKmPerUnit
+          : p.mileageKmL;
+      final burnedRatedEquivKm = (_riddenM / 1000) * (p.mileageKmL / kmpu);
+      next = ((baselineKm! - burnedRatedEquivKm).clamp(0, p.rangeKm) + addedL * p.mileageKmL).clamp(0, p.rangeKm).toDouble();
     }
     if (next == null) return false;
     filledUp(atMs);
     gapRides = 0;
     baselineKm = next;
-    profileStamp = p.toJson().toString();
+    profileStamp = p.bikeStamp;
     uncertain = false;
     _pristineMotionStartTs = null;
     _lastLat = null;

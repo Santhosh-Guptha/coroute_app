@@ -226,3 +226,26 @@ test('1:1 and lead channel unchanged: a private stream reaches only its target',
   relay.onBinary(c, encodeVoice(VOICE_START, { channel: 'LEAD_ONLY' }));
   assert.equal(hub.errors.at(-1).code, 403);
 });
+
+test('priority: Road Captain with priority or emergency preempts ordinary chatter immediately without VOICE_BUSY', () => {
+  const hub = fakeHub();
+  const relay = new VoiceRelay(hub, { mode: 'inprocess' });
+  const a = sock(hub, 'a');
+  const b = sock(hub, 'b');
+  const lead = sock(hub, 'lead');
+
+  relay.onBinary(a, encodeVoice(VOICE_START, {}));
+  assert.equal(relay.floorOf('G').from, 'a');
+
+  // Lead holding the floor with priority:true preempts ordinary rider 'a' immediately even on a fresh hold.
+  relay.onBinary(lead, encodeVoice(VOICE_START, { role: 'LEAD', priority: true }));
+  assert.equal(hub.sent.filter((m) => m.to === 'lead' && m.type === 'VOICE_BUSY').length, 0);
+  assert.equal(relay.floorOf('G').from, 'lead');
+  const ends = b.got.filter((p) => p.kind === VOICE_END);
+  assert.equal(ends.at(-1).header.reason, 'preempted');
+
+  // Ordinary rider pressing talk while Lead holds the floor still gets VOICE_BUSY.
+  relay.onBinary(b, encodeVoice(VOICE_START, {}));
+  assert.equal(hub.sent.at(-1).type, 'VOICE_BUSY');
+  assert.equal(relay.floorOf('G').from, 'lead');
+});

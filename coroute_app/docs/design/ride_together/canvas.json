@@ -1,0 +1,28 @@
+{"v":3,"createdOnFiles":{"v":1,"at":"2026-11-30T14:00:00Z"},"title":"CoRoute Ride Together","launch":{"view":"canvas"},"pages":[],
+"boards":{
+"Main.dc.html":{"x":0,"y":0,"w":390,"h":844,"title":"1 Group strip: everyone at a glance"},
+"FollowLead.dc.html":{"x":470,"y":0,"w":390,"h":844,"title":"2 No route: follow the Lead"},
+"MissedTurn.dc.html":{"x":940,"y":0,"w":390,"h":844,"title":"3 Missed the Lead's turn"},
+"MeetSet.dc.html":{"x":0,"y":1290,"w":390,"h":844,"title":"4 Lead pins a meeting point (stopped)"},
+"MeetCard.dc.html":{"x":470,"y":1290,"w":390,"h":844,"title":"5 Riding to the meeting point"},
+"MeetBoard.dc.html":{"x":940,"y":1290,"w":390,"h":844,"title":"6 At the meeting point: who's here"},
+"LeadBehind.dc.html":{"x":0,"y":2580,"w":390,"h":844,"title":"7 Lead: a rider is falling behind"},
+"RearCalm.dc.html":{"x":470,"y":2580,"w":390,"h":844,"title":"8 Rider behind: no rush"},
+"Spread.dc.html":{"x":940,"y":2580,"w":390,"h":844,"title":"9 Group spread (stopped or pillion)"},
+"RoadAhead.dc.html":{"x":0,"y":3870,"w":390,"h":844,"title":"10 Road ahead, from riders in front"},
+"FuelLead.dc.html":{"x":470,"y":3870,"w":390,"h":844,"title":"11 Lead: group needs fuel"},
+"FuelAll.dc.html":{"x":940,"y":3870,"w":390,"h":844,"title":"12 Everyone: fuel stop ahead"}
+},
+"order":["Main.dc.html","FollowLead.dc.html","MissedTurn.dc.html","MeetSet.dc.html","MeetCard.dc.html","MeetBoard.dc.html","LeadBehind.dc.html","RearCalm.dc.html","Spread.dc.html","RoadAhead.dc.html","FuelLead.dc.html","FuelAll.dc.html"],
+"notes":{
+"t1":{"x":0,"y":-300,"text":"Ride as one group, no route needed","kind":"title1","maxW":1330},
+"t2":{"x":0,"y":990,"text":"Meet up without phone calls","kind":"title1","maxW":1330},
+"t3":{"x":0,"y":2280,"text":"Spread and pace: calm, never pushy","kind":"title1","maxW":1330},
+"t4":{"x":0,"y":3570,"text":"Road ahead and group fuel","kind":"title1","maxW":1330},
+"r1":{"x":1410,"y":0,"w":520,"fill":"blue","size":"m","text":"Group strip and follow the Lead\n\nOne thin strip above the speed bar: Lead on the left, Sweep on the right, you highlighted. Shows the spread in km and \"all moving\" or who has stopped. Tap it only when stopped.\n\nNo route set: the app draws the Lead's trail (last 5 km) and gives turns from it (\"Anu turned left\"). Missed it: a compact amber card and turn-by-turn back to the trail.\n\nBuilds on what exists: GroupSpread, FallingBehindPredictor, RegroupPointPicker, ArrivalBoard, GroupFuelConsensus. Reuse them, don't rewrite."},
+"r2":{"x":1410,"y":1290,"w":520,"fill":"green","size":"m","text":"Meeting point rules\n\nOnly the Lead or a co-lead can pin it, only while stopped (long press on the map or pick a suggested stop).\n\nEveryone gets one card with the place and distance, plus \"3 of 8 there\". Arrival is automatic within 150 m (same rule as Meet up, then ride).\n\nThe board at the point lists who is here and who is on the way with an ETA. \"Ride on\" asks once if someone is still missing.\n\nNo signal: the pin travels rider to rider over the mesh (small frame: lat, lon, name, 40 bytes)."},
+"r3":{"x":1410,"y":2580,"w":520,"fill":"orange","size":"m","text":"Spread and pace: never push anyone\n\nThe Lead and front riders get \"Ravi falling behind\" with \"Regroup ahead\" (picks a safe stop) or \"OK\".\n\nThe rider behind never sees a hurry message. Only: \"Group 1.2 km ahead · no rush\", and the regroup point once set.\n\nNo speed of other riders is ever shown, ranked or compared. The spread list shows gaps only.\n\nAmber is for attention, green for all good. Red stays for emergencies only."},
+"r4":{"x":1410,"y":3870,"w":520,"fill":"teal","size":"m","text":"Road ahead and group fuel\n\nRoad ahead = spoken or tapped reports from riders in front (Voice Commands build 1), plus rain and ghat sections on the route. One card, nearest item first, at most two lines.\n\nGroup fuel uses opt-in fuel sharing (GroupFuelConsensus). The Lead sees who is low and a pump the lowest range can reach. Everyone else sees only \"Fuel stop: HP · 12 km\", never who is low.\n\nThe low rider sees their own range card as today."},
+"r5":{"x":2010,"y":0,"w":520,"fill":"red","size":"m","text":"Safety first, always\n\nCard order: SOS and Calm Alerts > voice cards > ride together cards. One ride together card at a time, the rest wait.\n\nCards sit at the bottom above the speed bar, never over the turn banner. Title of 4 words or fewer, one short line, buttons 64 px or taller.\n\nNothing here can end a ride, stop sharing or change SOS.\n\nAdmin switches, all off by default (gateway/src/feature_flags.js): rideTogether, followLead, meetPoint, groupPace, roadAhead, groupFuelStop. Off = today's behaviour."}
+},
+"designSystems":[]}

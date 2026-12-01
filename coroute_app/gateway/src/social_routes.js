@@ -34,6 +34,7 @@ const F = require('./friends');
 const P = require('./people');
 const A = require('./avatars');
 const CV = require('./covers'); // v3.58 profile cover photo
+const { ChannelsManager } = require('./nearby_channel');
 const { stampEvent } = require('./push');
 
 const FEATURE_OFF = { error: 'This feature is turned off for now.', code: 'FEATURE_OFF' };
@@ -199,7 +200,10 @@ function attachSocial({ app, repo, auth, hub = null, lease = null, featureFlags 
             // v3.63 rich invite card: a generic friend card (never says whose code it is).
             const v = { ...(pageVars ? pageVars(req) : {}), __CODE__: code };
             const IC = require('./invite_cards');
-            v.__OG_TAGS__ = IC.ogTags(IC.inviteMeta('friend', null, v.__ORIGIN__ || require('./domains').requestOrigin(require('./config'), req), `/join/friend/${code}`, { assetHash: site.assetHash }));
+            v.__OG_TAGS__ = IC.ogTags(IC.inviteMeta('friend', null, v.__ORIGIN__ || require('./domains').requestOrigin(require('./config'), req), `/join/friend/${code}`, {
+              assetHash: site.assetHash,
+              dynamic: !!(featureFlags && featureFlags.isOn('dynamicOgImages')),
+            }));
             return v;
           })())
           : friendInvitePage(code));
@@ -234,6 +238,13 @@ function registerSocialRoutes({ r, repo, auth, hub = null, wrap, requireAdmin, f
   const avatarReadLimiter = limiter(60 * 1000, 300, 'Too many requests.');
   const searchLimiter = limiter(60 * 1000, 30, 'Too many searches. Wait a minute.');
   const isOn = (id) => { const fl = flagsOf(); return !fl || fl.isOn(id); };
+  let fallbackChannels = null;
+  const channelsOf = () => (hub && hub.channels) || fallbackChannels || (fallbackChannels = new ChannelsManager({
+    hub,
+    repo,
+    soda,
+    featureFlags: { isOn },
+  }));
   const feature = (id) => (req, res, next) => (isOn(id) ? next() : res.status(403).set('Cache-Control', 'no-store').json({ ...FEATURE_OFF, feature: id }));
   const sendErr = (res, e) => {
     if (e instanceof U.UsernameError || e instanceof F.FriendError || e instanceof A.AvatarError) {
@@ -275,6 +286,9 @@ function registerSocialRoutes({ r, repo, auth, hub = null, wrap, requireAdmin, f
         publicLeaderboard: u.publicLeaderboard !== false,
         discoverable: u.discoverable !== false,
         publicStats: u.publicStats !== false, // v3.64 trips / km on my public profile
+        adultConfirmed: u.adultConfirmed === true,
+        friendsChannelOn: u.friendsChannelOn === true,
+        nearbyDisabled: u.nearbyDisabled === true,
         usernameChangedAt: last, nextUsernameChangeAt: last ? last + U.CHANGE_MS : 0,
         memberSince: Number(u.createdAt) || 0,
         inviteCode: code, inviteLink: code ? inviteLinkOf(code) : null, shareText: code ? shareTextOf(u.username, code) : null,
@@ -578,6 +592,50 @@ function registerSocialRoutes({ r, repo, auth, hub = null, wrap, requireAdmin, f
     const list = rows.map((x) => x.value).filter((x) => req.query.status === 'all' || x.status === 'OPEN')
       .sort((a, b) => b.createdAt - a.createdAt).map(({ reportKey, ...v }) => v);
     res.set('Cache-Control', 'no-store').json({ ok: true, reports: list });
+  }));
+
+  // Phase 1 Talk build 3: Friends & Nearby channel preferences, 18+ confirmation, moderation
+  r.post('/me/nearby/adult', friendWriteLimiter, feature('nearbyChannel'), wrap(async (req, res) => {
+    const u = await me(req);
+    const out = await channelsOf().confirmAdult(u, req.body && req.body.confirmed === true);
+    if (!out.ok) return res.status(out.status || 400).json({ error: out.message, code: out.code });
+    auth.gate?.invalidate?.(u.userId);
+    res.set('Cache-Control', 'no-store').json(out);
+  }));
+  r.put('/me/friends-channel', friendWriteLimiter, wrap(async (req, res) => {
+    if (typeof (req.body && req.body.enabled) !== 'boolean') {
+      return res.status(400).json({ error: 'enabled must be on or off.', code: 'BAD_REQUEST' });
+    }
+    if (req.body.enabled && !isOn('friendsChannel')) {
+      return res.status(403).set('Cache-Control', 'no-store').json({ ...FEATURE_OFF, feature: 'friendsChannel' });
+    }
+    const u = await me(req);
+    const out = await channelsOf().setFriendsOptIn(u, req.body.enabled);
+    auth.gate?.invalidate?.(u.userId);
+    res.set('Cache-Control', 'no-store').json(out);
+  }));
+  r.post('/nearby/report', reportLimiter, feature('nearbyChannel'), wrap(async (req, res) => {
+    const out = await channelsOf().reportNearbyRider({
+      reporterId: req.user.userId,
+      targetUserId: String((req.body && req.body.targetUserId) || ''),
+      reason: req.body && req.body.reason,
+      note: req.body && req.body.note,
+      blockAlso: !req.body || req.body.block !== false,
+    });
+    if (!out.ok) return res.status(out.status || 400).json({ error: out.message, code: out.code });
+    res.status(201).set('Cache-Control', 'no-store').json(out);
+  }));
+  r.get('/admin/nearby-disabled', requireAdmin, wrap(async (req, res) => {
+    const users = await channelsOf().listDisabledNearby();
+    res.set('Cache-Control', 'no-store').json({ ok: true, users });
+  }));
+  r.post('/admin/nearby-disabled/:userId/restore', requireAdmin, wrap(async (req, res) => {
+    const out = await channelsOf().restoreNearbyAccount(String(req.params.userId || ''), {
+      by: req.user?.email || req.user?.userId || 'admin',
+    });
+    if (!out.ok) return res.status(out.status || 400).json({ error: out.message, code: out.code });
+    auth.gate?.invalidate?.(out.userId);
+    res.set('Cache-Control', 'no-store').json(out);
   }));
 
   // v3.64: "Show my ride totals to everyone" (trips and km on my public profile; friends always see them).

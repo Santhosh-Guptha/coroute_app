@@ -206,7 +206,7 @@ void main() {
     test('Alert resolves when rider moves, and can re-alert when a new stop occurs', () async {
       final engine = MockVoiceEngine();
       final settings = SettingsService();
-      var simTime = 10000000;
+      var simTime = DateTime.now().millisecondsSinceEpoch;
       final voice = VoiceService(settings, engine: engine, clock: () => simTime);
 
       final convoys = FakeConvoyService()
@@ -214,12 +214,11 @@ void main() {
         ..myUserId = leadId
         ..activeConvoy = makeConvoy(groupId: gid, leadId: leadId, otherId: riderId);
 
-      final now = DateTime.now().millisecondsSinceEpoch;
       final stoppedEv = makeStoppedEvent(
         eventId: 'EV-STOP-1',
         userId: riderId,
         userName: 'Pack Rider',
-        startedAt: now - const Duration(minutes: 25).inMilliseconds,
+        startedAt: simTime - const Duration(minutes: 25).inMilliseconds,
         open: true,
       );
 
@@ -227,7 +226,7 @@ void main() {
         ..groupId = gid
         ..events = [stoppedEv];
 
-      final alertService = AlertService(convoys, timeline, voice: voice);
+      final alertService = AlertService(convoys, timeline, voice: voice, clock: () => simTime);
       convoys.triggerNotify();
       await Future<void>.delayed(const Duration(milliseconds: 50));
       timeline.triggerNotify();
@@ -246,13 +245,13 @@ void main() {
       expect(savedSpokenAfterResolve.contains('STOPPED:$riderId'), isFalse,
           reason: 'Resolved standing alert should be pruned so future stops can trigger alerts');
 
-      // Now 11 minutes later (past VoiceService.voiceDedupe), rider stops AGAIN
+      // Now 11 minutes later (past VoiceService.voiceDedupe and AlertRepeatGate.rearmAfter), rider stops AGAIN
       simTime += const Duration(minutes: 11).inMilliseconds;
       final secondStop = makeStoppedEvent(
         eventId: 'EV-STOP-2',
         userId: riderId,
         userName: 'Pack Rider',
-        startedAt: DateTime.now().millisecondsSinceEpoch - const Duration(minutes: 25).inMilliseconds,
+        startedAt: simTime - const Duration(minutes: 25).inMilliseconds,
         open: true,
       );
       timeline.events = [secondStop];

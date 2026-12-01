@@ -741,3 +741,26 @@ details.es-more[open] summary { margin-bottom: 6px; }
 .cl-matrix td, .cl-matrix th { text-align: left; }
 .cl-hist { justify-content: space-between; gap: 8px; padding: 4px 0; border-bottom: 1px solid var(--c-border); }
 @media (max-width: 640px) { .cl-nodes { grid-template-columns: 1fr; } .cl-slot select { min-width: 0; flex: 1; } }
+
+/* Share Kit admin template previews (templates.js) */
+.tp-langs .btn[aria-pressed="true"], .tp-mailbar .btn[aria-pressed="true"] { background: var(--c-brand-light); color: var(--c-brand); border-color: var(--c-brand); }
+.tp-mailbar { margin-bottom: 10px; gap: 6px; flex-wrap: wrap; }
+.tp-frame { height: 520px; }
+.tp-wa { max-width: 420px; padding: 14px 16px; border-radius: 14px 14px 14px 4px; background: #e8f5f0; color: #15181c; border: 1px solid #c3dfd6; display: flex; flex-direction: column; gap: 4px; }
+:root[data-theme="dark"] .tp-wa { background: #143631; color: #f6f4f0; border-color: #2b7a8c; }
+.tp-wa__bold { font-weight: 800; font-size: 0.96rem; }
+.tp-wa__line { font-size: 0.9rem; line-height: 1.45; }
+.tp-wa__link { margin-top: 6px; font-weight: 700; color: #2b7a8c; text-decoration: underline; overflow-wrap: anywhere; }
+:root[data-theme="dark"] .tp-wa__link { color: #8fcbd7; }
+.tp-cardprev { max-width: 360px; border-radius: 14px; padding: 18px; background: #15181c; color: #f6f4f0; border: 1px solid #2b7a8c; display: flex; flex-direction: column; gap: 10px; }
+.tp-cardprev__top { display: flex; justify-content: space-between; align-items: center; }
+.tp-cardprev__title { font-weight: 800; font-size: 1.15rem; }
+.tp-cardprev__sub { font-size: 0.9rem; color: #c7cfd6; }
+.tp-cardprev__foot { display: flex; justify-content: space-between; align-items: center; font-size: 0.78rem; color: #8fcbd7; border-top: 1px solid rgba(143, 203, 215, 0.25); padding-top: 8px; }
+.tp-wm { font-weight: 800; letter-spacing: 0.06em; text-transform: lowercase; opacity: 0.9; }
+.tp-og { max-width: 460px; border: 1px solid var(--c-border); border-radius: var(--r-md); overflow: hidden; background: var(--c-surface); }
+.tp-og__banner { height: 150px; padding: 16px; display: flex; flex-direction: column; justify-content: space-between; background: linear-gradient(135deg, #15181c, #2b7a8c); color: #f6f4f0; font-weight: 700; }
+.tp-og__mark { font-size: 0.85rem; letter-spacing: 0.08em; text-transform: lowercase; color: #8fcbd7; }
+.tp-og__body { padding: 12px 14px; }
+.tp-og__title { font-weight: 800; font-size: 0.98rem; margin-bottom: 4px; }
+.tp-og__desc { font-size: 0.86rem; color: var(--c-text-2); }

@@ -5,6 +5,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/ui/ui.dart';
 import '../../data/services/auth_service.dart';
 import '../../data/services/trip_plans_service.dart';
+import '../../domain/ride/ride_kind.dart';
 import '../../domain/trips/trip_checklist.dart';
 import '../../domain/trips/trip_plan.dart';
 import 'trip_widgets.dart';
@@ -80,6 +81,8 @@ class _TripChecklistEditScreenState extends State<TripChecklistEditScreen> {
   @override
   Widget build(BuildContext context) {
     final required = _items.where((i) => i.required).length;
+    final rideKind = context.read<TripPlansService>().detail(widget.tripId)?.summary.rideKind ?? RideKind.together;
+    final recName = RideKindPolicy.defaultChecklistTemplateId(rideKind) == 'long' ? 'Long trip' : 'Day ride';
     return Scaffold(
       backgroundColor: AppTheme.bg,
       body: SafeArea(
@@ -94,7 +97,12 @@ class _TripChecklistEditScreenState extends State<TripChecklistEditScreen> {
               const SizedBox(height: 8),
               Wrap(spacing: 8, runSpacing: 8, children: [
                 for (final t in TripChecklist.templates)
-                  ActionChip(key: ValueKey('checklist_template_${t.name}'), label: Text(t.name), onPressed: () => _useTemplate(t)),
+                  ActionChip(
+                    key: ValueKey('checklist_template_${t.name}'),
+                    avatar: t.name == recName ? Icon(Icons.auto_awesome_rounded, size: 16, color: AppTheme.brand) : null,
+                    label: Text(t.name == recName && _items.isEmpty ? '${t.name} (Suggested)' : t.name),
+                    onPressed: () => _useTemplate(t),
+                  ),
               ]),
               const SizedBox(height: 12),
               if (_items.isEmpty)

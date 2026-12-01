@@ -32,8 +32,8 @@ const { cleanText } = require('./public_ride');
 const stopIntel = require('./stop_intel');
 
 const DAY = 86400000;
-const KINDS = Object.freeze(['POTHOLE', 'SPEED_BREAKER', 'ROUGH_ROAD', 'SEVERE_RIDGE', 'TRANSVERSE_JOINT', 'UNCERTAIN_SURFACE_ANOMALY']);
-const TTL_DAYS = Object.freeze({ POTHOLE: 45, SEVERE_RIDGE: 45, ROUGH_ROAD: 30, SPEED_BREAKER: 365, TRANSVERSE_JOINT: 90, UNCERTAIN_SURFACE_ANOMALY: 14 });
+const KINDS = Object.freeze(['POTHOLE', 'SPEED_BREAKER', 'GRAVEL', 'ROUGH_ROAD', 'SEVERE_RIDGE', 'TRANSVERSE_JOINT', 'UNCERTAIN_SURFACE_ANOMALY']);
+const TTL_DAYS = Object.freeze({ POTHOLE: 45, SEVERE_RIDGE: 45, ROUGH_ROAD: 30, GRAVEL: 30, SPEED_BREAKER: 365, TRANSVERSE_JOINT: 90, UNCERTAIN_SURFACE_ANOMALY: 14 });
 const SEVERITIES = Object.freeze(['LOW', 'MEDIUM', 'HIGH', 'CRITICAL']);
 const PLACE_CATEGORIES = Object.freeze(['food', 'stay', 'fuel', 'ev', 'mechanic', 'hospital', 'pharmacy', 'police', 'atm', 'toilet', 'viewpoint', 'heritage', 'other']);
 const PLACE_ID = /^[a-zA-Z0-9:_-]{1,80}$/;
@@ -46,6 +46,14 @@ function spokenWarningFor(classification) {
     case 'SPEED_BREAKER': return 'Caution: speed breaker 300 meters ahead';
     case 'ROUGH_ROAD': return 'Caution: rough road 300 meters ahead';
     case 'POTHOLE': return 'Caution: pothole 300 meters ahead';
+    case 'GRAVEL': return 'Caution: loose gravel ahead';
+    case 'OIL': return 'Caution: oil spill ahead';
+    case 'WATER': return 'Caution: waterlogging ahead';
+    case 'ANIMAL': return 'Caution: animals on road ahead';
+    case 'POLICE': return 'Police checkpost ahead';
+    case 'ACCIDENT': return 'Caution: accident ahead';
+    case 'ROAD_CLOSED': return 'Road closed ahead';
+    case 'BROKEN_VEHICLE': return 'Caution: broken-down vehicle ahead';
     default: return 'Caution: severe road hazard 300 meters ahead';
   }
 }

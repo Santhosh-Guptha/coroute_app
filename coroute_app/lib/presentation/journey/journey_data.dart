@@ -25,6 +25,8 @@ class JourneyData {
   final DayPhase startPhase;
 
   final double distanceKm;
+  final double? riddenKm;
+  final double? pillionKm;
   final int durationMs;
   final double? avgKmh;
   final double? topKmh;
@@ -55,6 +57,8 @@ class JourneyData {
     required this.finishPlace,
     required this.startPhase,
     required this.distanceKm,
+    this.riddenKm,
+    this.pillionKm,
     required this.durationMs,
     required this.avgKmh,
     required this.topKmh,
@@ -119,6 +123,10 @@ class JourneyData {
     final riders = report?.memberCount ?? trip.riderCount;
 
     final distanceKm = (me?.distanceM ?? trip.totalDistanceKm * 1000) / 1000;
+    final pillionKm = (me?.pillionDistanceM ?? 0) > 0 ? me!.pillionDistanceM! / 1000 : null;
+    final riddenKm = pillionKm != null
+        ? ((me?.riddenDistanceM ?? ((me?.distanceM ?? trip.totalDistanceKm * 1000) - me!.pillionDistanceM!)) / 1000)
+        : null;
     final moving = me?.movingMs ?? trip.movingMs;
     final rest = me?.restMs ?? trip.restMs;
     final hasTimes = me != null || moving > 0 || rest > 0;
@@ -224,6 +232,8 @@ class JourneyData {
       finishPlace: to,
       startPhase: JourneyRules.phaseAt(startMs, lat, lng),
       distanceKm: distanceKm,
+      riddenKm: riddenKm,
+      pillionKm: pillionKm,
       durationMs: durationMs,
       avgKmh: avg > 0 ? avg : null,
       topKmh: top > 0 ? top : null,

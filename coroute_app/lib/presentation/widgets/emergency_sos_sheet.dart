@@ -12,9 +12,11 @@ import '../../data/models/network_wire.dart';
 import '../../data/models/safety_wire.dart';
 import '../../data/services/auth_service.dart';
 import '../../data/services/convoy_service.dart';
+import '../../data/services/safety_native.dart';
 import '../../data/services/safety_service.dart';
 import '../../data/services/settings_service.dart';
 import '../../domain/safety/sos_receipt_note.dart';
+import '../../domain/security/lock_screen_cockpit_policy.dart';
 import '../ride/incident_banner.dart' show PositiveLine;
 import '../ride/incident_sheet.dart' show HospitalLine, LiveLinkControls;
 import '../ride/incident_view.dart' show etaWords, networkStateWords;
@@ -57,13 +59,18 @@ class EmergencySosSheet extends StatelessWidget {
     required double lng,
     String? alertId,
     VoidCallback? onResolved,
+    bool overLockScreen = false,
   }) async {
     if (_isShowing) return;
     _isShowing = true;
+    if (overLockScreen) {
+      SafetyNative.alarmWindow(true).ignore();
+    }
     try {
       // No haptic here: the SOS button already gave one when the hold completed.
       await showAppSheet<void>(
         context,
+        routeSettings: const RouteSettings(name: LockScreenCockpitPolicy.routeEmergencySos),
         isScrollControlled: true,
         builder: (ctx) => SingleChildScrollView(
           physics: const BouncingScrollPhysics(),
@@ -77,6 +84,10 @@ class EmergencySosSheet extends StatelessWidget {
       );
     } finally {
       _isShowing = false;
+      if (overLockScreen) {
+        final keepForCrash = SafetyService.hasInstance && SafetyService.instance.alarm != null;
+        if (!keepForCrash) SafetyNative.alarmWindow(false).ignore();
+      }
     }
   }
 
@@ -285,7 +296,7 @@ class EmergencySosSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final auth = context.watch<AuthService>();
+    final auth = context.watch<AuthService?>();
     final convoyService = Provider.of<ConvoyService?>(context, listen: false);
     // Rebuilds only when the delivery state changes (not on every position update).
     final (hasService, pending, online, openAlertId) = context.select<ConvoyService?, (bool, bool, bool, String?)>(
@@ -294,8 +305,8 @@ class EmergencySosSheet extends StatelessWidget {
     final status = statusFor(hasService: hasService, pending: pending, online: online, hasOpenAlert: openAlertId != null || alertId != null);
     final soloRide = context.select<ConvoyService?, bool>((s) => s?.activeConvoy?.isSoloRide ?? false);
     final (title, subtitle) = textFor(status, solo: soloRide);
-    final emergencyPhone = auth.emergencyContact?.trim() ?? '';
-    final emergencyName = auth.emergencyContactName?.trim() ?? '';
+    final emergencyPhone = auth?.emergencyContact?.trim() ?? '';
+    final emergencyName = auth?.emergencyContactName?.trim() ?? '';
     final hasEmergencyContact = emergencyPhone.isNotEmpty;
     final mapsUrl = formatMapsLink(lat, lng);
     // Emergency texts (opt-in): status line, and "Text the group now" while the SOS is not delivered.

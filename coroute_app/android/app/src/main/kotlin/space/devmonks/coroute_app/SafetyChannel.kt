@@ -22,6 +22,7 @@ import android.os.Looper
 import android.os.PowerManager
 import android.os.StatFs
 import android.provider.Settings
+import android.telephony.SubscriptionManager
 import android.view.WindowManager
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
@@ -58,12 +59,20 @@ class SafetyChannel(private val activity: Activity) : MethodChannel.MethodCallHa
             "cacheDir" -> result.success(cacheDir())
             "filesDir" -> result.success(filesDir())
             "networkKind" -> result.success(networkKind())
+            "quickState" -> result.success(phoneState(activity.applicationContext))
             "phoneProbe" -> phoneProbe(result)
+            "openLocationSettings" -> result.success(start(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)))
             "openSoundSettings" -> result.success(start(Intent(Settings.ACTION_SOUND_SETTINGS)))
             "openNotificationSettings" -> result.success(openNotificationSettings())
             "openAppBatterySettings" -> result.success(openAppBatterySettings())
             // v3.64 B10: the system battery saver page (power-save mode), from the in-ride notice.
             "openBatterySaverSettings" -> result.success(start(Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS)))
+            // v3.58: Android Data Saver unrestricted-data page for CoRoute.
+            "openDataSaverSettings" -> result.success(
+                if (Build.VERSION.SDK_INT >= 24) {
+                    start(Intent(Settings.ACTION_IGNORE_BACKGROUND_DATA_RESTRICTIONS_SETTINGS, Uri.parse("package:${activity.packageName}")))
+                } else false
+            )
             else -> result.notImplemented()
         }
     }
@@ -138,6 +147,14 @@ class SafetyChannel(private val activity: Activity) : MethodChannel.MethodCallHa
             out["powerSave"] = pm?.isPowerSaveMode ?: false
         } catch (_: Exception) {}
         try {
+            if (Build.VERSION.SDK_INT >= 24) {
+                val cm = app.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+                out["dataSaverRestricted"] = cm?.restrictBackgroundStatus == ConnectivityManager.RESTRICT_BACKGROUND_STATUS_ENABLED
+            } else {
+                out["dataSaverRestricted"] = false
+            }
+        } catch (_: Exception) {}
+        try {
             // 1 = INTERRUPTION_FILTER_ALL (Do Not Disturb off); 2..4 = some form of Do Not Disturb.
             val nm = app.getSystemService(NotificationManager::class.java)
             out["dndFilter"] = nm?.currentInterruptionFilter ?: 0
@@ -176,9 +193,14 @@ class SafetyChannel(private val activity: Activity) : MethodChannel.MethodCallHa
         } catch (_: Exception) {}
         try {
             val pm = app.packageManager
-            out["hasTelephony"] = pm.hasSystemFeature(PackageManager.FEATURE_TELEPHONY)
+            val hasTel = pm.hasSystemFeature(PackageManager.FEATURE_TELEPHONY)
+            out["hasTelephony"] = hasTel
             out["canCompose"] = Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:")).resolveActivity(pm) != null
             out["canDial"] = Intent(Intent.ACTION_DIAL, Uri.parse("tel:")).resolveActivity(pm) != null
+            if (hasTel && Build.VERSION.SDK_INT >= 24) {
+                val smsSubId = SubscriptionManager.getDefaultSmsSubscriptionId()
+                out["smsDefaultSimSet"] = (smsSubId != SubscriptionManager.INVALID_SUBSCRIPTION_ID)
+            }
         } catch (_: Exception) {}
         return out
     }
@@ -199,22 +221,7 @@ class SafetyChannel(private val activity: Activity) : MethodChannel.MethodCallHa
         }
     }
 
-    private fun deviceInfo(): Map<String, Any> {
-        val sensors = activity.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
-        val accel = sensors?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
-        val gyro = sensors?.getDefaultSensor(Sensor.TYPE_GYROSCOPE)
-        return mapOf(
-            "manufacturer" to (Build.MANUFACTURER ?: ""),
-            "model" to (Build.MODEL ?: ""),
-            "sdkInt" to Build.VERSION.SDK_INT,
-            "release" to (Build.VERSION.RELEASE ?: ""),
-            "cpuAbi" to (Build.SUPPORTED_ABIS?.firstOrNull() ?: System.getProperty("os.arch") ?: ""),
-            "hasAccel" to (accel != null),
-            "accelFifo" to (accel?.fifoMaxEventCount ?: 0),
-            "hasGyro" to (gyro != null),
-            "gyroFifo" to (gyro?.fifoMaxEventCount ?: 0),
-        )
-    }
+    private fun deviceInfo(): Map<String, Any> = DeviceCompat.deviceInfoMap(activity)
 
     /** The app's own cache folder (cleared by Android when space is short; nothing leaves the phone). */
     private fun cacheDir(): String? {
@@ -271,52 +278,7 @@ class SafetyChannel(private val activity: Activity) : MethodChannel.MethodCallHa
      * app's own settings page. A page that does not exist (or is not exported)
      * on this phone simply fails and the next one is tried.
      */
-    private fun openOemBatterySettings(): Boolean {
-        val brand = (Build.MANUFACTURER ?: "").lowercase()
-        val pkg = activity.packageName
-        val candidates = ArrayList<Intent>()
-        fun component(packageName: String, className: String): Intent =
-            Intent().setComponent(ComponentName(packageName, className))
-        when {
-            brand.contains("xiaomi") || brand.contains("redmi") || brand.contains("poco") -> {
-                candidates.add(component("com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity"))
-                candidates.add(
-                    component("com.miui.powerkeeper", "com.miui.powerkeeper.ui.HiddenAppsConfigActivity")
-                        .putExtra("package_name", pkg)
-                        .putExtra("package_label", "CoRoute")
-                )
-            }
-            brand.contains("samsung") -> {
-                candidates.add(component("com.samsung.android.lool", "com.samsung.android.sm.battery.ui.BatteryActivity"))
-                candidates.add(component("com.samsung.android.lool", "com.samsung.android.sm.ui.battery.BatteryActivity"))
-                candidates.add(component("com.samsung.android.sm", "com.samsung.android.sm.ui.battery.BatteryActivity"))
-            }
-            brand.contains("oneplus") -> {
-                candidates.add(component("com.oneplus.security", "com.oneplus.security.chainlaunch.view.ChainLaunchAppListActivity"))
-            }
-            brand.contains("oppo") || brand.contains("realme") -> {
-                candidates.add(component("com.coloros.safecenter", "com.coloros.safecenter.permission.startup.StartupAppListActivity"))
-                candidates.add(component("com.coloros.safecenter", "com.coloros.safecenter.startupapp.StartupAppListActivity"))
-                candidates.add(component("com.oppo.safe", "com.oppo.safe.permission.startup.StartupAppListActivity"))
-                candidates.add(component("com.coloros.oppoguardelf", "com.coloros.powermanager.fuelgaue.PowerUsageModelActivity"))
-            }
-            brand.contains("vivo") || brand.contains("iqoo") -> {
-                candidates.add(component("com.vivo.permissionmanager", "com.vivo.permissionmanager.activity.BgStartUpManagerActivity"))
-                candidates.add(component("com.iqoo.secure", "com.iqoo.secure.ui.phoneoptimize.BgStartUpManager"))
-                candidates.add(component("com.iqoo.secure", "com.iqoo.secure.ui.phoneoptimize.AddWhiteListActivity"))
-            }
-            brand.contains("huawei") || brand.contains("honor") -> {
-                candidates.add(component("com.huawei.systemmanager", "com.huawei.systemmanager.startupmgr.ui.StartupNormalAppListActivity"))
-                candidates.add(component("com.huawei.systemmanager", "com.huawei.systemmanager.optimize.process.ProtectActivity"))
-                candidates.add(component("com.huawei.systemmanager", "com.huawei.systemmanager.appcontrol.activity.StartupAppControlActivity"))
-            }
-        }
-        candidates.add(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$pkg")))
-        for (intent in candidates) {
-            if (start(intent)) return true
-        }
-        return false
-    }
+    private fun openOemBatterySettings(): Boolean = DeviceCompat.openOemBatterySettings(activity)
 
     /** Safety health "Allow": CoRoute's own notification page (Android 8+), else its app info page. */
     private fun openNotificationSettings(): Boolean {

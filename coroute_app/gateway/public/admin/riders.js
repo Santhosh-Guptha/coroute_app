@@ -105,6 +105,38 @@
           h('button.btn.btn--sm', { type: 'button', text: 'Next →', disabled: r.page >= r.pages, onclick: function () { filters.page = r.page + 1; load(); } })));
       }).catch(function (e) { clear(out).appendChild(ui.error(e)); });
     }
+    var nearbyBox = h('div');
+    view.appendChild(nearbyBox);
+    function loadNearbyDisabled() {
+      api('GET', '/admin/nearby-disabled').then(function (d) {
+        clear(nearbyBox);
+        var users = d && d.users ? d.users : [];
+        if (!users.length) return;
+        var card = h('div.card.stack',
+          h('div.row', h('h2', { text: 'Nearby voice auto-disabled (' + users.length + ')' }),
+            h('span.small.muted', { text: 'Auto-disabled after 3 reports in 24 hours. No audio stored.' })));
+        var ul = h('div.stack');
+        users.forEach(function (u) {
+          var btn = h('button.btn.btn--sm', { type: 'button', text: 'Restore Nearby', onclick: function () {
+            ui.confirm('Restore Nearby channel?', 'Allow ' + (u.username ? '@' + u.username : u.name) + ' to opt into Nearby voice again?', 'Restore', false).then(function (ok) {
+              if (!ok) return;
+              btn.disabled = true;
+              api('POST', '/admin/nearby-disabled/' + encodeURIComponent(u.userId) + '/restore', {})
+                .then(function () { ui.toast('Nearby restored.'); loadNearbyDisabled(); })
+                .catch(function (e) { btn.disabled = false; ui.toast(e.message, true); });
+            });
+          } });
+          ul.appendChild(h('div.row',
+            h('strong', { text: u.username ? '@' + u.username : (u.name || u.userId) }),
+            h('span.small.muted', { text: (u.nearbyReportCount || 0) + ' reports · ' + ago(u.nearbyDisabledAt) }),
+            h('span.spacer'),
+            btn));
+        });
+        card.appendChild(ul);
+        nearbyBox.appendChild(card);
+      }).catch(function () {});
+    }
+    loadNearbyDisabled();
     load();
     q.focus();
   }

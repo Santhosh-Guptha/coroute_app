@@ -13,6 +13,7 @@ import '../models/timeline_event_model.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'alarm_notifier.dart';
 import 'convoy_service.dart';
+import 'feature_flags_service.dart';
 import 'timeline_service.dart';
 import 'voice_service.dart';
 
@@ -32,20 +33,24 @@ import 'voice_service.dart';
 /// behind the sweeper) and accident warnings are important (spoken after dark too),
 /// the rest are warnings. A language change re-words the alerts on screen; nothing is spoken again.
 class AlertService with WidgetsBindingObserver {
-  AlertService(this._convoys, this._timeline, {FlutterLocalNotificationsPlugin? plugin, AlertPolicy? policy, this._voice})
+  AlertService(this._convoys, this._timeline, {FlutterLocalNotificationsPlugin? plugin, AlertPolicy? policy, this._voice, int Function()? clock})
       : _plugin = plugin ?? FlutterLocalNotificationsPlugin(),
-        _policy = policy ?? AlertPolicy() {
+        _policy = policy ?? AlertPolicy(),
+        _clock = clock ?? _defaultClock {
     _timeline.addListener(_onTimeline);
     _convoys.addListener(_onConvoy);
     L10n.changes.addListener(_onLanguage);
     WidgetsBinding.instance.addObserver(this);
   }
 
+  static int _defaultClock() => DateTime.now().millisecondsSinceEpoch;
+
   final ConvoyService _convoys;
   final TimelineService _timeline;
   final FlutterLocalNotificationsPlugin _plugin;
   final AlertPolicy _policy;
   final VoiceService? _voice;
+  final int Function() _clock;
 
   bool _ready = false;
   bool _foreground = true;
@@ -249,7 +254,7 @@ class AlertService with WidgetsBindingObserver {
     final me = c.riders[uid];
     final role = me?.role ?? 'PACK';
     // v3.64 field fix: paused / 3 min after Resume / stopped together with the group quiets the stop-type alerts.
-    final now = DateTime.now().millisecondsSinceEpoch;
+    final now = _clock();
     final g = RideAlertGate.shared.observeConvoy(c, now);
     return AlertViewer(
       userId: uid,
@@ -281,7 +286,7 @@ class AlertService with WidgetsBindingObserver {
     final me = _viewer();
     if (me == null) return;
     _voicedNow.clear();
-    final now = DateTime.now().millisecondsSinceEpoch;
+    final now = _clock();
     final timelineReady = _timeline.groupId == _groupId;
     final events = timelineReady ? _timeline.events : const <TimelineEventModel>[];
     final alerts = _convoys.activeConvoy?.activeAlerts ?? const [];
@@ -289,7 +294,16 @@ class AlertService with WidgetsBindingObserver {
 
     // Standing alerts: show new or changed, remove resolved.
     final want = <String, AlertSpec>{
-      for (final a in _policy.standing(events, me, nowMs: now, alerts: alerts, speechLang: speechLang)) a.key: a,
+      for (final a in _policy.standing(
+        events,
+        me,
+        nowMs: now,
+        alerts: alerts,
+        speechLang: speechLang,
+        calmAlertsOn: FeatureFlagsService.on('calmAlerts'),
+        peerCheckOn: FeatureFlagsService.on('peerCheck'),
+      ))
+        a.key: a,
       for (final a in _policy.network(
         assists: _convoys.assistRequests,
         notices: _convoys.assistNotices,

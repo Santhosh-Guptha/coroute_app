@@ -41,28 +41,48 @@ class AccelStream(context: Context) : EventChannel.StreamHandler {
         val args = arguments as? Map<*, *>
         val samplingUs = (args?.get("samplingUs") as? Number)?.toInt() ?: 20_000
         val maxLatencyUs = (args?.get("maxLatencyUs") as? Number)?.toInt() ?: 2_000_000
+        val preferWakeUp = args?.get("preferWakeUp") as? Boolean ?: true
 
-        // Prefer wake-up sensor variant for background/locked-screen reliability
-        val accelSensor = sensors.getDefaultSensor(Sensor.TYPE_ACCELEROMETER, true)
-            ?: sensors.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
+        val accelStd = sensors.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
+        val accelWake = if (preferWakeUp) sensors.getDefaultSensor(Sensor.TYPE_ACCELEROMETER, true) else null
+        val accelSensor = accelWake ?: accelStd
         if (accelSensor == null) {
             events.error("NO_SENSOR", "This phone has no accelerometer.", null)
             return
         }
 
-        val gyroSensor = sensors.getDefaultSensor(Sensor.TYPE_GYROSCOPE, true)
-            ?: sensors.getDefaultSensor(Sensor.TYPE_GYROSCOPE)
+        val gyroStd = sensors.getDefaultSensor(Sensor.TYPE_GYROSCOPE)
+        val gyroSensor = (if (preferWakeUp) sensors.getDefaultSensor(Sensor.TYPE_GYROSCOPE, true) else null) ?: gyroStd
 
-        val s = Session(
+        val boundedSamplingUs = samplingUs.coerceIn(5_000, 200_000)
+        val boundedLatencyUs = maxLatencyUs.coerceIn(0, 10_000_000)
+
+        var s = Session(
             context = appContext,
             sensors = sensors,
             accelSensor = accelSensor,
             gyroSensor = gyroSensor,
             sink = events,
-            samplingUs = samplingUs.coerceIn(5_000, 200_000),
-            maxLatencyUs = maxLatencyUs.coerceIn(0, 10_000_000)
+            samplingUs = boundedSamplingUs,
+            maxLatencyUs = boundedLatencyUs
         )
         if (!s.start()) {
+            // Quirk fallback: some devices fail registerListener on wake-up sensor variants; retry standard sensor.
+            if (accelWake != null && accelStd != null && accelStd !== accelWake) {
+                s = Session(
+                    context = appContext,
+                    sensors = sensors,
+                    accelSensor = accelStd,
+                    gyroSensor = gyroStd,
+                    sink = events,
+                    samplingUs = boundedSamplingUs,
+                    maxLatencyUs = boundedLatencyUs
+                )
+                if (s.start()) {
+                    session = s
+                    return
+                }
+            }
             events.error("NO_SENSOR", "The accelerometer could not be started.", null)
             return
         }

@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>A rider far away cannot close the SOS blind</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}a{color:#2B7A8C}</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #F6F4F0; font-family: Outfit, sans-serif; color: #1E2227; display: flex; flex-direction: column; position: relative; overflow: hidden">
+  <div style="padding: 20px 16px; display: flex; flex-direction: column; gap: 12px">
+    <div style="background: #FFFFFF; border-radius: 18px; padding: 16px; border-top: 5px solid #B4442E; display: flex; flex-direction: column; gap: 6px">
+      <span style="align-self: flex-start; font-size: 13px; font-weight: 600; color: #FFFFFF; background: #B4442E; border-radius: 8px; padding: 3px 10px">SOS · RAVI</span>
+      <div style="font-size: 22px; font-weight: 700">Ravi needs help</div>
+      <div style="font-size: 15px; color: #5B616B">3.2 km behind you · Arjun is with him</div>
+      <div style="display: flex; gap: 8px; margin-top: 6px">
+        <button style="flex-grow: 1; height: 48px; border-radius: 14px; background: #F6F4F0; border: 1px solid #E3DED5; font: inherit; font-size: 15px; font-weight: 600; color: #1E2227">Mark as handled</button>
+        <button style="flex-grow: 1; height: 48px; border-radius: 14px; background: #1E2227; border: none; font: inherit; font-size: 15px; font-weight: 600; color: #FFFFFF">Route to Ravi</button>
+      </div>
+    </div>
+  </div>
+  <div style="position: absolute; inset: 0; background: rgba(30,34,39,0.45)"></div>
+  <div style="position: absolute; left: 0; right: 0; bottom: 0; background: #FFFFFF; border-radius: 24px 24px 0 0; padding: 14px 20px 26px; display: flex; flex-direction: column; gap: 14px">
+    <div style="width: 40px; height: 5px; border-radius: 3px; background: #D8D3CA; align-self: center"></div>
+    <h2 style="margin: 0; font-size: 24px; line-height: 1.2; font-weight: 700">You're 3.2 km from Ravi</h2>
+    <p style="margin: 0; font-size: 16px; line-height: 1.45; color: #3A3F46">Only someone with him can close his SOS: Ravi himself, a rider within 100 m or marked "With him", the Lead, or an admin. That way an alert is never closed by mistake.</p>
+    <button style="height: 64px; border-radius: 18px; background: #2B7A8C; color: #FFFFFF; border: none; font: inherit; font-size: 18px; font-weight: 700; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px">Ask Ravi if he's OK<span style="font-size: 13px; font-weight: 500; opacity: 0.9">He gets a big "I'm OK / Still need help" prompt</span></button>
+    <button style="height: 56px; border-radius: 16px; background: #FFFFFF; color: #1E2227; border: 1px solid #E3DED5; font: inherit; font-size: 17px; font-weight: 600">Ask Arjun (with him)</button>
+    <button style="height: 48px; border-radius: 14px; background: transparent; color: #5B616B; border: none; font: inherit; font-size: 16px; font-weight: 600">Keep it open</button>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic { renderVals() { return {}; } }
+</script>
+</body>
+</html>

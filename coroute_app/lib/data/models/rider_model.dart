@@ -71,6 +71,8 @@ class RiderModel {
   final String vehicleNo;
   final bool isCoRiding;
   final String ridingWithUserId;
+  final bool bikeParked;
+  final String bikeOwnerId;
   final int stoppedSince;
 
   /// Server presence: '', ONLINE, NO_SIGNAL or APP_CLOSED (empty from older gateways).
@@ -190,6 +192,8 @@ class RiderModel {
     this.vehicleNo = '',
     this.isCoRiding = false,
     this.ridingWithUserId = '',
+    this.bikeParked = false,
+    this.bikeOwnerId = '',
     this.stoppedSince = 0,
     this.presence = '',
     this.presenceAt = 0,
@@ -229,6 +233,8 @@ class RiderModel {
     String? vehicleNo,
     bool? isCoRiding,
     String? ridingWithUserId,
+    bool? bikeParked,
+    String? bikeOwnerId,
     int? stoppedSince,
     String? presence,
     int? presenceAt,
@@ -269,6 +275,8 @@ class RiderModel {
       vehicleNo: vehicleNo ?? this.vehicleNo,
       isCoRiding: isCoRiding ?? this.isCoRiding,
       ridingWithUserId: ridingWithUserId ?? this.ridingWithUserId,
+      bikeParked: bikeParked ?? this.bikeParked,
+      bikeOwnerId: bikeOwnerId ?? this.bikeOwnerId,
       stoppedSince: stoppedSince ?? this.stoppedSince,
       presence: presence ?? this.presence,
       presenceAt: presenceAt ?? this.presenceAt,
@@ -313,6 +321,8 @@ class RiderModel {
       'vehicleNo': vehicleNo,
       'isCoRiding': isCoRiding,
       'ridingWithUserId': ridingWithUserId,
+      if (bikeParked) 'bikeParked': true,
+      if (bikeOwnerId.isNotEmpty) 'bikeOwnerId': bikeOwnerId,
       'stoppedSince': stoppedSince,
       if (presence.isNotEmpty) 'presence': presence,
       if (presenceAt > 0) 'presenceAt': presenceAt,
@@ -356,6 +366,8 @@ class RiderModel {
       vehicleNo: json['vehicleNo'] ?? '',
       isCoRiding: json['isCoRiding'] ?? false,
       ridingWithUserId: json['ridingWithUserId'] ?? '',
+      bikeParked: json['bikeParked'] == true,
+      bikeOwnerId: json['bikeOwnerId']?.toString() ?? '',
       stoppedSince: (json['stoppedSince'] as num?)?.toInt() ?? 0,
       presence: json['presence']?.toString() ?? '',
       presenceAt: (json['presenceAt'] as num?)?.toInt() ?? 0,

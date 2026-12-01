@@ -121,16 +121,23 @@ function buildRouter({ auth, convoys, repo, soda, hub, startedAt, tracks, timeli
     });
   }));
 
-  // App metadata: version gate + links. Public, cacheable.
+  // App metadata: version gate, compatibility rules + links. Public, cacheable.
   r.get('/meta', wrap(async (req, res) => {
     const origin = require('./domains').requestOrigin(config, req);
     const pkgVersion = require('../package.json').version;
     // v3.63: the admin's update rule (web admin > App update), never below MIN_APP_BUILD from the VM.
     const upd = await require('./app_update').forRepo(repo).get().catch(() => ({ minBuild: config.minAppBuild, latestBuild: config.latestAppBuild, message: '' }));
+    const dc = await require('./device_compat').forRepo(repo).get().catch(() => ({ version: 1, requirements: require('./device_compat').DEFAULT_REQUIREMENTS, rules: [], updatedAt: 0 }));
     res.set('Cache-Control', 'no-cache').json({
       minBuild: upd.minBuild,
       latestBuild: upd.latestBuild,
       updateMessage: upd.message || '',
+      deviceCompat: {
+        version: dc.version,
+        requirements: dc.requirements,
+        rules: dc.rules,
+        updatedAt: dc.updatedAt || 0,
+      },
       version: pkgVersion,
       downloadUrl: `${origin}/download`,
       privacyUrl: `${origin}/privacy`,
@@ -283,6 +290,8 @@ function buildRouter({ auth, convoys, repo, soda, hub, startedAt, tracks, timeli
   // ---- authenticated ----
   // v3.64 tester checklist (website /testers): public checklist and report submit (src/tester_reports.js).
   require('./tester_reports').registerTesterPublicRoutes({ r, repo, wrap });
+  // Device compatibility baseline & model validator (public read/validate; before requireAuth).
+  require('./device_compat').registerDeviceCompatPublicRoutes({ r, repo, wrap });
   r.use(requireAuth(gate), apiLimiter);
   // Sliding session on EVERY authenticated call (not only /me): a phone that stays on one long
   // multi-day ride (sockets, telemetry, SOS) without reopening the app is never signed out by
@@ -304,6 +313,8 @@ function buildRouter({ auth, convoys, repo, soda, hub, startedAt, tracks, timeli
   require('./pricing_model').registerPricingModelRoutes({ r, repo, wrap, requireAdmin });
   // v3.63 in-app update control (force / recommended) from the web admin.
   require('./app_update').registerAppUpdateRoutes({ r, repo, auth, wrap, requireAdmin });
+  // Device compatibility requirements & manufacturer/model override rules (admin management).
+  require('./device_compat').registerDeviceCompatAdminRoutes({ r, repo, wrap, requireAdmin });
   // v3.64 web admin > Tester reports.
   require('./tester_reports').registerTesterAdminRoutes({ r, repo, wrap, requireAdmin });
   // v3.62 phone sign-in rule (web admin Security > Phone sign-in): applies to new phone sign-ins only.
@@ -484,17 +495,34 @@ function buildRouter({ auth, convoys, repo, soda, hub, startedAt, tracks, timeli
   // v3.60 meet first: start the ride from the meeting point, or move the meeting point (host / head).
   r.post('/convoys/:groupId/gathering', wrap(async (req, res) => {
     const b = req.body || {};
-    res.json(await convoys.updateGathering(String(req.params.groupId || ''), req.user, { start: b.start === true, meetingPoint: b.meetingPoint || null }));
+    res.json(await convoys.updateGathering(String(req.params.groupId || ''), req.user, { start: b.start === true, meetingPoint: b.meetingPoint || null, delayMin: Number(b.delayMin) || 0 }));
+  }));
+  // v3.58 live arrival board nudge ("Who's on the way").
+  r.post('/convoys/:groupId/nudge', wrap(async (req, res) => {
+    res.json(await convoys.nudgeMember(String(req.params.groupId || ''), req.user, req.body?.userId));
+  }));
+  // v3.58 parking spot note ("I'm parked here") on destination / meetup rides.
+  r.post('/convoys/:groupId/parking', wrap(async (req, res) => {
+    const b = req.body || {};
+    res.json(await convoys.setParkingNote(String(req.params.groupId || ''), req.user, { note: b.note, lat: b.lat, lng: b.lng }));
+  }));
+  // v3.58 multi-day overnight halt on long rides.
+  r.post('/convoys/:groupId/halt', wrap(async (req, res) => {
+    res.json(await convoys.setOvernightHalt(String(req.params.groupId || ''), req.user, req.body?.halt === true));
   }));
   // v3.60 join approval: the host or the ride head lets a waiting rider in, or not.
   r.post('/convoys/:groupId/join-requests/:userId', wrap(async (req, res) => {
     const out = await convoys.decideJoin(String(req.params.groupId || ''), req.user, String(req.params.userId || ''), req.body?.approve === true);
     res.json(out);
   }));
+  const calmBuildOk = (req) => {
+    const raw = req.get('X-CoRoute-Build');
+    return raw === undefined ? true : (parseInt(raw || '0', 10) || 0) >= config.calmAlertsMinBuild;
+  };
   r.get('/convoys/active', wrap(async (req, res) => {
     const meta = await repo.findActiveMembership(req.user.userId);
     if (!meta) return res.json({ convoy: null });
-    res.json({ convoy: await convoys.getSnapshot(meta.groupId) });
+    res.json({ convoy: await convoys.getSnapshot(meta.groupId, { calm: calmBuildOk(req), viewerUserId: req.user.userId }) });
   }));
   r.get('/convoys/:groupId', wrap(async (req, res) => {
     const { groupId } = req.params;
@@ -503,7 +531,7 @@ function buildRouter({ auth, convoys, repo, soda, hub, startedAt, tracks, timeli
       return res.status(403).json({ error: 'Not a member of this convoy.' });
     }
     // Medical info goes to the ride group only, never to admins.
-    res.json(await convoys.getSnapshot(groupId, { admin: !member }));
+    res.json(await convoys.getSnapshot(groupId, { admin: !member, calm: calmBuildOk(req), viewerUserId: req.user.userId }));
   }));
   // Emergency SMS roster (3.14): phone numbers for the rider's own SMS fallback while a ride is live.
   // Current riders of the convoy only, rate limited, never cached by anything in between.
@@ -615,10 +643,39 @@ function buildRouter({ auth, convoys, repo, soda, hub, startedAt, tracks, timeli
     if (!cid || cid.length > 64) return res.status(400).json({ error: 'clientId is required.', code: 'INVALID' });
     const gid = String(req.params.groupId);
     const out = await convoys.raiseSos(gid, req.user, { ...msg, type: 'SOS', clientId: cid });
-    if (!out.duplicate && emergencyGateway) {
+    if (!out.duplicate && emergencyGateway && (!out.alert || out.alert.status !== 'CHECKING')) {
       emergencyGateway.dispatchForSos({ groupId: gid, user: req.user, alert: out.alert, msg }).catch(() => {});
     }
-    res.status(out.duplicate ? 200 : 201).json({ alertId: out.alert.alertId, clientId: cid, duplicate: !!out.duplicate, persisted: out.persisted !== false });
+    res.status(out.duplicate ? 200 : 201).json({
+      alertId: out.alert.alertId, clientId: cid, duplicate: !!out.duplicate, persisted: out.persisted !== false,
+      status: out.alert.status, level: out.alert.level,
+    });
+  }));
+  // v3.58.2 Calm Alerts REST twins (for mesh / offline replays alongside socket frames).
+  r.post('/convoys/:groupId/sos/:alertId/vote', sosAbuseLimiter, wrap(async (req, res) => {
+    const gid = String(req.params.groupId);
+    const alertId = String(req.params.alertId);
+    const vote = req.body && typeof req.body === 'object' ? req.body.vote : undefined;
+    res.json(await convoys.checkVote(gid, req.user, alertId, vote));
+  }));
+  r.post('/convoys/:groupId/sos/:alertId/veto', sosAbuseLimiter, wrap(async (req, res) => {
+    const gid = String(req.params.groupId);
+    const alertId = String(req.params.alertId);
+    res.json(await convoys.vetoKeep(gid, req.user, alertId));
+  }));
+  r.post('/convoys/:groupId/sos/:alertId/ask-ok', sosAbuseLimiter, wrap(async (req, res) => {
+    const gid = String(req.params.groupId);
+    const alertId = String(req.params.alertId);
+    res.json(await convoys.askOk(gid, req.user, alertId));
+  }));
+  // Phase 1 voice commands REST twins (for mesh / queued offline replay alongside socket frames).
+  r.post('/convoys/:groupId/voice-note', wrap(async (req, res) => {
+    if (!hub || typeof hub.ingestVoiceNote !== 'function') return res.status(503).json({ error: 'Relay unavailable.' });
+    res.json(await hub.ingestVoiceNote(String(req.params.groupId || ''), req.user, req.body || {}));
+  }));
+  r.post('/convoys/:groupId/road-hazards/gone', wrap(async (req, res) => {
+    if (!hub || typeof hub.voteRoadHazardGone !== 'function') return res.status(503).json({ error: 'Hazard registry unavailable.' });
+    res.json(await hub.voteRoadHazardGone(String(req.params.groupId || ''), req.user, req.body || {}));
   }));
   r.post('/convoys/:groupId/leave', wrap(async (req, res) => { await convoys.leave(req.params.groupId, req.user.userId); res.json({ ok: true }); }));
 
@@ -870,11 +927,12 @@ function buildRouter({ auth, convoys, repo, soda, hub, startedAt, tracks, timeli
   r.get('/geo/nearby-fuel', geoLimiter, wrap(async (req, res) => {
     const lat = Number(req.query.lat), lng = Number(req.query.lng);
     const radiusKm = Number(req.query.radiusKm) || 25;
+    const fuelType = typeof req.query.fuelType === 'string' ? req.query.fuelType : 'petrol';
     if (!(Math.abs(lat) <= 90 && Math.abs(lng) <= 180) || (lat === 0 && lng === 0)) {
       return res.status(400).json({ error: 'Valid latitude and longitude required.' });
     }
     res.set('Cache-Control', 'private, max-age=300').json({
-      results: await geo.nearbyFuel(lat, lng, radiusKm),
+      results: await geo.nearbyFuel(lat, lng, radiusKm, fuelType),
     });
   }));
   // Map places by 0.05 degree cell: the phone picks the cells (route corridor ahead or around the

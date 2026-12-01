@@ -199,4 +199,6 @@ dependencies {
     implementation("com.google.firebase:firebase-messaging")
     // 3.55 "Rate CoRoute": Google Play In-App Review API (InAppReviewChannel.kt). No billing, no referrer.
     implementation("com.google.android.play:review:2.0.2")
+    // Phase 1 Talk, build 2 (three-way voice): phone-to-phone close path via Google Nearby Connections (P2P_CLUSTER).
+    implementation("com.google.android.gms:play-services-nearby:19.3.0")
 }

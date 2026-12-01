@@ -16,11 +16,14 @@ import 'package:uuid/uuid.dart';
 import '../../core/constants/app_constants.dart';
 import '../../core/constants/safety_constants.dart';
 import '../../core/permissions/nearby_permission.dart';
+import '../../domain/diagnostics/device_compatibility.dart';
 import '../../domain/notify/safety_channel_check.dart';
 import '../models/device_diagnostic_report.dart';
+import 'accel_source.dart';
 import 'api_client.dart';
 import 'background_service.dart';
 import 'meta_service.dart';
+import 'offline_link/ble_long_range_transport.dart';
 import 'permissions_service.dart';
 import 'safety_native.dart';
 import 'sms_sender.dart';
@@ -53,12 +56,18 @@ class DeviceDiagnosticService extends ChangeNotifier {
   static const String _keyLastPermissionsFingerprint = 'coroute_diag_permissions_fingerprint';
   static const String _keyLastReportJson = 'coroute_diag_last_report_json';
   static const String _keyLastReportTs = 'coroute_diag_last_report_ts';
+  static const String _keyCompatOverride = 'coroute_compat_override_v1';
+  static const String _keyCompatConfig = 'coroute_compat_config_v1';
 
   final ApiClient? apiClient;
 
   /// Phone readings (GPS fix, sensors, microphone, battery...). Tests pass a fake.
   final PhoneProbe probe;
   DeviceDiagnosticReport? _cachedReport;
+  DeviceCompatConfig _serverCompatConfig = DeviceCompatConfig.empty;
+  LocalDeviceCompatOverride _localOverride = LocalDeviceCompatOverride.empty;
+  DeviceCompatEvaluation? _lastCompatEvaluation;
+  bool _compatLoaded = false;
   bool _isRunning = false;
 
   DeviceDiagnosticService({this.apiClient, PhoneProbe? probe}) : probe = probe ?? const PhoneProbe();
@@ -67,6 +76,130 @@ class DeviceDiagnosticService extends ChangeNotifier {
 
   bool get isRunning => _isRunning;
   DeviceDiagnosticReport? get cachedReport => _cachedReport;
+  DeviceCompatConfig get serverCompatConfig => _serverCompatConfig;
+  LocalDeviceCompatOverride get localOverride => _localOverride;
+  DeviceCompatEvaluation? get lastCompatEvaluation => _lastCompatEvaluation;
+  Set<String> get activeQuirks => _lastCompatEvaluation?.activeQuirks ?? _localOverride.forcedQuirks;
+  bool get isBlockedByCompatibility => _lastCompatEvaluation?.isBlocked == true;
+
+  /// Synchronizes native motion sensor & BLE transport quirk fallbacks with active rules.
+  static void syncRuntimeQuirks(Set<String> quirks) {
+    NativeAccelSource.preferWakeUpOverride = !quirks.contains(DeviceQuirk.disableWakeUpAccel);
+    BleLongRangeTransport.applyCompatQuirks(
+      disableCodedPhy: quirks.contains(DeviceQuirk.disableBleCodedPhy),
+      disableL2cap: quirks.contains(DeviceQuirk.disableBleL2cap),
+    );
+  }
+
+  Future<void> loadCompatState() async {
+    if (_compatLoaded) return;
+    _compatLoaded = true;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final ovRaw = prefs.getString(_keyCompatOverride);
+      _localOverride = LocalDeviceCompatOverride.fromJsonString(ovRaw);
+      final cfgRaw = prefs.getString(_keyCompatConfig) ?? prefs.getString('coroute_device_compat_cache_v1');
+      if (cfgRaw != null && cfgRaw.isNotEmpty) {
+        final decoded = jsonDecode(cfgRaw);
+        if (decoded is Map) {
+          _serverCompatConfig = DeviceCompatConfig.fromJson(Map<String, dynamic>.from(decoded));
+        }
+      }
+      await _reevaluateCurrentSnapshot(notify: false);
+    } catch (_) {}
+  }
+
+  Future<void> updateServerCompatConfig(DeviceCompatConfig config) async {
+    _serverCompatConfig = config;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_keyCompatConfig, jsonEncode(config.toJson()));
+    } catch (_) {}
+    await _reevaluateCurrentSnapshot();
+  }
+
+  Future<void> applyCompatOverride({
+    String? enableQuirk,
+    bool? quirkEnabled,
+    String? acknowledgeCheck,
+    bool? allowWarnOverride,
+  }) async {
+    await loadCompatState();
+    final forced = Set<String>.from(_localOverride.forcedQuirks);
+    final disabled = Set<String>.from(_localOverride.disabledQuirks);
+    final acked = Set<String>.from(_localOverride.acknowledgedChecks);
+
+    if (enableQuirk != null && DeviceQuirk.all.contains(enableQuirk)) {
+      if (quirkEnabled != false) {
+        forced.add(enableQuirk);
+        disabled.remove(enableQuirk);
+      } else {
+        forced.remove(enableQuirk);
+        disabled.add(enableQuirk);
+      }
+    }
+    if (acknowledgeCheck != null && _localOverride.isCheckOverridable(acknowledgeCheck)) {
+      acked.add(acknowledgeCheck);
+    }
+
+    _localOverride = _localOverride.copyWith(
+      forcedQuirks: forced,
+      disabledQuirks: disabled,
+      acknowledgedChecks: acked,
+      allowWarnOverride: allowWarnOverride ?? _localOverride.allowWarnOverride,
+      updatedAtMs: DateTime.now().millisecondsSinceEpoch,
+    );
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_keyCompatOverride, _localOverride.toJsonString());
+    } catch (_) {}
+    await _reevaluateCurrentSnapshot();
+  }
+
+  Future<void> resetCompatOverrides() async {
+    _localOverride = LocalDeviceCompatOverride.empty;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove(_keyCompatOverride);
+    } catch (_) {}
+    await _reevaluateCurrentSnapshot();
+  }
+
+  Future<void> _reevaluateCurrentSnapshot({bool notify = true}) async {
+    try {
+      final safetyInfo = await SafetyNative.deviceInfo();
+      final pkg = await _getPackageInfoSafe();
+      final snap = DeviceCompatSnapshot(
+        platform: probe.isIOS ? 'ios' : (probe.isAndroid ? 'android' : 'other'),
+        manufacturer: safetyInfo.manufacturer,
+        brand: safetyInfo.brand,
+        model: safetyInfo.model,
+        device: safetyInfo.device,
+        hardware: safetyInfo.hardware,
+        sdkInt: safetyInfo.sdkInt,
+        osVersion: safetyInfo.release,
+        cpuAbi: safetyInfo.cpuAbi,
+        appBuild: int.tryParse(pkg.buildNumber) ?? MetaService.currentBuild,
+        hasAccel: safetyInfo.hasAccel,
+        accelWakeUp: safetyInfo.accelWakeUp,
+        hasGyro: safetyInfo.hasGyro,
+        hasLocation: safetyInfo.hasLocation,
+        hasTelephony: safetyInfo.hasTelephony,
+        hasBle: safetyInfo.hasBle,
+        bleCodedPhy: safetyInfo.bleCodedPhy,
+        bleExtendedAdv: safetyInfo.bleExtendedAdv,
+      );
+      _lastCompatEvaluation = DeviceCompatEvaluator.evaluate(
+        snap,
+        config: _serverCompatConfig,
+        localOverride: _localOverride,
+      );
+      syncRuntimeQuirks(_lastCompatEvaluation!.activeQuirks);
+      if (notify) notifyListeners();
+    } catch (_) {
+      syncRuntimeQuirks(_localOverride.forcedQuirks);
+    }
+  }
 
   /// Loads the persisted report from local cache.
   Future<DeviceDiagnosticReport?> loadCachedReport() async {
@@ -232,10 +365,14 @@ class DeviceDiagnosticService extends ChangeNotifier {
       final canDialOut = (android || probe.isIOS) ? (nat['canDial'] is bool ? nat['canDial'] as bool : null) : dialed;
       final compass = await compassF;
 
+      await loadCompatState();
+      final canonicalOem = CanonicalOem.resolve(manufacturer: safetyInfo.manufacturer, brand: safetyInfo.brand);
       final deviceInfo = DiagnosticDeviceInfo(
         manufacturer: safetyInfo.manufacturer.isNotEmpty
             ? safetyInfo.manufacturer
             : (!kIsWeb ? Platform.operatingSystem : 'Web'),
+        brand: safetyInfo.brand,
+        canonicalOem: canonicalOem,
         model: safetyInfo.model.isNotEmpty
             ? safetyInfo.model
             : (!kIsWeb ? (probe.isAndroid ? 'Android Device' : (probe.isIOS ? 'iPhone' : Platform.operatingSystemVersion)) : 'Browser'),
@@ -248,6 +385,44 @@ class DeviceDiagnosticService extends ChangeNotifier {
         cpuArch: safetyInfo.cpuAbi.isNotEmpty ? safetyInfo.cpuAbi : 'arm64',
         batteryOptimizationStatus: batteryExempt ? 'Unrestricted (Ignoring Optimizations)' : 'Optimized / Restricted',
       );
+
+      final hasNativeSensors = android || probe.isIOS;
+      final accelPresent = hasNativeSensors ? (nat['accelPresent'] as bool? ?? safetyInfo.hasAccel) : true;
+      final accelHz = _num(nat['accelHz']);
+      final probed = nat.isNotEmpty;
+      final gyroPresent = hasNativeSensors ? (nat['gyroPresent'] as bool? ?? safetyInfo.hasGyro) : true;
+      final compatSnapshot = DeviceCompatSnapshot(
+        platform: probe.isIOS ? 'ios' : (android ? 'android' : (!kIsWeb ? Platform.operatingSystem : 'web')),
+        manufacturer: deviceInfo.manufacturer,
+        brand: safetyInfo.brand,
+        model: deviceInfo.model,
+        device: safetyInfo.device,
+        hardware: safetyInfo.hardware,
+        sdkInt: safetyInfo.sdkInt,
+        osVersion: deviceInfo.osVersion,
+        cpuAbi: safetyInfo.cpuAbi,
+        appBuild: int.tryParse(deviceInfo.buildNumber) ?? MetaService.currentBuild,
+        hasAccel: accelPresent,
+        accelHz: hasNativeSensors && probed ? accelHz : null,
+        accelWakeUp: safetyInfo.accelWakeUp,
+        hasGyro: gyroPresent,
+        hasLocation: safetyInfo.hasLocation,
+        hasTelephony: safetyInfo.hasTelephony,
+        hasBle: safetyInfo.hasBle,
+        bleCodedPhy: safetyInfo.bleCodedPhy,
+        bleExtendedAdv: safetyInfo.bleExtendedAdv,
+      );
+      final compatEval = DeviceCompatEvaluator.evaluate(
+        compatSnapshot,
+        config: _serverCompatConfig,
+        localOverride: _localOverride,
+      );
+      _lastCompatEvaluation = compatEval;
+      syncRuntimeQuirks(compatEval.activeQuirks);
+      final effectiveMinHz = compatEval.hasQuirk(DeviceQuirk.relaxAccelHzThreshold)
+          ? MobileRequirements.minAccelHzFloor
+          : _serverCompatConfig.requirements.minAccelHz;
+      final bypassNonCritical = compatEval.hasQuirk(DeviceQuirk.bypassNonCriticalWarnings);
 
       final categories = <String, DiagnosticCategoryResult>{};
 
@@ -262,6 +437,44 @@ class DeviceDiagnosticService extends ChangeNotifier {
           _item('cpu_architecture', 'Processor', DiagnosticStatus.ready, deviceInfo.cpuArch),
           _item('app_version', 'CoRoute version', DiagnosticStatus.ready, 'v${deviceInfo.appVersion}+${deviceInfo.buildNumber}'),
           _item('device_privacy', 'Privacy', DiagnosticStatus.ready, 'No IMEI, serial number, recordings or location trail are collected.'),
+        ],
+      );
+
+      final modelStatus = compatEval.effectiveAction == CompatAction.block
+          ? DiagnosticStatus.failed
+          : (compatEval.effectiveAction == CompatAction.warn ? DiagnosticStatus.limited : DiagnosticStatus.ready);
+      categories['compatibility'] = _category(
+        'compatibility',
+        'Mobile requirements & model',
+        compatEval.summary,
+        [
+          _item(
+            'mobile_requirements',
+            'Mobile requirements',
+            compatEval.meetsMobileRequirements ? DiagnosticStatus.ready : DiagnosticStatus.failed,
+            compatEval.meetsMobileRequirements
+                ? 'Meets Android API ${_serverCompatConfig.requirements.minSdk}+, ABI, location and motion sensor requirements.'
+                : compatEval.requirementFailures.join(' '),
+            critical: !compatEval.meetsMobileRequirements,
+          ),
+          _item(
+            'model_compatibility',
+            'Model rules (${compatEval.canonicalOem})',
+            modelStatus,
+            compatEval.summary,
+            critical: compatEval.effectiveAction == CompatAction.block,
+            fix: compatEval.effectiveAction == CompatAction.warn
+                ? ((compatEval.hasQuirk(DeviceQuirk.disableWakeUpAccel) && compatEval.hasQuirk(DeviceQuirk.disableBleCodedPhy))
+                    ? PhoneCheckFix.compatOverride
+                    : PhoneCheckFix.safeFallback)
+                : null,
+            data: {
+              'canonicalOem': compatEval.canonicalOem,
+              if (compatEval.matchedRule != null) 'ruleId': compatEval.matchedRule!.id,
+              if (compatEval.activeQuirks.isNotEmpty) 'quirks': compatEval.activeQuirks.toList(),
+              if (compatEval.overriddenLocally) 'overriddenLocally': true,
+            },
+          ),
         ],
       );
 
@@ -315,10 +528,6 @@ class DeviceDiagnosticService extends ChangeNotifier {
       ]);
 
       // ---- Motion sensors
-      final hasNativeSensors = android || probe.isIOS;
-      final accelPresent = hasNativeSensors ? (nat['accelPresent'] as bool? ?? safetyInfo.hasAccel) : true;
-      final accelHz = _num(nat['accelHz']);
-      final probed = nat.isNotEmpty;
       categories['accelerometer'] = _category('accelerometer', 'Motion sensor', 'The motion sensor streams data.', [
         _item(
           'accel_hardware',
@@ -328,20 +537,40 @@ class DeviceDiagnosticService extends ChangeNotifier {
               ? 'Found.'
               : 'This device has no accelerometer. Crash detection cannot run; the SOS button still works.',
         ),
-        if (hasNativeSensors && accelPresent) _rateItem('accel_stream', 'Motion data', accelHz, probed, critical: true),
+        if (hasNativeSensors && accelPresent)
+          _rateItem(
+            'accel_stream',
+            'Motion data',
+            accelHz,
+            probed,
+            critical: true,
+            minHz: effectiveMinHz,
+            allowOverride: bypassNonCritical || _localOverride.isCheckAcknowledged('accel_stream'),
+          ),
       ]);
 
-      final gyroPresent = hasNativeSensors ? (nat['gyroPresent'] as bool? ?? safetyInfo.hasGyro) : true;
       final magPresent = hasNativeSensors ? (nat['magPresent'] as bool? ?? true) : (compass ?? true);
       categories['gyroscope'] = _category('gyroscope', 'Rotation & compass', 'Gyroscope and compass work.', [
         if (gyroPresent && hasNativeSensors)
-          _rateItem('gyro_stream', 'Gyroscope', _num(nat['gyroHz']), probed)
+          _rateItem(
+            'gyro_stream',
+            'Gyroscope',
+            _num(nat['gyroHz']),
+            probed,
+            minHz: effectiveMinHz,
+            allowOverride: bypassNonCritical || _localOverride.isCheckAcknowledged('gyro_stream'),
+          )
         else
           _item(
             'gyro_hardware',
             'Gyroscope',
-            gyroPresent ? DiagnosticStatus.supported : DiagnosticStatus.limited,
+            gyroPresent
+                ? DiagnosticStatus.supported
+                : ((bypassNonCritical || _localOverride.isCheckAcknowledged('gyro_hardware')) ? DiagnosticStatus.ready : DiagnosticStatus.limited),
             gyroPresent ? 'Found.' : 'No gyroscope. Crash detection uses the motion sensor alone (less exact).',
+            fix: (!gyroPresent && !bypassNonCritical && !_localOverride.isCheckAcknowledged('gyro_hardware'))
+                ? PhoneCheckFix.compatOverride
+                : null,
           ),
         _item(
           'compass',
@@ -354,7 +583,7 @@ class DeviceDiagnosticService extends ChangeNotifier {
       ]);
 
       // ---- Crash detection (needs the motion sensor streaming and the setting on)
-      final accelOk = accelPresent && (!hasNativeSensors || !probed || accelHz >= _minHz);
+      final accelOk = accelPresent && (!hasNativeSensors || !probed || accelHz >= effectiveMinHz || _localOverride.isCheckAcknowledged('accel_stream'));
       categories['crash_detection'] = _category('crash_detection', 'Crash detection', 'Crash detection is on and ready.', [
         _item(
           'crash_setting',
@@ -576,11 +805,23 @@ class DeviceDiagnosticService extends ChangeNotifier {
           batteryExempt ? 'On.' : 'Android may close CoRoute on a long ride. Allow unrestricted battery use.',
           fix: batteryExempt
               ? null
-              : (_aggressiveBrand(deviceInfo.manufacturer) ? PhoneCheckFix.oemBattery : PhoneCheckFix.battery),
+              : ((compatEval.hasQuirk(DeviceQuirk.requireOemBatterySteps) ||
+                      _aggressiveBrand(deviceInfo.manufacturer, brand: safetyInfo.brand))
+                  ? PhoneCheckFix.oemBattery
+                  : PhoneCheckFix.battery),
         ));
         if (nat['powerSave'] == true) {
           bgChecks.add(_item('bg_power_saver', 'Battery saver', DiagnosticStatus.limited,
               'On. GPS and alerts may be slower. Turn it off for the ride if you can.'));
+        }
+        if (nat['dataSaverRestricted'] == true) {
+          bgChecks.add(_item(
+            'bg_data_saver',
+            'Data Saver',
+            DiagnosticStatus.limited,
+            'On for CoRoute. Background mobile data is blocked when the screen is off.',
+            fix: PhoneCheckFix.dataSaver,
+          ));
         }
       }
       final level = battery.level;
@@ -716,12 +957,8 @@ class DeviceDiagnosticService extends ChangeNotifier {
   }
 
   /// Brands known to close background apps unless their own autostart / battery page allows it.
-  static bool _aggressiveBrand(String manufacturer) {
-    final b = manufacturer.toLowerCase();
-    // v3.57.4: Samsung ("Sleeping apps", field reports of tracking stopping) and the Transsion brands added.
-    const brands = ['xiaomi', 'redmi', 'poco', 'oppo', 'realme', 'vivo', 'iqoo', 'huawei', 'honor', 'oneplus', 'samsung', 'tecno', 'infinix', 'itel'];
-    return brands.any(b.contains);
-  }
+  static bool _aggressiveBrand(String manufacturer, {String brand = ''}) =>
+      CanonicalOem.isAggressiveBackground(manufacturer: manufacturer, brand: brand);
 
   DiagnosticCheckItem _item(
     String key,
@@ -805,17 +1042,33 @@ class DeviceDiagnosticService extends ChangeNotifier {
   }
 
   /// A motion sensor's measured event rate. [probed]: the native probe answered at all.
-  DiagnosticCheckItem _rateItem(String key, String name, double hz, bool probed, {bool critical = false}) {
+  DiagnosticCheckItem _rateItem(
+    String key,
+    String name,
+    double hz,
+    bool probed, {
+    bool critical = false,
+    double minHz = _minHz,
+    bool allowOverride = false,
+  }) {
     if (!probed) {
       return _item(key, name, DiagnosticStatus.notTested, 'Could not be read. Check again.', fix: PhoneCheckFix.retry);
     }
     final r = hz.round();
     if (hz >= 40) return _item(key, name, DiagnosticStatus.ready, 'Streaming ($r per second).', data: {'hz': r});
-    if (hz >= _minHz) {
-      return _item(key, name, DiagnosticStatus.limited, 'Slow ($r per second). Short hits may be missed.', data: {'hz': r});
+    if (hz >= minHz) {
+      return _item(
+          key,
+          name,
+          allowOverride ? DiagnosticStatus.ready : DiagnosticStatus.limited,
+          'Streaming at $r per second (40+ recommended).',
+          data: {'hz': r});
     }
-    return _item(key, name, DiagnosticStatus.failed, 'No data from the sensor. Restart the phone and check again.',
-        critical: critical, fix: PhoneCheckFix.retry, data: {'hz': r});
+    if (hz > 0 && allowOverride) {
+      return _item(key, name, DiagnosticStatus.ready, 'Verified locally ($r per second).', data: {'hz': r, 'overridden': true});
+    }
+    return _item(key, name, DiagnosticStatus.failed, 'No data from the sensor. Restart the phone or switch to standard sensor mode.',
+        critical: critical, fix: critical ? PhoneCheckFix.safeFallback : PhoneCheckFix.retry, data: {'hz': r});
   }
 
   Future<bool> _crashDetectionOn() async {

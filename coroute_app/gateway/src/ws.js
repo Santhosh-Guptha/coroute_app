@@ -31,7 +31,8 @@ const ACTIVE_RIDE = new Set(['PLANNING', 'STARTED', 'PAUSED']);
 const { clientIdOf } = require('./validate');
 const { validateChunk, TrackError, uploadPermission } = require('./tracks');
 const { visibleWindow, eventVisible, publicEvent } = require('./timeline');
-const { RoadHazardRegistry } = require('./road_hazards');
+const { RoadHazardRegistry, isValidClassification, shouldPersistPermanent } = require('./road_hazards');
+const { ChannelsManager } = require('./nearby_channel');
 // 3.55 admin feature switches (cached lookups, no DB read per message).
 const { wsFeaturesFor, firstOff, FEATURE_OFF, FEATURE_OFF_MESSAGE } = require('./feature_flags');
 // Round 8 realtime: abuse limits, compact position frames ('pos2'), interest management for big rides.
@@ -93,7 +94,7 @@ const DEFLATE = String(process.env.WS_DEFLATE || 'off').toLowerCase() === 'on';
 const OUT_SOFT_BYTES = Math.min(POS_DROP_BYTES, envInt('WS_OUT_SOFT_BYTES', 128 * 1024));
 const OUT_DRAIN_MS = 25;
 const OUT_MAX_QUEUED = 5000;
-const PRIO_0 = new Set(['ALERT', 'ALERT_RESOLVED', 'SOS_RESPONSE', 'EMERGENCY_UPDATE', 'ERROR', 'ACK', 'RECONNECT', 'RIDER_BATTERY_SHUTDOWN',
+const PRIO_0 = new Set(['ALERT', 'ALERT_RESOLVED', 'SOS_RESPONSE', 'EMERGENCY_UPDATE', 'SOS_CHECK_ASK', 'SOS_ASK_OK', 'ERROR', 'ACK', 'RECONNECT', 'RIDER_BATTERY_SHUTDOWN',
   'DISSOLVED', 'TRIP_STATUS', 'HELLO', 'ASSIST_REQUEST', 'ROAD_HAZARD']);
 /** A rider whose last activity in a ride is older than this, and who is live nowhere, is a new live rider for the cap. */
 const LIVE_REJOIN_GRACE_MS = envInt('LIVE_REJOIN_GRACE_MS', 15 * 60000);
@@ -118,6 +119,8 @@ const ACTION_TYPES = new Set([
   'ROLE_SWAP', 'ROLE_AUTO',
   // 3.55 bike / pillion swap
   'SWAP_REQUEST', 'SWAP_ANSWER',
+  // Item 6: unified ask-then-approve seat & bike changes
+  'SEAT_CHANGE_ASK', 'SEAT_CHANGE_ANSWER',
   // 3.55 no-signal ahead (src/signal_ahead.js)
   'SIGNAL_AHEAD',
   // 3.55 buddy pairs
@@ -128,12 +131,20 @@ const ACTION_TYPES = new Set([
   'PILLION_SEAT', 'PILLION_UNSEAT',
   // Round 10 rescue beacon (src/rescue_beacon.js; its own low rate limits too)
   'RESCUE_PING',
+  // v3.58.2 Calm Alerts
+  'SOS_CHECK_VOTE', 'SOS_VETO_KEEP', 'SOS_ASK_OK',
+  // Phase 1 build 1 voice commands
+  'ROAD_HAZARD_GONE', 'VOICE_NOTE',
+  // Phase 1 build 3 channels
+  'FRIENDS_VOICE_PREFS', 'NEARBY_ADULT_CONFIRM', 'NEARBY_CHANNEL_SET', 'NEARBY_QUICK_CARD', 'NEARBY_REPORT',
+  // Phase 2 Ride Together
+  'MEET_POINT', 'ROUTE_FOLLOW',
 ]);
 /** Socket messages that alert the whole convoy: a few per 10 seconds, each type with its own budget
  * (a rider who just asked the group to wait must still be able to raise an SOS). */
 const ALARM_TYPES = new Set(['WAIT', 'SOS', 'CHECK_IN', 'REPORT_DOWN']);
 /** Messages that may carry a clientId (phone outbox): applied once, answered with ACK. */
-const CLIENT_ID_TYPES = new Set(['CHAT', 'WAIT', 'STATUS', 'STOP_VISITED', 'SOS_RESPOND', 'CHECK_IN', 'REPORT_DOWN', 'ASSIST_ANSWER', 'NET_REPORT_FALSE', 'WAVE', 'ROLE_SET', 'REGROUP_SET', 'REGROUP_CLEAR', 'ROLE_SWAP', 'ROLE_AUTO', 'SWAP_REQUEST', 'SWAP_ANSWER', 'BUDDY_ASSIGN', 'BUDDY_PING', 'PILLION_SEAT', 'PILLION_UNSEAT']);
+const CLIENT_ID_TYPES = new Set(['CHAT', 'WAIT', 'STATUS', 'STOP_VISITED', 'SOS_RESPOND', 'SOS_CHECK_VOTE', 'SOS_VETO_KEEP', 'SOS_ASK_OK', 'CHECK_IN', 'REPORT_DOWN', 'ASSIST_ANSWER', 'NET_REPORT_FALSE', 'WAVE', 'ROLE_SET', 'REGROUP_SET', 'REGROUP_CLEAR', 'MEET_POINT', 'ROUTE_FOLLOW', 'ROLE_SWAP', 'ROLE_AUTO', 'SWAP_REQUEST', 'SWAP_ANSWER', 'SEAT_CHANGE_ASK', 'SEAT_CHANGE_ANSWER', 'BUDDY_ASSIGN', 'BUDDY_PING', 'PILLION_SEAT', 'PILLION_UNSEAT']);
 const BYE_REASONS = new Set(['APP_CLOSED', 'SIGN_OUT', 'LEFT']);
 /**
  * Round 4 safety-only mode: a socket whose session was revoked during a live ride stays open until the ride ends but
@@ -155,7 +166,7 @@ const FEATURES_314 = ['ack', 'sos2', 'respond', 'presence', 'checkin', 'roster']
 /** Round 8 'pos2': compact P2 position frames from the phone and RU2 batches to sockets with the 'pos2' cap
  *  (src/pos2.js). WS_POS2=off stops advertising it (apps then keep TELEMETRY JSON; P2 frames are still accepted). */
 const POS2_ON = String(process.env.WS_POS2 || 'on').toLowerCase() !== 'off';
-const FEATURES = [...FEATURES_314, ...(config.safetyNetEnabled ? ['net1'] : []), ...(config.discoveryEnabled ? ['discovery1'] : []), ...(config.publicRideEnabled ? ['pubride1'] : []), 'ride316', 'featurePolicy1', 'bin1', 'ride355', 'vehicle1', 'pillion2', ...(POS2_ON ? [POS2_CAP] : []), VOICE_FEATURE /* Round 8 voice: VOICE_CAPS / VOICE_CODEC */, MESH_CAP /* Round 10: MESH_HELLO / MESH_KEY / MESH_BRIDGE */, 'seen1' /* v3.57.4: SOS_SEEN / SOS_SEEN_BY (src/sos_receipts.js) */];
+const FEATURES = [...FEATURES_314, ...(config.safetyNetEnabled ? ['net1'] : []), ...(config.discoveryEnabled ? ['discovery1'] : []), ...(config.publicRideEnabled ? ['pubride1'] : []), 'ride316', 'featurePolicy1', 'bin1', 'ride355', 'vehicle1', 'pillion2', ...(POS2_ON ? [POS2_CAP] : []), VOICE_FEATURE /* Round 8 voice: VOICE_CAPS / VOICE_CODEC */, MESH_CAP /* Round 10: MESH_HELLO / MESH_KEY / MESH_BRIDGE */, 'seen1' /* v3.57.4: SOS_SEEN / SOS_SEEN_BY (src/sos_receipts.js) */, 'calm1' /* v3.58.2 Calm Alerts */];
 /** Client capabilities a 3.15 app sends with JOIN. Server-to-client types added in 3.15 go only to sockets with 'net1'. */
 const CAP = /^[a-z0-9]{1,16}$/;
 const INCIDENT_ID = /^NET-[0-9A-F]{12}$/;
@@ -175,6 +186,7 @@ class Hub {
     this.byUser = new Map(); // userId -> Set<ws> (3.15 personal messages)
     this.admins = new Set();
     this.voice = new Map();
+    this.channels = new ChannelsManager({ hub: this, repo, soda: repo?.soda, featureFlags: convoys?.featureFlags, logger });
     this.voiceRelay = new VoiceRelay(this); // Round 8 voice (src/voice_relay.js); floor state stays in this.voice
     this.roadHazards = new RoadHazardRegistry(); // groupId -> { group: stream|null, private: Map<from, stream> }
     this.posPending = new Map(); // groupId -> Map<userId, RIDER_UPDATE json> (large rooms, coalesced)
@@ -207,7 +219,12 @@ class Hub {
       handleProtocols: (protocols) => (protocols && protocols.has(WS_PROTOCOL) ? WS_PROTOCOL : false) });
     this.wss.on('connection', (ws, req) => this._onConnection(ws, req));
 
-    convoys.on('event', (groupId, payload, opts) => this.broadcast(groupId, payload, opts));
+    convoys.on('event', (groupId, payload, opts) => {
+      if (payload && payload.type === 'ALERT' && payload.alert && payload.alert.userId) {
+        this.channels.disableNearbyForUser(payload.alert.userId, 'sos');
+      }
+      this.broadcast(groupId, payload, opts);
+    });
     // The sender's own copy of a durable event, after it was stored and the peer gateway has it.
     convoys.on('echo', (groupId, payload, userId) => this.broadcast(groupId, payload, { onlyUser: userId }));
     convoys.on('broadcast', (entry) => this.broadcastAll({ type: 'BROADCAST', message: entry.message, ts: entry.timestamp }));
@@ -218,7 +235,12 @@ class Hub {
     // 3.55 bike / pillion swap: personal messages (SWAP_ASK, SWAP_RESULT) to one rider's sockets.
     convoys.on('userMessage', (groupId, userId, payload) => this.sendToUser(userId, { groupId, ...payload }));
     // An ended ride: no queued positions or voice floor survive it.
-    convoys.on('roomEnded', (groupId) => this._dropRoomState(groupId));
+    convoys.on('roomEnded', (groupId, endedRoom) => {
+      this._dropRoomState(groupId);
+      if (endedRoom && endedRoom.riders) {
+        for (const rid of endedRoom.riders.keys()) this.channels.disableNearbyForUser(rid, 'ride_ended');
+      }
+    });
     convoys.on('roomEnded', (groupId) => this.meshBridge.dropRoom(groupId)); // Round 10
 
     this.heartbeat = setInterval(() => {
@@ -258,6 +280,7 @@ class Hub {
     this.farTimers.delete(groupId); this.posLatest.delete(groupId);
     this.posTimers.delete(groupId); this.posPending.delete(groupId); this.posSentAt.delete(groupId);
     this.voice.delete(groupId);
+    this.roadHazards.dropGroup(groupId);
   }
 
   /** The room for a live-position message, or null (once per socket: ERROR 409 RIDE_ENDED) when the ride ended. */
@@ -538,13 +561,45 @@ class Hub {
     if (!set) return;
     const msg = JSON.stringify(payload);
     const prio = Hub.prioOf(payload);
+    let legacyMsg = null;
+    let packMsg = null;
+    const isCheckingAlert = payload && payload.type === 'ALERT' && payload.alert && payload.alert.status === 'CHECKING';
+    const isPeerSafeResolve = payload && payload.type === 'ALERT_RESOLVED' && payload.status === 'PEER_VERIFIED_SAFE';
+    const isCalmAlert = payload && payload.type === 'ALERT' && payload.alert && (payload.alert.level || payload.alert.check);
+    const legacyAlertMsg = () => {
+      if (legacyMsg) return legacyMsg;
+      const { level: _l, check: _c, pendingClose: _p, ...restAlert } = payload.alert;
+      if (isCheckingAlert) {
+        const legacySt = restAlert.auto || restAlert.source === 'CRASH_AUTO' ? 'CONFIRMED_ACCIDENT' : 'ASSISTANCE_REQUESTED';
+        return (legacyMsg = JSON.stringify({ ...payload, alert: { ...restAlert, status: legacySt, legacyStatus: 'CHECKING', resolved: false } }));
+      }
+      if (restAlert.status === 'PEER_VERIFIED_SAFE') {
+        return (legacyMsg = JSON.stringify({ ...payload, alert: { ...restAlert, status: 'FALSE_ALARM', resolveReason: 'FALSE_ALARM' } }));
+      }
+      return (legacyMsg = JSON.stringify({ ...payload, alert: restAlert }));
+    };
+    const packCheckingMsg = () => {
+      if (packMsg) return packMsg;
+      const { network: _n, ownNearest: _o, ...restAlert } = payload.alert;
+      return (packMsg = JSON.stringify({ ...payload, alert: { ...restAlert, lat: 0, lng: 0 } }));
+    };
+    const legacyResolveMsg = () => {
+      if (legacyMsg) return legacyMsg;
+      const { level: _l, check: _c, ...rest } = payload;
+      return (legacyMsg = JSON.stringify({ ...rest, status: 'FALSE_ALARM' }));
+    };
     for (const ws of set) {
       if (ws === except || ws.readyState !== WebSocket.OPEN) continue;
       const uid = ws.user && ws.user.userId;
       if (exceptUser && uid === exceptUser) continue;
       if (onlyUser && uid !== onlyUser) continue;
       if (ws.safetyOnly && !Hub.safetyOk(ws, payload)) continue;
-      this._out(ws, msg, prio);
+      const hasCalm = !!(ws.caps && ws.caps.has('calm1'));
+      let outStr = msg;
+      if (isCalmAlert && !hasCalm) outStr = legacyAlertMsg();
+      else if (isCheckingAlert && hasCalm && uid !== payload.alert.userId && !(payload.alert.check?.askedIds || []).includes(uid)) outStr = packCheckingMsg();
+      else if (isPeerSafeResolve && !hasCalm) outStr = legacyResolveMsg();
+      this._out(ws, outStr, prio);
     }
   }
   /** Room broadcast that the peer gateway repeats to its own sockets of the room (messages not from ConvoyManager). */
@@ -573,14 +628,40 @@ class Hub {
     if (t.unref) t.unref();
     return true;
   }
-  /** Room broadcast to sockets that announced `cap` in their JOIN (3.15 types never reach older apps). */
+  /** Room broadcast that announced `cap` in their JOIN (3.15 types never reach older apps). */
   broadcastCap(groupId, cap, payload) {
     const set = this.rooms.get(groupId);
     if (!set) return 0;
-    const msg = JSON.stringify({ ts: Date.now(), ...payload });
+    const base = { ts: Date.now(), ...payload };
+    const msg = JSON.stringify(base);
     const prio = Hub.prioOf(payload);
+    let legacyMsg = null;
+    let packMsg = null;
+    const isEmergencyUpdate = payload && payload.type === 'EMERGENCY_UPDATE';
+    const isCheckingUpdate = isEmergencyUpdate && payload.level === 'CHECKING';
+    const rawAlert = isCheckingUpdate ? this.convoys.rooms.get(groupId)?.alerts.get(payload.alertId) : null;
+    const legacyUpdateMsg = () => {
+      if (legacyMsg) return legacyMsg;
+      const { level: _l, check: _c, pendingClose: _p, ...rest } = base;
+      if (rest.status === 'CHECKING') {
+        rest.status = rawAlert?.auto || rawAlert?.source === 'CRASH_AUTO' ? 'CONFIRMED_ACCIDENT' : 'ASSISTANCE_REQUESTED';
+      } else if (rest.status === 'PEER_VERIFIED_SAFE') {
+        rest.status = 'FALSE_ALARM';
+      }
+      return (legacyMsg = JSON.stringify(rest));
+    };
+    const packUpdateMsg = () => (packMsg || (packMsg = JSON.stringify({ ...base, lat: 0, lng: 0, ownNearest: null })));
     let n = 0;
-    for (const ws of set) if (ws.caps && ws.caps.has(cap) && ws.readyState === WebSocket.OPEN && Hub.safetyOk(ws, payload)) { this._out(ws, msg, prio); n++; }
+    for (const ws of set) {
+      if (!(ws.caps && ws.caps.has(cap)) || ws.readyState !== WebSocket.OPEN || !Hub.safetyOk(ws, payload)) continue;
+      const uid = ws.user && ws.user.userId;
+      const hasCalm = !!(ws.caps && ws.caps.has('calm1'));
+      let outStr = msg;
+      if (isEmergencyUpdate && !hasCalm) outStr = legacyUpdateMsg();
+      else if (isCheckingUpdate && hasCalm && uid !== rawAlert?.userId && !(payload.check?.askedIds || []).includes(uid)) outStr = packUpdateMsg();
+      this._out(ws, outStr, prio);
+      n++;
+    }
     return n;
   }
   /** Personal message to every open socket of a user that announced `cap`. Returns how many got it. */
@@ -827,10 +908,14 @@ class Hub {
     });
     ws.on('close', () => {
       const gid = ws.groupId;
+      const closedUserId = ws.user && ws.user.userId;
       this._dropOut(ws);
       this._unbind(ws);
       this._unindex(ws);
       this.admins.delete(ws);
+      if (closedUserId && !this.byUser.has(closedUserId)) {
+        this.channels.disableNearbyForUser(closedUserId, 'disconnected');
+      }
       if (gid) this._presenceOnClose(ws, gid);
     });
     ws.on('error', () => { /* close handler runs */ });
@@ -1076,6 +1161,8 @@ class Hub {
       patch.statusReason = 'OFF_ROUTE';
     }
     const rider = this.convoys.patchRider(room, ws.user.userId, patch, { emit: false });
+    this.channels.noteActivity(ws.user.userId, { lat, lng, speedKmh, name: ws.user.name });
+    if (sos) this.channels.disableNearbyForUser(ws.user.userId, 'sos');
     // Relayed as JSON RIDER_UPDATE: the raw 24-byte frame carries no sender id, so a peer could
     // not tell whose position it is (and the sender could not be trusted to say).
     this._fanoutPosition(gid, ws, rider);
@@ -1192,7 +1279,9 @@ class Hub {
           ws.notedGroup = groupId;
           this.rideLock.noteRide(ws.sid, u.userId, groupId, { force }).catch(() => {});
         }
-        this.send(ws, { type: 'SNAPSHOT', convoy: this.convoys.snapshot(room), ts: Date.now() });
+        const hasCalm = ws.caps.has('calm1');
+        if (typeof this.convoys.markCalmUser === 'function') this.convoys.markCalmUser(groupId, u.userId, hasCalm);
+        this.send(ws, { type: 'SNAPSHOT', convoy: this.convoys.snapshot(room, { calm: hasCalm, viewerUserId: u.userId }), ts: Date.now() });
         if (ws.caps.has('net1') && this.network) {
           try { this.network.resend(u.userId); } catch (e) { this.log.warn('[ws] resend failed', e.message); }
         }
@@ -1214,7 +1303,10 @@ class Hub {
       case 'LEAVE': {
         const gid = ws.groupId;
         this._unbind(ws);
-        if (gid && msg.leaveConvoy) await this.convoys.leave(gid, u.userId);
+        if (gid && msg.leaveConvoy) {
+          await this.convoys.leave(gid, u.userId);
+          this.channels.disableNearbyForUser(u.userId, 'left');
+        }
         return this.send(ws, { type: 'LEFT', groupId: gid });
       }
 
@@ -1227,6 +1319,7 @@ class Hub {
         this._byeWithdrawn(ws);
         // Only telemetry fields are applied (never role or profile); see ConvoyManager.patchRider.
         const rider = this.convoys.patchRider(room, u.userId, msg, { emit: false });
+        this.channels.noteActivity(u.userId, { lat: Number(msg.lat), lng: Number(msg.lng), speedKmh: Number(msg.speedKmh) || 0, name: u.name });
         this._fanoutPosition(gid, ws, rider);
         if (this.mirror && rider) this.mirror.position(gid, rider);
         return;
@@ -1246,6 +1339,7 @@ class Hub {
         // v3.63: a P2 frame always carries a real position (the app sends hidden positions as JSON TELEMETRY).
         dec.patch.zoneHidden = false;
         const rider = this.convoys.patchRider(room, u.userId, dec.patch, { emit: false });
+        this.channels.noteActivity(u.userId, { lat: dec.patch.lat, lng: dec.patch.lng, speedKmh: dec.patch.speedKmh || 0, name: u.name });
         this._fanoutPosition(gid, ws, rider);
         if (this.mirror && rider) this.mirror.position(gid, rider);
         return;
@@ -1291,8 +1385,9 @@ class Hub {
       case 'WAIT': return this._once(ws, cid, 'WAIT', () => this.convoys.requestWait(this._requireRoom(ws), u));
       case 'SOS': {
         const gid = this._requireRoom(ws);
+        this.channels.disableNearbyForUser(u.userId, 'sos');
         const r = await this.convoys.raiseSos(gid, u, msg);
-        if (!r.duplicate && (this.emergencyGateway || this.convoys?.emergencyGateway)) {
+        if (!r.duplicate && (!r.alert || r.alert.status !== 'CHECKING') && (this.emergencyGateway || this.convoys?.emergencyGateway)) {
           const gw = this.emergencyGateway || this.convoys?.emergencyGateway;
           gw.dispatchForSos({ groupId: gid, user: u, alert: r.alert, msg }).catch((err) => {
             this.log.warn('[ws] Emergency gateway dispatch failed', err.message);
@@ -1300,12 +1395,32 @@ class Hub {
         }
         // A retried SOS: only the sender hears it again, so the phone can mark it delivered. Never while it
         // is not stored (database trouble): the phone keeps resending and each resend tries the store again.
-        if (r.duplicate && r.persisted !== false) this.send(ws, { type: 'ALERT', alert: publicAlert(r.alert), duplicate: true, ts: Date.now() });
+        if (r.duplicate && r.persisted !== false) {
+          this.send(ws, {
+            type: 'ALERT',
+            alert: publicAlert(r.alert, { calm: !!(ws.caps && ws.caps.has('calm1')), viewerUserId: u.userId }),
+            duplicate: true,
+            ts: Date.now(),
+          });
+        }
         return;
       }
       case 'SOS_RESPOND': {
         const gid = this._requireRoom(ws);
         return this._once(ws, cid, 'SOS_RESPOND', () => this.convoys.respondSos(gid, u, { alertId: msg.alertId, kind: msg.kind }));
+      }
+      // v3.58.2 Calm Alerts: peer confirmation vote, rider veto keep, far member ask-ok.
+      case 'SOS_CHECK_VOTE': {
+        const gid = this._requireRoom(ws);
+        return this._once(ws, cid, 'SOS_CHECK_VOTE', () => this.convoys.checkVote(gid, u, String(msg.alertId || ''), msg.vote));
+      }
+      case 'SOS_VETO_KEEP': {
+        const gid = this._requireRoom(ws);
+        return this._once(ws, cid, 'SOS_VETO_KEEP', () => this.convoys.vetoKeep(gid, u, String(msg.alertId || '')));
+      }
+      case 'SOS_ASK_OK': {
+        const gid = this._requireRoom(ws);
+        return this._once(ws, cid, 'SOS_ASK_OK', () => this.convoys.askOk(gid, u, String(msg.alertId || '')));
       }
       case 'CHECK_IN': {
         const gid = this._requireRoom(ws);
@@ -1319,7 +1434,7 @@ class Hub {
         if (this.sosReceipts) this.sosReceipts.seen(gid, u, typeof msg.alertId === 'string' ? msg.alertId : '');
         return;
       }
-      case 'SOS_RESOLVE': return void await this.convoys.resolveSos(this._requireRoom(ws), u, String(msg.alertId || ''), msg.reason);
+      case 'SOS_RESOLVE': return void await this.convoys.resolveSos(this._requireRoom(ws), u, String(msg.alertId || ''), msg.reason, { calm: !!(ws.caps && ws.caps.has('calm1')) });
       // ---- Round 10 rescue beacon: "Ping the phone" (only the victim's sockets hear it; src/rescue_beacon.js) ----
       case 'RESCUE_PING': {
         const gid = this._requireRoom(ws);
@@ -1396,6 +1511,15 @@ class Hub {
         const gid = this._requireRoom(ws);
         return this._once(ws, cid, 'SWAP_ANSWER', () => this.convoys.answerSwap(gid, u, msg.requestId, msg.accept === true));
       }
+      // ---- Item 6: unified ask-then-approve seat and bike changes ----
+      case 'SEAT_CHANGE_ASK': {
+        const gid = this._requireRoom(ws);
+        return this._once(ws, cid, 'SEAT_CHANGE_ASK', () => this.convoys.askSeatChange(gid, u, msg));
+      }
+      case 'SEAT_CHANGE_ANSWER': {
+        const gid = this._requireRoom(ws);
+        return this._once(ws, cid, 'SEAT_CHANGE_ANSWER', () => this.convoys.answerSeatChange(gid, u, msg.requestId, msg.accept === true));
+      }
       // ---- 3.55: the rider picked another garage bike mid-ride ----
       case 'RIDER_VEHICLE': {
         const gid = this._requireRoom(ws);
@@ -1460,6 +1584,14 @@ class Hub {
       case 'STOP_SKIP': return void await this.convoys.skipStop(this._requireRoom(ws), u, String(msg.stopId || ''));
       case 'STOP_REORDER': return void await this.convoys.reorderStops(this._requireRoom(ws), u, msg.order);
       case 'ROUTE_SET': return void await this.convoys.setRoute(this._requireRoom(ws), u, msg);
+      case 'MEET_POINT': {
+        const gid = this._requireRoom(ws);
+        return this._once(ws, cid, 'MEET_POINT', () => this.convoys.setMeetPoint(gid, u, msg));
+      }
+      case 'ROUTE_FOLLOW': {
+        const gid = this._requireRoom(ws);
+        return this._once(ws, cid, 'ROUTE_FOLLOW', () => this.convoys.setRouteFollow(gid, u, msg));
+      }
       case 'STOP_VISITED': return this._once(ws, cid, 'STOP_VISITED', () => this.convoys.setStopVisited(this._requireRoom(ws), u, String(msg.stopId || ''), !!msg.isVisited));
       case 'CONFIG': {
         const gid = this._requireRoom(ws);
@@ -1526,119 +1658,66 @@ class Hub {
         return;
       }
 
-            case 'ROAD_HAZARD': {
+      case 'ROAD_HAZARD': {
         const gid = this._requireRoom(ws);
-        const room = await this.convoys.getRoom(gid);
-        const rider = room.riders.get(u.userId);
-
-        // Enforce Road Captain Broadcast Entitlement (Server-Enforced)
-        const isRoadCaptain = this.convoys.isLead(room, u) || (rider && rider.role === 'CAPTAIN') ||
-          u.role === 'ROAD_CAPTAIN' || u.role === 'MASTER_ADMIN' || u.role === 'ADMIN';
-
-        if (!isRoadCaptain) {
-          throw new ConvoyError('Only the Trip owner or Lead can broadcast road hazard alerts.', 403, 'ENTITLEMENT_REQUIRED');
-        }
-
-        // Validate payload
+        const ack = await this.ingestRoadHazard(gid, u, msg, { excludeUserId: String(msg.source || '').toUpperCase() === 'VOICE' ? u.userId : null });
+        return this.send(ws, ack);
+      }
+      case 'ROAD_HAZARD_GONE': {
+        const gid = this._requireRoom(ws);
+        const res = await this.voteRoadHazardGone(gid, u, msg);
+        return this.send(ws, { type: 'ROAD_HAZARD_GONE_ACK', ...res, ts: Date.now() });
+      }
+      case 'FRIENDS_VOICE_PREFS': {
+        const res = await this.channels.setFriendsOptIn(u, msg.enabled === true);
+        this.gate?.invalidate?.(u.userId);
+        return this.send(ws, { type: 'FRIENDS_VOICE_PREFS_ACK', enabled: res.enabled, ts: Date.now() });
+      }
+      case 'NEARBY_ADULT_CONFIRM': {
+        const res = await this.channels.confirmAdult(u, msg.confirmed === true);
+        if (!res.ok) throw new ConvoyError(res.message, res.status, res.code);
+        this.gate?.invalidate?.(u.userId);
+        return this.send(ws, { type: 'NEARBY_ADULT_CONFIRM_ACK', adultConfirmed: true, ts: Date.now() });
+      }
+      case 'NEARBY_CHANNEL_SET': {
+        const res = await this.channels.setNearbyOptIn(u, {
+          enabled: msg.enabled === true,
+          lat: Number.isFinite(Number(msg.lat)) ? Number(msg.lat) : null,
+          lng: Number.isFinite(Number(msg.lng)) ? Number(msg.lng) : null,
+          bikeType: msg.bikeType,
+        });
+        if (!res.ok) throw new ConvoyError(res.message, res.status, res.code);
+        return this.send(ws, { type: 'NEARBY_CHANNEL_ACK', enabled: res.enabled, ts: Date.now() });
+      }
+      case 'NEARBY_POSITION': {
+        if (!this._allow(ws, 'telemetry', 3)) return;
         const lat = Number(msg.lat);
         const lng = Number(msg.lng);
-        if (!Number.isFinite(lat) || lat < -90 || lat > 90 || !Number.isFinite(lng) || lng < -180 || lng > 180) {
-          throw new ConvoyError('Invalid road hazard coordinates.', 400);
-        }
-
-        // Ingest into RoadHazardRegistry for 100m spatial deduplication
-        const { pin, isNew, duplicate } = this.roadHazards.ingestObservation({
-          hazardId: msg.hazardId,
-          userId: u.userId,
-          lat,
-          lng,
-          heading: Number(msg.heading) || (rider ? Number(rider.heading) : 0),
-          severity: msg.severity,
-          classification: msg.classification,
-          confidence: msg.confidence,
-          timestamp: Number(msg.timestamp) || Date.now(),
-        });
-
-        // Send ACK back to the reporting Road Captain
-        this.send(ws, {
-          type: 'ROAD_HAZARD_ACK',
-          hazardId: pin.hazardId,
-          isNew,
-          duplicate: Boolean(duplicate),
-          corroborationCount: pin.corroborationCount,
-          ts: Date.now(),
-        });
-
-        // If duplicate replayed frame, do not re-broadcast
-        if (duplicate) return;
-        // v3.63: one timeline line per new hazard, so the trip report (and the shared ride card) can say "3 hazards logged".
-        if (isNew) this.convoys.emit('activity', gid, { type: 'ROAD_HAZARD', user: u, lat, lng, classification: pin.classification });
-
-        // 3.55: saved for future rides along this road (no rider id; merged with nearby reports).
-        if (this.repo && typeof this.repo.saveRoadHazard === 'function') {
-          const { roadRecordOf, reporterKeyOf } = require('./road_and_places');
-          // What this rider felt (kind, spot, direction), not the live pin it merged into: the live
-          // registry merges any kind within 100 m, the saved reports merge per kind within 80 m.
-          // A new saved report gets a server id, so a client id can never overwrite another one.
-          const felt = {
-            hazardId: `rh_${crypto.randomBytes(8).toString('hex')}`, lat, lng,
-            heading: Number(msg.heading) || (rider ? Number(rider.heading) : 0) || pin.heading,
-            severity: msg.severity || pin.severity, classification: msg.classification || pin.classification,
-          };
-          this.repo.saveRoadHazard(roadRecordOf(felt), { reporterKey: reporterKeyOf(u.userId) })
-            .catch((e) => this.log?.warn?.('[road] save failed', e.message));
-        }
-        pin.spokenWarning = require('./road_and_places').spokenWarningFor(pin.classification);
-
-        // Downstream recipient filtering: route, carriageway heading, upstream distance
-        const connectedClients = this.rooms.get(gid);
-        if (connectedClients) {
-          const roomRidersList = [];
-          for (const clientWs of connectedClients) {
-            if (clientWs.readyState === 1 && clientWs.user) {
-              const r = room.riders.get(clientWs.user.userId);
-              if (r) {
-                roomRidersList.push({
-                  userId: clientWs.user.userId,
-                  lat: Number(r.lat),
-                  lng: Number(r.lng),
-                  heading: Number(r.heading),
-                  ws: clientWs,
-                });
-              }
-            }
-          }
-
-          const eligibleRecipients = this.roadHazards.filterEligibleRecipients(pin, roomRidersList);
-          const eligibleUserIds = new Set(eligibleRecipients.map(e => e.userId));
-          const distanceMap = new Map(eligibleRecipients.map(e => [e.userId, e.distanceM]));
-
-          for (const clientWs of connectedClients) {
-            if (clientWs.readyState === 1 && clientWs.user) {
-              const isEligible = eligibleUserIds.has(clientWs.user.userId);
-              if (isEligible) {
-                const aheadM = distanceMap.get(clientWs.user.userId) || 300;
-                this.send(clientWs, {
-                  type: 'ROAD_HAZARD',
-                  hazardId: pin.hazardId,
-                  lat: pin.lat,
-                  lng: pin.lng,
-                  heading: pin.heading,
-                  severity: pin.severity,
-                  classification: pin.classification,
-                  confidence: pin.confidence,
-                  aheadM,
-                  corroborationCount: pin.corroborationCount,
-                  reportedAt: pin.firstDetectedAt,
-                  expiresAt: pin.expiresAt,
-                  spokenWarning: pin.spokenWarning,
-                });
-              }
-            }
-          }
-        }
-
+        const speedKmh = Number(msg.speedKmh) || 0;
+        if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return;
+        this.channels.noteActivity(u.userId, { lat, lng, speedKmh, bikeType: msg.bikeType, name: u.name });
         return;
+      }
+      case 'NEARBY_QUICK_CARD': {
+        await this.channels.sendNearbyQuickCard(ws, String(msg.cardId || ''));
+        return;
+      }
+      case 'NEARBY_REPORT': {
+        if (!this._allow(ws, 'action', 5)) throw new ConvoyError('Slow down.', 429);
+        const res = await this.channels.reportNearbyRider({
+          reporterId: u.userId,
+          targetUserId: String(msg.targetUserId || ''),
+          reason: msg.reason,
+          note: msg.note,
+          blockAlso: msg.block !== false,
+        });
+        if (!res.ok) throw new ConvoyError(res.message, res.status, res.code);
+        return this.send(ws, { type: 'NEARBY_REPORT_ACK', ...res, ts: Date.now() });
+      }
+      case 'VOICE_NOTE': {
+        const gid = this._requireRoom(ws);
+        const ack = await this.ingestVoiceNote(gid, u, msg, { exceptWs: ws });
+        return this.send(ws, ack);
       }
 
       case 'TRACK': {
@@ -1673,6 +1752,281 @@ class Hub {
       default:
         return this.sendError(ws, 400, `Unknown message type ${msg.type}`);
     }
+  }
+
+  /**
+   * Spoken road reports (Phase 1 voice commands) + Lead/sensor ROAD_HAZARD ingestion.
+   * Any ride member can report when source==='VOICE' and switch 'spokenReports' is on (1/20 s per rider).
+   */
+  async ingestRoadHazard(gid, user, msg, { excludeUserId = null, now = Date.now() } = {}) {
+    const room = await this.convoys.getRoom(gid);
+    const rider = room.riders.get(user.userId);
+    const flags = this.convoys.featureFlags;
+    if (flags && typeof flags.isOn === 'function' && !flags.isOn('roadHazards')) {
+      throw new ConvoyError(FEATURE_OFF_MESSAGE, 403, FEATURE_OFF);
+    }
+
+    const isVoice = String(msg.source || '').toUpperCase() === 'VOICE';
+    if (isVoice) {
+      if (flags && typeof flags.isOn === 'function' && !flags.isOn('spokenReports')) {
+        throw new ConvoyError(FEATURE_OFF_MESSAGE, 403, FEATURE_OFF);
+      }
+      if (!rider && !this.convoys.isLead(room, user)) {
+        throw new ConvoyError('Not a member of this convoy.', 403, 'NOT_MEMBER');
+      }
+    } else {
+      const isRoadCaptain = this.convoys.isLead(room, user) || (rider && rider.role === 'CAPTAIN') ||
+        user.role === 'ROAD_CAPTAIN' || user.role === 'MASTER_ADMIN' || user.role === 'ADMIN';
+      if (!isRoadCaptain) {
+        throw new ConvoyError('Only the Trip owner or Lead can broadcast road hazard alerts.', 403, 'ENTITLEMENT_REQUIRED');
+      }
+    }
+
+    const lat = Number(msg.lat);
+    const lng = Number(msg.lng);
+    if (!Number.isFinite(lat) || lat < -90 || lat > 90 || !Number.isFinite(lng) || lng < -180 || lng > 180) {
+      throw new ConvoyError('Invalid road hazard coordinates.', 400);
+    }
+
+    const rawClass = msg.classification === undefined || msg.classification === null ? '' : String(msg.classification).trim();
+    if (isVoice && !isValidClassification(rawClass, { voice: true })) {
+      throw new ConvoyError('Unknown road report type.', 400, 'INVALID_HAZARD_TYPE');
+    }
+    if (!isVoice && rawClass !== '' && !isValidClassification(rawClass, { voice: false })) {
+      throw new ConvoyError('Unknown road hazard type.', 400, 'INVALID_HAZARD_TYPE');
+    }
+
+    const isDupRetry = Boolean(msg.hazardId && [...this.roadHazards.pins.values()].some((p) => p.seenEventIds && p.seenEventIds.has(msg.hazardId)));
+    if (isVoice && !isDupRetry) {
+      if (!room._spokenReportAt) room._spokenReportAt = new Map();
+      const prev = room._spokenReportAt.get(user.userId) || 0;
+      if (now - prev < 20000) {
+        throw new ConvoyError('Too soon.', 429, 'RATE_LIMITED');
+      }
+    }
+
+    const rawName = String((rider && rider.name) || user.name || msg.reporterFirstName || 'Rider').trim();
+    const firstName = (rawName.split(/\s+/)[0] || 'Rider').slice(0, 20);
+    const rawHeading = msg.heading !== undefined ? Number(msg.heading) : (rider && (Number(rider.speedKmh) > 0 || Number(rider.heading) > 0) ? Number(rider.heading) : null);
+    const { pin, isNew, duplicate } = this.roadHazards.ingestObservation({
+      groupId: gid,
+      hazardId: msg.hazardId,
+      userId: user.userId,
+      reporterFirstName: firstName,
+      source: isVoice ? 'VOICE' : (msg.source || 'SENSOR'),
+      isJolt: msg.isJolt === true || (!isVoice && Number(msg.peakVerticalG) > 0),
+      lat,
+      lng,
+      heading: rawHeading,
+      severity: msg.severity,
+      classification: rawClass || undefined,
+      confidence: msg.confidence,
+      timestamp: Number(msg.timestamp) || now,
+      now,
+    });
+
+    if (isVoice && !duplicate) {
+      if (!room._spokenReportAt) room._spokenReportAt = new Map();
+      room._spokenReportAt.set(user.userId, now);
+    }
+
+    const ack = {
+      type: 'ROAD_HAZARD_ACK',
+      hazardId: pin.hazardId,
+      classification: pin.classification,
+      isNew,
+      duplicate: Boolean(duplicate),
+      corroborationCount: pin.corroborationCount,
+      ts: now,
+    };
+
+    if (duplicate) return ack;
+    if (isNew) this.convoys.emit('activity', gid, { type: 'ROAD_HAZARD', user, lat, lng, classification: pin.classification });
+
+    const { roadRecordOf, reporterKeyOf, spokenWarningFor } = require('./road_and_places');
+    const persistAllowed = shouldPersistPermanent(pin, { source: isVoice ? 'VOICE' : msg.source, classification: pin.classification });
+    if (this.repo && typeof this.repo.saveRoadHazard === 'function' && persistAllowed && (!pin.hasVoice || !pin.savedPermanent)) {
+      const felt = {
+        hazardId: `rh_${crypto.randomBytes(8).toString('hex')}`,
+        lat: pin.hasVoice ? pin.lat : lat,
+        lng: pin.hasVoice ? pin.lng : lng,
+        heading: rawHeading ?? pin.heading,
+        severity: msg.severity || pin.severity,
+        classification: pin.hasVoice ? pin.classification : (rawClass || pin.classification),
+      };
+      pin.savedPermanent = true;
+      this.repo.saveRoadHazard(roadRecordOf(felt), { reporterKey: reporterKeyOf(user.userId) })
+        .catch((e) => this.log?.warn?.('[road] save failed', e.message));
+    }
+    pin.spokenWarning = spokenWarningFor(pin.classification);
+
+    const connectedClients = this.rooms.get(gid);
+    if (connectedClients) {
+      const roomRidersList = [];
+      for (const clientWs of connectedClients) {
+        if (clientWs.readyState === 1 && clientWs.user) {
+          const r = room.riders.get(clientWs.user.userId);
+          if (r) {
+            const hasKnownHeading = Number.isFinite(Number(r.heading)) && (Number(r.speedKmh) > 0 || Number(r.heading) > 0);
+            roomRidersList.push({
+              userId: clientWs.user.userId,
+              lat: Number(r.lat),
+              lng: Number(r.lng),
+              heading: hasKnownHeading ? Number(r.heading) : null,
+              ws: clientWs,
+            });
+          }
+        }
+      }
+
+      const eligibleRecipients = this.roadHazards.filterEligibleRecipients(pin, roomRidersList);
+      const distanceMap = new Map(eligibleRecipients.map((e) => [e.userId, e.distanceM]));
+
+      for (const clientWs of connectedClients) {
+        if (clientWs.readyState !== 1 || !clientWs.user) continue;
+        if (excludeUserId && clientWs.user.userId === excludeUserId) continue;
+        if (!distanceMap.has(clientWs.user.userId)) continue;
+        const aheadM = distanceMap.get(clientWs.user.userId) || 300;
+        this.send(clientWs, {
+          type: 'ROAD_HAZARD',
+          hazardId: pin.hazardId,
+          lat: pin.lat,
+          lng: pin.lng,
+          heading: pin.heading,
+          severity: pin.severity,
+          classification: pin.classification,
+          confidence: pin.confidence,
+          aheadM,
+          corroborationCount: pin.corroborationCount,
+          reportedAt: pin.firstDetectedAt,
+          expiresAt: pin.expiresAt,
+          spokenWarning: pin.spokenWarning,
+          ...(pin.hasVoice ? { source: 'VOICE', reporterFirstName: pin.reporterFirstName } : {}),
+        });
+      }
+    }
+
+    return ack;
+  }
+
+  /** Votes away an active road report within 150 m; 2 distinct riders remove it for the ride. */
+  async voteRoadHazardGone(gid, user, msg = {}, { now = Date.now() } = {}) {
+    const flags = this.convoys.featureFlags;
+    if (flags && typeof flags.isOn === 'function' && !flags.isOn('spokenReports')) {
+      throw new ConvoyError(FEATURE_OFF_MESSAGE, 403, FEATURE_OFF);
+    }
+    const room = await this.convoys.getRoom(gid);
+    const rider = room.riders.get(user.userId);
+    if (!rider && !this.convoys.isLead(room, user)) {
+      throw new ConvoyError('Not a member of this convoy.', 403, 'NOT_MEMBER');
+    }
+    const res = this.roadHazards.voteGone({
+      groupId: gid,
+      hazardId: msg.hazardId ? String(msg.hazardId).slice(0, 64) : '',
+      lat: msg.lat !== undefined ? Number(msg.lat) : (rider ? Number(rider.lat) : undefined),
+      lng: msg.lng !== undefined ? Number(msg.lng) : (rider ? Number(rider.lng) : undefined),
+      heading: msg.heading !== undefined ? Number(msg.heading) : (rider ? Number(rider.heading) : 0),
+      userId: user.userId,
+      now,
+    });
+    if (res.removed) {
+      this.broadcast(gid, { type: 'ROAD_HAZARD_REMOVED', hazardId: res.hazardId, groupId: gid, ts: now });
+    }
+    return { ok: res.found, removed: res.removed, votes: res.votes, hazardId: res.hazardId };
+  }
+
+  /** Relays an ephemeral <= 8 s / <= 24 KB Opus voice note to the ride room only (1/30 s, 10/hr). */
+  async ingestVoiceNote(gid, user, msg = {}, { exceptWs = null, now = Date.now() } = {}) {
+    const flags = this.convoys.featureFlags;
+    if (flags && typeof flags.isOn === 'function' && !flags.isOn('voiceNotes')) {
+      throw new ConvoyError(FEATURE_OFF_MESSAGE, 403, FEATURE_OFF);
+    }
+    const room = await this.convoys.getRoom(gid);
+    const rider = room.riders.get(user.userId);
+    if (!rider && !this.convoys.isLead(room, user)) {
+      throw new ConvoyError('Not a member of this convoy.', 403, 'NOT_MEMBER');
+    }
+
+    const noteId = String(msg.clientId || msg.noteId || `vn_${now}_${crypto.randomBytes(4).toString('hex')}`).slice(0, 64);
+    if (!room._voiceNoteSeen) room._voiceNoteSeen = new Set();
+    if (room._voiceNoteSeen.has(noteId)) {
+      return { type: 'VOICE_NOTE_ACK', noteId, duplicate: true, ts: now };
+    }
+
+    const MAX_AGE_MS = 10 * 60 * 1000;
+    const rawSentAt = msg.sentAt == null ? NaN : Number(msg.sentAt);
+    if (Number.isFinite(rawSentAt) && rawSentAt < now - MAX_AGE_MS) {
+      if (room._voiceNoteSeen.size >= 500) room._voiceNoteSeen.clear();
+      room._voiceNoteSeen.add(noteId);
+      return { type: 'VOICE_NOTE_ACK', noteId, duplicate: false, dropped: true, reason: 'EXPIRED', ts: now };
+    }
+    const sentAt = Number.isFinite(rawSentAt)
+      ? Math.min(now, Math.max(now - MAX_AGE_MS, Math.round(rawSentAt)))
+      : now;
+
+    const codec = String(msg.codec || 'opus1').trim().toLowerCase();
+    if (!codec.startsWith('opus')) {
+      throw new ConvoyError('Voice notes require Opus audio.', 400, 'UNSUPPORTED_CODEC');
+    }
+
+    const rawB64 = typeof msg.audio === 'string' ? msg.audio.trim() : '';
+    const buf = rawB64 ? Buffer.from(rawB64, 'base64') : Buffer.alloc(0);
+    if (!buf.length) {
+      throw new ConvoyError('Voice note audio is empty.', 400, 'EMPTY_AUDIO');
+    }
+    if (buf.length > 24 * 1024) {
+      throw new ConvoyError('Voice note exceeds 24 KB limit.', 413, 'VOICE_NOTE_TOO_LARGE');
+    }
+
+    const durationMs = Number(msg.durationMs ?? 1000);
+    if (!Number.isFinite(durationMs) || durationMs <= 0 || durationMs > 8500) {
+      throw new ConvoyError('Voice note max length is 8 s.', 400, 'VOICE_NOTE_TOO_LONG');
+    }
+
+    if (!room._voiceNoteTimes) room._voiceNoteTimes = new Map();
+    const prevList = (room._voiceNoteTimes.get(user.userId) || []).filter((t) => now - t < 3600000);
+    const lastAt = prevList.length ? prevList[prevList.length - 1] : 0;
+    if (lastAt && now - lastAt < 30000) {
+      throw new ConvoyError('Wait 30 s between voice notes.', 429, 'RATE_LIMITED');
+    }
+    if (prevList.length >= 10) {
+      throw new ConvoyError('Hourly voice note limit (10 per hour) reached.', 429, 'RATE_LIMITED');
+    }
+    prevList.push(now);
+    room._voiceNoteTimes.set(user.userId, prevList);
+
+    if (room._voiceNoteSeen.size >= 500) room._voiceNoteSeen.clear();
+    room._voiceNoteSeen.add(noteId);
+
+    const rawName = String((rider && rider.name) || user.name || 'Rider').trim();
+    const fromName = (rawName.split(/\s+/)[0] || 'Rider').slice(0, 20);
+    const transcript = sanitizeInput(String(msg.transcript || '')).replace(/[\r\n]+/g, ' ').trim().slice(0, 140);
+
+    const payload = {
+      type: 'VOICE_NOTE',
+      noteId,
+      groupId: gid,
+      from: user.userId,
+      fromName,
+      codec,
+      audio: buf.toString('base64'),
+      bytes: buf.length,
+      durationMs: Math.round(durationMs),
+      transcript,
+      sentAt,
+      ts: now,
+    };
+
+    const set = this.rooms.get(gid);
+    if (set) {
+      for (const clientWs of set) {
+        if (clientWs === exceptWs || clientWs.readyState !== 1 || !clientWs.user) continue;
+        if (clientWs.user.userId === user.userId) continue;
+        this.send(clientWs, payload);
+      }
+    }
+
+    return { type: 'VOICE_NOTE_ACK', noteId, duplicate: false, ts: now };
   }
 
   // ---------------------------------------------------------------- voice

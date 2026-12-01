@@ -167,4 +167,7 @@ class ProtocolFeatures {
 
   /// v3.57.4: SOS delivery receipts (SOS_SEEN from a phone that raised the alarm, SOS_SEEN_BY to the room).
   static const String sosSeen = 'seen1';
+
+  /// v3.58.2: Calm Alerts (CHECKING stage, peer confirm, 10s veto, guarded close, all-clear).
+  static const String calmAlerts = 'calm1';
 }

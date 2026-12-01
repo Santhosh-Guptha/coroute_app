@@ -88,3 +88,24 @@ test('nearbyFuel finds and sorts petrol stations by distance with brand recognit
   assert.equal(stations[1].isCoco, true);
   assert.ok(stations[0].distanceM < stations[1].distanceM);
 });
+
+test('nearbyFuel with fuelType=ev queries charging stations and tags category EV', async () => {
+  const repo = new Repo(new MemorySoda());
+  await repo.migrate();
+  const evFetch = async (url) => {
+    if (url.includes('amenity=charging_station')) {
+      return {
+        ok: true,
+        json: async () => ([
+          { name: 'Ather Grid Station', display_name: 'Ather Grid Station, Indiranagar, Bengaluru', lat: '17.245', lon: '78.425', osm_id: 201, osm_type: 'node' },
+        ]),
+      };
+    }
+    return { ok: true, json: async () => [] };
+  };
+  const geo = new GeoProxy({ repo, fetchImpl: evFetch, logger: { warn() {} } });
+  const chargers = await geo.nearbyFuel(17.24, 78.42, 25, 'ev');
+  assert.equal(chargers.length, 1);
+  assert.equal(chargers[0].category, 'EV');
+  assert.equal(chargers[0].brand, 'ATHER');
+});

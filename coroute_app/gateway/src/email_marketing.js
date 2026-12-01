@@ -61,6 +61,7 @@ const { validEmail } = require('./mailer');
 const { cleanCouponCode } = require('./web_shop');
 const { effectivePrice } = require('./plan_pricing');
 const { EMAIL_BRAND, brandHeaderRow } = require('./email_brand');
+const { PALETTE: LAYOUT_PALETTE, darkCssRules: layoutDarkCssRules } = require('./email_layout');
 
 const C = Object.freeze({
   templates: 'email_studio_templates', campaigns: 'email_studio_campaigns', rules: 'email_studio_rules', settings: 'email_studio_settings',
@@ -462,26 +463,40 @@ function renderDesign(design, ctx) {
 
   const subject = v(design.subject);
   const preheader = v(design.preheader || '');
-  const darkCss = ctx.forceDark ? DARK_RULES : `@media (prefers-color-scheme: dark){${DARK_RULES}}`;
-  const html = '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
-    + '<meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark">'
-    + `<title>${esc(subject)}</title><style>:root{color-scheme:light dark;supported-color-schemes:light dark;}${darkCss}@media (max-width:600px){.cr-pad{padding:20px 16px!important}}</style></head>`
-    + `<body class="cr-body" style="margin:0;padding:0;background:${COLORS.bg};font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;">`
+  const useBranded = !!ctx.branded;
+  const darkCss = useBranded
+    ? (ctx.forceDark ? layoutDarkCssRules() : `@media (prefers-color-scheme: dark){${layoutDarkCssRules()}}`)
+    : (ctx.forceDark ? DARK_RULES : `@media (prefers-color-scheme: dark){${DARK_RULES}}`);
+  const bg = useBranded ? LAYOUT_PALETTE.paper : COLORS.bg;
+  const cardBg = useBranded ? LAYOUT_PALETTE.cardLight : COLORS.card;
+  const cardBorder = useBranded ? `border:1px solid ${LAYOUT_PALETTE.borderLight};` : '';
+  const msoStart = useBranded ? '<!--[if mso]><table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" align="center"><tr><td><![endif]-->' : '';
+  const msoEnd = useBranded ? '<!--[if mso]></td></tr></table><![endif]-->' : '';
+  const html = '<!doctype html><html lang="en" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
+    + '<meta http-equiv="X-UA-Compatible" content="IE=edge"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark">'
+    + `<title>${esc(subject)}</title><style>:root{color-scheme:light dark;supported-color-schemes:light dark;}${darkCss}@media (max-width:600px){.cr-pad{padding:20px 16px!important}}</style>`
+    + (useBranded ? '<!--[if mso]><style>table,td{font-family:Segoe UI,Arial,sans-serif!important;}</style><![endif]-->' : '')
+    + '</head>'
+    + `<body class="cr-body" style="margin:0;padding:0;background:${bg};font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;">`
     + (preheader ? `<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent;mso-hide:all;">${esc(preheader)}${'&#847;&zwnj;&nbsp;'.repeat(30)}</div>` : '')
-    + `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" class="cr-body" style="background:${COLORS.bg};padding:24px 12px;"><tr><td align="center">`
-    + `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" class="cr-card cr-pad" style="max-width:600px;background:${COLORS.card};border-radius:14px;padding:28px 28px 20px;">`
+    + `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" class="cr-body" style="background:${bg};padding:24px 12px;"><tr><td align="center">`
+    + msoStart
+    + `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" class="cr-card cr-pad" style="max-width:600px;background:${cardBg};${cardBorder}border-radius:14px;padding:28px 28px 20px;">`
     + brandHeaderRow(o, 'cr-brand')
     + rows.join('')
-    + '</table></td></tr></table></body></html>';
+    + '</table>'
+    + msoEnd
+    + '</td></tr></table></body></html>';
   return { subject, preheader, html, text: `${text.join('\n\n')}\n\n-- CoRoute\n`, links };
 }
 
 // =================================================================== service
 class EmailStudio {
   constructor({ soda, repo, mailer, offers, campaigns = null, accessMode = null, config = {}, secret = '', logger = console, clock = Date.now, sleep,
-    ratePerSec, batchSize = 50, leaseMs = 2 * 60000, env = process.env, photoStore = null } = {}) {
+    ratePerSec, batchSize = 50, leaseMs = 2 * 60000, env = process.env, photoStore = null, branded = null } = {}) {
     this.soda = soda; this.repo = repo; this.mailer = mailer; this.offers = offers; this.pushCampaigns = campaigns; this.accessMode = accessMode;
     this.config = config; this.logger = logger; this.clock = clock; this.env = env;
+    this.branded = typeof branded === 'function' ? branded : () => !!branded;
     this.secret = secret || 'email-studio-dev-secret';
     this.sleep = sleep || ((ms) => new Promise((r) => { const t = setTimeout(r, ms); t.unref?.(); }));
     this.ratePerSec = Math.max(1, Number(ratePerSec || env.OFFER_EMAIL_RATE) || 5);
@@ -1021,7 +1036,7 @@ class EmailStudio {
     const mail = renderDesign(prep.design, {
       origin: o, vars, coupon, prices, images, link, category: prep.category, unsubscribeUrl: unsub, accountUrl: `${o}/account#emails`,
       postalAddress: this.postalAddress(), supportEmail: String(this.config.supportEmail || '').trim(), forceDark: !!opts.forceDark, sample,
-      why: opts.why || null, omitMissingAddress: !!opts.omitMissingAddress,
+      why: opts.why || null, omitMissingAddress: !!opts.omitMissingAddress, branded: !!(this.branded && this.branded()),
     });
     const headers = { 'X-CoRoute-Mail': opts.mailKind || 'marketing', 'X-CoRoute-Category': prep.category === 'account' ? 'account' : 'offers', ...(opts.campaignId ? { 'X-CoRoute-Campaign': opts.campaignId } : {}) };
     if (prep.category !== 'account' && user) { headers['List-Unsubscribe'] = `<${unsub}>`; headers['List-Unsubscribe-Post'] = 'List-Unsubscribe=One-Click'; }

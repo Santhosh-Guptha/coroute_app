@@ -71,6 +71,7 @@ void main() {
 
     test('open and terminal statuses', () {
       expect(EmergencyStatus.values.where((s) => s.isOpen).toList(), [
+        EmergencyStatus.checking,
         EmergencyStatus.confirmedAccident,
         EmergencyStatus.assistanceRequested,
         EmergencyStatus.responderAssigned,

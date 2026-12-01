@@ -1,0 +1,24 @@
+{"v":3,"createdOnFiles":{"v":1,"at":"2026-11-30T09:00:00Z"},"title":"CoRoute Calm Alerts","launch":{"view":"canvas"},"pages":[],
+"boards":{
+"Main.dc.html":{"x":0,"y":0,"w":390,"h":844,"title":"1 Ravi's phone: possible fall, countdown"},
+"NearbyAsk.dc.html":{"x":470,"y":0,"w":390,"h":844,"title":"2 Nearest rider: can you see Ravi?"},
+"PackCalm.dc.html":{"x":940,"y":0,"w":390,"h":844,"title":"3 Rest of the pack: calm amber line"},
+"NearestGo.dc.html":{"x":0,"y":1290,"w":390,"h":844,"title":"4 Needs help: nearest rider goes"},
+"PackRed.dc.html":{"x":470,"y":1290,"w":390,"h":844,"title":"5 Needs help: rest of the pack"},
+"GuardedClose.dc.html":{"x":940,"y":1290,"w":390,"h":844,"title":"6 Far away rider can't close it blind"},
+"Veto.dc.html":{"x":0,"y":2580,"w":390,"h":844,"title":"7 Ravi: 10 s to keep it open"},
+"PackGreen.dc.html":{"x":470,"y":2580,"w":390,"h":844,"title":"8 All clear replaces the red card"},
+"FamilyText.dc.html":{"x":940,"y":2580,"w":390,"h":844,"title":"9 Family gets an all-clear text"},
+"LateSos.dc.html":{"x":1410,"y":2580,"w":390,"h":844,"title":"10 Late SOS after a tunnel"}
+},
+"order":["Main.dc.html","NearbyAsk.dc.html","PackCalm.dc.html","NearestGo.dc.html","PackRed.dc.html","GuardedClose.dc.html","Veto.dc.html","PackGreen.dc.html","FamilyText.dc.html","LateSos.dc.html"],
+"notes":{
+"t1":{"x":0,"y":-300,"text":"Checking (amber): a possible fall, nobody panics","kind":"title1","maxW":1330},
+"t2":{"x":0,"y":990,"text":"Emergency (red): real help, fast","kind":"title1","maxW":1330},
+"t3":{"x":0,"y":2280,"text":"All clear (green) and late alerts","kind":"title1","maxW":1800},
+"r1":{"x":1410,"y":0,"w":520,"fill":"orange","size":"m","text":"When Checking is used\n\nOnly for alerts the rider did not ask for: phone crash detection, a mount knock, a late SOS that arrived after a dead zone.\n\nNEVER for a held SOS button, Need help, wearable or a member's report: those go red at once.\n\nThe check runs INSIDE the existing 30 s crash countdown, so a real crash is never slower.\n\nOnly the nearest 1-2 riders with a fresh position (under 15 s, or a Bluetooth link) are asked. No such rider: straight to red."},
+"s1":{"x":1990,"y":0,"w":520,"fill":"blue","size":"m","text":"Size rule: the map always stays\n\nWhile riding, every alert is a compact card at the bottom (about a quarter of the screen) above the speed bar. The turn banner and the map stay visible. Buttons stay at least 64 px tall, so they're easy to hit with gloves.\n\nFull screen ONLY on the rider's own phone for the crash countdown (screen 1): after a hard jolt he has usually stopped, and a missed answer brings help, so big is safer there.\n\nThe Checking and All clear lines for the pack are one slim line under the turn banner.\n\nThe far-away close sheet (screen 6) only opens when the rider taps, so it can be taller."},
+"r2":{"x":1410,"y":1290,"w":520,"fill":"red","size":"m","text":"Rules that never bend\n\n'Needs help', 'Can't see him' or no answer = red at once. Later 'OK' taps cannot undo it.\n\nA stopped rider is never closed on one rider's word: 2 riders, or Ravi's own 'I'm OK'.\n\nRavi always gets 10 s to keep it open. Silence closes it ONLY when he is riding above 20 km/h or 2 riders said OK; otherwise it stays open.\n\nOnly someone within 100 m, marked 'With him', the Lead or an admin can close another rider's SOS.\n\nOld app builds see Checking as a normal alert (safe)."},
+"r3":{"x":1880,"y":2580,"w":520,"fill":"green","size":"m","text":"After a false alarm\n\nThe pack sees ONE green line, the red card is replaced.\n\nIf family were already texted (the SIM sends first), they always get an all-clear text. Texts can't be called back.\n\nCounted weekly (no personal data): false alarms by source, time to close them, and time to red for real ones (must not rise)."}
+},
+"designSystems":[]}

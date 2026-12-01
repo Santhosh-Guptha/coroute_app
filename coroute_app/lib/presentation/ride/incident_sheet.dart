@@ -14,9 +14,11 @@ import '../../data/models/network_wire.dart';
 import '../../data/models/outbox_item.dart';
 import '../../data/models/rider_model.dart';
 import '../../data/models/safety_wire.dart';
+import '../../data/models/sos_alert_model.dart';
 import '../../data/services/convoy_service.dart';
 import '../../data/services/timeline_service.dart';
 import '../../domain/notify/relation.dart';
+import '../../domain/safety/calm_alert_policy.dart';
 import '../../domain/tracking/geo_math.dart';
 import '../alerts/alert_tiers.dart';
 import '../safety/safety_card_sheet.dart';
@@ -24,6 +26,7 @@ import 'emergency_guidance.dart';
 import 'incident_banner.dart';
 import 'incident_view.dart';
 import 'navigate_to.dart';
+import '../widgets/feature_switch.dart';
 
 bool _isIncidentSheetShowing = false;
 
@@ -284,16 +287,25 @@ class IncidentSheetBody extends StatelessWidget {
           TextButton.icon(
             style: TextButton.styleFrom(minimumSize: const Size.fromHeight(48), foregroundColor: AppTheme.text),
             onPressed: () async {
-              final ok = await confirmAction(
-                context,
-                title: "Mark ${inc.who}'s SOS as handled?",
-                message: 'The SOS alert closes for the whole group. Do this only when ${inc.who} is safe or help is with them.',
-                confirmLabel: L10n.t('incident.handled'),
-                destructive: true,
-              );
-              if (!ok) return;
-              service.resolveSosAlert(id);
-              if (context.mounted) Navigator.of(context).maybePop();
+              final outcome = await service.closeRemoteSos(id);
+              if (!context.mounted) return;
+              if (outcome == CloseSosOutcome.guardedNeedsPresence &&
+                  context.featureOnNow('calmAlerts') &&
+                  context.featureOnNow('guardedClose')) {
+                final alerts = convoy?.activeAlerts ?? const <SosAlertModel>[];
+                await GuardedCloseSheet.show(
+                  context,
+                  alertId: id,
+                  riderName: inc.who,
+                  withThemName: service.guardedClosePrompt?.withThemName ??
+                      CalmAlertPolicy.withThemRiderName(
+                        alerts.firstWhere((a) => a.alertId == id, orElse: () => SosAlertModel(alertId: id, userId: inc.subjectUserId, userName: inc.who, lat: inc.lat, lng: inc.lng, alertType: inc.alertType, timestamp: inc.startedAt)),
+                        convoy?.riders ?? const <String, RiderModel>{},
+                      ),
+                );
+                return;
+              }
+              Navigator.of(context).maybePop();
             },
             icon: const Icon(Icons.task_alt_rounded),
             label: Text(L10n.t('incident.handled'), maxLines: 1, overflow: TextOverflow.ellipsis),
@@ -332,6 +344,111 @@ class IncidentSheetBody extends StatelessWidget {
             onPressed: () => Navigator.of(context).maybePop(),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Rule 7 (GuardedClose): shown when a rider >100 m away tries to close someone else's SOS
+/// (server answered 403 CLOSE_NEEDS_PRESENCE).
+class GuardedCloseSheet extends StatelessWidget {
+  final String alertId;
+  final String riderName;
+  final String? withThemName;
+
+  const GuardedCloseSheet({
+    super.key,
+    required this.alertId,
+    required this.riderName,
+    this.withThemName,
+  });
+
+  static Future<void> show(
+    BuildContext context, {
+    required String alertId,
+    required String riderName,
+    String? withThemName,
+  }) =>
+      showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        backgroundColor: AppTheme.card,
+        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+        builder: (_) => GuardedCloseSheet(
+          alertId: alertId,
+          riderName: riderName,
+          withThemName: withThemName,
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final askLabel = (withThemName != null && withThemName!.trim().isNotEmpty)
+        ? CalmAlertCopy.guardedCloseAskRider(withThemName!.trim())
+        : CalmAlertCopy.guardedCloseAskFallback;
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 20, 20, 20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              CalmAlertCopy.guardedCloseTitle(riderName),
+              style: TextStyle(color: AppTheme.text, fontSize: 20, fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              "You're more than 100 m away from $riderName. Ask $riderName or someone with them before closing.",
+              style: TextStyle(color: AppTheme.text2, fontSize: 14, height: 1.4),
+            ),
+            const SizedBox(height: 16),
+            FilledButton.icon(
+              key: const Key('calm_close_ask_rider'),
+              style: FilledButton.styleFrom(
+                backgroundColor: AppTheme.primary,
+                foregroundColor: AppTheme.onPrimary,
+                minimumSize: const Size.fromHeight(64),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+              ),
+              onPressed: () {
+                context.read<ConvoyService>().askOk(alertId);
+                Navigator.of(context).maybePop();
+              },
+              icon: const Icon(Icons.question_answer_rounded, size: 20),
+              label: Text(askLabel, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700)),
+            ),
+            const SizedBox(height: 10),
+            OutlinedButton(
+              style: OutlinedButton.styleFrom(
+                foregroundColor: AppTheme.text,
+                side: BorderSide(color: AppTheme.border2, width: 1.5),
+                minimumSize: const Size.fromHeight(64),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+              ),
+              onPressed: () {
+                context.read<ConvoyService>().closeRemoteSos(alertId, reason: ResolveReason.resolved).ignore();
+                Navigator.of(context).maybePop();
+              },
+              child: const Text('I confirmed it in person', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+            ),
+            const SizedBox(height: 10),
+            OutlinedButton(
+              style: OutlinedButton.styleFrom(
+                foregroundColor: AppTheme.text,
+                side: BorderSide(color: AppTheme.border2, width: 1.5),
+                minimumSize: const Size.fromHeight(64),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+              ),
+              onPressed: () {
+                context.read<ConvoyService>().dismissGuardedClose();
+                Navigator.of(context).maybePop();
+              },
+              child: const Text('Keep alert open', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+            ),
+          ],
+        ),
       ),
     );
   }

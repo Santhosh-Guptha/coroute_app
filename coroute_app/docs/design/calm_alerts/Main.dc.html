@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Possible fall: countdown on the rider's phone</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}a{color:#2B7A8C}</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #FBF3E6; font-family: Outfit, sans-serif; color: #1E2227; display: flex; flex-direction: column; padding: 28px 20px 24px; gap: 18px">
+  <div style="display: flex; align-items: center; gap: 8px">
+    <span style="font-size: 13px; font-weight: 600; color: #7A4A0C; background: #F3DDB8; border-radius: 8px; padding: 3px 10px">CHECKING</span>
+    <span style="font-size: 14px; color: #5B616B">Nothing has been sent yet</span>
+  </div>
+  <h1 style="margin: 0; font-size: 34px; line-height: 1.15; font-weight: 700">Possible fall.<br>Are you OK?</h1>
+  <p style="margin: 0; font-size: 17px; line-height: 1.4; color: #3A3F46">Your phone felt a hard jolt. If you don't answer, we ask for help when the timer ends.</p>
+  <div style="align-self: center; width: 188px; height: 188px; position: relative; display: flex; align-items: center; justify-content: center">
+    <svg width="188" height="188" viewBox="0 0 188 188" aria-hidden="true" style="position: absolute; inset: 0">
+      <circle cx="94" cy="94" r="84" stroke="#F0DFC4" stroke-width="12" fill="none"></circle>
+      <circle cx="94" cy="94" r="84" stroke="#C8701E" stroke-width="12" fill="none" stroke-linecap="round" stroke-dasharray="528" stroke-dashoffset="106" transform="rotate(-90 94 94)"></circle>
+    </svg>
+    <div style="display: flex; flex-direction: column; align-items: center"><span style="font-size: 64px; font-weight: 700; line-height: 1">24</span><span style="font-size: 15px; color: #5B616B">seconds</span></div>
+  </div>
+  <div style="background: #FFFFFF; border-radius: 16px; padding: 12px 14px; display: flex; align-items: center; gap: 12px">
+    <span style="width: 40px; height: 40px; border-radius: 20px; background: #6B5BA8; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-weight: 600; flex-shrink: 0">A</span>
+    <div style="font-size: 15px; line-height: 1.35"><b>Arjun is checking on you</b><br><span style="color: #5B616B">120 m behind you. If he sees you're fine, this closes early.</span></div>
+  </div>
+  <div style="flex-grow: 1"></div>
+  <button style="height: 76px; border-radius: 20px; background: #2E7D4F; color: #FFFFFF; border: none; font: inherit; font-size: 22px; font-weight: 700">I'm OK, cancel</button>
+  <button style="height: 56px; border-radius: 16px; background: #FFFFFF; color: #B4442E; border: 2px solid #B4442E; font: inherit; font-size: 18px; font-weight: 600">Get help now</button>
+  <div style="font-size: 13px; color: #5B616B; text-align: center">Riding on also cancels it · Headset button: click = I'm OK</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic { renderVals() { return {}; } }
+</script>
+</body>
+</html>

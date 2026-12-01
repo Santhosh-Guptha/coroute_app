@@ -34,6 +34,7 @@
  */
 const crypto = require('crypto');
 const config = require('./config');
+const { SPOKEN_REPORT_TYPES } = require('./road_hazards');
 
 const MESH_CAP = 'mesh1';
 const MAX_FRAMES = 48;
@@ -44,6 +45,23 @@ const CLASS = { SOS: 0, ALERT: 1, POSITION: 2, VOICE: 3, CHAT: 4, CONTROL: 5 };
 const MAX_AGE_SEC = { 0: 6 * 3600, 1: 15 * 60, 2: 5 * 60, 3: 15 * 60, 4: 30 * 60, 5: 60 };
 const SOS_TYPES = ['CRASH', 'BREAKDOWN', 'MEDICAL', 'STOPPED', 'CUSTOM', 'SOS'];
 const SOS_SOURCES = new Set(['MANUAL', 'CRASH_AUTO', 'NEED_HELP', 'NOTIFICATION', 'WEARABLE']);
+
+/** Decodes a sealed offline mesh road report frame (kind 0x11 in CLASS.ALERT). */
+function decodeRoadReport(p) {
+  if (!Buffer.isBuffer(p) || p.length < 18 || p[0] !== 0x11) return null;
+  const idx = p[1];
+  const classification = SPOKEN_REPORT_TYPES[idx];
+  if (!classification) return null;
+  const lat = p.readInt32BE(2) / 1e6;
+  const lng = p.readInt32BE(6) / 1e6;
+  const heading = p.readUInt16BE(10);
+  const occurredAt = p.readUInt32BE(12) * 1000;
+  const o = { i: 16, bad: false };
+  const clientId = str(p, o);
+  const reporterFirstName = str(p, o);
+  if (o.bad || !clientId) return null;
+  return { classification, lat, lng, heading, occurredAt, clientId, reporterFirstName };
+}
 
 const num = (v, d) => { const n = Number(v); return v !== undefined && v !== '' && Number.isFinite(n) && n >= 0 ? n : d; };
 
@@ -134,6 +152,20 @@ function decodeSos(p) {
     accuracyM: flags & 4 ? acc : undefined, speedKmh: flags & 8 ? speed : undefined, heading: flags & 16 ? heading : undefined,
     source, clientId, linkToken, name,
   };
+}
+
+/** Decodes an offline mesh safe meeting-point note (kind 0x12 in CLASS.ALERT, <= 40 bytes). */
+function decodeMeetPoint(p) {
+  if (!Buffer.isBuffer(p) || p.length < 16 || p.length > 40 || p[0] !== 0x12) return null;
+  const uLat = ((p[1] << 20) | (p[2] << 12) | (p[3] << 4) | (p[4] >> 4)) >>> 0;
+  const uLng = (((p[4] & 0x0f) << 24) | (p[5] << 16) | (p[6] << 8) | p[7]) >>> 0;
+  const lat = Math.round((uLat / 1e5 - 90.0) * 1e5) / 1e5;
+  const lng = Math.round((uLng / 1e5 - 180.0) * 1e5) / 1e5;
+  if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) return null;
+  const setBy = p.readUInt32BE(8);
+  const ts = p.readUInt32BE(12) * 1000;
+  const placeName = p.subarray(16).toString('utf8').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 24) || 'Lead will wait ahead';
+  return { lat, lng, setBy, ts, placeName };
 }
 
 /** MeshPos: pos2 scales (1e-5 degrees, dm/s, degrees). */
@@ -243,6 +275,10 @@ class MeshBridge {
           if (ack) acks.push(ack);
         } else if (f.cls === CLASS.POSITION && f.payload[0] === 0x20) {
           this._position(ws, gid, room, uid, f);
+        } else if (f.cls === CLASS.ALERT && f.payload[0] === 0x11) {
+          await this._roadReport(gid, room, uid, f);
+        } else if (f.cls === CLASS.ALERT && f.payload[0] === 0x12) {
+          await this._meetPoint(gid, room, uid, f);
         }
       } catch (e) {
         this.hub.log.warn('[mesh] bridged frame failed', e.message);
@@ -293,15 +329,49 @@ class MeshBridge {
       ...(s.heading !== undefined ? { heading: s.heading } : {}), ...(s.speedKmh !== undefined ? { speedKmh: s.speedKmh } : {}),
       ...(s.accuracyM !== undefined ? { accuracyM: s.accuracyM } : {}),
       viaBridge: ws.user.userId,
+      bleNeighborIds: [ws.user.userId],
     };
     const r = await this.hub.convoys.raiseSos(gid, user, msg);
     const gw = this.hub.emergencyGateway || this.hub.convoys?.emergencyGateway;
-    if (!r.duplicate && gw) {
+    if (!r.duplicate && gw && (!r.alert || r.alert.status !== 'CHECKING')) {
       gw.dispatchForSos({ groupId: gid, user, alert: r.alert, msg }).catch((err) => this.hub.log.warn('[mesh] emergency dispatch failed', err.message));
     }
     // Acknowledged only once it is stored (database trouble: no ack, the origin keeps resending, each copy retries).
     if (r.persisted === false) return null;
     return { o: f.origin, cid: s.clientId, alertId: (r.alert && r.alert.alertId) || '' };
+  }
+
+  async _roadReport(gid, room, uid, f) {
+    const r = decodeRoadReport(f.payload);
+    if (!r) return;
+    const rider = room.riders.get(uid);
+    const user = { userId: uid, name: (rider && rider.name) || r.reporterFirstName || 'Rider' };
+    await this.hub.ingestRoadHazard(gid, user, {
+      hazardId: r.clientId,
+      source: 'VOICE',
+      classification: r.classification,
+      lat: r.lat,
+      lng: r.lng,
+      heading: r.heading,
+      timestamp: r.occurredAt,
+      reporterFirstName: r.reporterFirstName,
+    }, { excludeUserId: uid, now: this.clock() });
+  }
+
+  async _meetPoint(gid, room, uid, f) {
+    const ff = this.hub.convoys && this.hub.convoys.featureFlags;
+    if (ff && (!ff.isOn('rideTogether') || !ff.isOn('meetPoint'))) return;
+    const m = decodeMeetPoint(f.payload);
+    if (!m) return;
+    const rider = room.riders.get(uid);
+    const user = { userId: uid, name: (rider && rider.name) || 'Lead' };
+    await this.hub.convoys.setMeetPoint(gid, user, {
+      lat: m.lat,
+      lng: m.lng,
+      placeName: m.placeName,
+      category: 'LEAD_WAIT',
+      fallbackWait: true,
+    }).catch(() => {});
   }
 
   /** Riders the bridge marked ONLINE whose bridged positions stopped (and with no socket of their own): NO_SIGNAL. */
@@ -338,4 +408,4 @@ class MeshBridge {
   }
 }
 
-module.exports = { MeshBridge, MESH_CAP, shortId, rideKey, groupTag, openFrame, decodeSos, decodePos, meshSecret, VIA_BRIDGE_MS };
+module.exports = { MeshBridge, MESH_CAP, shortId, rideKey, groupTag, openFrame, decodeSos, decodePos, decodeRoadReport, decodeMeetPoint, meshSecret, VIA_BRIDGE_MS };

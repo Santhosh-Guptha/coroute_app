@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../domain/garage/bike_profile.dart';
 import '../../domain/places/fuel_economy.dart';
 import '../../domain/places/fuel_match.dart';
+import '../../domain/safety/altitude_care.dart';
 import '../../domain/safety/fuel_profile.dart';
 import '../../domain/tracking/geo_math.dart';
 import '../../domain/tracking/track_point.dart';
@@ -31,6 +32,9 @@ class FuelEconomyService {
   Future<void>? _loading;
   double? _lastLat, _lastLng;
   int _lastTs = 0;
+  final List<double> _altWindow = [];
+  double? _lastAltM;
+  int _lastAltTs = 0;
 
   String get _key => 'fuel_learning_v1:$bikeId';
 
@@ -83,15 +87,39 @@ class FuelEconomyService {
     _longGapWarned.clear();
     _lastLat = _lastLng = null;
     _lastTs = 0;
+    _altWindow.clear();
+    _lastAltM = null;
+    _lastAltTs = 0;
   }
 
-  /// Each fix the ride already records: distance per speed band (no extra GPS work).
+  /// Each fix the ride already records: distance per speed band and uphill elevation gain (no extra GPS work).
   void onFix(TrackPoint p) {
     if (!p.lat.isFinite || !p.lng.isFinite || p.accuracyM > 100) return;
     final lat = _lastLat, lng = _lastLng;
     if (lat != null && lng != null && p.ts > _lastTs && p.ts - _lastTs <= 60000 && p.speedKmh > 3) {
       final km = GeoMath.haversine(lat, lng, p.lat, p.lng) / 1000;
       if (km < 2) style.add(km, p.speedKmh);
+    }
+    if (p.accuracyM <= 30 && p.speedKmh > 3 && AltitudeCare.usable(p.altM)) {
+      _altWindow.add(p.altM!);
+      if (_altWindow.length > 5) _altWindow.removeAt(0);
+      if (_altWindow.length >= 3) {
+        final sorted = [..._altWindow]..sort();
+        final alt = sorted[sorted.length ~/ 2];
+        final prevAlt = _lastAltM;
+        if (prevAlt != null && p.ts > _lastAltTs && p.ts - _lastAltTs <= 60000) {
+          final delta = alt - prevAlt;
+          if (delta >= 3.0 && delta <= 200.0) {
+            climbM += delta;
+            _lastAltM = alt;
+          } else if (delta <= -3.0 && delta >= -200.0) {
+            _lastAltM = alt;
+          }
+        } else {
+          _lastAltM = alt;
+        }
+        _lastAltTs = p.ts;
+      }
     }
     _lastLat = p.lat;
     _lastLng = p.lng;

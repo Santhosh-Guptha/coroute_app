@@ -41,6 +41,7 @@ const { validEmail } = require('./mailer');
 const { istDate } = require('./purchase_email');
 const { renderRoutePng } = require('./route_png');
 const { brandHeaderRow } = require('./email_brand');
+const { renderBrandedEmail } = require('./email_layout');
 
 const LOG = 'mail_log';
 const PREFS = 'email_preferences';
@@ -102,9 +103,10 @@ const button = (url, label) => `<tr><td style="padding:6px 0 16px;"><a href="${e
 
 class LifecycleEmails {
   constructor({ soda, repo, mailer, templates, offers = null, accessMode = null, config = {}, secret = '', logger = console, clock = Date.now,
-    sleep, ratePerSec, tripDelayMs, batchSize = 50, leaseMs = 2 * 60000, env = process.env } = {}) {
+    sleep, ratePerSec, tripDelayMs, batchSize = 50, leaseMs = 2 * 60000, branded = null, env = process.env } = {}) {
     this.soda = soda; this.repo = repo; this.mailer = mailer; this.templates = templates; this.offers = offers; this.accessMode = accessMode;
     this.config = config; this.logger = logger; this.clock = clock;
+    this.branded = typeof branded === 'function' ? branded : () => !!branded;
     this.secret = secret || 'lifecycle-unsubscribe-dev-secret';
     this.sleep = sleep || ((ms) => new Promise((r) => { const t = setTimeout(r, ms); t.unref?.(); }));
     this.ratePerSec = Math.max(1, Number(ratePerSec || env.LIFECYCLE_EMAIL_RATE) || 5);
@@ -126,6 +128,7 @@ class LifecycleEmails {
     return { queued: true };
   }
 
+  isBranded() { return !!(this.branded && this.branded()); }
   origin() { return String(this.config.publicOrigin || this.config.linkOrigin || '').replace(/\/+$/, ''); }
   get enabled() { return !!(this.mailer && this.mailer.enabled); }
 
@@ -396,7 +399,8 @@ class LifecycleEmails {
     return { kind: 'plans', text: words.plansLine, url, coupon: code || null };
   }
 
-  async buildWelcome(user, { override = null } = {}) {
+  async buildWelcome(user, { override = null, preview = false, forceDark = false } = {}) {
+    if (!preview) await this.ensureStore();
     const o = this.origin();
     const vars = { name: firstName(user.name), username: String(user.username || '').replace(/^@/, '') || firstName(user.name),
       guideUrl: `${o}/guide`, accountUrl: `${o}/account`, supportEmail: this.supportText() };
@@ -405,21 +409,37 @@ class LifecycleEmails {
     const unsub = this.unsubscribeUrl('tips_news', user.userId);
     const steps = [w.step1, w.step2, w.step3];
     const stepsHtml = '<tr><td style="padding:0 0 14px;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:15px;line-height:1.5;color:#3b4151;">'
-      + steps.map((s, i) => `<tr><td valign="top" style="width:30px;padding:6px 0;"><span style="display:inline-block;width:22px;height:22px;line-height:22px;text-align:center;border-radius:11px;background:#E3F0F2;color:#2B7A8C;font-weight:700;font-size:13px;">${i + 1}</span></td><td style="padding:6px 0;">${esc(s)}</td></tr>`).join('')
+      + steps.map((s, i) => `<tr><td valign="top" style="width:30px;padding:6px 0;"><span style="display:inline-block;width:22px;height:22px;line-height:22px;text-align:center;border-radius:11px;background:#E3F0F2;color:#2B7A8C;font-weight:700;font-size:13px;">${i + 1}</span></td><td class="cr-text" style="padding:6px 0;">${esc(s)}</td></tr>`).join('')
       + '</table></td></tr>';
     const blocks = [para(w.intro), stepsHtml,
-      `<tr><td style="padding:2px 0 16px;"><div style="background:#eef7f2;border-radius:10px;padding:12px 14px;font-size:14px;line-height:1.5;color:#1f5f43;">${esc(w.safetyLine)}</div></td></tr>`,
+      `<tr><td style="padding:2px 0 16px;"><div class="cr-soft" style="background:#eef7f2;border-radius:10px;padding:12px 14px;font-size:14px;line-height:1.5;color:#1f5f43;">${esc(w.safetyLine)}</div></td></tr>`,
       para(w.guideLine, 'font-size:14px;line-height:1.55;color:#3b4151;padding-bottom:4px;'), button(vars.guideUrl, 'Open the quick start guide')];
     if (block) {
       blocks.push('<tr><td style="padding:6px 0 0;border-top:1px solid #f0f1f3;"></td></tr>');
-      blocks.push(`<tr><td style="font-size:16px;font-weight:700;color:#111827;padding:10px 0 6px;">Group rides</td></tr>`);
+      blocks.push(`<tr><td class="cr-ink" style="font-size:16px;font-weight:700;color:#111827;padding:10px 0 6px;">Group rides</td></tr>`);
       blocks.push(para(block.text, 'font-size:14px;line-height:1.55;color:#3b4151;padding-bottom:6px;'));
       if (block.url) blocks.push(button(block.url, 'See group plans'));
     }
     const footerHtml = `${esc(w.footer).replace(/\n/g, '<br>')}<br><br>You get this e-mail because you created a CoRoute account.`
       + (block ? ` <a href="${esc(unsub)}" style="color:#6b7280;">Unsubscribe from tips and news</a> ·` : '')
       + ` <a href="${esc(this.accountUrl())}" style="color:#6b7280;">Manage e-mails</a>`;
-    const html = layout({ title: w.subject, heading: w.heading, blocks, footerHtml, origin: this.origin() });
+    const html = this.isBranded()
+      ? renderBrandedEmail({
+        subject: w.subject,
+        preheader: w.intro,
+        heading: w.heading,
+        blocks,
+        footerNote: w.footer,
+        whyLine: 'You get this e-mail because you created a CoRoute account.',
+        unsubscribeUrl: block ? unsub : '',
+        unsubscribeLabel: 'Unsubscribe from tips and news',
+        accountUrl: this.accountUrl(),
+        supportEmail: this.supportText(),
+        origin: this.origin(),
+        category: block ? 'lifecycle' : 'account',
+        forceDark,
+      }).html
+      : layout({ title: w.subject, heading: w.heading, blocks, footerHtml, origin: this.origin() });
     const text = [w.heading, '', w.intro, '', ...steps.map((s, i) => `${i + 1}. ${s}`), '', w.safetyLine, '', w.guideLine, `Quick start guide: ${vars.guideUrl}`]
       .concat(block ? ['', 'Group rides', block.text, ...(block.url ? [`See group plans: ${block.url}`] : [])] : [])
       .concat(['', w.footer, '', 'You get this e-mail because you created a CoRoute account.', ...(block ? [`Unsubscribe from tips and news: ${unsub}`] : []), `Manage e-mails: ${this.accountUrl()}`, '', '-- CoRoute'])
@@ -427,7 +447,7 @@ class LifecycleEmails {
     return { subject: w.subject, html, text, headers: this._headers('welcome', 'tips_news', user.userId), plans: block };
   }
 
-  async buildTripMemory(user, trip, meta, { override = null, inlineImage = false } = {}) {
+  async buildTripMemory(user, trip, meta, { override = null, inlineImage = false, forceDark = false } = {}) {
     const o = this.origin();
     const start = Number(trip.startTimeEpochMs) || 0;
     const end = Number(trip.endTimeEpochMs) || 0;
@@ -446,9 +466,9 @@ class LifecycleEmails {
     const cid = `route-${crypto.createHash('sha256').update(String(trip.tripId)).digest('hex').slice(0, 12)}@coroute`;
     const facts = [['Date', vars.date], ['Distance', vars.distance], ['Riding time', vars.ridingTime], ['Stops', vars.stops],
       ['Riders', vars.riders], groupName ? ['Group', groupName] : null].filter(Boolean);
+    const src = pic ? (inlineImage ? `data:image/png;base64,${pic.png.toString('base64')}` : `cid:${cid}`) : '';
     const blocks = [para(w.intro)];
     if (pic) {
-      const src = inlineImage ? `data:image/png;base64,${pic.png.toString('base64')}` : `cid:${cid}`;
       blocks.push(`<tr><td style="padding:0 0 16px;"><img src="${esc(src)}" alt="Your route (start and end left off)" width="504" style="display:block;width:100%;max-width:504px;height:auto;border-radius:10px;border:1px solid #e5e7eb;"></td></tr>`);
     }
     blocks.push(`<tr><td><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:14px;border-top:1px solid #e5e7eb;border-bottom:1px solid #e5e7eb;margin-bottom:14px;">${
@@ -457,7 +477,27 @@ class LifecycleEmails {
     blocks.push(para(w.rateLine, 'font-size:14px;line-height:1.55;color:#3b4151;padding-bottom:6px;'));
     const footerHtml = `${esc(w.footer).replace(/\n/g, '<br>')}<br><br>You get ride summaries because you ride with CoRoute.`
       + ` <a href="${esc(unsub)}" style="color:#6b7280;">Unsubscribe from ride summaries</a> · <a href="${esc(this.accountUrl())}" style="color:#6b7280;">Manage e-mails</a>`;
-    const html = layout({ title: w.subject, heading: w.heading, blocks, footerHtml, origin: this.origin() });
+    const html = this.isBranded()
+      ? renderBrandedEmail({
+        subject: w.subject,
+        preheader: w.intro,
+        heroBanner: { eyebrow: groupName ? `GROUP RIDE · ${groupName}` : 'RIDE SUMMARY', title: vars.rideName, meta: `${vars.distance} · ${vars.ridingTime}` },
+        heading: w.heading,
+        intro: w.intro,
+        heroImage: pic ? { url: src, alt: 'Your route (start and end left off)', linkUrl: vars.reportUrl } : null,
+        rows: facts,
+        cta: { url: vars.reportUrl, label: 'View trip report' },
+        footerNote: `${w.rateLine}\n\n${w.footer}`,
+        whyLine: 'You get ride summaries because you ride with CoRoute.',
+        unsubscribeUrl: unsub,
+        unsubscribeLabel: 'Unsubscribe from ride summaries',
+        accountUrl: this.accountUrl(),
+        supportEmail: this.supportText(),
+        origin: this.origin(),
+        category: 'lifecycle',
+        forceDark,
+      }).html
+      : layout({ title: w.subject, heading: w.heading, blocks, footerHtml, origin: this.origin() });
     const text = [w.heading, '', w.intro, '', ...facts.map(([l, v]) => `${l}: ${v}`), '', `View trip report: ${vars.reportUrl}`, '', w.rateLine, '', w.footer, '',
       'You get ride summaries because you ride with CoRoute.', `Unsubscribe from ride summaries: ${unsub}`, `Manage e-mails: ${this.accountUrl()}`, '', '-- CoRoute'].join('\n');
     const attachments = pic && !inlineImage ? [{ filename: 'route.png', content: pic.png, contentType: 'image/png', cid, contentDisposition: 'inline' }] : [];
@@ -469,7 +509,8 @@ class LifecycleEmails {
     const sampleUser = { userId: 'usr_sample', name: 'Asha Rao', username: 'SwiftFalcon482', email: 'asha@example.com' };
     if (id === 'welcome') {
       const m = await this.buildWelcome(sampleUser, { override: rendered, preview: true });
-      return { subject: m.subject, html: m.html, text: m.text };
+      const dark = await this.buildWelcome(sampleUser, { override: rendered, preview: true, forceDark: true });
+      return { subject: m.subject, html: m.html, htmlDark: dark.html, text: m.text };
     }
     if (id === 'trip_memory') {
       const now = this.clock();
@@ -479,7 +520,8 @@ class LifecycleEmails {
       const trip = { tripId: 'TRIP-SAMPLE-usr_sample', userId: 'usr_sample', tripName: 'Nandi Hills sunrise ride', totalDistanceKm: 128.4, startTimeEpochMs: now - 4 * 3600000,
         endTimeEpochMs: now, movingMs: 3 * 3600000 + 25 * 60000, stopCount: 3, riderCount: 5, breadcrumbTrail: trail };
       const m = await this.buildTripMemory(sampleUser, trip, null, { override: rendered, inlineImage: true });
-      return { subject: m.subject, html: m.html, text: m.text };
+      const dark = await this.buildTripMemory(sampleUser, trip, null, { override: rendered, inlineImage: true, forceDark: true });
+      return { subject: m.subject, html: m.html, htmlDark: dark.html, text: m.text };
     }
     return null;
   }

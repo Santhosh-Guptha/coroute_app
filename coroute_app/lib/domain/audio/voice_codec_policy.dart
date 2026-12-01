@@ -27,8 +27,10 @@ class VoiceCodecs {
   /// Opus packet duration.
   static const int opusPacketMs = 20;
 
-  /// Opus encoder bitrate (VBR target): 16 kbit/s in data saver, else 24 kbit/s (wideband speech).
-  static int opusBitrate({required bool lowData}) => lowData ? 16000 : 24000;
+  /// Opus encoder bitrate (VBR target): 12 kbit/s minimum in three-way low-data mode,
+  /// 16 kbit/s in legacy data saver, else 24 kbit/s (wideband speech).
+  static int opusBitrate({required bool lowData, bool lowest = false}) =>
+      lowest ? 12000 : (lowData ? 16000 : 24000);
 
   /// Codecs this phone can receive, in preference order.
   static List<String> receivable({required bool opusDecoder}) => opusDecoder ? const [opus, pcm] : const [pcm];

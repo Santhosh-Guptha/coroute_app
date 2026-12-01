@@ -26,6 +26,16 @@ class MeshBeaconSighting {
 class BleLongRangeTransport implements MeshTransport {
   BleLongRangeTransport({MeshBlePlatform? platform}) : _p = platform ?? MeshBlePlatform.instance;
 
+  /// Runtime compatibility overrides populated from active model rules / local overrides.
+  static bool quirkDisableCodedPhy = false;
+  static bool quirkDisableL2cap = false;
+
+  static void applyCompatQuirks({required bool disableCodedPhy, required bool disableL2cap}) {
+    quirkDisableCodedPhy = disableCodedPhy;
+    quirkDisableL2cap = disableL2cap;
+    MeshBlePlatform.instance.setCompat(legacyPhy: disableCodedPhy, gattOnly: disableL2cap);
+  }
+
   final MeshBlePlatform _p;
   final StreamController<MeshIncomingPacket> _incoming = StreamController<MeshIncomingPacket>.broadcast();
   final StreamController<MeshBeaconSighting> _beacons = StreamController<MeshBeaconSighting>.broadcast();
@@ -48,6 +58,7 @@ class BleLongRangeTransport implements MeshTransport {
   /// [joinCode] carries the group tag as hex (the BLE layer filters on it in hardware).
   @override
   Future<void> start({required String joinCode, int port = 0}) async {
+    await _p.setCompat(legacyPhy: quirkDisableCodedPhy, gattOnly: quirkDisableL2cap);
     caps = await _p.caps();
     if (!caps.usable) return;
     _sub ??= _p.events.listen(_onEvent);

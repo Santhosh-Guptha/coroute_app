@@ -1,5 +1,6 @@
 'use strict';
 const { brandHeaderInner } = require('./email_brand');
+const { renderBrandedEmail } = require('./email_layout');
 /**
  * Round 4 security e-mails (docs/features_355/sessions_and_security.md §9): ride sign-in code, "signed in during a
  * ride" notice, sign-up verification, "someone tried to create an account with your e-mail", account deletion
@@ -81,7 +82,7 @@ const TEMPLATES = Object.freeze({
 });
 
 /** Renders a template: { subject, text, html }. Unknown ids throw (a programming error). */
-function render(id, vars = {}, { origin = '' } = {}) {
+function render(id, vars = {}, { origin = '', branded = false, forceDark = false } = {}) {
   const t = TEMPLATES[id];
   if (!t) throw new Error(`unknown security e-mail ${id}`);
   const v = {};
@@ -94,6 +95,30 @@ function render(id, vars = {}, { origin = '' } = {}) {
     ...items.map((it) => (typeof it === 'string' ? it : it.code ? `    ${it.code}` : `${it.label}: ${it.link}`)),
     '', '— CoRoute', footer,
   ].join('\n\n').replace(/\n{3,}/g, '\n\n');
+  if (branded) {
+    const blocks = items.map((it) => {
+      if (typeof it === 'string') {
+        return `<tr><td class="cr-text" style="font-size:15px;line-height:1.58;color:#2F363E;padding:0 0 12px 0;">${esc(it)}</td></tr>`;
+      }
+      if (it.code) {
+        return `<tr><td style="padding:4px 0 16px 0;"><div class="cr-code" style="display:inline-block;padding:12px 18px;border-radius:10px;border:1px solid #E3DFD7;background:#EEF3F4;font-family:Consolas,Menlo,monospace;font-size:28px;letter-spacing:6px;font-weight:700;color:#15181C;">${esc(it.code)}</div></td></tr>`;
+      }
+      return `<tr><td style="padding:4px 0 16px 0;"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td align="center" bgcolor="#2B7A8C" style="background:#2B7A8C;border-radius:8px;">`
+        + `<a href="${esc(it.link)}" style="display:inline-block;padding:12px 20px;color:#ffffff;font-weight:700;font-size:15px;text-decoration:none;border-radius:8px;">${esc(it.label)}</a></td></tr></table></td></tr>`;
+    });
+    const out = renderBrandedEmail({
+      subject,
+      preheader: typeof items[1] === 'string' ? items[1] : subject,
+      heading: subject,
+      blocks,
+      whyLine: 'This is a security message about your CoRoute account.',
+      accountUrl: footer,
+      origin,
+      category: 'security',
+      forceDark,
+    });
+    return { subject: out.subject, text, html: out.html };
+  }
   const p = (s) => `<p style="margin:0 0 14px 0;font-size:15px;line-height:1.5;color:#1b1f24">${esc(s)}</p>`;
   const body = items.map((it) => {
     if (typeof it === 'string') return p(it);

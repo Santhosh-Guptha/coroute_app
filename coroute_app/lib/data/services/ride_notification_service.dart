@@ -689,7 +689,7 @@ class RideNotificationService {
     final ic = intercom;
     if (ic != null && args['showTalk'] == true) {
       args['talkToggle'] = true;
-      args['talkLabel'] = (ic.isVoxArmed || ic.isTransmitting) ? 'Talk off' : 'Talk';
+      args['talkLabel'] = (ic.isVoiceOn || ic.isTransmitting) ? 'Mic off' : 'Mic on';
       args['showMute'] = true;
       args['muteLabel'] = ic.isDeafened ? 'Unmute' : 'Mute';
     }
@@ -721,14 +721,14 @@ class RideNotificationService {
     return parts.join(' · ');
   }
 
-  /// Talking / Receiving (name) / Group voice muted / Hands-free on / Voice paused (call).
+  /// Talking / Receiving (name) / Group voice muted / Mic on / Voice paused (call).
   static String intercomStateText(IntercomService i) {
     if (i.isPausedByPhoneCall) return 'Voice paused (call)';
     if (i.isTransmitting) return 'Talking';
     if (i.isDeafened) return 'Group voice muted';
     final who = i.activeSpeakerName;
     if (who != null && who.isNotEmpty) return 'Receiving $who';
-    if (i.isVoxArmed) return 'Hands-free on';
+    if (i.isVoiceOn) return 'Mic on';
     return '';
   }
 
@@ -736,26 +736,25 @@ class RideNotificationService {
     final i = intercom;
     if (_disposed || i == null) return;
     // Only the visible state matters (the audio level changes often and is not shown).
-    final key = '${intercomStateText(i)}|${i.isVoxArmed}|${i.isDeafened}';
+    final key = '${intercomStateText(i)}|${i.isVoiceOn}|${i.isDeafened}';
     if (key == _lastIntercomKey) return;
     _lastIntercomKey = key;
     _onChange();
   }
 
-  /// Talk on/off (hands-free) and Mute/Unmute from the notification, also on the lock screen. Talk
-  /// never opens the mic outside a ride or when the admin switched the intercom off.
+  /// Mic on/off and Mute/Unmute from the notification, also on the lock screen. Mic
+  /// never opens outside a ride or when the admin switched the intercom off.
   bool _onToggle(String action) {
     final i = intercom;
     if (_disposed || i == null || !_rideActive) return false;
     if (action == RideNotifAction.actionMuteToggle) {
       i.setDeafened(!i.isDeafened);
     } else if (action == RideNotifAction.actionTalkToggle) {
-      if (i.isVoxArmed || i.isTransmitting) {
-        i.disableHandsFree().ignore();
+      if (i.isVoiceOn || i.isTransmitting) {
+        i.setMicOn(false).ignore();
       } else {
         if (_talkAllowed?.call() == false) return false;
-        if (i.isMicMuted) i.setMicMuted(false);
-        i.startVox().ignore();
+        i.setMicOn(true).ignore();
       }
     } else {
       return false;

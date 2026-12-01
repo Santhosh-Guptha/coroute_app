@@ -2,10 +2,12 @@ import '../../data/services/ride_essentials_coordinator.dart';
 import '../../data/services/route_essentials_service.dart';
 import 'package:coroute_app/presentation/ride/essentials_sheet.dart';
 import '../widgets/feature_switch.dart';
+import '../../domain/share/share_kit_models.dart';
+import '../share/share_kit_sheet.dart';
 import 'package:coroute_app/presentation/ride/fuel_sheet.dart';
 import 'package:coroute_app/presentation/ride/fuel_level_sheets.dart';
 import 'package:coroute_app/domain/fuel/fuel_level.dart';
-import 'package:coroute_app/domain/places/fuel_match.dart' show BikeFuelType;
+import 'package:coroute_app/domain/places/fuel_match.dart' show BikeFuelType, BikeFuelTypeInfo;
 import 'package:coroute_app/presentation/ride/guardian_sheet.dart';
 import 'package:coroute_app/presentation/ride/roll_call_card.dart';
 import 'package:coroute_app/data/services/solo_guardian_service.dart';
@@ -48,6 +50,10 @@ import '../../data/models/route_model.dart';
 import '../../data/models/stop_point_model.dart';
 import '../../data/services/api_client.dart';
 import '../../data/services/auth_service.dart';
+import '../../domain/commute/saved_places.dart';
+import '../../domain/places/place_poi.dart';
+import '../../domain/places/poi_category.dart';
+import '../../domain/safety/sms_plan.dart';
 import '../../data/services/convoy_service.dart';
 import '../../data/services/geo_service.dart';
 import '../../data/services/realtime_service.dart';
@@ -90,8 +96,11 @@ import 'widgets/biometric_pulse_hud_pill.dart';
 import 'widgets/smart_airbag_hud_pill.dart';
 
 import '../../data/services/voice_service.dart';
+import '../../data/services/phone_call_service.dart';
 import '../../data/services/helmet_voice_service.dart';
+import '../../data/services/voice_command_service.dart';
 import '../../data/services/siren_acoustic_detector.dart';
+import 'widgets/voice_cards.dart';
 import '../../data/services/ble_remote_service.dart';
 import '../../data/services/biometric_safety_bridge.dart';
 import '../../data/services/smart_airbag_bridge_service.dart';
@@ -167,6 +176,7 @@ import '../map_places/after_ride_place_reviews.dart'; // 3.55 place review quest
 import '../../domain/ride/ride_tap_gate.dart';
 import '../../domain/ride/bike_markers.dart'; // 3.55 bike markers, pillion on the bike
 import 'widgets/bike_rider_marker.dart';
+import 'widgets/seat_change_cards.dart';
 import '../ride/pillion_seat_sheet.dart'; // 3.55 pillion seat
 // Round 11 ride HUD (turn card, safety strip, control column, sheet parts).
 import 'hud/hud_logic.dart';
@@ -190,6 +200,9 @@ import 'widgets/arrival_board_card.dart'; // v3.57.7 who's on the way
 import '../../domain/ride/arrival_board.dart';
 import '../../domain/ride/ride_kind.dart';
 import 'widgets/ride_not_started_card.dart'; // v3.64 plan / start
+import '../../domain/safety/calm_alert_policy.dart';
+import 'widgets/calm_alert_cards.dart';
+import '../../data/services/feature_flags_service.dart';
 import '../../domain/perf/power_save_tip.dart';
 import 'cockpit/layer_memo.dart'; // v3.64 B3: reuse unchanged map layers between rebuilds // v3.64 B10 battery saver on during a ride
 import '../../domain/places/ride_suggestion_picker.dart'; // v3.64 r31 liked place ahead (silent chip)
@@ -197,6 +210,9 @@ import 'widgets/join_requests_card.dart';
 import '../widgets/person.dart'; // v3.64 profiles everywhere
 import '../social/user_avatar.dart'; // v3.64 rider pictures in map pills
 import '../../data/services/friends_service.dart';
+import '../../data/services/ride_together_service.dart';
+import '../../domain/ride/ride_together.dart';
+import 'widgets/ride_together_cards.dart';
 
 /// The active ride: the map first, a compact top bar (next stop or
 /// destination, connection and GPS in words), one alert slot, the SOS
@@ -323,8 +339,10 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
   // Cockpit on the lock screen + Ride AOD (docs/features_355/lock_screen_cockpit.md).
   LockScreenCockpitService? _lockCockpit;
   SettingsService? _settingsRef;
+  PhoneCallService? _phoneCall;
   Route<dynamic>? _reportedRoute;
   bool _aodOn = false;
+  int _lastSeenWakeMs = 0;
 
   /// v3.60 owner decision: the Ride AOD (black screen with speed and turns) is off; only the cockpit is shown.
   static const bool rideAodEnabled = false;
@@ -390,6 +408,9 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
   IconData? _hudToastIcon;
   Color? _hudToastColor;
   Timer? _hudToastTimer;
+  Timer? _calmUiTimer;
+  final Set<String> _calmVoiced = <String>{};
+  String? _shownGuardedFor;
 
   void _showHudToast(String message, IconData icon, [Color? color]) {
     _hudToastTimer?.cancel();
@@ -491,6 +512,7 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
   BleRemoteService? _bleRemote;
   bool _ownsBleRemote = false;
   HelmetVoiceService? _helmetVoice;
+  VoiceCommandService? _voiceCommands;
   IntercomService? _intercomService;
 
   // The active line as map points, rebuilt only when the line is replaced or my matched point moves.
@@ -544,14 +566,17 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
     final active = _guide.active;
     final c = s?.allConvoys[widget.convoyId];
     final routeToUse = _guide.activeRoute ?? c?.route;
+    final activeFuelType = context.read<SafetyService?>()?.fuelEconomy.fuelType ?? BikeFuelType.petrol;
+    final defaultEnergyCategory = activeFuelType == BikeFuelType.ev ? 'EV' : 'FUEL';
+    final selectedCat = category ?? (_essentials!.category == 'FUEL' || _essentials!.category == 'EV' ? defaultEnergyCategory : _essentials!.category);
     await _essentials!.update(routeToUse,
       fromM: active?.matched?.alongM ?? 0, online: s?.isOnline ?? false,
-      lowData: s?.settings?.lowData ?? false, selectedCategory: category ?? _essentials!.category, force: force);
+      lowData: s?.settings?.lowData ?? false, selectedCategory: selectedCat, force: force);
 
-    // If no route or corridor essentials are empty, fetch petrol bunks near current coordinates
+    // If no route or corridor essentials are empty, fetch fuel/charging stations near current coordinates
     final me = c?.riders[s?.myUserId];
     if (me != null && me.lat != 0 && me.lng != 0 && (_essentials!.upcoming.isEmpty || routeToUse == null)) {
-      await _essentials!.fetchNearbyFuel(lat: me.lat, lng: me.lng, force: force);
+      await _essentials!.fetchNearbyFuel(lat: me.lat, lng: me.lng, fuelType: activeFuelType.name, force: force);
     }
   }
   void _essentialsChanged() { if (mounted) setState(() {}); }
@@ -597,6 +622,7 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
   final PowerSaveTip _powerSaveTip = PowerSaveTip();
   bool _osPowerSave = false;
   Timer? _powerSaveTimer;
+  Timer? _fuelGaugePromptTimer;
 
   Future<void> _checkPowerSave() async {
     if (!mounted) return;
@@ -787,8 +813,9 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
       s.addListener(_onConvoyUpdate);
       _trailSub = s.myFixes.listen(_onMyFix); // v3.64 ridden track drawn from my own fixes at once
       // v3.64 fuel (A1): the fuel level is unknown or stale -> one-tap gauge, after the cockpit is up.
-      Future<void>.delayed(const Duration(seconds: 2), () {
-        if (!mounted) return;
+      _fuelGaugePromptTimer?.cancel();
+      _fuelGaugePromptTimer = Timer(const Duration(seconds: 2), () {
+        if (!mounted || (_lockCockpit?.locked ?? false)) return;
         final fuelSafety = context.read<SafetyService?>();
         if (fuelSafety == null) return;
         _popup<void>('fuel-gauge', () => FuelGaugeSheet.maybeAskAtRideStart(context, fuelSafety,
@@ -817,6 +844,8 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
       _settingsRef?.addListener(_onScreenSettings);
       _lockCockpit = context.read<LockScreenCockpitService?>();
       _lockCockpit?.addListener(_onLockCockpit);
+      _phoneCall = context.read<PhoneCallService?>();
+      _phoneCall?.addListener(_onPhoneCallChanged);
       _syncWakelock();
       _onFocusRequest();
       _syncEssentials(category: 'FUEL', force: true);
@@ -851,6 +880,37 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
         _ownsBleRemote = true;
       }
       _bleRemote?.statusNotifier.addListener(_onRemoteStatus);
+      _bleRemote?.calmBinding = _buildCalmRemoteBinding();
+      final voiceCmds = context.read<VoiceCommandService?>();
+      _voiceCommands = voiceCmds;
+      if (voiceCmds != null) {
+        _bleRemote?.voiceCommandTrigger = voiceCmds.startListening;
+        voiceCmds.bindCockpit(
+          routeGuide: () => _guide,
+          isMoving: () => !_advice.tapGate.canTap,
+          nearestFuel: () => _nearestPlaceOf(PoiCategory.fuel),
+          nearestHospital: () => _nearestPlaceOf(PoiCategory.hospital),
+          openExternalMaps: ({String? preferredApp}) async {
+            final convoy = _convoys?.activeConvoy;
+            final uid = _convoys?.myUserId;
+            final me = (convoy == null || uid == null) ? null : convoy.riders[uid];
+            if (convoy == null || me == null) return false;
+            final next = convoy.stopPoints.where((s) => !s.isVisited).firstOrNull;
+            final double? lat = next?.lat ?? (RideFacts.hasDestination(convoy) ? convoy.destinationLat : null);
+            final double? lng = next?.lng ?? (RideFacts.hasDestination(convoy) ? convoy.destinationLng : null);
+            if (lat == null || lng == null || (lat == 0 && lng == 0)) return false;
+            final label = next?.name.isNotEmpty == true ? next!.name : (convoy.destinationName.isNotEmpty ? convoy.destinationName : 'Destination');
+            return navigateTo(
+              lat,
+              lng,
+              label: label,
+              startLat: RideFacts.hasPosition(me) ? me.lat : null,
+              startLng: RideFacts.hasPosition(me) ? me.lng : null,
+              twoWheeler: NavHandoff.isTwoWheeler(me.vehicleKind),
+            );
+          },
+        );
+      }
       BiometricSafetyBridge().snapshotNotifier.addListener(_onBiometricSnapshot);
       SmartAirbagBridgeService().connectionStateNotifier.addListener(_onAirbagUpdate);
       SmartAirbagBridgeService().telemetryNotifier.addListener(_onAirbagUpdate);
@@ -859,7 +919,6 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
       _helmetVoice = helmetVoice;
       // Default microphone capture disabled on cockpit mount
       _helmetVoice?.stopListening();
-    _intercomService?.stopCaptureOnTripEnd();
     });
   }
 
@@ -890,8 +949,17 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
   /// Locked mode, keyguard or heat changed.
   void _onLockCockpit() {
     if (!mounted) return;
+    final wakeMs = _lockCockpit?.lastWakeMs ?? 0;
+    if (wakeMs > _lastSeenWakeMs) {
+      _lastSeenWakeMs = wakeMs;
+      if (wakeMs > _lastTouchMs) _lastTouchMs = wakeMs;
+    }
     setState(() {});
     _syncWakelock();
+  }
+
+  void _onPhoneCallChanged() {
+    if (mounted) _syncWakelock();
   }
 
   /// Settings › Ride screen changed (idle display, keep screen on).
@@ -966,6 +1034,7 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
     final convoy = s.allConvoys[widget.convoyId];
     final uid = _auth?.currentUserId ?? s.myUserId ?? '';
     if (convoy == null || uid.isEmpty) return;
+    _syncCalmEffects(s, convoy, uid);
     final me = convoy.riders[uid];
     _checkAutoOfflineMapPreparation(convoy, me);
     if (me != null) _updateAdvisories(s, convoy, me);
@@ -978,7 +1047,8 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
     _guide.setConvoy(convoy, uid);
     if (!s.isRealGpsActive) return;
     final life = WidgetsBinding.instance.lifecycleState;
-    if (life != null && life != AppLifecycleState.resumed) return;
+    final inactiveOverKeyguard = life == AppLifecycleState.inactive && (_lockCockpit?.overKeyguard ?? false);
+    if (life != null && life != AppLifecycleState.resumed && !inactiveOverKeyguard) return;
     if (me == null || !RideFacts.hasPosition(me)) return;
     _guide.onFix(
       lat: me.lat,
@@ -991,9 +1061,9 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
     );
     _syncEssentials();
 
-    // Auto-detect stop reason when stationary near a fuel bunk (minimal rider input)
+    // Auto-detect stop reason when stationary near a fuel/charging station (minimal rider input)
     if (me.speedKmh < 3 && me.statusReason.isEmpty) {
-      final nearestFuel = _essentials?.upcoming.where((e) => e.category == 'FUEL').firstOrNull;
+      final nearestFuel = _essentials?.upcoming.where((e) => e.category == 'FUEL' || e.category == 'EV').firstOrNull;
       if (nearestFuel != null && me.lat != 0 && me.lng != 0) {
         final distM = GeoMath.haversine(me.lat, me.lng, nearestFuel.lat, nearestFuel.lng);
         if (distM <= 250) {
@@ -1191,6 +1261,7 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
     _routeWeather?.detachRide(widget.convoyId);
     _trailTimer?.cancel();
     _powerSaveTimer?.cancel();
+    _fuelGaugePromptTimer?.cancel();
     if (_convoys?.rideMoving == _chatMoving) _convoys?.rideMoving = null;
     widget.focus?.removeListener(_onFocusRequest);
     _rideEssentials?.removeListener(_essentialsChanged);
@@ -1210,6 +1281,8 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
     _tapGateTimer?.cancel();
     _autoDismissTimer?.cancel();
     _hudToastTimer?.cancel();
+    _calmUiTimer?.cancel();
+    if (_bleRemote != null) _bleRemote!.calmBinding = null;
     _awakeTimer?.cancel();
     if (_pointerRouted) {
       GestureBinding.instance.pointerRouter.removeGlobalRoute(_onAnyPointer);
@@ -1218,6 +1291,7 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
     if (_dimmed) SafetyNative.windowBrightness(null).ignore();
     _settingsRef?.removeListener(_onScreenSettings);
     _lockCockpit?.removeListener(_onLockCockpit);
+    _phoneCall?.removeListener(_onPhoneCallChanged);
     if (_aodOn) _lockCockpit?.aodShowing = false;
     _lockCockpit?.clearCockpit(_reportedRoute);
     final theme = _theme;
@@ -1240,8 +1314,13 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
     if (_ownsBleRemote) {
       _bleRemote?.dispose();
     }
+    _voiceCommands?.unbindCockpit();
     _helmetVoice?.stopListening();
-    _intercomService?.stopCaptureOnTripEnd();
+    final activeTripConvoy = _convoys?.allConvoys[widget.convoyId] ?? _convoys?.activeConvoy;
+    final tripLive = activeTripConvoy != null && activeTripConvoy.tripStatus != 'ENDED';
+    if (!tripLive) {
+      _intercomService?.stopCaptureOnTripEnd();
+    }
     if (_wakelockActive || _keepScreenOn) {
       _wakelockActive = false;
       WakelockPlus.disable().catchError((e) => debugPrint('Wakelock dispose note: $e'));
@@ -1259,8 +1338,18 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
   bool _calculateShouldKeepScreenOn() {
     if (!_keepScreenOn) return false;
 
+    final emergency = SosHoldScreen.isOpen || EmergencySosSheet.isShowing || (_roadCareSafety?.emergencyOpen ?? false);
+    final inPhoneCall = _phoneCall?.isCallActive ?? false;
+    if (inPhoneCall && !emergency) {
+      return false;
+    }
+
     final life = WidgetsBinding.instance.lifecycleState;
-    if (life == AppLifecycleState.paused || life == AppLifecycleState.hidden || life == AppLifecycleState.inactive) {
+    final allowInactiveOverKeyguard = life == AppLifecycleState.inactive && ((_lockCockpit?.overKeyguard ?? false) || emergency);
+    if (life == AppLifecycleState.paused ||
+        life == AppLifecycleState.hidden ||
+        life == AppLifecycleState.detached ||
+        (life == AppLifecycleState.inactive && !allowInactiveOverKeyguard)) {
       return false;
     }
 
@@ -1318,7 +1407,10 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
     } else if (_parkedSinceMs == 0) {
       _parkedSinceMs = now;
     }
-    final emergency = SosHoldScreen.isOpen || convoy.activeAlerts.any((a) => !a.resolved);
+    final emergency = SosHoldScreen.isOpen ||
+        EmergencySosSheet.isShowing ||
+        (_roadCareSafety?.emergencyOpen ?? false) ||
+        convoy.activeAlerts.any((a) => !a.resolved);
     final settings = _settingsRef;
     final d = ScreenAwakePolicy.decide(
       riding: true,
@@ -1335,6 +1427,7 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
       keepOnMode: settings?.keepScreenOnMode ?? KeepScreenOnMode.whileMoving,
       lastAlertMs: _lastAlertMs,
       thermalStatus: _lockCockpit?.thermalStatus ?? 0,
+      lockedOnKeyguard: _lockCockpit?.locked ?? false,
     );
     final before = _awake;
     _awake = d;
@@ -1360,6 +1453,7 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
       parkedSinceMs: _parkedSinceMs,
       lastAlertMs: _lastAlertMs,
       keepOnMode: _settingsRef?.keepScreenOnMode ?? KeepScreenOnMode.whileMoving,
+      lockedOnKeyguard: _lockCockpit?.locked ?? false,
     );
     if (at == null) return;
     _awakeTimer = Timer(Duration(milliseconds: at - now), () {
@@ -1463,8 +1557,14 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
   /// screen); nothing is sent unless the rider holds SOS there.
   Future<void> _openSosHold(ConvoyService service, AuthService auth) async {
     final send = await SosHoldScreen.show(context);
-    if (!send || !mounted) return;
-    await _triggerSos(service, auth);
+    if (!send) return;
+    if (!mounted) {
+      if (!(SafetyService.hasInstance && SafetyService.instance.alarm != null)) {
+        SafetyNative.alarmWindow(false).ignore();
+      }
+      return;
+    }
+    await _triggerSos(service, auth, overLockScreen: true);
   }
 
   /// The one SOS path: type CRASH_OR_EMERGENCY, kept on the phone and re-sent after a dead zone
@@ -1474,7 +1574,8 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
   /// service's last fix) the SOS is sent in this call, before any await and before any UI work.
   /// Without one: the system's last known position (at most 300 ms), else a fresh fix (at most
   /// 5 s, as before), then the SOS goes out whatever happened.
-  Future<void> _triggerSos(ConvoyService service, AuthService auth) async {
+  Future<void> _triggerSos(ConvoyService service, AuthService auth, {bool overLockScreen = false}) async {
+    final keepOverLock = overLockScreen || (_lockCockpit?.locked ?? false);
     final uid = auth.currentUserId ?? service.myUserId ?? '';
     final me = service.activeConvoy?.riders[uid];
     final safety = context.read<SafetyService?>();
@@ -1510,7 +1611,7 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
       },
     );
     DiagLog.info(DiagCat.sos, 'fast_path', {'src': timing.source, 'waitMs': timing.waitedMs, 'pos': timing.hadPosition});
-    if (mounted) _popup<void>('sos', () => EmergencySosSheet.show(context, lat: lat, lng: lng), protected: true);
+    if (mounted) _popup<void>('sos', () => EmergencySosSheet.show(context, lat: lat, lng: lng, overLockScreen: keepOverLock), protected: true);
   }
 
   Future<void> _addStopAt(BuildContext context, ConvoyService service, LatLng point) async {
@@ -1566,6 +1667,35 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
     }
     if (res.action == MeetHereAction.reportDown) {
       await _reportDownAt(service, lat, lng, res.name);
+      return;
+    }
+    final rtSvc = context.read<RideTogetherService?>();
+    if (lead && rtSvc != null && context.featureOn('rideTogether') && context.featureOn('meetPoint')) {
+      final snapCand = rtSvc.previewMeetSnap(lat, lng);
+      final picked = await _popup<MeetPointSnapCandidate>(
+        'meet_set',
+        () => showMeetPointSetSheet(
+          context,
+          lat: lat,
+          lng: lng,
+          initialCandidate: snapCand,
+          nearbyPlaces: _places?.all ?? const [],
+        ),
+      );
+      if (picked == null || !mounted) return;
+      final ok = rtSvc.sendMeetPoint(
+        lat: picked.lat,
+        lng: picked.lng,
+        placeName: picked.placeName,
+        category: picked.category,
+        fallbackWait: picked.fallbackWait,
+      );
+      if (ok && mounted) {
+        ScaffoldMessenger.of(context).clearSnackBars();
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Meet point set: ${picked.placeName}')),
+        );
+      }
       return;
     }
     if (placement == null) return;
@@ -1686,9 +1816,11 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
     final e = _essentials;
     if (e == null) return const [];
     final progress = e.progressM;
+    final fuelType = context.read<SafetyService?>()?.fuelEconomy.fuelType ?? BikeFuelType.petrol;
+    final expectedCategory = fuelType == BikeFuelType.ev ? 'EV' : 'FUEL';
     final out = <FuelCandidate>[];
     final ids = <String>{};
-    for (final s in e.onRouteFuelAhead) {
+    for (final s in e.onRouteStationsAhead(expectedCategory: expectedCategory)) {
       final along = s.routePositionM - progress;
       final reachM = (along.isFinite && along > 0 ? along : 0.0) + (s.detourDistanceM > 0 ? s.accessDistanceM : 0);
       if (!reachM.isFinite || !ids.add(s.placeId)) continue;
@@ -1702,7 +1834,7 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
     final uid = _convoys?.myUserId;
     final me = uid == null ? null : _convoys?.allConvoys[widget.convoyId]?.riders[uid];
     final moving = me != null && me.speedKmh >= 8 && me.heading.isFinite;
-    final nearby = e.nearbyFuelStations.where((s) => s.category == 'FUEL').toList();
+    final nearby = e.nearbyFuelStations.where((s) => s.category == expectedCategory).toList();
     final inCone = noRouteAhead && moving
         ? pumpsByHeading(lat: lat, lng: lng, headingDeg: me.heading, maxKm: 120,
                 pumps: [for (final s in nearby) PumpNear(id: s.placeId, name: s.name, lat: s.lat, lng: s.lng,
@@ -1753,57 +1885,105 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
     if (me == null) return;
     final safety = context.read<SafetyService?>();
     if (safety?.fuelOffer != null) {
-      _acceptFuelOffer(service, me); // the station the rider was asked about
+      _acceptFuelOffer(service, me); // the rider explicitly tapped Go there on the offer
       return;
     }
-    // First choice: the next station on the route that sells this bike's fuel (matched on the phone).
-    final matched = safety?.fuelAhead?.stops
-        .where((s) => s.confirmed && !safety.isStationClosed(s.poi.id))
-        .firstOrNull;
-    final station = matched != null
-        ? null
-        : _essentials?.onRouteFuelAhead.firstOrNull ??
-            _essentials?.upcoming
-                .where((e) => e.category == 'FUEL' && !(safety?.isStationClosed(e.placeId) ?? false))
-                .firstOrNull;
-    if (matched != null || station != null) {
-      final stationLat = matched?.poi.lat ?? station!.lat, stationLng = matched?.poi.lng ?? station!.lng;
-      final stationName = matched != null ? matched.poi.displayName : (station!.name.isEmpty ? 'Petrol pump' : station.name);
-      final distM = matched != null
-          ? matched.distanceKm * 1000
-          : (station!.routePositionM > (_essentials?.progressM ?? 0))
-              ? (station.routePositionM - (_essentials?.progressM ?? 0))
-              : station.accessDistanceM;
-      safety?.answerPrompt(SafetyConstants.promptFuel);
-      _autoRouteToFuel(service, me, lat: stationLat, lng: stationLng, name: stationName, distM: distM).ignore();
-    } else {
-      if (me.lat != 0 && me.lng != 0) {
-        _essentials?.fetchNearbyFuel(lat: me.lat, lng: me.lng, force: true);
-      }
-      _openNearbyFuelSheet(service, me);
+    if (me.lat != 0 && me.lng != 0) {
+      final ft = safety?.fuelEconomy.fuelType.name ?? 'petrol';
+      _essentials?.fetchNearbyFuel(lat: me.lat, lng: me.lng, fuelType: ft, force: true);
     }
+    // Never auto-route directly without asking the rider to pick/confirm first.
+    _openNearbyFuelSheet(service, me);
   }
 
 
-  /// v3.64 (A3): "Filled up?" -> "Some": the amount in ₹ or litres; without a known level the gauge is asked.
+  /// v3.64 (A3): "Filled up?" -> "Some": the amount in ₹ or litres (with optional full-tank toggle);
+  /// without a known level (and not full) the gauge is asked.
   Future<void> _refuelSome(SafetyService safety) async {
     final settings = context.read<SettingsService?>();
-    final litres = await RefuelAmountSheet.show(context, tankL: settings?.fuelProfile.capacityL ?? 0);
-    if (!mounted || litres == null) return;
-    if (!safety.answerRefuelPartial(litres)) {
+    final res = await RefuelAmountSheet.showFillAmount(context, tankL: settings?.fuelProfile.capacityL ?? 0);
+    if (!mounted || res == null) return;
+    if (!safety.answerRefuelPartial(res.litres, full: res.full)) {
       await FuelGaugeSheet.show(context, safety, title: 'How much fuel is in the tank now?');
     }
   }
+
+  Future<bool> _confirmAndApplyGroupFuelStop(BuildContext dialogContext, ConvoyService service, RiderModel me, RouteEssential st) async {
+    final picked = PickedPlace(name: st.name.isEmpty ? 'Fuel stop' : st.name, lat: st.lat, lng: st.lng, category: st.category == 'EV' ? 'FUEL' : st.category);
+    final lead = service.canEditRoute;
+    final ok = lead ? service.addStop(picked) : service.suggestStop(picked);
+    if (!ok) {
+      if (lead) {
+        // Fallback to personal fuel detour if group addStop cannot be sent (e.g., offline), never overwriting convoy destination.
+        await _autoRouteToFuel(service, me, lat: st.lat, lng: st.lng, name: picked.name, stationId: st.placeId);
+      }
+      return false;
+    }
+    _focus(st.lat, st.lng);
+    context.read<SafetyService?>()?.answerPrompt(SafetyConstants.promptFuel);
+    service.updateStatusReason(
+      userId: me.userId,
+      reason: 'FUELING',
+      message: lead ? 'Group fuel stop: ${picked.name}' : 'Suggested fuel stop: ${picked.name}',
+    );
+    if (mounted) {
+      ScaffoldMessenger.maybeOf(context)
+        ?..clearSnackBars()
+        ..showSnackBar(SnackBar(
+          content: Text(lead ? 'Group fuel stop added: ${picked.name}' : 'Suggested fuel stop: ${picked.name}'),
+          backgroundColor: AppTheme.brand,
+        ));
+    }
+    return true;
+  }
+
   void _openNearbyFuelSheet(ConvoyService service, RiderModel me) {
     final safety = context.read<SafetyService?>();
     final usableKm = safety?.estimatedUsableKm;
+    final fuelType = safety?.fuelEconomy.fuelType ?? BikeFuelType.petrol;
+    final isEv = fuelType == BikeFuelType.ev;
+    final expectedCategory = isEv ? 'EV' : 'FUEL';
     final essentials = _essentials;
-    final upcomingFuel = essentials?.upcoming.where((e) => e.category == 'FUEL').toList() ?? [];
-    final nearbyFuel = essentials?.nearbyFuelStations ?? [];
-    final allStations = upcomingFuel.isNotEmpty ? upcomingFuel : nearbyFuel;
+    final matchedStops = safety?.fuelAhead?.stops ?? const [];
+    final progressM = essentials?.progressM ?? 0;
+    final merged = <RouteEssential>[];
+    final seen = <String>{};
+    for (final s in matchedStops) {
+      if (safety?.isStationClosed(s.poi.id) == true) continue;
+      final coordKey = '${s.poi.lat.toStringAsFixed(4)},${s.poi.lng.toStringAsFixed(4)}';
+      if (!seen.add(s.poi.id) || !seen.add(coordKey)) continue;
+      merged.add(RouteEssential(
+        placeId: s.poi.id,
+        visitId: s.poi.id,
+        name: s.poi.displayName,
+        category: expectedCategory,
+        source: 'OpenStreetMap',
+        lat: s.poi.lat,
+        lng: s.poi.lng,
+        routePositionM: progressM + s.distanceKm * 1000,
+        entryM: s.alongM,
+        exitM: s.alongM + s.offM,
+        accessDistanceM: s.offM,
+        detourDistanceM: s.offM * 2,
+        detourDurationS: (s.offM * 2 / 8.33).round(),
+        openingHours: s.poi.tags['opening_hours'],
+        isCoco: (s.poi.tags['fuel:coco'] == 'yes' || s.poi.tags['coco'] == 'yes'),
+        operatorName: s.poi.tags['operator'] ?? s.poi.tags['brand'],
+        priority: s.confirmed ? 1 : 2,
+      ));
+    }
+    for (final st in [
+      ...?essentials?.onRouteStationsAhead(expectedCategory: expectedCategory),
+      ...?essentials?.nearbyFuelStations.where((e) => e.category == expectedCategory),
+    ]) {
+      if (safety?.isStationClosed(st.placeId) == true) continue;
+      final coordKey = '${st.lat.toStringAsFixed(4)},${st.lng.toStringAsFixed(4)}';
+      if (!seen.add(st.placeId) || !seen.add(coordKey)) continue;
+      merged.add(st);
+    }
 
-    if (allStations.isEmpty && me.lat != 0 && me.lng != 0) {
-      essentials?.fetchNearbyFuel(lat: me.lat, lng: me.lng, force: true);
+    if (merged.isEmpty && me.lat != 0 && me.lng != 0) {
+      essentials?.fetchNearbyFuel(lat: me.lat, lng: me.lng, fuelType: fuelType.name, force: true);
     }
 
     _popup<void>('fuel_nearby', () => showModalBottomSheet<void>(
@@ -1815,7 +1995,7 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
       backgroundColor: AppTheme.card,
       shape: const RoundedRectangleBorder(borderRadius: Radii.sheetTop),
       builder: (ctx) {
-        List<RouteEssential> currentList = List.from(allStations);
+        List<RouteEssential> currentList = List.from(merged);
         return StatefulBuilder(
           builder: (context, setSheetState) {
             bool isScanning = essentials?.loading ?? false;
@@ -1848,18 +2028,18 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
                               Container(
                                 padding: const EdgeInsets.all(Space.s8),
                                 decoration: BoxDecoration(color: AppTheme.brand.withOpacity(0.15), shape: BoxShape.circle),
-                                child: Icon(Icons.local_gas_station_rounded, color: AppTheme.brand, size: 28),
+                                child: Icon(isEv ? Icons.ev_station_rounded : Icons.local_gas_station_rounded, color: AppTheme.brand, size: 28),
                               ),
                               const SizedBox(width: Space.s12),
                               Expanded(
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Text('Fuel stations near you', style: AppText.title),
+                                    Text(isEv ? 'Charging points near you' : 'Fuel stations near you', style: AppText.title),
                                     Text(
                                       usableKm != null
-                                          ? 'Usable range ~${usableKm.round()} km · Tap a station to route there'
-                                          : 'Mapped fuel stations around your position',
+                                          ? 'Usable range ~${usableKm.round()} km · Tap a station to confirm route'
+                                          : 'Mapped stations around your position',
                                       style: AppText.caption.copyWith(color: AppTheme.accentText, fontWeight: FontWeight.bold),
                                     ),
                                   ],
@@ -1873,15 +2053,15 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              Text('NEARBY FUEL STATIONS', style: AppText.caption.copyWith(fontWeight: FontWeight.w600, color: AppTheme.muted)),
+                              Text(isEv ? 'NEARBY CHARGING POINTS' : 'NEARBY FUEL STATIONS', style: AppText.caption.copyWith(fontWeight: FontWeight.w600, color: AppTheme.muted)),
                               if (me.lat != 0 && me.lng != 0)
                                 TextButton.icon(
                                   onPressed: isScanning ? null : () async {
                                     setSheetState(() { isScanning = true; });
-                                    final res = await essentials?.fetchNearbyFuel(lat: me.lat, lng: me.lng, force: true);
+                                    final res = await essentials?.fetchNearbyFuel(lat: me.lat, lng: me.lng, fuelType: fuelType.name, force: true);
                                     if (ctx.mounted && res != null) {
                                       setSheetState(() {
-                                        currentList = List.from(res);
+                                        currentList = res.where((s) => !(safety?.isStationClosed(s.placeId) ?? false)).toList();
                                         isScanning = false;
                                       });
                                     }
@@ -1900,7 +2080,9 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
                                   Icon(Icons.location_searching_rounded, size: 40, color: AppTheme.muted),
                                   const SizedBox(height: Space.s12),
                                   Text(
-                                    isScanning ? 'Finding fuel stations near you…' : 'No fuel stations found within 25 km.',
+                                    isScanning
+                                        ? (isEv ? 'Finding charging points near you…' : 'Finding fuel stations near you…')
+                                        : (isEv ? 'No charging points found within 25 km.' : 'No fuel stations found within 25 km.'),
                                     textAlign: TextAlign.center,
                                     style: AppText.body.copyWith(color: AppTheme.muted),
                                   ),
@@ -1922,13 +2104,13 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
                                   ),
                                   child: Row(
                                     children: [
-                                      Icon(Icons.local_gas_station_rounded, color: AppTheme.brand, size: 22),
+                                      Icon(isEv ? Icons.ev_station_rounded : Icons.local_gas_station_rounded, color: AppTheme.brand, size: 22),
                                       const SizedBox(width: Space.s8),
                                       Expanded(
                                         child: Column(
                                           crossAxisAlignment: CrossAxisAlignment.start,
                                           children: [
-                                            Text(st.name.isEmpty ? 'Petrol pump' : st.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.title.copyWith(fontSize: 14)),
+                                            Text(st.name.isEmpty ? (isEv ? 'Charging point' : 'Petrol pump') : st.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.title.copyWith(fontSize: 14)),
                                             Text(
                                               st.isCoco ? 'COCO · $distStr away' : (st.operatorName != null ? '${st.operatorName} · $distStr away' : '$distStr away'),
                                               maxLines: 1,
@@ -1955,27 +2137,39 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
                                           minimumSize: const Size(0, 44),
                                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                                         ),
-                                        onPressed: () {
-                                          if (ctx.mounted) Navigator.pop(ctx);
-                                          final picked = PickedPlace(name: st.name.isEmpty ? 'Petrol pump' : st.name, lat: st.lat, lng: st.lng, category: 'FUEL');
+                                        onPressed: () async {
+                                          final isSolo = service.activeConvoy?.isSolo ?? true;
                                           final lead = service.canEditRoute;
-                                          if (lead) {
-                                            if (service.activeConvoy?.route?.points.isEmpty ?? true) {
-                                              service.setDestination(picked);
-                                            } else {
-                                              service.addStop(picked);
-                                            }
+                                          final label = st.name.isEmpty ? (isEv ? 'Charging point' : 'Petrol pump') : st.name;
+                                          final choice = await showDialog<String>(
+                                            context: ctx,
+                                            builder: (dCtx) => AlertDialog(
+                                              title: Text('Route to $label?'),
+                                              content: Text('$distStr away. Confirm before changing your route.'),
+                                              actions: [
+                                                TextButton(
+                                                  onPressed: () => Navigator.of(dCtx).pop(),
+                                                  child: const Text('Cancel'),
+                                                ),
+                                                if (!isSolo)
+                                                  TextButton(
+                                                    onPressed: () => Navigator.of(dCtx).pop('group'),
+                                                    child: Text(lead ? 'Add stop for group' : 'Suggest to group'),
+                                                  ),
+                                                ElevatedButton(
+                                                  onPressed: () => Navigator.of(dCtx).pop('personal'),
+                                                  child: const Text('Route just me'),
+                                                ),
+                                              ],
+                                            ),
+                                          );
+                                          if (choice == null || !ctx.mounted) return;
+                                          Navigator.pop(ctx);
+                                          if (choice == 'group') {
+                                            await _confirmAndApplyGroupFuelStop(context, service, me, st);
                                           } else {
-                                            service.suggestStop(picked);
+                                            await _autoRouteToFuel(service, me, lat: st.lat, lng: st.lng, name: label, distM: distM, stationId: st.placeId);
                                           }
-                                          _focus(st.lat, st.lng);
-                                          safety?.answerPrompt(SafetyConstants.promptFuel);
-                                          service.updateStatusReason(userId: me.userId, reason: 'FUELING', message: 'Diverting to ${st.name}');
-                                          ScaffoldMessenger.of(context).clearSnackBars();
-                                          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                                            content: Text('Auto-routing to ${st.name}'),
-                                            backgroundColor: AppTheme.brand,
-                                          ));
                                         },
                                         icon: const Icon(Icons.navigation_rounded, size: 16),
                                         label: const Text('Route', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
@@ -2031,18 +2225,21 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
     // Round 25: never a reroute without the rider's Yes (this used to auto-route to the next pump).
     // The closed pump is skipped and, if fuel is needed, the next station is OFFERED on the next fix.
     final usableKm = safety?.estimatedUsableKm;
+    final fuelType = safety?.fuelEconomy.fuelType ?? BikeFuelType.petrol;
+    final expectedCategory = fuelType == BikeFuelType.ev ? 'EV' : 'FUEL';
+    final word = fuelType.stationWord;
     final voice = context.read<VoiceService?>();
-    final next = (_essentials?.onRouteFuelAhead ?? const <RouteEssential>[])
+    final next = (_essentials?.onRouteStationsAhead(expectedCategory: expectedCategory) ?? const <RouteEssential>[])
         .where((e) => e.placeId != station.placeId && !(safety?.isStationClosed(e.placeId) ?? false))
         .firstOrNull;
     final nextKm = next == null ? null : next.aheadM(_essentials?.progressM ?? 0) / 1000 + (next.detourDistanceM > 0 ? next.accessDistanceM / 1000 : 0);
     // Unknown range (no bike profile, pillion): no guess (it used to assume 30 km).
     // Plenty of fuel and nothing mapped ahead yet is not an emergency either (no SOS dialog then).
     if (usableKm == null || (next != null && nextKm! <= usableKm) || (next == null && usableKm > fuelLowAtKm(0))) {
-      final name = station.name.isEmpty ? 'This station' : station.name;
+      final name = station.name.isEmpty ? 'This $word' : station.name;
       voice?.speak('$name marked closed.'); // the offer (if any) names the next one
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(next == null ? '$name marked closed.' : '$name marked closed · next: ${next.name.isEmpty ? 'Petrol pump' : next.name} (${nextKm!.toStringAsFixed(1)} km)'),
+        content: Text(next == null ? '$name marked closed.' : '$name marked closed · next: ${next.name.isEmpty ? word : next.name} (${nextKm!.toStringAsFixed(1)} km)'),
         backgroundColor: AppTheme.warnText,
         // No action button: when fuel is needed the next station is offered on the card (one
         // question, never two), and the rider can still tap any station in the fuel capsule.
@@ -2050,15 +2247,15 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
       return;
     }
 
-    voice?.speak('Warning: no fuel station within ${usableKm.round()} kilometers. Turn back or call for help.');
+    voice?.speak('Warning: no $word within ${usableKm.round()} kilometers. Turn back or call for help.');
     _popup<void>('fuel_warning', () => showDialog<void>(
       context: context,
       barrierColor: AppScrim.color,
       builder: (ctx) => AlertDialog(
         backgroundColor: AppTheme.card,
-        title: Text('No reachable fuel station ahead', style: TextStyle(color: AppTheme.sos, fontWeight: FontWeight.bold)),
+        title: Text('No reachable $word ahead', style: TextStyle(color: AppTheme.sos, fontWeight: FontWeight.bold)),
         content: Text(
-          'Every mapped fuel station ahead is beyond your usable range (${usableKm.round()} km).\n\nTurn back to the last fuel station you passed, or call for roadside help.',
+          'Every mapped $word ahead is beyond your usable range (${usableKm.round()} km).\n\nTurn back to the last $word you passed, or call for roadside help.',
           style: AppText.body,
         ),
         actions: [
@@ -2101,6 +2298,25 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
   void _shareInvite(ConvoyModel convoy) {
     if (_rideFull(convoy)) return;
     final link = '${AppConfig.apiBaseUrl}/join/${convoy.joinCode}';
+    if (FeatureFlagsService.on('shareKit')) {
+      final myUid = _convoys?.myUserId;
+      final isHost = myUid != null && myUid == (convoy.tripOwnerUserId ?? convoy.createdByUserId);
+      final payload = ShareItemPayload.rideInvite(
+        rideName: convoy.name,
+        code: convoy.joinCode,
+        link: link,
+        hostName: convoy.createdByUserName,
+        riders: convoy.riders.length,
+        groupId: convoy.groupId,
+        canEmailInvite: isHost,
+      );
+      LockedCockpit.run(
+        context,
+        CockpitAction.shareInvite,
+        () => showShareKitSheet(context, payload: payload),
+      ).ignore();
+      return;
+    }
     LockedCockpit.run(
       context,
       CockpitAction.shareInvite,
@@ -2394,6 +2610,452 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
     ));
   }
 
+  bool _calmFlag(String id) => _convoys?.featureOn?.call(id) ?? (mounted ? context.featureOnNow(id) : FeatureFlagsService.on(id));
+
+  SosAlertModel? _activeCalmAskAlert(ConvoyService? s, ConvoyModel? convoy, String uid) {
+    if (!_calmFlag('calmAlerts') || !_calmFlag('peerCheck')) return null;
+    if (s == null || convoy == null || uid.isEmpty) return null;
+    for (final a in convoy.activeAlerts) {
+      if (!a.resolved && a.userId != uid && a.isChecking && (a.check?.asked.contains(uid) ?? false)) {
+        return a;
+      }
+    }
+    return null;
+  }
+
+  SosAlertModel? _activeCalmVetoAlert(ConvoyModel? convoy, String uid, int nowMs) {
+    if (!_calmFlag('calmAlerts')) return null;
+    if (convoy == null || uid.isEmpty) return null;
+    for (final a in convoy.activeAlerts) {
+      if (a.resolved || a.userId != uid) continue;
+      final vetoUntil = a.pendingClose?.vetoUntil ?? a.check?.vetoUntil ?? 0;
+      if (vetoUntil > nowMs) return a;
+    }
+    return null;
+  }
+
+  CalmRemoteBinding _buildCalmRemoteBinding() {
+    return CalmRemoteBinding(
+      isAskOpen: () {
+        final s = _convoys;
+        final uid = _auth?.currentUserId ?? s?.myUserId ?? '';
+        return _activeCalmAskAlert(s, s?.allConvoys[widget.convoyId], uid) != null;
+      },
+      onAskOk: () {
+        final s = _convoys;
+        final uid = _auth?.currentUserId ?? s?.myUserId ?? '';
+        final a = _activeCalmAskAlert(s, s?.allConvoys[widget.convoyId], uid);
+        if (a != null) s?.voteCheck(a.alertId, CalmCheckVoteKind.ok);
+      },
+      onAskHelp: () {
+        final s = _convoys;
+        final uid = _auth?.currentUserId ?? s?.myUserId ?? '';
+        final a = _activeCalmAskAlert(s, s?.allConvoys[widget.convoyId], uid);
+        if (a != null) s?.voteCheck(a.alertId, CalmCheckVoteKind.help);
+      },
+      isVetoOpen: () {
+        final s = _convoys;
+        final uid = _auth?.currentUserId ?? s?.myUserId ?? '';
+        return _activeCalmVetoAlert(s?.allConvoys[widget.convoyId], uid, DateTime.now().millisecondsSinceEpoch) != null;
+      },
+      onVetoKeep: () {
+        final s = _convoys;
+        final uid = _auth?.currentUserId ?? s?.myUserId ?? '';
+        final a = _activeCalmVetoAlert(s?.allConvoys[widget.convoyId], uid, DateTime.now().millisecondsSinceEpoch);
+        if (a != null) s?.vetoKeep(a.alertId);
+      },
+      isCountdownOpen: () {
+        if (!mounted) return false;
+        final safety = context.read<SafetyService?>();
+        return safety?.alarm != null && !safety!.alarm!.sent;
+      },
+      onCountdownOk: () {
+        if (!mounted) return;
+        context.read<SafetyService?>()?.alarmImOk();
+      },
+    );
+  }
+
+  void _syncCalmEffects(ConvoyService service, ConvoyModel convoy, String uid) {
+    // Red alarm plays once, then goes quiet while another rider is marked "With them".
+    final anyWithThem = convoy.activeAlerts.any((a) => !a.resolved && a.responders.any((r) => r.kind == SosResponseKind.withThem));
+    if (anyWithThem) {
+      context.read<SafetyService?>()?.silenceSiren();
+    }
+    if (!_calmFlag('calmAlerts')) {
+      _calmUiTimer?.cancel();
+      _calmUiTimer = null;
+      _shownGuardedFor = null;
+      return;
+    }
+    final nowMs = DateTime.now().millisecondsSinceEpoch;
+    final voice = mounted ? context.read<VoiceService?>() : null;
+    final askAlert = _calmFlag('peerCheck') ? _activeCalmAskAlert(service, convoy, uid) : null;
+    if (askAlert != null) {
+      final k = 'calm_ask:${askAlert.alertId}';
+      if (_calmVoiced.add(k)) {
+        final name = askAlert.userName.isNotEmpty ? askAlert.userName : (convoy.riders[askAlert.userId]?.name ?? 'Rider');
+        voice?.speak(CalmAlertCopy.voiceAsk(name), priority: VoicePriority.important, key: k).ignore();
+      }
+    }
+    final vetoAlert = _activeCalmVetoAlert(convoy, uid, nowMs);
+    if (vetoAlert != null) {
+      final vetoUntil = vetoAlert.pendingClose?.vetoUntil ?? vetoAlert.check?.vetoUntil ?? 0;
+      final k = 'calm_veto:${vetoAlert.alertId}:$vetoUntil';
+      if (_calmVoiced.add(k)) {
+        voice?.speak(CalmAlertCopy.voiceVeto, priority: VoicePriority.important, key: k).ignore();
+      }
+    }
+    for (final c in service.calmClears) {
+      final k = 'calm_clear:${c.alertId}';
+      if (_calmVoiced.add(k)) {
+        voice?.speak(CalmAlertCopy.voiceClear(c.riderName), priority: VoicePriority.important, key: k).ignore();
+      }
+    }
+    final guarded = _calmFlag('guardedClose') ? service.guardedClosePrompt : null;
+    if (guarded != null && _shownGuardedFor != guarded.alertId) {
+      _shownGuardedFor = guarded.alertId;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        GuardedCloseSheet.show(
+          context,
+          alertId: guarded.alertId,
+          riderName: guarded.riderName,
+          withThemName: guarded.withThemName,
+        ).whenComplete(() {
+          if (mounted) _convoys?.dismissGuardedClose();
+          _shownGuardedFor = null;
+        });
+      });
+    } else if (guarded == null) {
+      _shownGuardedFor = null;
+    }
+    final needTicker = vetoAlert != null || service.lateSosPrompt != null || (askAlert != null && (askAlert.check?.deadlineAt ?? 0) > nowMs);
+    if (needTicker) {
+      _calmUiTimer ??= Timer.periodic(const Duration(seconds: 1), (_) {
+        if (mounted) setState(() {});
+      });
+    } else {
+      _calmUiTimer?.cancel();
+      _calmUiTimer = null;
+    }
+  }
+
+  List<Widget> _buildCalmTopBanners(ConvoyModel convoy, String uid, ConvoyService service) {
+    final calmOn = context.featureOn('calmAlerts');
+    if (!calmOn) return const [];
+    final peerOn = context.featureOn('peerCheck');
+    final out = <Widget>[];
+    if (peerOn) {
+      for (final a in convoy.activeAlerts) {
+        if (a.resolved || !a.isChecking || a.userId == uid) continue;
+        final asked = a.check?.asked ?? const <String>[];
+        if (asked.isEmpty || asked.contains(uid)) continue;
+        final name = a.userName.isNotEmpty ? a.userName : (convoy.riders[a.userId]?.name ?? 'Rider');
+        out.add(Padding(
+          padding: const EdgeInsets.only(top: Space.s8),
+          child: PackCalmBanner(
+            key: Key('calm_pack_banner_${a.alertId}'),
+            riderName: name,
+            checkerName: a.check?.checkerName,
+          ),
+        ));
+      }
+    }
+    for (final c in service.calmClears) {
+      out.add(Padding(
+        padding: const EdgeInsets.only(top: Space.s8),
+        child: PackGreenBanner(
+          key: Key('calm_pack_green_${c.alertId}'),
+          riderName: c.riderName,
+          checkerName: c.checkerName,
+          onDismiss: () => service.dismissCalmClear(c.alertId),
+        ),
+      ));
+    }
+    return out;
+  }
+
+  List<Widget> _buildCalmBottomOverlay({
+    required ConvoyModel convoy,
+    required RiderModel me,
+    required String uid,
+    required ConvoyService service,
+    required SafetyService? safety,
+    required int nowMs,
+    required bool side,
+    required double panelW,
+    required double leftInset,
+    required double rightInset,
+    required double bottomInset,
+    required double topInset,
+    required double height,
+  }) {
+    final calmOn = context.featureOn('calmAlerts');
+    if (!calmOn) return const [];
+    final peerOn = context.featureOn('peerCheck');
+    final lateOn = context.featureOn('lateSosPrompt');
+    final guardOn = context.featureOn('guardedClose');
+    Widget? card;
+    final latePrompt = lateOn ? service.lateSosPrompt : null;
+    final vetoAlert = _activeCalmVetoAlert(convoy, uid, nowMs);
+    final askOk = guardOn ? service.askOkNotice : null;
+    final askAlert = peerOn ? _activeCalmAskAlert(service, convoy, uid) : null;
+
+    if (latePrompt != null) {
+      final elapsedS = ((nowMs - latePrompt.askedAtMs) / 1000).floor().clamp(0, 10);
+      card = LateSosCard(
+        key: const Key('calm_late_sos_card'),
+        queuedSec: latePrompt.queuedSec,
+        autoSendSecondsLeft: (10 - elapsedS).clamp(0, 10),
+        onSendNow: () => service.sendLateSosNow(confirmed: true),
+        onSafeDrop: service.dropLateSosSafe,
+      );
+    } else if (vetoAlert != null) {
+      final until = vetoAlert.pendingClose?.vetoUntil ?? vetoAlert.check?.vetoUntil ?? 0;
+      final left = ((until - nowMs) / 1000).ceil().clamp(0, 60);
+      final checker = (vetoAlert.pendingClose?.byName ?? '').isNotEmpty
+          ? vetoAlert.pendingClose!.byName
+          : ((vetoAlert.check?.checkerName ?? '').isNotEmpty ? vetoAlert.check!.checkerName : 'A rider');
+      card = VetoCard(
+        key: Key('calm_veto_card_${vetoAlert.alertId}'),
+        checkerName: checker,
+        secondsLeft: left,
+        onKeepOpen: () => service.vetoKeep(vetoAlert.alertId),
+        onConfirmSafe: () => service.cancelMySos(reason: ResolveReason.falseAlarm),
+      );
+    } else if (askOk != null) {
+      card = AskOkCard(
+        key: Key('calm_ask_ok_card_${askOk.alertId}'),
+        byName: askOk.byName,
+        onConfirmSafe: () => service.cancelMySos(reason: ResolveReason.falseAlarm),
+        onKeepOpen: service.dismissAskOkNotice,
+      );
+    } else if (askAlert != null) {
+      final name = askAlert.userName.isNotEmpty ? askAlert.userName : (convoy.riders[askAlert.userId]?.name ?? 'Rider');
+      String? distText;
+      if (RideFacts.hasPosition(me) && (askAlert.lat != 0 || askAlert.lng != 0)) {
+        final dM = GeoMath.haversine(me.lat, me.lng, askAlert.lat, askAlert.lng);
+        if (dM.isFinite) distText = dM < 1000 ? '${dM.round()} m' : '${(dM / 1000).toStringAsFixed(1)} km';
+      }
+      final deadline = askAlert.check?.deadlineAt ?? 0;
+      final left = deadline > nowMs ? ((deadline - nowMs) / 1000).ceil() : null;
+      card = NearbyAskCard(
+        key: Key('calm_nearby_ask_${askAlert.alertId}'),
+        riderName: name,
+        distanceText: distText,
+        rollUpRequired: askAlert.check?.rollUpRequired ?? false,
+        secondsLeft: left,
+        onVoteOk: () => service.voteCheck(askAlert.alertId, CalmCheckVoteKind.ok),
+        onVoteHelp: () => service.voteCheck(askAlert.alertId, CalmCheckVoteKind.help),
+        onVoteCantSee: () => service.voteCheck(askAlert.alertId, CalmCheckVoteKind.notInSight),
+      );
+    } else {
+      // NearestGo or escalated PackRed compact card if none of the higher-priority interactive cards are showing.
+      for (final a in convoy.activeAlerts) {
+        if (a.resolved || a.userId == uid || a.isChecking) continue;
+        final isNotInSightEscalation = a.check?.votes.any((v) => v.vote == 'NOT_IN_SIGHT') ?? false;
+        if (!isNotInSightEscalation && a.source != EmergencySource.crashAuto) continue;
+        final name = a.userName.isNotEmpty ? a.userName : (convoy.riders[a.userId]?.name ?? 'Rider');
+        String distText = '';
+        if (RideFacts.hasPosition(me) && (a.lat != 0 || a.lng != 0)) {
+          final dM = GeoMath.haversine(me.lat, me.lng, a.lat, a.lng);
+          if (dM.isFinite) distText = dM < 1000 ? '${dM.round()} m away' : '${(dM / 1000).toStringAsFixed(1)} km away';
+        }
+        final isNearestGo = isNotInSightEscalation && (a.ownNearest?.userId == uid || a.check?.checkerId == uid || a.responders.isEmpty);
+        card = PackRedCard(
+          key: Key('calm_pack_red_${a.alertId}'),
+          riderName: name,
+          distanceText: distText,
+          isNearestGo: isNearestGo,
+          onNavigate: () => navigateToEmergency(context, NavTarget(kind: NavTargetKind.groupEmergency, ref: a.alertId, label: name), a.lat, a.lng),
+          onOpenSheet: () => _popup<void>('incident', () => showIncidentSheet(context, convoyId: widget.convoyId, subjectUserId: a.userId, alertId: a.alertId)),
+        );
+        break;
+      }
+    }
+    if (card == null) return const [];
+    final bottom = side ? bottomInset + Space.s16 : _clampSafe(_sheetTop.value + Space.s12, bottomInset + Space.s12, height - topInset - 260);
+    return [
+      Positioned(
+        left: side ? panelW + Space.s12 : leftInset + Space.s12,
+        right: rightInset + Space.s12,
+        bottom: bottom,
+        child: Align(
+          alignment: Alignment.bottomCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 460),
+            child: card,
+          ),
+        ),
+      ),
+    ];
+  }
+
+  List<Widget> _buildBottomCardOverlay({
+    required ConvoyModel convoy,
+    required RiderModel me,
+    required String uid,
+    required ConvoyService service,
+    required SafetyService? safety,
+    required VoiceCommandService? voiceCommands,
+    required int nowMs,
+    required bool side,
+    required double panelW,
+    required double leftInset,
+    required double rightInset,
+    required double bottomInset,
+    required double topInset,
+    required double height,
+  }) {
+    final calm = _buildCalmBottomOverlay(
+      convoy: convoy,
+      me: me,
+      uid: uid,
+      service: service,
+      safety: safety,
+      nowMs: nowMs,
+      side: side,
+      panelW: panelW,
+      leftInset: leftInset,
+      rightInset: rightInset,
+      bottomInset: bottomInset,
+      topInset: topInset,
+      height: height,
+    );
+    if (calm.isNotEmpty) return calm;
+    Widget? card;
+    if (voiceCommands != null) {
+      final showSos = voiceCommands.phase == VoiceCommandPhase.sosCountdown;
+      if (showSos || context.featureOn('voiceCommands')) {
+        final voiceActive = !(voiceCommands.phase == VoiceCommandPhase.idle &&
+            voiceCommands.heardReport == null &&
+            !voiceCommands.handedOffToMaps);
+        if (voiceActive) {
+          card = VoiceOverlayCard(voice: voiceCommands, calmCardShowing: false);
+        }
+      }
+    }
+    if (card == null &&
+        safety?.emergencyOpen != true &&
+        safety?.fuelOffer == null &&
+        safety?.refuelQuestion == null) {
+      final rtSvc = context.watch<RideTogetherService?>();
+      final rtCard = (rtSvc != null && rtSvc.isEnabled) ? rtSvc.activeCard : null;
+      if (rtCard != null) {
+        card = RideTogetherBottomCard(
+          card: rtCard,
+          isLead: rtSvc!.isLead,
+          myLat: RideFacts.hasPosition(me) ? me.lat : null,
+          myLng: RideFacts.hasPosition(me) ? me.lng : null,
+          onOwnRoute: () {
+            rtSvc.chooseMyOwnRoute();
+            _showHudToast('On your own route', Icons.alt_route_rounded, AppTheme.accentText);
+          },
+          onRejoinLead: (s) {
+            rtSvc.rejoinLeadRoute();
+            _focus(s.rejoinLat, s.rejoinLng);
+          },
+          onOpenMeetBoard: () {
+            final mp = rtSvc.activeMeetPoint;
+            if (mp == null) return;
+            _popup<void>(
+              'meet_board',
+              () => showMeetArrivalBoardSheet(
+                context,
+                meetPoint: mp,
+                rows: rtSvc.arrivalRows,
+                isLead: rtSvc.isLead,
+                onConfirmRideOn: rtSvc.clearMeetPoint,
+              ),
+            );
+          },
+          onRideOn: () {
+            final mp = rtSvc.activeMeetPoint;
+            if (mp != null && MeetPointSnapper.hasEnRouteRiders(rtSvc.arrivalRows)) {
+              _popup<void>(
+                'meet_board',
+                () => showMeetArrivalBoardSheet(
+                  context,
+                  meetPoint: mp,
+                  rows: rtSvc.arrivalRows,
+                  isLead: rtSvc.isLead,
+                  onConfirmRideOn: rtSvc.clearMeetPoint,
+                ),
+              );
+            } else {
+              rtSvc.clearMeetPoint();
+            }
+          },
+          onSetSplitMeet: rtSvc.acceptSplitMeetPoint,
+          onRouteGroupFuel: rtSvc.routeGroupToFuelStop,
+          onOpenMeetPicker: () async {
+            if (!RideFacts.hasPosition(me)) return;
+            final snapCand = rtSvc.previewMeetSnap(me.lat, me.lng);
+            final picked = await _popup<MeetPointSnapCandidate>(
+              'meet_set',
+              () => showMeetPointSetSheet(
+                context,
+                lat: me.lat,
+                lng: me.lng,
+                initialCandidate: snapCand,
+                nearbyPlaces: _places?.all ?? const [],
+              ),
+            );
+            if (picked == null || !mounted) return;
+            rtSvc.sendMeetPoint(
+              lat: picked.lat,
+              lng: picked.lng,
+              placeName: picked.placeName,
+              category: picked.category,
+              fallbackWait: picked.fallbackWait,
+            );
+          },
+          onDismiss: rtSvc.dismissCurrentCard,
+        );
+      }
+    }
+    if (card == null) return const [];
+    final bottom = side
+        ? bottomInset + Space.s16
+        : _clampSafe(_sheetTop.value + Space.s12, bottomInset + Space.s12, height - topInset - 260);
+    return [
+      Positioned(
+        left: side ? panelW + Space.s12 : leftInset + Space.s12,
+        right: rightInset + Space.s12,
+        bottom: bottom,
+        child: Align(
+          alignment: Alignment.bottomCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 460),
+            child: card,
+          ),
+        ),
+      ),
+    ];
+  }
+
+  ({String name, double lat, double lng, double distanceKm})? _nearestPlaceOf(PoiCategory cat) {
+    final convoy = _convoys?.activeConvoy;
+    final uid = _convoys?.myUserId;
+    final me = (convoy == null || uid == null) ? null : convoy.riders[uid];
+    final places = _places?.all ?? const [];
+    if (me == null || !RideFacts.hasPosition(me) || places.isEmpty) return null;
+    PlacePoi? best;
+    var bestM = double.infinity;
+    for (final p in places) {
+      if (p.category != cat) continue;
+      final d = GeoMath.haversine(me.lat, me.lng, p.lat, p.lng);
+      if (d < bestM) {
+        bestM = d;
+        best = p;
+      }
+    }
+    if (best == null || !bestM.isFinite) return null;
+    final label = best.name.isEmpty ? cat.singular : best.name;
+    return (name: label, lat: best.lat, lng: best.lng, distanceKm: bestM / 1000.0);
+  }
+
   void _openIncident(IncidentView i) {
     if (i.hasPosition) _focus(i.lat, i.lng);
     _popup<void>('incident', () => showIncidentSheet(context, convoyId: widget.convoyId, subjectUserId: i.subjectUserId, alertId: i.alertId));
@@ -2506,11 +3168,14 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
     required int nowMs,
     EmergencyGuidance? guidance,
   }) {
+    final calmOn = context.featureOn('calmAlerts');
     final out = <_Slot>[];
     final incidentKeys = {for (final i in incidents) i.key};
     final mySos = convoy.activeAlerts.where((a) => !a.resolved && a.userId == uid).toList();
+    final myCheckingOnly = calmOn && mySos.isNotEmpty && mySos.every((a) => a.isChecking);
     final waiting = service.pendingSos != null;
-    if (mySos.isNotEmpty || waiting) {
+    final waitingChecking = calmOn && waiting && service.pendingSos?.countdownEndsAt != null && !(service.pendingSos?.immediateRed ?? false);
+    if ((mySos.isNotEmpty && !myCheckingOnly) || (waiting && !waitingChecking)) {
       final delivered = mySos.isNotEmpty && !waiting;
       out.add(_Slot(
         key: 'MY_SOS',
@@ -2524,8 +3189,13 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
       ));
     }
     // Someone else's emergency in my group: the big incident banner (SOS and crash first).
+    // Calm Alerts Rule 2 & Round 3: CHECKING alerts never show red IncidentBanner in the pack.
     final myPos = RideFacts.hasPosition(me);
     for (final i in incidents.where((x) => !x.isMe)) {
+      final live = i.alertId == null
+          ? null
+          : convoy.activeAlerts.where((a) => a.alertId == i.alertId).firstOrNull;
+      if (live != null && live.isChecking) continue;
       out.add(_Slot(
         key: i.key,
         tier: AlertTier.critical,
@@ -2709,13 +3379,18 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
       ));
     }
     // Ride safety prompts on this phone only ("Are you OK?", "Time for a break", "Overspeed", "Fuel").
+    final safetySvc = context.read<SafetyService?>();
+    final hasFuelOfferCard = safetySvc?.fuelOffer != null;
+    final hasRefuelCard = safetySvc?.refuelQuestion != null;
     for (final p in prompts) {
       final second = p.secondaryLabel;
       final isOverspeed = p.kind == SafetyPromptKind.overspeed;
       final isFuel = p.kind == SafetyPromptKind.fuel;
-      // DEDUPLICATION: CockpitActionStack provides the dedicated interactive handlebar capsule for fuel alerts.
-      // Suppress the redundant top HUD toast banner for fuel to eliminate duplicate popups.
-      if (isFuel) continue;
+      // DEDUPLICATION: Only suppress fuel/refuel prompts when their dedicated interactive
+      // card (FuelApprovalCard or RefuelQuestionCard) is actively shown; keep range-only
+      // reminders and passed-pump "Turn back" alerts visible in the HUD.
+      if (p.key == SafetyConstants.promptFuel && hasFuelOfferCard) continue;
+      if (p.key == SafetyConstants.promptRefuelCheck && hasRefuelCard) continue;
       out.add(_Slot(
         key: p.key,
         tier: p.tier,
@@ -2726,7 +3401,11 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
         actionLabel: p.primaryLabel,
         onAction: () {
           if (isFuel) {
-            _handleFuelPromptAction(service, me);
+            if (p.key == SafetyConstants.promptFuel && p.primaryLabel == 'Go there') {
+              _handleFuelPromptAction(service, me);
+            } else {
+              context.read<SafetyService>().answerPrompt(p.key);
+            }
           } else {
             context.read<SafetyService>().answerPrompt(p.key);
           }
@@ -2896,6 +3575,46 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
             ('Keep my own route', () => setState(_advice.resolveOffGroup)),
           ],
         ),
+      ));
+    }
+    // Item 6: unified seat & bike change approvals (bottom slot, below SOS/CalmAlerts & voice; never over turn banner).
+    final seatAsk = service.seatChangeAsk;
+    if (seatAsk != null && !canTap) {
+      out.add(_Slot(
+        key: 'SEAT_ASK:${seatAsk.requestId}',
+        tier: AlertTier.important,
+        title: seatAsk.title,
+        priority: AlertPriority.routeInfo,
+        order: 249,
+        child: MovingCardChip(text: '${seatAsk.title} · Stop to reply', icon: Icons.swap_horiz_rounded, important: true),
+      ));
+    } else if (seatAsk != null) {
+      out.add(_Slot(
+        key: 'SEAT_ASK:${seatAsk.requestId}',
+        tier: AlertTier.important,
+        title: seatAsk.title,
+        priority: AlertPriority.routeInfo,
+        order: 249,
+        child: SeatChangeApproveCard(
+          ask: seatAsk,
+          nowMs: nowMs,
+          stopped: true,
+          onAccept: () => service.answerSeatChange(seatAsk.requestId, true),
+          onDecline: () => service.answerSeatChange(seatAsk.requestId, false),
+        ),
+      ));
+    }
+    final seatNotice = service.seatChangeNotice;
+    if (seatNotice != null) {
+      out.add(_Slot(
+        key: 'SEAT_NOTICE:${seatNotice.title}',
+        tier: seatNotice.mine ? AlertTier.important : AlertTier.normal,
+        title: seatNotice.title,
+        priority: AlertPriority.routeInfo,
+        order: 249,
+        dismissible: true,
+        onDismiss: service.dismissSeatChangeNotice,
+        child: SeatChangeResultLine(notice: seatNotice, onDismiss: service.dismissSeatChangeNotice),
       ));
     }
     // 3.55 bike / pillion swap: someone asked me (Accept / Decline), then the outcome.
@@ -3161,14 +3880,17 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
         ));
       }
     }
-    // DEDUPLICATION: Suppress any fuel or petrol bunk alert from the top HUD slot.
-    // The cockpit displays a single dedicated small red popup on the right handlebar stack instead.
+    // DEDUPLICATION: Suppress offer/convoy-duplicate fuel alerts when their dedicated card or pill
+    // already owns them; never strip explicit "Turn back" passed-pump or simple-range prompts.
     out.removeWhere((s) =>
-        s.key == SafetyConstants.promptFuel ||
-        s.key.toLowerCase().contains('fuel') ||
-        s.title.toLowerCase().contains('fuel') ||
-        (s.message?.toLowerCase().contains('fuel') ?? false) ||
-        (s.message?.toLowerCase().contains('bunk') ?? false));
+        (s.key == SafetyConstants.promptFuel && hasFuelOfferCard) ||
+        (s.key == SafetyConstants.promptRefuelCheck && hasRefuelCard) ||
+        (s.key != SafetyConstants.promptFuel &&
+            s.key != SafetyConstants.promptRefuelCheck &&
+            (s.key.toLowerCase().contains('fuel') ||
+                s.title.toLowerCase().contains('fuel') ||
+                (s.message?.toLowerCase().contains('fuel') ?? false) ||
+                (s.message?.toLowerCase().contains('bunk') ?? false))));
     _activeAlertCount = out.length;
     final visible = out.where((s) => !_dismissed.contains(s.key)).toList();
     // Priority first (SOS, assistance, hazard, group safety, route, social), then
@@ -3347,6 +4069,7 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
                   speedKmh: r.speedKmh,
                   lastSeenMs: r.lastSeenEpochMs,
                   arrivedAtMs: destRide ? (convoy.destinationArrivals[r.userId]?.arrivedAt ?? 0) : 0,
+                  parkingNote: convoy.parkingNotes[r.userId]?.note ?? '',
                 ),
             ],
             targetLat: boardTarget.$1,
@@ -3562,6 +4285,31 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
                           warn: true,
                           onTap: () => _popup<void>('offline', () => _showOfflineExplainer(context, convoy, service)),
                         ),
+                      if (convoy.rideKind == RideKind.commute)
+                        const HudStatusChip(
+                          key: Key('cockpit_pill_commute'),
+                          icon: Icons.commute_rounded,
+                          label: 'Commute · Auto-ends on arrival',
+                        ),
+                      if (convoy.rideKind == RideKind.long)
+                        HudStatusChip(
+                          key: const Key('cockpit_pill_long_day'),
+                          icon: Icons.today_rounded,
+                          label: 'Day ${convoy.tripDay}${convoy.overnightHalt ? ' · Overnight halt' : ''}',
+                        ),
+                      if (convoy.rideKind == RideKind.long &&
+                          (context.read<SafetyService?>()?.hudStats.movingMs ?? 0) >= RideKindPolicy.hydrationBreak.inMilliseconds)
+                        HudStatusChip(
+                          key: const Key('cockpit_pill_break_due'),
+                          icon: Icons.local_cafe_rounded,
+                          label: '90 min break check',
+                          warn: true,
+                          onTap: () => _showHudToast(
+                            '90+ min moving — consider a stretch & water break.',
+                            Icons.local_cafe_rounded,
+                            AppTheme.warnText,
+                          ),
+                        ),
                     ],
                     limitSign: _roadCareSafety == null
                         ? null
@@ -3580,6 +4328,45 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
                             ),
                           ),
                   ),
+                  Builder(
+                    builder: (ctx) {
+                      final rtSvc = ctx.watch<RideTogetherService?>();
+                      if (rtSvc == null || !rtSvc.isEnabled) return const SizedBox.shrink();
+                      return Padding(
+                        padding: const EdgeInsets.only(top: Space.s8),
+                        child: RideTogetherGroupStrip(
+                          riderCount: RideFacts.activeBikeCount(convoy.riders),
+                          bikeCount: RideFacts.activeBikeCount(convoy.riders),
+                          spread: rtSvc.spreadSummary,
+                          activeMeetPoint: rtSvc.activeMeetPoint,
+                          statusBanner: rtSvc.statusBanner,
+                          onTap: () {
+                            final mp = rtSvc.activeMeetPoint;
+                            if (mp != null) {
+                              _popup<void>(
+                                'meet_board',
+                                () => showMeetArrivalBoardSheet(
+                                  context,
+                                  meetPoint: mp,
+                                  rows: rtSvc.arrivalRows,
+                                  isLead: rtSvc.isLead,
+                                  onConfirmRideOn: rtSvc.clearMeetPoint,
+                                ),
+                              );
+                            } else if (rtSvc.spreadSummary != null) {
+                              _popup<void>(
+                                'group_spread',
+                                () => showGroupSpreadSheet(
+                                  context,
+                                  summary: rtSvc.spreadSummary!,
+                                ),
+                              );
+                            }
+                          },
+                        ),
+                      );
+                    },
+                  ),
                   HudSafetyStrip(view: _roadCareSafety?.roadCare.roadView),
                   if (boardRows != null)
                     Padding(
@@ -3592,6 +4379,21 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
                         rows: boardRows,
                         note: RideKindPolicy.boardNote(gather != null ? RideKind.meetup : RideKind.destination),
                         canStart: gather != null && lead,
+                        delayMin: convoy.gatheringDelayMin,
+                        onDelayGathering: gather != null && lead
+                            ? (m) async {
+                                final err = await service.delayGathering(m);
+                                if (!mounted) return;
+                                _showHudToast(
+                                  err ?? 'Start shifted +$m min',
+                                  err == null ? Icons.schedule_rounded : Icons.error_outline_rounded,
+                                  err == null ? AppTheme.warnText : AppTheme.sos,
+                                );
+                              }
+                            : null,
+                        onParkHere: RideKindPolicy.supportsParkingPin(convoy.rideKind)
+                            ? () => _openParkingNoteSheet(service, me)
+                            : null,
                         onStart: gather == null
                             ? null
                             : () async {
@@ -3599,6 +4401,15 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
                                 if (!mounted) return;
                                 _showHudToast(err ?? 'Riding together: group alerts are on', err == null ? Icons.groups_rounded : Icons.error_outline_rounded, err == null ? AppTheme.accentText : AppTheme.sos);
                               },
+                        onNudge: (r) async {
+                          final err = await service.nudgeArrivalRider(r.userId);
+                          if (!mounted) return;
+                          _showHudToast(
+                            err ?? 'Nudged ${r.name}',
+                            err == null ? Icons.notifications_active_rounded : Icons.error_outline_rounded,
+                            err == null ? AppTheme.accentText : AppTheme.sos,
+                          );
+                        },
                       ),
                     )
                   else if (gather != null)
@@ -3610,11 +4421,116 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
                         total: convoy.riders.length,
                         myDistanceM: gatherDistM,
                         canStart: lead,
+                        delayMin: convoy.gatheringDelayMin,
+                        onDelayGathering: lead
+                            ? (m) async {
+                                final err = await service.delayGathering(m);
+                                if (!mounted) return;
+                                _showHudToast(
+                                  err ?? 'Start shifted +$m min',
+                                  err == null ? Icons.schedule_rounded : Icons.error_outline_rounded,
+                                  err == null ? AppTheme.warnText : AppTheme.sos,
+                                );
+                              }
+                            : null,
                         onStart: () async {
                           final err = await service.startFromMeetingPoint();
                           if (!mounted) return;
                           _showHudToast(err ?? 'Ride started from the meeting point', err == null ? Icons.flag_rounded : Icons.error_outline_rounded, err == null ? AppTheme.accentText : AppTheme.sos);
                         },
+                      ),
+                    ),
+                  if (convoy.rideKind == RideKind.commute &&
+                      service.commuteArrivalPlace != null &&
+                      convoy.destinationLat != 0 &&
+                      convoy.destinationLng != 0 &&
+                      SavedPlaces.distanceM(me.lat, me.lng, convoy.destinationLat, convoy.destinationLng) <= SavedPlaces.hereM)
+                    Padding(
+                      padding: const EdgeInsets.only(top: Space.s8),
+                      child: DsCard(
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                        child: Row(children: [
+                          Icon(Icons.check_circle_rounded, color: AppTheme.success),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              'Reached ${service.commuteArrivalPlace}!',
+                              style: AppText.body.copyWith(fontWeight: FontWeight.w700),
+                            ),
+                          ),
+                          TextButton(
+                            onPressed: () {
+                              final place = service.commuteArrivalPlace ?? '';
+                              final phone = context.read<AuthService>().emergencyContact ?? '';
+                              final name = context.read<AuthService>().currentUserName ?? '';
+                              service.setCommuteArrivalPlace(null);
+                              final body = Uri.encodeComponent(SmsText.arrivedSafely(name: name, place: place));
+                              final uri = Uri.parse(phone.isNotEmpty ? 'sms:$phone?body=$body' : 'sms:?body=$body');
+                              launchUrl(uri).ignore();
+                            },
+                            child: const Text('Text contact'),
+                          ),
+                          IconButton(
+                            tooltip: 'Dismiss',
+                            icon: const Icon(Icons.close_rounded, size: 18),
+                            onPressed: () => service.setCommuteArrivalPlace(null),
+                          ),
+                        ]),
+                      ),
+                    ),
+                  // v3.58: meet-up Phase 2 latecomer quick catch-up to moving Lead.
+                  if (convoy.rideKind == RideKind.meetup && convoy.gathering != null && !convoy.gathering!.active)
+                    Builder(builder: (_) {
+                      final leadRider = RideFacts.findLead(convoy);
+                      if (leadRider == null || leadRider.userId == uid || !RideFacts.hasPosition(me) || !RideFacts.hasPosition(leadRider)) {
+                        return const SizedBox.shrink();
+                      }
+                      final d = GeoMath.haversine(me.lat, me.lng, leadRider.lat, leadRider.lng);
+                      if (d <= 600) return const SizedBox.shrink();
+                      final first = leadRider.name.split(' ').first;
+                      return Padding(
+                        padding: const EdgeInsets.only(top: Space.s8),
+                        child: DsCard(
+                          key: const Key('meetup_catchup_card'),
+                          tinted: true,
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                          onTap: () => _guide.routeToGroup(lat: leadRider.lat, lng: leadRider.lng, name: 'Catch up to $first').ignore(),
+                          child: Row(children: [
+                            Icon(Icons.directions_rounded, color: AppTheme.brand),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                'Group started · Catch up to $first (${ArrivalBoard.distanceLabel(d)} ahead)',
+                                style: AppText.label.copyWith(color: AppTheme.text, fontWeight: FontWeight.w700),
+                              ),
+                            ),
+                            Text('Route', style: AppText.label.copyWith(color: AppTheme.brand, fontWeight: FontWeight.w700)),
+                          ]),
+                        ),
+                      );
+                    }),
+                  // v3.58: Ride Together pre-start roll call at the start point.
+                  if (gather == null &&
+                      convoy.notStarted &&
+                      convoy.rideKind == RideKind.together &&
+                      !convoy.isSolo &&
+                      convoy.startLat != null &&
+                      convoy.startLng != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: Space.s8),
+                      child: DsCard(
+                        key: const Key('together_roll_call_chip'),
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                        child: Row(children: [
+                          Icon(Icons.how_to_reg_rounded, size: 18, color: AppTheme.accentText),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              'Start roll call: ${convoy.riders.values.where((r) => RideFacts.hasPosition(r) && GeoMath.haversine(r.lat, r.lng, convoy.startLat!, convoy.startLng!) <= RideGathering.arrivedM).length}/${convoy.riders.length} ready · ${convoy.distanceThresholdMeters.round()} m pack',
+                              style: AppText.caption.copyWith(color: AppTheme.text, fontWeight: FontWeight.w600),
+                            ),
+                          ),
+                        ]),
                       ),
                     ),
                   // v3.64 rider-started rides: planned / scheduled until the host taps Start ride (asks when riding).
@@ -3699,6 +4615,8 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
                   ),
                   // Round 10 offline link: "Offline link: 5 riders, 2 hops", voice-message and chain-keeper notes.
                   const OfflineLinkChip(margin: EdgeInsets.only(top: Space.s8)),
+                  // Calm Alerts v3.58.2: slim 1-line top banners under the turn banner (never covering it).
+                  if (!convoy.isSolo) ..._buildCalmTopBanners(convoy, uid, service),
                   // In-cockpit alert slot
                   AnimatedSwitcher(
                     duration: Motion.screen,
@@ -3842,14 +4760,19 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
                             me: me,
                             essentialsService: _essentials,
                             estimatedUsableKm: safety?.estimatedUsableKm,
+                            fuelNotTracked: safety?.isRidingUntrackedBike ?? false,
                             isLead: lead,
+                            fuelType: safety?.fuelEconomy.fuelType,
+                            matchedFuelStops: safety?.fuelAhead?.stops,
+                            isStationClosed: safety?.isStationClosed,
                             onAddStationStop: (station) async {
                               final distM = (station.routePositionM > (_essentials?.progressM ?? 0))
                                   ? (station.routePositionM - (_essentials?.progressM ?? 0))
                                   : station.accessDistanceM;
                               await _autoRouteToFuel(service, me, lat: station.lat, lng: station.lng,
-                                  name: station.name.isEmpty ? 'Petrol pump' : station.name, distM: distM);
+                                  name: station.name.isEmpty ? 'Petrol pump' : station.name, distM: distM, stationId: station.placeId);
                             },
+                            onAddGroupFuelStop: (station) => _confirmAndApplyGroupFuelStop(ctx, service, me, station),
                             onFocusLocation: (lat, lng) => _focus(lat, lng),
                             onOpenFuelSheet: () => _popup<void>('fuel', () => showFuelSheet(context)),
                             onOpenStopsSheet: () => _openStops(convoy),
@@ -3966,20 +4889,15 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
               leftInset: side ? panelW : leftInset,
               // A solo ride (Community host) shows no Intercom or Group tiles.
               isSolo: convoy.isSoloRide,
-              onIntercomTap: () {
+              onIntercomTap: () async {
                 final intercom = context.read<IntercomService?>();
                 if (intercom != null) {
-                  if (intercom.isMicMuted) {
-                    intercom.setMicMuted(false);
-                    if (intercom.mode == IntercomMode.vox) {
-                      intercom.startVox();
-                      _showHudToast('Intercom: VOX Hands-free Active', Icons.record_voice_over_rounded, AppTheme.accentText);
-                    } else {
-                      _showHudToast('Intercom: Hold to Talk Ready', Icons.mic_rounded, AppTheme.accentText);
-                    }
+                  final on = await intercom.toggleMic();
+                  if (!mounted) return;
+                  if (on) {
+                    _showHudToast('Voice mic: ON', Icons.mic_rounded, AppTheme.accentText);
                   } else {
-                    intercom.setMicMuted(true);
-                    _showHudToast('Intercom: Mic Muted', Icons.mic_off_rounded, AppTheme.sos);
+                    _showHudToast('Voice mic: OFF', Icons.mic_off_rounded, AppTheme.sos);
                   }
                 }
               },
@@ -4016,6 +4934,25 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
                 ));
               },
             ),
+            // 9. v3.58.2 Calm Alerts compact riding cards in the bottom quarter above speed bar (bypasses RideTapGate).
+            // Voice Commands compact cards share the same slot ONLY when no Calm card is showing.
+            if (!_aodOn)
+              ..._buildBottomCardOverlay(
+                convoy: convoy,
+                me: me,
+                uid: uid,
+                service: service,
+                safety: context.read<SafetyService?>(),
+                voiceCommands: context.watch<VoiceCommandService?>(),
+                nowMs: now,
+                side: side,
+                panelW: panelW,
+                leftInset: leftInset,
+                rightInset: rightInset,
+                bottomInset: bottomInset,
+                topInset: topInset,
+                height: h,
+              ),
           ],
         );
       }),
@@ -4334,7 +5271,7 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
             groupWarn: pillWarn,
             onTap: toggle,
             controlsLeft: controlsLeft,
-            talk: convoy.hasGroupFeatures ? CockpitTalkButton(convoy: convoy, me: me) : null,
+            talk: convoy.hasGroupFeatures && RideKindPolicy.showsIntercom(convoy.rideKind) ? CockpitTalkButton(convoy: convoy, me: me) : null,
           ),
           if (pillWarn) ...[
             const SizedBox(height: Space.s8),
@@ -4441,7 +5378,8 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
         builder: (ctx) {
           final safety = ctx.watch<SafetyService?>();
           final estimate = safety?.estimatedUsableKm;
-          final nearestFuel = _essentials?.upcoming.where((e) => e.category == 'FUEL').firstOrNull;
+          final expectedCat = safety?.fuelEconomy.fuelType == BikeFuelType.ev ? 'EV' : 'FUEL';
+          final nearestFuel = _essentials?.upcoming.where((e) => e.category == expectedCat).firstOrNull;
           final rawAheadM = nearestFuel?.aheadM(_essentials?.progressM ?? 0);
           final fuelAheadM = nearestFuel != null
               ? ((rawAheadM != null && rawAheadM > 0)
@@ -4477,6 +5415,7 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
             isSafetyHealthy: isSafetyHealthy,
             isSolo: convoy.isSolo,
             groupFeatures: convoy.hasGroupFeatures,
+            showIntercom: RideKindPolicy.showsIntercom(convoy.rideKind),
           );
         },
       ),
@@ -4524,7 +5463,9 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
                       groupId: convoy.groupId, userId: rung.rider.userId, name: rung.rider.name, size: 32, tappable: false,
                       ringColor: statuses[rung.rider.userId] == RiderStatus.emergency ? AppTheme.sos : (colors[rung.rider.userId] ?? AppTheme.primary)),
               // v3.63: a rider in a browser (no app) shows a "Browser" badge.
-              role: RideFacts.findLead(convoy)?.userId == rung.rider.userId ? 'Lead' : (rung.rider.isSweeper ? 'Sweep' : (rung.rider.isGuest ? 'Browser' : null)),
+              role: RideKindPolicy.showsGroupRoles(convoy.rideKind)
+                  ? (RideFacts.findLead(convoy)?.userId == rung.rider.userId ? 'Lead' : (rung.rider.isSweeper ? 'Sweep' : (rung.rider.isGuest ? 'Browser' : null)))
+                  : (rung.rider.isGuest ? 'Browser' : null),
               distanceText: HudGroupPill.riderGap(rung.fromMeM,
                   speedKmh: (rung.fromMeM ?? 0) > 0 ? me.speedKmh : rung.rider.speedKmh),
               // v3.63 privacy zones: a rider near a saved place has no shared position (never in an emergency).
@@ -4564,6 +5505,7 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
         etaSubtitle: _etaShareSubtitle(snap),
         isSolo: convoy.isSolo,
         groupFeatures: convoy.hasGroupFeatures,
+        showIntercom: RideKindPolicy.showsIntercom(convoy.rideKind),
       ),
       const SizedBox(height: Space.s8),
       // v3.63 trip planning lite: shared expenses of this ride (group rides; records only) and weather at the stops.
@@ -4579,6 +5521,25 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
       const RouteWeatherRideCard(), // v3.64 route weather ahead + gear advice for the group (#53)
       const StopWeatherList(),
       const SizedBox(height: Space.s16),
+
+      if (RideKindPolicy.supportsOvernightHalt(convoy.rideKind) && lead) ...[
+        OutlinedButton.icon(
+          key: const Key('long_overnight_halt'),
+          onPressed: () async {
+            final next = !convoy.overnightHalt;
+            final err = await service.toggleOvernightHalt(next);
+            if (!mounted) return;
+            _showHudToast(
+              err ?? (next ? 'Overnight halt active — Day ${convoy.tripDay} paused' : 'Day ${convoy.tripDay + 1} resumed'),
+              next ? Icons.nights_stay_rounded : Icons.wb_sunny_rounded,
+              err == null ? AppTheme.accentText : AppTheme.sos,
+            );
+          },
+          icon: Icon(convoy.overnightHalt ? Icons.wb_sunny_rounded : Icons.nights_stay_rounded),
+          label: Text(convoy.overnightHalt ? 'Resume Day ${convoy.tripDay + 1}' : 'Overnight halt (End Day ${convoy.tripDay})'),
+        ),
+        const SizedBox(height: Space.s12),
+      ],
 
       // 5. Ride Lifecycle Controls
       RideLifecycleBar(
@@ -4602,6 +5563,77 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
       if (eta != null) 'about ${_eta(eta)}',
     ];
     return parts.isEmpty ? null : parts.join(', ');
+  }
+
+  Future<void> _openParkingNoteSheet(ConvoyService service, RiderModel me) async {
+    final existing = service.activeConvoy?.parkingNotes[me.userId]?.note ?? '';
+    final ctrl = TextEditingController(text: existing);
+    const presets = ['Main gate', 'Basement B1', 'Street side', 'Food court side'];
+    try {
+      await showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        backgroundColor: AppTheme.card,
+        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+        builder: (ctx) => Padding(
+          padding: EdgeInsets.fromLTRB(20, 18, 20, MediaQuery.viewInsetsOf(ctx).bottom + 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text("Share where you're parked", style: AppText.title.copyWith(fontSize: 18)),
+              const SizedBox(height: 6),
+              Text('Visible to riders arriving at the same place.', style: AppText.caption),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final p in presets)
+                    ActionChip(
+                      label: Text(p),
+                      onPressed: () {
+                        ctrl.text = p;
+                      },
+                    ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                key: const Key('parking_note_field'),
+                controller: ctrl,
+                maxLength: 80,
+                autofocus: true,
+                decoration: const InputDecoration(labelText: 'Parking note', hintText: 'e.g. Gate 2 pillar B4', counterText: ''),
+              ),
+              const SizedBox(height: 12),
+              FilledButton.icon(
+                key: const Key('parking_note_save'),
+                onPressed: () async {
+                  final note = ctrl.text.trim();
+                  Navigator.of(ctx).pop();
+                  final err = await service.postParkingNote(
+                    note,
+                    lat: me.lat != 0 ? me.lat : null,
+                    lng: me.lng != 0 ? me.lng : null,
+                  );
+                  if (!mounted) return;
+                  _showHudToast(
+                    err ?? (note.isEmpty ? 'Parking note cleared' : 'Parking spot shared: $note'),
+                    err == null ? Icons.local_parking_rounded : Icons.error_outline_rounded,
+                    err == null ? AppTheme.accentText : AppTheme.sos,
+                  );
+                },
+                icon: const Icon(Icons.local_parking_rounded),
+                label: const Text('Save spot'),
+              ),
+            ],
+          ),
+        ),
+      );
+    } finally {
+      ctrl.dispose();
+    }
   }
 
   void _openStops(ConvoyModel convoy) {
@@ -4937,7 +5969,7 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
           markers: [
             // 3.55: one marker per bike; a seated pillion rides on their rider's marker.
             for (final e in bikes.values)
-              if (e.markerId != uid) _riderMarker(convoy.riders[e.markerId]!, uid, colors, statuses, now, bike: e),
+              if (e.markerId != uid) _riderMarker(convoy.riders[e.markerId]!, uid, colors, statuses, now, bike: e, showRoleChip: RideKindPolicy.showsGroupRoles(convoy.rideKind)),
           ],
           focus: _navCam.pose.value?.point ?? ((me.lat != 0 || me.lng != 0) ? LatLng(me.lat, me.lng) : null),
           clusterColor: AppTheme.brand,
@@ -4947,7 +5979,7 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
         SmoothMarkerLayer(
           markers: [
             for (final e in bikes.values)
-              if (e.markerId == uid) _riderMarker(convoy.riders[e.markerId]!, uid, colors, statuses, now, bike: e),
+              if (e.markerId == uid) _riderMarker(convoy.riders[e.markerId]!, uid, colors, statuses, now, bike: e, showRoleChip: RideKindPolicy.showsGroupRoles(convoy.rideKind)),
           ],
           driverId: uid,
           driverPose: _navCam.pose,
@@ -4972,7 +6004,7 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
         mergePillions: context.featureOn('pillionSeat'),
       );
 
-  SmoothMarker _riderMarker(RiderModel r, String uid, Map<String, Color> colors, Map<String, RiderStatus> statuses, int now, {BikeMarkerEntry? bike}) {
+  SmoothMarker _riderMarker(RiderModel r, String uid, Map<String, Color> colors, Map<String, RiderStatus> statuses, int now, {BikeMarkerEntry? bike, bool showRoleChip = true}) {
     final isMe = isMeRider(r, uid);
     if (!isMe) _ensureRiderPhotos(widget.convoyId);
     // The bike's look comes from its rider (on the pillion's own phone the pair sits at my position).
@@ -5012,6 +6044,7 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
               pillion: pillion,
               onTap: () => _openRider(bikeRider),
               photoUrl: isMe ? null : _riderPhotos[bikeRider.userId],
+              showRoleChip: showRoleChip,
             ),
       compactSize: 36,
       compact: (isMe || ghost)
@@ -5166,6 +6199,9 @@ class RiderMapMarker extends StatelessWidget {
   /// the SOS / stale / stopped cues on the bike stay visible). Null = name only.
   final String? photoUrl;
 
+  /// v3.58: false hides LEAD/SWEEP labels (used on commute & destination rides).
+  final bool showRoleChip;
+
   const RiderMapMarker({
     super.key,
     required this.rider,
@@ -5178,6 +6214,7 @@ class RiderMapMarker extends StatelessWidget {
     this.bikeRider,
     this.pillion,
     this.photoUrl,
+    this.showRoleChip = true,
   });
 
   @override
@@ -5190,7 +6227,7 @@ class RiderMapMarker extends StatelessWidget {
     final isMesh = rider.isMeshPeer;
     final speedBadge = riderMapSpeedLabel(rider, status: status, nowMs: nowMs, smoother: RiderSpeedDisplay.shared);
     final isMoving = speedBadge.endsWith('km/h') && rider.speedKmh >= 5;
-    final isLead = rider.role == 'LEAD';
+    final isLead = showRoleChip && rider.role == 'LEAD';
     final whoOne = isMe && !mePillion ? 'You' : (isLead ? 'LEAD · $first' : first);
     final who = pillion == null ? whoOne : '$whoOne + $pillionFirst';
     final label = isTunnel ? '$who · Tunnel' : (isMesh ? '$who · Nearby' : who);
@@ -5249,7 +6286,7 @@ class RiderMapMarker extends StatelessWidget {
               ),
               me: isMe,
               selected: selected,
-              roleLetter: bike.role == 'LEAD' ? 'L' : (bike.role == 'SWEEPER' ? 'S' : ''),
+              roleLetter: showRoleChip ? (bike.role == 'LEAD' ? 'L' : (bike.role == 'SWEEPER' ? 'S' : '')) : '',
               roleColor: AppTheme.brand,
             ),
             Positioned(

@@ -30,6 +30,7 @@ const rateLimit = require('express-rate-limit');
 const { validEmail } = require('./mailer');
 const { cleanCouponCode, plansLink } = require('./web_shop');
 const { brandHeaderRow } = require('./email_brand');
+const { renderBrandedEmail } = require('./email_layout');
 
 const C = Object.freeze({ consent: 'marketing_consent', suppression: 'email_suppression', campaigns: 'offer_email_campaigns' });
 const SUPPRESSION_REASONS = Object.freeze(['unsubscribe', 'bounce', 'complaint', 'admin']);
@@ -101,32 +102,48 @@ function renderContent(content, origin) {
 }
 
 /** The whole offer e-mail (pure). */
-function buildOfferEmail({ subject, heading, content, imageUrl, coupon, origin, unsubscribeUrl, accountUrl }) {
+function buildOfferEmail({ subject, heading, content, imageUrl, coupon, origin, unsubscribeUrl, accountUrl, branded = false, forceDark = false }) {
   const o = String(origin || '').replace(/\/+$/, '');
   const body = renderContent(content, o);
   const ctaUrl = coupon ? plansLink(o, coupon.code) : `${o}/plans`;
   const ctaLabel = coupon ? `Use code ${coupon.code}` : 'See plans';
-  const couponHtml = coupon ? '<tr><td style="padding:6px 0 18px;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:2px dashed #2B7A8C;border-radius:10px;">'
+  const couponHtml = coupon ? '<tr><td style="padding:6px 0 18px;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" class="cr-code" style="border:2px dashed #2B7A8C;border-radius:10px;">'
     + '<tr><td style="padding:16px;text-align:center;">'
-    + (coupon.headline ? `<div style="font-size:16px;font-weight:700;color:#111827;padding-bottom:8px;">${esc(coupon.headline)}</div>` : '')
-    + `<div style="font-family:SFMono-Regular,Consolas,monospace;font-size:24px;font-weight:700;letter-spacing:2px;color:#2B7A8C;">${esc(coupon.code)}</div>`
-    + (coupon.note ? `<div style="font-size:13px;color:#6b7280;padding-top:8px;">${esc(coupon.note)}</div>` : '')
+    + (coupon.headline ? `<div class="cr-ink" style="font-size:16px;font-weight:700;color:#111827;padding-bottom:8px;">${esc(coupon.headline)}</div>` : '')
+    + `<div class="cr-brand" style="font-family:SFMono-Regular,Consolas,monospace;font-size:24px;font-weight:700;letter-spacing:2px;color:#2B7A8C;">${esc(coupon.code)}</div>`
+    + (coupon.note ? `<div class="cr-muted" style="font-size:13px;color:#6b7280;padding-top:8px;">${esc(coupon.note)}</div>` : '')
     + '</td></tr></table></td></tr>' : '';
-  const html = '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light">'
-    + `<title>${esc(subject)}</title></head>`
-    + '<body style="margin:0;padding:0;background:#f4f5f7;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;">'
-    + '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f5f7;padding:24px 12px;"><tr><td align="center">'
-    + '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:12px;padding:28px 28px 20px;">'
-    + brandHeaderRow(o)
-    + (imageUrl ? `<tr><td style="padding-bottom:18px;"><img src="${esc(imageUrl)}" alt="" width="504" style="display:block;width:100%;max-width:504px;height:auto;border-radius:10px;"></td></tr>` : '')
-    + `<tr><td style="font-size:22px;font-weight:700;color:#111827;padding-bottom:12px;">${esc(heading || subject)}</td></tr>`
-    + `<tr><td style="font-size:15px;line-height:1.55;color:#3b4151;">${body.html}</td></tr>`
-    + couponHtml
-    + `<tr><td style="padding:4px 0 10px;"><a href="${esc(ctaUrl)}" style="display:inline-block;background:#2B7A8C;color:#ffffff;text-decoration:none;font-weight:600;font-size:14px;padding:11px 18px;border-radius:8px;">${esc(ctaLabel)}</a></td></tr>`
-    + '<tr><td style="font-size:12px;line-height:1.5;color:#6b7280;padding-top:16px;border-top:1px solid #f0f1f3;">'
-    + 'You get this e-mail because you turned on offer e-mails in your CoRoute account. '
-    + `<a href="${esc(unsubscribeUrl)}" style="color:#6b7280;">Unsubscribe</a> · <a href="${esc(accountUrl)}" style="color:#6b7280;">Manage e-mails</a>`
-    + '</td></tr></table></td></tr></table></body></html>';
+  const html = branded
+    ? renderBrandedEmail({
+      subject,
+      preheader: heading || subject,
+      heading: heading || subject,
+      heroImage: imageUrl ? { url: imageUrl, alt: 'CoRoute offer', linkUrl: ctaUrl } : null,
+      bodyHtml: `<tr><td class="cr-text" style="font-size:15px;line-height:1.58;color:#2F363E;">${body.html}</td></tr>`,
+      blocks: couponHtml ? [couponHtml] : [],
+      cta: { url: ctaUrl, label: ctaLabel },
+      whyLine: 'You get this e-mail because you turned on offer e-mails in your CoRoute account.',
+      unsubscribeUrl,
+      accountUrl,
+      origin: o,
+      category: 'marketing',
+      forceDark,
+    }).html
+    : '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light">'
+      + `<title>${esc(subject)}</title></head>`
+      + '<body style="margin:0;padding:0;background:#f4f5f7;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;">'
+      + '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f5f7;padding:24px 12px;"><tr><td align="center">'
+      + '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:12px;padding:28px 28px 20px;">'
+      + brandHeaderRow(o)
+      + (imageUrl ? `<tr><td style="padding-bottom:18px;"><img src="${esc(imageUrl)}" alt="" width="504" style="display:block;width:100%;max-width:504px;height:auto;border-radius:10px;"></td></tr>` : '')
+      + `<tr><td style="font-size:22px;font-weight:700;color:#111827;padding-bottom:12px;">${esc(heading || subject)}</td></tr>`
+      + `<tr><td style="font-size:15px;line-height:1.55;color:#3b4151;">${body.html}</td></tr>`
+      + couponHtml
+      + `<tr><td style="padding:4px 0 10px;"><a href="${esc(ctaUrl)}" style="display:inline-block;background:#2B7A8C;color:#ffffff;text-decoration:none;font-weight:600;font-size:14px;padding:11px 18px;border-radius:8px;">${esc(ctaLabel)}</a></td></tr>`
+      + '<tr><td style="font-size:12px;line-height:1.5;color:#6b7280;padding-top:16px;border-top:1px solid #f0f1f3;">'
+      + 'You get this e-mail because you turned on offer e-mails in your CoRoute account. '
+      + `<a href="${esc(unsubscribeUrl)}" style="color:#6b7280;">Unsubscribe</a> · <a href="${esc(accountUrl)}" style="color:#6b7280;">Manage e-mails</a>`
+      + '</td></tr></table></td></tr></table></body></html>';
   const text = [heading || subject, '', body.text, '']
     .concat(coupon ? [`Code: ${coupon.code}${coupon.headline ? ` (${coupon.headline})` : ''}`, ...(coupon.note ? [coupon.note] : []), ''] : [])
     .concat([`${ctaLabel}: ${ctaUrl}`, '', 'You get this e-mail because you turned on offer e-mails in your CoRoute account.', `Unsubscribe: ${unsubscribeUrl}`, `Manage e-mails: ${accountUrl}`, '', '-- CoRoute'])
@@ -136,11 +153,12 @@ function buildOfferEmail({ subject, heading, content, imageUrl, coupon, origin, 
 
 class OfferEmails {
   constructor({ soda, repo, mailer, origin = '', secret = '', logger = console, clock = Date.now, sleep, ratePerSec, batchSize = 50,
-    leaseMs = 2 * 60000, imagesCollection = 'push_images', env = process.env } = {}) {
+    leaseMs = 2 * 60000, imagesCollection = 'push_images', branded = null, env = process.env } = {}) {
     this.soda = soda; this.repo = repo; this.mailer = mailer;
     this.origin = String(origin || '').replace(/\/+$/, '');
     this.secret = secret || 'offer-unsubscribe-dev-secret';
     this.logger = logger; this.clock = clock;
+    this.branded = typeof branded === 'function' ? branded : () => !!branded;
     this.sleep = sleep || ((ms) => new Promise((r) => { const t = setTimeout(r, ms); t.unref?.(); }));
     this.ratePerSec = Math.max(1, Number(ratePerSec || env.OFFER_EMAIL_RATE) || 5);
     this.batchSize = Math.max(1, batchSize);
@@ -299,11 +317,14 @@ class OfferEmails {
     return { kind: 'all' };
   }
 
+  isBranded() { return !!(this.branded && this.branded()); }
+
   /** The e-mail of one rider (or a preview for `userId` null). */
   render(c, userId) {
     return buildOfferEmail({
       subject: c.subject, heading: c.heading, content: c.content, imageUrl: c.image ? c.image.url : c.imageUrl, coupon: c.coupon,
       origin: this.origin, unsubscribeUrl: userId ? this.unsubscribeUrl(userId) : `${this.origin}/email/unsubscribe`, accountUrl: `${this.origin}/account`,
+      branded: this.isBranded(),
     });
   }
 

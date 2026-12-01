@@ -99,6 +99,8 @@ class RideStatsAccumulator {
   static const int traceMax = 240;
 
   double _distanceM = 0;
+  double _riddenM = 0;
+  double _pillionM = 0;
   int _movingMs = 0;
   int _stoppedMs = 0;
   double _peakKmh = 0;
@@ -132,6 +134,9 @@ class RideStatsAccumulator {
   int revision = 0;
 
   double get distanceM => _distanceM;
+  double get riddenM => _riddenM;
+  double get pillionM => _pillionM;
+  bool get hasPillionKm => _pillionM > 0;
   int get movingMs => _movingMs;
   int get stoppedMs => _stoppedMs;
   double get peakKmh => _peakKmh;
@@ -174,8 +179,9 @@ class RideStatsAccumulator {
     return out;
   }
 
-  /// Adds one fix. [limitKmh]: the effective limit at this fix (0 = none known). Returns true when
-  /// the numbers changed.
+  /// Adds one fix. [limitKmh]: the effective limit at this fix (0 = none known).
+  /// [pillion]: true while riding pillion (split into [riddenM] vs [pillionM]).
+  /// Returns true when the numbers changed.
   bool onFix({
     required int ts,
     required double lat,
@@ -183,6 +189,7 @@ class RideStatsAccumulator {
     double speedKmh = 0,
     double accuracyM = 0,
     int limitKmh = 0,
+    bool pillion = false,
   }) {
     if (!lat.isFinite || !lng.isFinite || (lat == 0 && lng == 0)) return false;
     if (accuracyM > TrackRules.maxAccuracyM) return false;
@@ -218,6 +225,11 @@ class RideStatsAccumulator {
       // beyond 30 s, so a weak-signal patch does not lower the average.
       final countMs = math.min(dt, 30 * 1000);
       _distanceM += d;
+      if (pillion) {
+        _pillionM += d;
+      } else {
+        _riddenM += d;
+      }
       _movingMs += countMs;
       final bin = math.min(binCount - 1, segKmh ~/ binKmh);
       _binM[bin] += d;
@@ -303,6 +315,8 @@ class RideStatsAccumulator {
   Map<String, dynamic> toJson() => {
         'v': 1,
         'd': _distanceM,
+        'rm': _riddenM,
+        'pm': _pillionM,
         'mm': _movingMs,
         'sm': _stoppedMs,
         'pk': _peakKmh,
@@ -323,6 +337,10 @@ class RideStatsAccumulator {
     try {
       final a = RideStatsAccumulator();
       a._distanceM = (j['d'] as num).toDouble();
+      a._pillionM = (j['pm'] as num? ?? 0).toDouble();
+      a._riddenM = j['rm'] is num
+          ? (j['rm'] as num).toDouble()
+          : math.max(0.0, a._distanceM - a._pillionM);
       a._movingMs = (j['mm'] as num).toInt();
       a._stoppedMs = (j['sm'] as num? ?? 0).toInt();
       a._peakKmh = (j['pk'] as num).toDouble();

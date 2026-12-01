@@ -81,6 +81,7 @@ class PreRideChecklist {
     bool isCharging = false,
     bool? hasEmergencyContact,
     String? manufacturer,
+    String? brand,
     bool oemGuideSeen = true,
   }) {
     PermissionItem? perm(String key) {
@@ -95,7 +96,8 @@ class PreRideChecklist {
     final battery = perm('battery');
     final mic = perm('microphone');
     final fullScreen = perm('fullScreen');
-    final brand = (manufacturer ?? '').trim();
+    final mfg = (manufacturer ?? '').trim();
+    final subBrand = (brand ?? '').trim();
     return [
       if (always != null)
         AutoCheck(
@@ -141,10 +143,10 @@ class PreRideChecklist {
           ok: fullScreen.granted,
           fix: 'fullScreen',
         ),
-      if (brand.isNotEmpty && !oemGuideSeen)
+      if ((mfg.isNotEmpty || subBrand.isNotEmpty) && !oemGuideSeen)
         AutoCheck(
           key: 'oemGuide',
-          title: OemBatteryGuide.rowTitle(brand),
+          title: OemBatteryGuide.rowTitle(mfg, brand: subBrand),
           okText: 'You have seen the steps.',
           problemText: 'Some phones close CoRoute during a ride. See the steps that stop it.',
           ok: false,
@@ -203,9 +205,12 @@ class PreRideChecklistSheet extends StatefulWidget {
     final settings = Provider.of<SettingsService?>(context, listen: false);
     List<PermissionItem> permissions = const [];
     var manufacturer = '';
+    var brand = '';
     try {
       permissions = await PermissionsService.status();
-      manufacturer = (await SafetyNative.deviceInfo()).manufacturer;
+      final info = await SafetyNative.deviceInfo();
+      manufacturer = info.manufacturer;
+      brand = info.brand;
     } catch (_) {}
     if (!context.mounted) return true;
     final checks = PreRideChecklist.checksFrom(
@@ -214,6 +219,7 @@ class PreRideChecklistSheet extends StatefulWidget {
       isCharging: convoys?.isCharging ?? false,
       hasEmergencyContact: auth == null ? null : (auth.emergencyContact ?? '').trim().isNotEmpty,
       manufacturer: manufacturer,
+      brand: brand,
       oemGuideSeen: settings?.oemGuideSeen ?? true,
     );
     final result = await showAppSheet<bool>(

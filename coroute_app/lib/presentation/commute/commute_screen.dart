@@ -13,10 +13,10 @@ import '../../data/services/geo_service.dart';
 import '../../data/services/saved_places_store.dart';
 import '../../domain/commute/saved_places.dart';
 import '../../domain/ride/ride_kind.dart';
+import '../diagnostics/pre_ride_compat_gate.dart';
 import '../garage/complete_bike_sheet.dart';
 import '../home/ride_start_view.dart' show RideStartView;
 import '../map_picker/map_picker_screen.dart';
-import '../onboarding/permissions_screen.dart';
 
 /// v3.57.7 daily commute (design board 3): saved places with a one-tap Start. Ridden alone and quietly: no group
 /// alerts; crash detection, SOS and emergency texts ride along as in every ride. The places stay on this phone.
@@ -60,13 +60,14 @@ class _CommuteScreenState extends State<CommuteScreen> {
 
   Future<void> _start(SavedPlace p) async {
     if (_starting) return;
-    if (!await PermissionsScreen.ensure(context)) return;
+    if (!await PreRideCompatGate.ensure(context)) return;
     if (!mounted) return;
     final auth = context.read<AuthService>();
     final gate = await BikeGate.ensureReady(context, pillionAccount: auth.isPillion, allowPillion: false);
     if (gate == BikeGateResult.cancelled || !mounted) return;
     setState(() => _starting = true);
     final convoys = context.read<ConvoyService>();
+    convoys.setCommuteArrivalPlace(p.tellOnArrival ? p.label : null);
     try {
       await convoys.createConvoy(
         name: 'Commute to ${p.label}',
@@ -106,6 +107,9 @@ class _CommuteScreenState extends State<CommuteScreen> {
     );
   }
 
+  bool _isReturnFromHere(SavedPlace p, List<SavedPlace> places) =>
+      places.any((x) => x.id != p.id && (_distance(x) ?? double.infinity) <= SavedPlaces.hereM);
+
   @override
   Widget build(BuildContext context) {
     final store = context.watch<SavedPlacesStore>();
@@ -125,8 +129,8 @@ class _CommuteScreenState extends State<CommuteScreen> {
             child: !store.loaded
                 ? const Center(child: CircularProgressIndicator())
                 : ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 16), children: [
-                    if (first != null) _featured(first) else _emptyCard(),
-                    for (final p in rest) ...[const SizedBox(height: 10), _row(p)],
+                    if (first != null) _featured(first, isReturn: _isReturnFromHere(first, places)) else _emptyCard(),
+                    for (final p in rest) ...[const SizedBox(height: 10), _row(p, isReturn: _isReturnFromHere(p, places))],
                     const SizedBox(height: 12),
                     if (places.length < SavedPlaces.maxPlaces)
                       OutlinedButton.icon(
@@ -159,9 +163,10 @@ class _CommuteScreenState extends State<CommuteScreen> {
         ]),
       );
 
-  Widget _featured(SavedPlace p) {
+  Widget _featured(SavedPlace p, {bool isReturn = false}) {
     final d = _distance(p);
     final sub = [
+      if (isReturn) 'Return trip',
       if (p.address.isNotEmpty) p.address,
       if (d != null) SavedPlaces.distanceLabel(d),
       if (d != null) 'about ${SavedPlaces.etaMinutes(d)} min',
@@ -206,9 +211,13 @@ class _CommuteScreenState extends State<CommuteScreen> {
     );
   }
 
-  Widget _row(SavedPlace p) {
+  Widget _row(SavedPlace p, {bool isReturn = false}) {
     final d = _distance(p);
-    final sub = [if (p.address.isNotEmpty) p.address, if (d != null) SavedPlaces.distanceLabel(d)].join(' · ');
+    final sub = [
+      if (isReturn) 'Return trip',
+      if (p.address.isNotEmpty) p.address,
+      if (d != null) SavedPlaces.distanceLabel(d),
+    ].join(' · ');
     return DsCard(
       key: ValueKey('commute_place_${p.id}'),
       onTap: () => _edit(p),
@@ -253,6 +262,7 @@ class _SavedPlaceSheetState extends State<SavedPlaceSheet> {
   PickedPlace? _where;
   int? _usual;
   bool _remind = false;
+  bool _tellOnArrival = false;
   String? _error;
 
   @override
@@ -263,6 +273,7 @@ class _SavedPlaceSheetState extends State<SavedPlaceSheet> {
       _where = PickedPlace(lat: p.lat, lng: p.lng, name: p.address);
       _usual = p.usualMinute;
       _remind = p.remind;
+      _tellOnArrival = p.tellOnArrival;
     }
   }
 
@@ -302,6 +313,7 @@ class _SavedPlaceSheetState extends State<SavedPlaceSheet> {
       address: w?.name ?? '',
       usualMinute: _usual,
       remind: _remind && _usual != null,
+      tellOnArrival: _tellOnArrival,
     );
     final err = await store.put(place);
     if (!mounted) return;
@@ -372,8 +384,15 @@ class _SavedPlaceSheetState extends State<SavedPlaceSheet> {
             label: 'Remind me on weekdays',
             subtitle: _usual == null ? 'Set a usual time first.' : '10 minutes before ${SavedPlaces.timeLabel(_usual!)}, Monday to Friday.',
             value: _remind && _usual != null,
-            divider: false,
+            divider: true,
             onChanged: _usual == null ? null : (v) => setState(() => _remind = v),
+          ),
+          DsSwitchRow(
+            label: 'Text contact on arrival',
+            subtitle: 'Offers a prefilled "Reached safely" message to your emergency contact when you arrive.',
+            value: _tellOnArrival,
+            divider: false,
+            onChanged: (v) => setState(() => _tellOnArrival = v),
           ),
           if (_error != null) Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(_error!, style: AppText.label.copyWith(color: AppTheme.sos))),
           DsButton(label: 'Save', icon: Icons.check_rounded, height: 52, onPressed: _save),

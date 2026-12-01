@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>CoRoute safety, told as stories</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;0,800;1,800&amp;family=Manrope:wght@400;600;700;800&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<section id="safety" style="background: #F6F4F0; color: #15181C; font-family: Manrope, sans-serif">
+  <div style="max-width: 1280px; margin: 0 auto; padding: 140px 24px 40px; display: flex; flex-direction: column; gap: 16px; animation: cr-rise linear both; animation-timeline: view(); animation-range: entry 0% cover 30%">
+    <span style="font-size: 13px; font-weight: 800; letter-spacing: 3px; color: #1F5C69">SAFETY, TOLD AS STORIES</span>
+    <h2 style="margin: 0; font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-style: italic; text-transform: uppercase; font-size: clamp(52px, 7vw, 116px); line-height: 0.86; max-width: 980px">Built for the moment<br><span style="color: #2B7A8C">you hope never comes.</span></h2>
+    <p style="margin: 0; font-size: 19px; line-height: 1.6; color: #3A3F46; max-width: 640px">Every screen below is the real app. Safety is free for every rider, works with no signal, and no setting or plan can switch SOS off.</p>
+  </div>
+
+  <!-- STORY 1: the fall nobody saw (Calm Alerts) -->
+  <div style="max-width: 1280px; margin: 0 auto; padding: 80px 24px; display: flex; flex-wrap: wrap; gap: 64px; align-items: center">
+    <div style="flex: 1 1 380px; min-width: 0; display: flex; flex-direction: column; gap: 18px; animation: cr-rise linear both; animation-timeline: view(); animation-range: entry 0% cover 30%">
+      <span style="font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 20px; color: #A85F17; letter-spacing: 2px">STORY 01 · CRASH DETECTION + CALM ALERTS</span>
+      <h3 style="margin: 0; font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-style: italic; text-transform: uppercase; font-size: clamp(40px, 4.6vw, 70px); line-height: 0.9">The fall<br>nobody saw.</h3>
+      <p style="margin: 0; font-size: 18px; line-height: 1.6; color: #3A3F46; max-width: 480px">Ravi's bike tips over at a slow turn. His phone feels the jolt and starts a 30-second countdown. Instead of alarming all eight riders, CoRoute asks the one closest to him first.</p>
+      <ol style="margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 12px">
+        <li style="{{s1a}}"><span style="width: 28px; height: 28px; border-radius: 14px; background: #2B7A8C; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 800; flex-shrink: 0">1</span>Ravi's phone: "Possible fall. Are you OK?"</li>
+        <li style="{{s1b}}"><span style="width: 28px; height: 28px; border-radius: 14px; background: #2B7A8C; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 800; flex-shrink: 0">2</span>Vikram, the closest rider, is asked to look</li>
+        <li style="{{s1c}}"><span style="width: 28px; height: 28px; border-radius: 14px; background: #2B7A8C; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 800; flex-shrink: 0">3</span>Nobody saw him? The nearest rider is sent to help</li>
+        <li style="{{s1d}}"><span style="width: 28px; height: 28px; border-radius: 14px; background: #17643F; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 800; flex-shrink: 0">4</span>"Ravi is safe, confirmed by Vikram." The group rides on</li>
+      </ol>
+    </div>
+    <div style="flex: 1 1 380px; min-width: 0; display: flex; justify-content: center; animation: cr-tilt-r linear both; animation-timeline: view(); animation-range: entry 0% cover 45%">
+      <div style="width: 300px; height: 640px; border-radius: 46px; background: #0C0E10; padding: 11px; box-sizing: border-box; box-shadow: 0 60px 120px rgba(21,24,28,0.35), inset 0 0 0 2px #2A2F35">
+        <div style="position: relative; width: 100%; height: 100%; border-radius: 36px; overflow: hidden; background: #ECE7DF">
+          <img src="/_blob/bc4d8407301ec8957c20cce4e0edfab4" alt="Real screen: possible fall countdown on the rider's phone" style="{{i1a}}">
+          <img src="/_blob/85c909ad2bccc26599e01635b5f66da6" alt="Real screen: the closest rider is asked to check" style="{{i1b}}">
+          <img src="/_blob/87428613f27f762cf3a3e93dab80017e" alt="Real screen: the nearest rider is sent to help" style="{{i1c}}">
+          <img src="/_blob/e8e6e6ad53c9d6574385e1028e1ba364" alt="Real screen: rider confirmed safe, group keeps riding" style="{{i1d}}">
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- STORY 2: when it is real (SOS) -->
+  <div style="background: #15181C; color: #F6F4F0">
+    <div style="max-width: 1280px; margin: 0 auto; padding: 120px 24px; display: flex; flex-wrap: wrap-reverse; gap: 64px; align-items: center">
+      <div style="flex: 1 1 380px; min-width: 0; display: flex; justify-content: center; animation: cr-tilt-l linear both; animation-timeline: view(); animation-range: entry 0% cover 45%">
+        <div style="position: relative">
+          <div style="width: 300px; height: 640px; border-radius: 46px; background: #0C0E10; padding: 11px; box-sizing: border-box; box-shadow: 0 60px 120px rgba(0,0,0,0.6), inset 0 0 0 2px #2A2F35">
+            <div style="width: 100%; height: 100%; border-radius: 36px; overflow: hidden"><img src="/_blob/8a18805c53329de6c945efb7c2970a9d" alt="Real screen: the group sees Ravi needs help, 420 m away, with navigation" style="width: 100%; height: 100%; object-fit: cover; display: block"></div>
+          </div>
+          <div style="position: absolute; right: -150px; top: 90px; width: 220px; background: #1C2126; border: 1px solid #2A2F35; border-radius: 18px; padding: 16px; display: flex; flex-direction: column; gap: 6px; box-shadow: 0 30px 60px rgba(0,0,0,0.5); animation: cr-rise linear both; animation-timeline: view(); animation-range: entry 20% cover 50%">
+            <span style="font-size: 11px; font-weight: 800; letter-spacing: 1.5px; color: #8E979F">MEDICAL ID</span>
+            <span style="font-size: 16px; font-weight: 800">Blood group, allergies</span>
+            <span style="font-size: 13px; color: #C7CFD6">Shown to responders only while the alert is open</span>
+          </div>
+          <div style="position: absolute; left: -140px; bottom: 120px; width: 220px; background: #1C2126; border: 1px solid #2A2F35; border-radius: 18px; padding: 16px; display: flex; flex-direction: column; gap: 6px; box-shadow: 0 30px 60px rgba(0,0,0,0.5); animation: cr-rise linear both; animation-timeline: view(); animation-range: entry 30% cover 60%">
+            <span style="font-size: 11px; font-weight: 800; letter-spacing: 1.5px; color: #8E979F">TEXT FROM HIS OWN PHONE</span>
+            <span style="font-size: 16px; font-weight: 800">To the people he chose</span>
+            <span style="font-size: 13px; color: #C7CFD6">With his location, even with no data</span>
+          </div>
+        </div>
+      </div>
+      <div style="flex: 1 1 380px; min-width: 0; display: flex; flex-direction: column; gap: 18px; animation: cr-rise linear both; animation-timeline: view(); animation-range: entry 0% cover 30%">
+        <span style="font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 20px; color: #D9822B; letter-spacing: 2px">STORY 02 · SOS</span>
+        <h3 style="margin: 0; font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-style: italic; text-transform: uppercase; font-size: clamp(40px, 4.6vw, 70px); line-height: 0.9">When it's real,<br><span style="color: #5FB3C4">every second counts.</span></h3>
+        <p style="margin: 0; font-size: 18px; line-height: 1.6; color: #C7CFD6; max-width: 480px">If nobody can confirm Ravi is fine, the full alert goes out at once. Every rider sees where he is and one tap starts navigation. His Medical ID goes with it, and texts leave from his own phone to his emergency contacts.</p>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap">
+          <span style="border: 1px solid #3A4048; border-radius: 999px; padding: 8px 14px; font-size: 14px; font-weight: 700">Hold to send, never by accident</span>
+          <span style="border: 1px solid #3A4048; border-radius: 999px; padding: 8px 14px; font-size: 14px; font-weight: 700">Works on the lock screen</span>
+          <span style="border: 1px solid #3A4048; border-radius: 999px; padding: 8px 14px; font-size: 14px; font-weight: 700">Battery saved for SOS under 10 %</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- STORY 3: hands on the bars (voice) -->
+  <div style="max-width: 1280px; margin: 0 auto; padding: 120px 24px; display: flex; flex-wrap: wrap; gap: 64px; align-items: center">
+    <div style="flex: 1 1 380px; min-width: 0; display: flex; flex-direction: column; gap: 18px; animation: cr-rise linear both; animation-timeline: view(); animation-range: entry 0% cover 30%">
+      <span style="font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 20px; color: #A85F17; letter-spacing: 2px">STORY 03 · VOICE</span>
+      <h3 style="margin: 0; font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-style: italic; text-transform: uppercase; font-size: clamp(40px, 4.6vw, 70px); line-height: 0.9">Hands stay<br>on the bars.</h3>
+      <p style="margin: 0; font-size: 18px; line-height: 1.6; color: #3A3F46; max-width: 480px">Say "help help help" and SOS counts down from five, with time to say "cancel". Say "speed breaker ahead" and the riders behind hear it 200 metres before the spot. Understood on the phone, even with no signal.</p>
+    </div>
+    <div style="flex: 1 1 380px; min-width: 0; display: flex; justify-content: center; gap: 24px; perspective: 1400px">
+      <div style="width: 230px; height: 498px; border-radius: 36px; background: #0C0E10; padding: 9px; box-sizing: border-box; box-shadow: 0 40px 90px rgba(21,24,28,0.3); animation: cr-tilt-l linear both; animation-timeline: view(); animation-range: entry 0% cover 45%">
+        <div style="width: 100%; height: 100%; border-radius: 28px; overflow: hidden"><img src="/_blob/101397dead2a3d8a648f558ac5e8c8de" alt="Real screen: voice SOS counting down from 4 with Send now and Cancel" style="width: 100%; height: 100%; object-fit: cover; display: block"></div>
+      </div>
+      <div style="width: 230px; height: 498px; border-radius: 36px; background: #0C0E10; padding: 9px; box-sizing: border-box; box-shadow: 0 40px 90px rgba(21,24,28,0.3); margin-top: 60px; animation: cr-tilt-r linear both; animation-timeline: view(); animation-range: entry 10% cover 55%">
+        <div style="width: 100%; height: 100%; border-radius: 28px; overflow: hidden"><img src="/_blob/90083b99c16253027294ee36a9e36d71" alt="Real screen: speed breaker 200 m ahead, reported by Ravi" style="width: 100%; height: 100%; object-fit: cover; display: block"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- STORY 4: nobody chases -->
+  <div style="background: #EFEBE4">
+    <div style="max-width: 1280px; margin: 0 auto; padding: 120px 24px; display: flex; flex-wrap: wrap-reverse; gap: 64px; align-items: center">
+      <div style="flex: 1 1 380px; min-width: 0; display: flex; justify-content: center; gap: 24px; perspective: 1400px">
+        <div style="display: flex; flex-direction: column; gap: 10px; align-items: center; animation: cr-tilt-l linear both; animation-timeline: view(); animation-range: entry 0% cover 45%">
+          <span style="font-size: 12px; font-weight: 800; letter-spacing: 1.5px; color: #5B616B">THE LEAD SEES</span>
+          <div style="width: 230px; height: 498px; border-radius: 36px; background: #0C0E10; padding: 9px; box-sizing: border-box; box-shadow: 0 40px 90px rgba(21,24,28,0.25)"><div style="width: 100%; height: 100%; border-radius: 28px; overflow: hidden"><img src="/_blob/ef8af90ca5727cc906a97fc8948cb02b" alt="Real screen: Ravi falling behind, 1.2 km back, set meet point" style="width: 100%; height: 100%; object-fit: cover; display: block"></div></div>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 10px; align-items: center; margin-top: 60px; animation: cr-tilt-r linear both; animation-timeline: view(); animation-range: entry 10% cover 55%">
+          <span style="font-size: 12px; font-weight: 800; letter-spacing: 1.5px; color: #5B616B">RAVI SEES</span>
+          <div style="width: 230px; height: 498px; border-radius: 36px; background: #0C0E10; padding: 9px; box-sizing: border-box; box-shadow: 0 40px 90px rgba(21,24,28,0.25)"><div style="width: 100%; height: 100%; border-radius: 28px; overflow: hidden"><img src="/_blob/f5ffecb90659e95dbd2f256e38e2556a" alt="Real screen: No rush, the group knows where you are" style="width: 100%; height: 100%; object-fit: cover; display: block"></div></div>
+        </div>
+      </div>
+      <div style="flex: 1 1 380px; min-width: 0; display: flex; flex-direction: column; gap: 18px; animation: cr-rise linear both; animation-timeline: view(); animation-range: entry 0% cover 30%">
+        <span style="font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 20px; color: #A85F17; letter-spacing: 2px">STORY 04 · GROUP PACE</span>
+        <h3 style="margin: 0; font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-style: italic; text-transform: uppercase; font-size: clamp(40px, 4.6vw, 70px); line-height: 0.9">Nobody<br>has to chase.</h3>
+        <p style="margin: 0; font-size: 18px; line-height: 1.6; color: #3A3F46; max-width: 480px">Racing to catch up the group is risky. So CoRoute never says "speed up". The Lead learns Ravi is falling behind and picks a safe stop. Ravi only ever hears "No rush".</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- STORY 5: lost the group -->
+  <div style="max-width: 1280px; margin: 0 auto; padding: 120px 24px; display: flex; flex-wrap: wrap; gap: 64px; align-items: center">
+    <div style="flex: 1 1 380px; min-width: 0; display: flex; flex-direction: column; gap: 18px; animation: cr-rise linear both; animation-timeline: view(); animation-range: entry 0% cover 30%">
+      <span style="font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 20px; color: #A85F17; letter-spacing: 2px">STORY 05 · FOLLOW THE LEAD</span>
+      <h3 style="margin: 0; font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-style: italic; text-transform: uppercase; font-size: clamp(40px, 4.6vw, 70px); line-height: 0.9">Missed the turn?<br><span style="color: #2B7A8C">Back in a minute.</span></h3>
+      <p style="margin: 0; font-size: 18px; line-height: 1.6; color: #3A3F46; max-width: 480px">No route planned, just following Anu. You miss her left turn. CoRoute tells you where she went and guides you back to her line, not to some other highway.</p>
+    </div>
+    <div style="flex: 1 1 380px; min-width: 0; display: flex; justify-content: center; animation: cr-tilt-r linear both; animation-timeline: view(); animation-range: entry 0% cover 45%">
+      <div style="width: 270px; height: 584px; border-radius: 42px; background: #0C0E10; padding: 10px; box-sizing: border-box; box-shadow: 0 50px 110px rgba(21,24,28,0.3)"><div style="width: 100%; height: 100%; border-radius: 33px; overflow: hidden"><img src="/_blob/72026c6e271d53188ccd06a7b4c55440" alt="Real screen: Anu went left, 95 m off the Lead trail, Rejoin Lead" style="width: 100%; height: 100%; object-fit: cover; display: block"></div></div>
+    </div>
+  </div>
+
+  <!-- ALWAYS ON -->
+  <div style="background: #15181C; color: #F6F4F0">
+    <div style="max-width: 1280px; margin: 0 auto; padding: 120px 24px 140px; display: flex; flex-direction: column; gap: 40px">
+      <div style="display: flex; flex-direction: column; gap: 12px; animation: cr-rise linear both; animation-timeline: view(); animation-range: entry 0% cover 30%">
+        <span style="font-size: 13px; font-weight: 800; letter-spacing: 3px; color: #5FB3C4">ALWAYS ON, ON EVERY RIDE</span>
+        <h3 style="margin: 0; font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-style: italic; text-transform: uppercase; font-size: clamp(40px, 4.6vw, 70px); line-height: 0.9">Quiet until you need it.</h3>
+      </div>
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px">
+        <div style="background: #1C2126; border: 1px solid #2A2F35; border-radius: 20px; padding: 22px; display: flex; flex-direction: column; gap: 8px; animation: cr-flip linear both; animation-timeline: view(); animation-range: entry 0% cover 30%"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#5FB3C4" stroke-width="2" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="3"></rect><path d="M12 8v6M9 11h6"></path></svg><span style="font-size: 18px; font-weight: 800">Medical ID on the lock screen</span><span style="font-size: 14px; color: #C7CFD6; line-height: 1.5">Blood group and allergies, readable without unlocking.</span></div>
+        <div style="background: #1C2126; border: 1px solid #2A2F35; border-radius: 20px; padding: 22px; display: flex; flex-direction: column; gap: 8px; animation: cr-flip linear both; animation-timeline: view(); animation-range: entry 4% cover 34%"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#5FB3C4" stroke-width="2" aria-hidden="true"><path d="M3 12h4l3-8 4 16 3-8h4"></path></svg><span style="font-size: 18px; font-weight: 800">Guardian live link</span><span style="font-size: 14px; color: #C7CFD6; line-height: 1.5">Family follows the ride in a browser, no app, and gets an arrival text.</span></div>
+        <div style="background: #1C2126; border: 1px solid #2A2F35; border-radius: 20px; padding: 22px; display: flex; flex-direction: column; gap: 8px; animation: cr-flip linear both; animation-timeline: view(); animation-range: entry 8% cover 38%"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#5FB3C4" stroke-width="2" aria-hidden="true"><path d="M5 12a7 7 0 0 1 14 0M8 12a4 4 0 0 1 8 0"></path><circle cx="12" cy="12" r="1.5"></circle></svg><span style="font-size: 18px; font-weight: 800">Offline phone-to-phone SOS</span><span style="font-size: 14px; color: #C7CFD6; line-height: 1.5">No signal? Alerts hop from bike to bike over Bluetooth.</span></div>
+        <div style="background: #1C2126; border: 1px solid #2A2F35; border-radius: 20px; padding: 22px; display: flex; flex-direction: column; gap: 8px; animation: cr-flip linear both; animation-timeline: view(); animation-range: entry 12% cover 42%"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#5FB3C4" stroke-width="2" aria-hidden="true"><path d="M3 18c3 0 3-12 6-12s3 12 6 12 3-8 6-8"></path></svg><span style="font-size: 18px; font-weight: 800">Siren alerts</span><span style="font-size: 14px; color: #C7CFD6; line-height: 1.5">Hears an ambulance behind you and tells you to give way.</span></div>
+        <div style="background: #1C2126; border: 1px solid #2A2F35; border-radius: 20px; padding: 22px; display: flex; flex-direction: column; gap: 8px; animation: cr-flip linear both; animation-timeline: view(); animation-range: entry 16% cover 46%"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#5FB3C4" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg><span style="font-size: 18px; font-weight: 800">Solo check-in</span><span style="font-size: 14px; color: #C7CFD6; line-height: 1.5">Riding alone? Miss your arrival time and your people get a text.</span></div>
+        <div style="background: #1C2126; border: 1px solid #2A2F35; border-radius: 20px; padding: 22px; display: flex; flex-direction: column; gap: 8px; animation: cr-flip linear both; animation-timeline: view(); animation-range: entry 20% cover 50%"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#5FB3C4" stroke-width="2" aria-hidden="true"><circle cx="9" cy="8" r="3"></circle><circle cx="17" cy="9" r="2.5"></circle><path d="M3 20c0-3 3-5 6-5s6 2 6 5M15 15c3 0 6 1.5 6 4"></path></svg><span style="font-size: 18px; font-weight: 800">Missing-rider check</span><span style="font-size: 14px; color: #C7CFD6; line-height: 1.5">Stopped a while away from the group? One tap: OK or need help.</span></div>
+        <div style="background: #1C2126; border: 1px solid #2A2F35; border-radius: 20px; padding: 22px; display: flex; flex-direction: column; gap: 8px; animation: cr-flip linear both; animation-timeline: view(); animation-range: entry 24% cover 54%"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#5FB3C4" stroke-width="2" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"></path><path d="M17 9l4 6M21 9l-4 6"></path></svg><span style="font-size: 18px; font-weight: 800">Music steps aside</span><span style="font-size: 14px; color: #C7CFD6; line-height: 1.5">Too fast? Music gets quieter. Alerts always cut through.</span></div>
+        <div style="background: #1C2126; border: 1px solid #2A2F35; border-radius: 20px; padding: 22px; display: flex; flex-direction: column; gap: 8px; animation: cr-flip linear both; animation-timeline: view(); animation-range: entry 28% cover 58%"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#5FB3C4" stroke-width="2" aria-hidden="true"><rect x="6" y="3" width="12" height="18" rx="2"></rect><path d="M10 7h4"></path><rect x="9" y="14" width="6" height="4" rx="1"></rect></svg><span style="font-size: 18px; font-weight: 800">Help from riders nearby</span><span style="font-size: 14px; color: #C7CFD6; line-height: 1.5">Riders from other groups can offer help, only if you agree.</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":5200}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { tick: 0 };
+  }
+  componentDidMount() {
+    this.t = setInterval(() => this.setState({ tick: this.state.tick + 1 }), 2800);
+  }
+  componentWillUnmount() { clearInterval(this.t); }
+  renderVals() {
+    const a = this.state.tick % 4;
+    const img = (i) => 'position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; transition: opacity 0.8s ease, transform 1s cubic-bezier(.2,.8,.2,1); '
+      + (i === a ? 'opacity: 1; transform: none' : 'opacity: 0; transform: scale(1.04)');
+    const step = (i) => 'display: flex; gap: 12px; align-items: center; font-size: 16px; font-weight: 700; padding: 10px 12px; border-radius: 14px; transition: background 0.5s, color 0.5s, transform 0.5s; '
+      + (i === a ? 'background: #FFFFFF; color: #15181C; transform: translateX(8px); box-shadow: 0 10px 30px rgba(21,24,28,0.08)' : 'background: transparent; color: #6B7079');
+    return {
+      i1a: img(0), i1b: img(1), i1c: img(2), i1d: img(3),
+      s1a: step(0), s1b: step(1), s1c: step(2), s1d: step(3),
+    };
+  }
+}
+</script>
+</body>
+</html>

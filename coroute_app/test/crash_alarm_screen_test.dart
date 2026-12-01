@@ -125,8 +125,8 @@ void main() {
         expect(find.text(CrashAlarmView.title), findsOneWidget);
         expect(find.text('Sending SOS to your group in 27 seconds.'), findsOneWidget);
         expect(find.text('Automatic alert'), findsOneWidget);
-        final okButton = find.text('I\'m OK');
-        final sendButton = find.text('Need Help');
+        final okButton = find.text("I'm OK, cancel");
+        final sendButton = find.text('Get help now');
         await tester.ensureVisible(okButton);
         final okBox = find.ancestor(of: okButton, matching: find.byWidgetPredicate((w) => w is FilledButton));
         expect(tester.getSize(okBox).height, greaterThanOrEqualTo(CrashAlarmView.buttonHeight));
@@ -149,8 +149,8 @@ void main() {
     await tester.pumpWidget(host(CrashAlarmView(secondsLeft: 1, onImOk: () {}, onSendNow: () {}), AppPalette.dark));
     expect(find.bySemanticsLabel(CrashAlarmView.title), findsOneWidget);
     expect(find.text('Sending SOS to your group in 1 second.'), findsOneWidget);
-    expect(find.bySemanticsLabel(RegExp('I\'m OK')), findsWidgets);
-    expect(find.bySemanticsLabel(RegExp('Need Help')), findsWidgets);
+    expect(find.bySemanticsLabel(RegExp("I'm OK, cancel")), findsWidgets);
+    expect(find.bySemanticsLabel(RegExp('Get help now')), findsWidgets);
     handle.dispose();
   });
 
@@ -184,7 +184,7 @@ void main() {
     final left = SafetyConstants.crashCountdown.inSeconds - 5;
     expect(find.textContaining('in $left seconds'), findsOneWidget);
 
-    await tester.tap(find.text('I\'m OK'));
+    await tester.tap(find.text("I'm OK, cancel"));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.text(CrashAlarmView.title), findsNothing);
@@ -227,7 +227,7 @@ void main() {
     expect(find.text(SafetyService.crashAlarmStillRunning), findsNothing);
     expect(find.text(CrashAlarmView.title), findsOneWidget);
 
-    await tester.tap(find.text('I\'m OK'));
+    await tester.tap(find.text("I'm OK, cancel"));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
     expect(safety.alarm, isNull);
@@ -279,7 +279,7 @@ void main() {
         expect(find.text(L10n.t('crash.ok', const {}, lang.code)), findsOneWidget);
         expect(find.text(L10n.t('crash.help', const {}, lang.code)), findsOneWidget);
         expect(find.text(L10n.t('crash.countdown', {'n': 27}, lang.code)), findsOneWidget);
-        expect(find.text('Possible accident detected. Are you okay?'), findsNothing);
+        expect(find.text('Possible fall. Are you OK?'), findsNothing);
       });
     }
   }
@@ -296,13 +296,13 @@ void main() {
     await tester.pumpWidget(ChangeNotifierProvider<SafetyService>.value(value: safety, child: host(const CrashAlarmScreen(), AppPalette.dark)));
     safety.debugRaiseCrash(const CrashEvent(impactAtMs: 1700000000000, impactG: 6, speedBeforeKmh: 50, lat: 12.97, lng: 77.59));
     await tester.pump();
-    expect(find.text('Possible accident detected. Are you okay?'), findsOneWidget);
+    expect(find.text('Possible fall. Are you OK?'), findsOneWidget);
     L10n.setLanguage(AppLanguage.hi);
     await tester.pump();
     expect(find.text(L10n.t('crash.title', const {}, 'hi')), findsOneWidget);
     L10n.setLanguage(AppLanguage.system);
     await tester.pump();
-    await tester.tap(find.text("I'm OK"));
+    await tester.tap(find.text("I'm OK, cancel"));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
     expect(port.raised, isEmpty);

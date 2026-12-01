@@ -40,19 +40,20 @@ const { EmailStudio, adminStudioRouter, publicStudioRouter } = require('./email_
 const SYNC_TEMPLATES = ['push_plan_active', 'push_plan_ending', 'guardian_arrival'];
 
 function attachNotifications({ app, repo, soda, gate, push = null, emergencyGateway = null, lease = null, config = {}, logger = console,
-  mailTransport, smsProviders, smsFetch, imageStore, accessMode = null, env = process.env } = {}) {
+  mailTransport, smsProviders, smsFetch, imageStore, accessMode = null, flagsOf = null, env = process.env } = {}) {
+  const branded = () => !!(flagsOf && typeof flagsOf === 'function' && flagsOf()?.isOn('brandedEmails'));
   const templates = new TemplateStore({ soda, logger });
   const mailer = new Mailer({ ...(mailTransport !== undefined ? { transport: mailTransport } : {}), env, logger });
-  const purchaseEmail = attachPurchaseEmail({ repo, mailer, templates, config, logger });
+  const purchaseEmail = attachPurchaseEmail({ repo, mailer, templates, config, logger, branded });
   const campaigns = new PushCampaigns({ soda, repo, push, origin: config.publicOrigin || '', logger, env, ...(imageStore ? { imageStore } : {}) });
   // 3.56 Offers e-mails (prices / coupons for CoRoute plans: e-mail only, to riders who opted in).
-  const offers = new OfferEmails({ soda, repo, mailer, origin: config.publicOrigin || config.linkOrigin || '', secret: config.jwtSecret ? `${config.jwtSecret}:offers` : '', logger, env });
+  const offers = new OfferEmails({ soda, repo, mailer, origin: config.publicOrigin || config.linkOrigin || '', secret: config.jwtSecret ? `${config.jwtSecret}:offers` : '', logger, env, branded });
   // 3.57 lifecycle e-mails: welcome (new accounts) and ride summaries, e-mail categories (lifecycle_emails.js).
   const lifecycle = new LifecycleEmails({ soda, repo, mailer, templates, offers, accessMode, config,
-    secret: config.jwtSecret ? `${config.jwtSecret}:lifecycle` : '', logger, env });
+    secret: config.jwtSecret ? `${config.jwtSecret}:lifecycle` : '', logger, env, branded });
   // 3.57 e-mail marketing studio (email_marketing.js): templates, block editor, segments, unique codes, automation.
   const studio = new EmailStudio({ soda, repo, mailer, offers, campaigns, accessMode, config,
-    secret: config.jwtSecret ? `${config.jwtSecret}:studio` : '', logger, env });
+    secret: config.jwtSecret ? `${config.jwtSecret}:studio` : '', logger, env, branded });
   const sosSms = new SosSms({ soda, templates, config, env, logger, ...(smsFetch ? { fetchImpl: smsFetch } : {}), ...(smsProviders ? { providers: smsProviders } : {}) });
   if (emergencyGateway) emergencyGateway.sosSms = sosSms;
 
@@ -74,13 +75,13 @@ function attachNotifications({ app, repo, soda, gate, push = null, emergencyGate
 
   const audit = typeof repo.addAuditEntry === 'function' ? (e) => repo.addAuditEntry(e).catch(() => {}) : null;
   // 3.57 round 3: Settings > Templates preview of "Plan assigned" / "Coupon for you" (laid out by the studio renderer).
-  async function riderActionPreview(id, rendered) {
+  async function riderActionPreview(id, rendered, { forceDark = false } = {}) {
     const { systemDesign } = require('./admin_riders');
     const words = { fields: async () => rendered };
     const sys = await systemDesign(words, id, { origin: studio.origin(), supportEmail: String(config.supportEmail || '') });
     const couponDoc = id === 'coupon_gift' ? { code: 'GIFT-SAMPLE01', discountType: 'percentage', discountValue: 40, expiresAt: Date.now() + 14 * 86400000 } : null;
     const prep = await studio.prepare({ design: sys.design, category: sys.category }, { forSend: false, couponDoc });
-    const m = await studio.build(prep, null, { couponCode: couponDoc ? couponDoc.code : null, couponExpiresAt: couponDoc ? couponDoc.expiresAt : null, omitMissingAddress: true,
+    const m = await studio.build(prep, null, { couponCode: couponDoc ? couponDoc.code : null, couponExpiresAt: couponDoc ? couponDoc.expiresAt : null, omitMissingAddress: true, forceDark,
       why: id === 'plan_assigned' ? 'You get this e-mail because the CoRoute team changed your plan.' : null });
     return { subject: m.subject, html: m.html, text: m.text };
   }
@@ -88,8 +89,33 @@ function attachNotifications({ app, repo, soda, gate, push = null, emergencyGate
     app.use(pushMediaRouter({ campaigns }));
     app.use('/api/admin/push', requireAuth(gate), requireAdmin, adminPushRouter({ campaigns, push }));
     app.use('/api/admin/sms', requireAuth(gate), requireAdmin, adminSmsRouter({ sosSms }));
-    app.use('/api/admin/templates', requireAuth(gate), requireAdmin, templatesAdminRouter({ templates, constants: () => ({ origin: config.publicOrigin || config.linkOrigin || '' }), audit,
-      mailPreview: async (id, rendered) => (['plan_assigned', 'coupon_gift'].includes(id) ? riderActionPreview(id, rendered) : lifecycle.previewMail(id, rendered)) }));
+    app.use('/api/admin/templates', requireAuth(gate), requireAdmin, templatesAdminRouter({
+      templates,
+      constants: () => ({ origin: config.publicOrigin || config.linkOrigin || '', supportEmail: config.supportEmail || '' }),
+      audit,
+      mailPreview: async (id, rendered) => {
+        if (['plan_assigned', 'coupon_gift'].includes(id)) {
+          const light = await riderActionPreview(id, rendered);
+          const dark = await riderActionPreview(id, rendered, { forceDark: true });
+          return { ...light, htmlDark: dark.html };
+        }
+        return lifecycle.previewMail(id, rendered);
+      },
+      testSend: async (req, mail, id) => {
+        const u = req.dbUser || (req.user && req.user.userId ? await repo.findUserById(req.user.userId).catch(() => null) : null);
+        const to = (u && u.email) || (req.user && req.user.email) || '';
+        if (!mailer.enabled) return { sent: false, status: 503, error: 'E-mail is not configured on this server (SMTP_HOST / MAIL_FROM).', code: 'MAIL_OFF' };
+        if (!to) return { sent: false, status: 400, error: 'Your admin account has no valid e-mail address.', code: 'NO_EMAIL' };
+        const res = await mailer.send({
+          to,
+          subject: `[Test] ${mail.subject}`,
+          html: mail.html,
+          text: mail.text,
+          headers: { 'X-CoRoute-Mail': 'template-test', 'X-CoRoute-Template': id },
+        });
+        return { ...res, status: res.sent ? 200 : 503 };
+      },
+    }));
     app.use('/api/sms', smsReceiptsRouter({ sosSms, env }));
     app.use('/api/me/push-prefs', requireAuth(gate), pushPrefsRouter({ campaigns }));
     app.use('/api/web', receiptEmailRouter({ repo, gate, service: purchaseEmail }));

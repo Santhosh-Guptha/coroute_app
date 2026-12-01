@@ -13,7 +13,6 @@ import '../../data/services/membership_service.dart';
 import '../../data/services/safety_service.dart';
 import '../../data/services/settings_service.dart';
 import '../account/edit_profile_screen.dart';
-import '../onboarding/permissions_screen.dart';
 import '../trips/trip_invitation_screen.dart'; // v3.64 planned trips
 import 'join_waiting_screen.dart';
 import '../rider/rider_home_screen.dart';
@@ -24,6 +23,7 @@ import '../widgets/admin_warning_card.dart';
 import '../widgets/pre_ride_checklist_sheet.dart';
 import '../subscription/membership_status_chip.dart';
 import '../../data/services/device_diagnostic_service.dart';
+import '../diagnostics/pre_ride_compat_gate.dart';
 import '../diagnostics/pre_ride_phone_check_screen.dart';
 import '../garage/garage_screen.dart';
 import '../garage/complete_bike_sheet.dart'; // 3.55 mandatory bike details
@@ -77,6 +77,8 @@ class RideStartView extends StatelessWidget {
         final ok = await openProfile(context);
         if (!ok || !context.mounted) return;
       }
+      if (!await PreRideCompatGate.ensure(context)) return;
+      if (!context.mounted) return;
       final diagService = context.read<DeviceDiagnosticService?>();
       if (diagService != null) {
         final check = await diagService.checkShouldRunDiagnostic();
@@ -117,7 +119,7 @@ class RideStartView extends StatelessWidget {
     }
     _isStartingSolo = true;
     try {
-      if (!await PermissionsScreen.ensure(context)) return;
+      if (!await PreRideCompatGate.ensure(context)) return;
       if (!context.mounted) return;
       final hasContact = (context.read<AuthService>().emergencyContact ?? '').trim().isNotEmpty;
       final ok = await showAppDialog<bool>(
@@ -520,16 +522,7 @@ class BikeStatusCard extends StatelessWidget {
         ? 'Not set'
         : (settings.crashDetection ? 'On' : 'Off');
 
-    String talk;
-    if (intercom == null) {
-      talk = 'Off';
-    } else if (intercom.isMicMuted) {
-      talk = 'Muted';
-    } else {
-      talk = intercom.mode == IntercomMode.vox
-          ? 'Voice activated'
-          : 'Push to talk';
-    }
+    final String talk = (intercom != null && intercom.isVoiceOn) ? 'On' : 'Off';
 
     return DsCard(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
@@ -771,7 +764,7 @@ class _JoinRideSheetState extends State<JoinRideSheet> {
     final auth = context.read<AuthService>();
     final convoyService = context.read<ConvoyService>();
 
-    if (!await PermissionsScreen.ensure(context)) {
+    if (!await PreRideCompatGate.ensure(context)) {
       if (mounted) setState(() => _busy = false);
       return;
     }

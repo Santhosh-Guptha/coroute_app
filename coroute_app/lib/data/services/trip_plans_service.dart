@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart' show WidgetsBinding, WidgetsBindingObserver, AppLifecycleState;
 import 'package:geolocator/geolocator.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -33,7 +34,7 @@ class TripResult {
 /// v3.64 planned trips (docs/trip_plans_api_v364.md): My trips, the trip page, invitations, RSVP, Start ride and
 /// Join ride. A plan is never the live ride: only [start] (host) and [joinLive] (rider) hand a LIVE convoy to
 /// [ConvoyService.adoptLiveConvoy], which opens the cockpit. Lists are cached on the phone (shown offline).
-class TripPlansService extends ChangeNotifier {
+class TripPlansService extends ChangeNotifier with WidgetsBindingObserver {
   TripPlansService(this._api, this._convoys, {RealtimeService? realtime, int Function()? clock})
       : _rt = realtime,
         _clock = clock ?? (() => DateTime.now().millisecondsSinceEpoch) {
@@ -42,9 +43,24 @@ class TripPlansService extends ChangeNotifier {
     _hadToken = _api.hasToken;
     _convoys.onPlanSaved = (_) => refresh().ignore();
     _offlineSub = _api.offline?.reconnected.listen((_) => refresh(force: true).ignore());
+    try {
+      WidgetsBinding.instance.addObserver(this);
+    } catch (_) {}
     _loadCache().then((_) {
       if (_api.hasToken) refresh().ignore();
     });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (_disposed) return;
+    if ((state == AppLifecycleState.paused ||
+            state == AppLifecycleState.hidden ||
+            state == AppLifecycleState.detached) &&
+        _convoys.activeGroupId == null &&
+        _headingTrip != null) {
+      setHeading(_headingTrip!, false).ignore();
+    }
   }
 
   static const String _cacheKey = 'trip_plans_cache_v364';
@@ -479,6 +495,9 @@ class TripPlansService extends ChangeNotifier {
 
   @override
   void dispose() {
+    try {
+      WidgetsBinding.instance.removeObserver(this);
+    } catch (_) {}
     _offlineSub?.cancel();
     _disposed = true;
     _rtSub?.cancel();

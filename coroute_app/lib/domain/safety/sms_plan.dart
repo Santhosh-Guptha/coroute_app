@@ -206,6 +206,13 @@ class SmsText {
     );
   }
 
+  /// v3.58 commute arrival text (opened in the SMS composer, never silent SEND_SMS).
+  static String arrivedSafely({required String name, required String place}) {
+    final who = name.trim().isEmpty ? 'I' : name.trim();
+    final where = place.trim().isEmpty ? 'my destination' : place.trim();
+    return '$who reached $where safely (via CoRoute).';
+  }
+
   static String _two(int v) => v < 10 ? '0$v' : '$v';
 
   /// The live link for an SOS text: `<origin>/e/<token>` for an https origin and a 22-character

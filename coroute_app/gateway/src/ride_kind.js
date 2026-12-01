@@ -31,6 +31,16 @@ const ALWAYS_ON = new Set(['SOS', 'SOS_RESPONSE', 'POSSIBLE_INCIDENT', 'INCIDENT
 const MEETUP_ARRIVED_M = 150;
 const MEETUP_FIX_FRESH_MS = 120000;
 const DEST_AUTO_END_MS = 15 * 60000;
+const COMMUTE_AUTO_END_MS = 3 * 60000;
+
+/** v3.58: distinct separation & stop defaults per ride kind. */
+function defaultThresholds(kind) {
+  switch (cleanKind(kind) || 'together') {
+    case 'long': return { distanceThresholdMeters: 2000, stopThresholdSeconds: 300 };
+    case 'together': return { distanceThresholdMeters: 800, stopThresholdSeconds: 180 };
+    default: return { distanceThresholdMeters: 1000, stopThresholdSeconds: 180 };
+  }
+}
 
 /** A kind from a request body / stored doc; anything unknown = null (the caller decides the default). */
 function cleanKind(v) {
@@ -99,12 +109,23 @@ function destinationDone(meta, t, { openAlerts = 0 } = {}) {
   return all > 0 && t - all >= DEST_AUTO_END_MS;
 }
 
+/** v3.58: a daily commute auto-ends COMMUTE_AUTO_END_MS after arriving at the saved destination. */
+function commuteDone(meta, t, { openAlerts = 0 } = {}) {
+  if (kindOf(meta) !== 'commute' || !meta || meta.tripStatus !== 'STARTED' || openAlerts > 0) return false;
+  const all = Number(meta.destinationAllReachedAt) || 0;
+  return all > 0 && t - all >= COMMUTE_AUTO_END_MS;
+}
+
+function shouldAutoEnd(meta, t, { openAlerts = 0 } = {}) {
+  return destinationDone(meta, t, { openAlerts }) || commuteDone(meta, t, { openAlerts });
+}
+
 /** The fields a ride snapshot / plan answer carries about its kind. */
 function publicKind(meta) {
   return { rideKind: kindOf(meta), groupAlerts: groupAlertsActive(meta) };
 }
 
 module.exports = {
-  KINDS, GROUP_EVENT_TYPES, ALWAYS_ON, MEETUP_ARRIVED_M, DEST_AUTO_END_MS,
-  cleanKind, kindOf, groupAlertsActive, eventAllowed, meetupAllHere, destinationDone, publicKind,
+  KINDS, GROUP_EVENT_TYPES, ALWAYS_ON, MEETUP_ARRIVED_M, DEST_AUTO_END_MS, COMMUTE_AUTO_END_MS,
+  cleanKind, kindOf, groupAlertsActive, eventAllowed, meetupAllHere, destinationDone, commuteDone, shouldAutoEnd, defaultThresholds, publicKind,
 };

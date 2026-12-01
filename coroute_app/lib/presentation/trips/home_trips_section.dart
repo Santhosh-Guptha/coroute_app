@@ -27,7 +27,7 @@ class HomeTripsSection extends StatefulWidget {
   State<HomeTripsSection> createState() => _HomeTripsSectionState();
 }
 
-class _HomeTripsSectionState extends State<HomeTripsSection> {
+class _HomeTripsSectionState extends State<HomeTripsSection> with WidgetsBindingObserver {
   Timer? _tick;
   StreamSubscription<Position>? _posSub;
   final MovingDetector _moving = MovingDetector();
@@ -37,6 +37,7 @@ class _HomeTripsSectionState extends State<HomeTripsSection> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     // Chips like "Starts in 40 min" and the start window move with the clock.
     _tick = Timer.periodic(const Duration(minutes: 1), (_) {
       if (mounted) setState(() {});
@@ -46,9 +47,25 @@ class _HomeTripsSectionState extends State<HomeTripsSection> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _tick?.cancel();
     _posSub?.cancel();
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden ||
+        state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.detached) {
+      _posSub?.cancel();
+      _posSub = null;
+      _watching = null;
+      _moving.reset();
+    } else if (state == AppLifecycleState.resumed && mounted) {
+      setState(() {});
+    }
   }
 
   /// "Have you started riding?": only for the host of a trip inside its ±60 min window, only while Home is shown,

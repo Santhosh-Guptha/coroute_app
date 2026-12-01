@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:collection';
+import 'dart:io' show gzip;
 import 'dart:math' as math;
 import 'dart:typed_data';
 import 'package:flutter/foundation.dart';
@@ -17,14 +18,20 @@ import '../../domain/audio/voice_jitter.dart';
 import '../../domain/audio/jitter_profile.dart';
 import '../../domain/audio/windy_hands_free.dart';
 import '../../domain/diag/diag_log.dart'; // 3.55 diagnostics log (no personal data)
+import '../../domain/mesh/mesh_voice.dart' show MeshVoicePolicy;
 import '../../domain/mesh/mesh_voice_gate.dart'; // Round 10 offline link
+import '../../domain/voice/channels_policy.dart';
+import '../../domain/voice/voice_path_picker.dart';
 import 'background_service.dart';
 import 'realtime_service.dart';
 import 'ride_mic_hub.dart';
 import 'settings_service.dart';
+import 'voice/direct_voice_service.dart';
+import 'voice/nearby_channel_service.dart';
 import 'voice/voice_codec.dart';
 import 'voice/voice_link.dart';
 import 'voice/voice_native.dart';
+import 'voice_service.dart' show NativeVoiceEngine;
 
 enum IntercomMode { ptt, vox }
 
@@ -36,6 +43,9 @@ class ActiveSpeakerInfo {
   final String? speakerId;
   final bool isLead;
   final bool isEmergency;
+  final TalkChannel channel;
+  final String? distanceLabel;
+  final String? bikeType;
   final DateTime timestamp;
 
   ActiveSpeakerInfo({
@@ -43,8 +53,13 @@ class ActiveSpeakerInfo {
     this.speakerId,
     this.isLead = false,
     this.isEmergency = false,
+    this.channel = TalkChannel.ride,
+    this.distanceLabel,
+    this.bikeType,
     DateTime? timestamp,
   }) : timestamp = timestamp ?? DateTime.now();
+
+  String get displayLabel => speakerName;
 
   @override
   bool operator ==(Object other) =>
@@ -55,14 +70,17 @@ class ActiveSpeakerInfo {
           speakerId == other.speakerId &&
           isLead == other.isLead &&
           isEmergency == other.isEmergency &&
+          channel == other.channel &&
+          distanceLabel == other.distanceLabel &&
+          bikeType == other.bikeType &&
           timestamp == other.timestamp;
 
   @override
-  int get hashCode => Object.hash(speakerName, speakerId, isLead, isEmergency, timestamp);
+  int get hashCode => Object.hash(speakerName, speakerId, isLead, isEmergency, channel, distanceLabel, bikeType, timestamp);
 
   @override
   String toString() =>
-      'ActiveSpeakerInfo(id: $speakerId, name: $speakerName, isLead: $isLead, isEmergency: $isEmergency, at: $timestamp)';
+      'ActiveSpeakerInfo(id: $speakerId, name: $speakerName, ch: ${channel.name}, isLead: $isLead, isEmergency: $isEmergency, at: $timestamp)';
 }
 
 /// Live voice intercom over the gateway WebSocket.
@@ -118,6 +136,7 @@ class IntercomService extends ChangeNotifier with WidgetsBindingObserver {
         _isRoadCaptain = isRoadCaptain || userRole == 'LEAD' {
     _voiceSub = _rt.voice.listen(_onVoicePacket);
     _eventSub = _rt.events.listen(_onEvent);
+    _rt.onVoiceBytes = (bytes, {required bool tx}) => _recordVoiceBytes(bytes, tx: tx);
     _setupHardwareKeyboard();
     try {
       WidgetsBinding.instance.addObserver(this);
@@ -151,13 +170,23 @@ class IntercomService extends ChangeNotifier with WidgetsBindingObserver {
   /// only a new talk was refused: a PTT held down or an armed VOX mic kept sending. Called from
   /// main.dart as a FeatureFlagsService listener.
   void featureSwitchesChanged() {
-    if (_disposed || _talkSwitchOn) return;
-    if (_transmitting) _endStream();
-    if (_micOpen) _closeMic().ignore();
-    if (_mode == IntercomMode.vox) {
-      _voxSilenceTimer?.cancel();
-      _mode = IntercomMode.ptt;
+    if (_disposed) return;
+    if (_talkChannel == TalkChannel.friends && !isFriendsChannelEnabled) {
+      if (_transmitting) _endStream();
+      _talkChannel = TalkChannel.ride;
+    } else if (_talkChannel == TalkChannel.nearby && !isNearbyChannelEnabled) {
+      if (_transmitting) _endStream();
+      _talkChannel = TalkChannel.ride;
     }
+    if (!_talkSwitchOn && _talkChannel == TalkChannel.ride) {
+      if (_transmitting) _endStream();
+      if (_micOpen) _closeMic().ignore();
+      if (_mode == IntercomMode.vox) {
+        _voxSilenceTimer?.cancel();
+        _mode = IntercomMode.ptt;
+      }
+    }
+    _nearbyChannels?.featureSwitchesChanged();
     notifyListeners();
   }
 
@@ -205,9 +234,16 @@ class IntercomService extends ChangeNotifier with WidgetsBindingObserver {
   /// 3.55 voice cleanup for the frames this phone sends (see the class doc).
   final VoiceCleanup _cleanup = VoiceCleanup();
   Decimator2? _decimator;
+  static const int _preRollFrames = 4; // 80 ms pre-roll so word onsets are not clipped while driving
   final List<Uint8List> _preRoll = [];
   final PeakLimiter _rxLimiter = PeakLimiter(ceiling: 0.8, releaseDbPerSecond: 6.0);
+  Biquad _rxHpf = Biquad.highPass(AppConfig.audioSampleRate.toDouble(), 100);
+  int _rxHpfRate = AppConfig.audioSampleRate;
+  int _rxFadeInLeft = 0;
   bool _appInForeground = true;
+
+  /// Notifies Android native audio focus handler when incoming intercom playback starts/stops.
+  void Function({required bool active, required bool emergency})? onPlaybackFocusChanged;
 
   // ---- Round 8 voice clarity / codec / receive path
   /// The native cleanup stage (tests inject a fake or `() => null`). Null result = pure-Dart chain.
@@ -289,9 +325,216 @@ class IntercomService extends ChangeNotifier with WidgetsBindingObserver {
   /// 'intercom' is off no new talk starts (the gateway refuses a stream start too).
   bool Function(String id)? featureOn;
   bool get _talkSwitchOn => featureOn?.call('intercom') ?? true;
+  bool get isThreeWayEnabled => featureOn?.call('threeWayVoice') ?? false;
+  bool get isDirectVoiceEnabled => featureOn?.call('directVoice') ?? false;
+  bool get isVoiceDataMeterEnabled => featureOn?.call('voiceDataMeter') ?? false;
+  bool get isFriendsChannelEnabled => featureOn?.call('friendsChannel') ?? false;
+  bool get isNearbyChannelEnabled => featureOn?.call('nearbyChannel') ?? false;
+
+  // ---- Phase 1 Talk, build 3: Friends & Nearby Channels BEGIN
+  NearbyChannelService? _nearbyChannels;
+  TalkChannel _talkChannel = TalkChannel.ride;
+  TalkChannel _activeRxChannel = TalkChannel.ride;
+  bool Function()? isSafetyOrTurnSpeaking;
+
+  NearbyChannelService? get nearbyChannels => _nearbyChannels;
+  set nearbyChannels(NearbyChannelService? svc) {
+    if (identical(_nearbyChannels, svc)) return;
+    _nearbyChannels?.removeListener(_onNearbyChannelsChanged);
+    _nearbyChannels = svc;
+    svc?.addListener(_onNearbyChannelsChanged);
+  }
+
+  void _onNearbyChannelsChanged() {
+    if (_disposed) return;
+    final nc = _nearbyChannels;
+    if (nc == null) return;
+    if ((_talkChannel == TalkChannel.nearby && !nc.canUseNearby) ||
+        (_talkChannel == TalkChannel.friends && !nc.canUseFriends)) {
+      if (_transmitting) _endStream();
+      _talkChannel = TalkChannel.ride;
+      notifyListeners();
+    }
+  }
+
+  TalkChannel get talkChannel => _talkChannel;
+  TalkChannel get activeRxChannel => _activeRxChannel;
+  bool get isCrossRideChannel => _talkChannel != TalkChannel.ride;
+
+  /// Switches active talk channel (`Ride` / `Friends` / `Nearby`).
+  /// By tap: stopped-only (`speedKmh <= 5.0`); voice commands pass `byVoice: true`.
+  bool setTalkChannel(TalkChannel ch, {double? speedKmh, bool byVoice = false}) {
+    if (!byVoice && speedKmh != null && !ChannelsPolicy.canChangeByTap(speedKmh: speedKmh)) {
+      return false;
+    }
+    if (ch == TalkChannel.friends) {
+      if (!isFriendsChannelEnabled) return false;
+      if (_nearbyChannels != null && !_nearbyChannels!.friendsOptIn) return false;
+    } else if (ch == TalkChannel.nearby) {
+      if (!isNearbyChannelEnabled) return false;
+      if (_nearbyChannels != null && (!_nearbyChannels!.nearbyOptIn || _nearbyChannels!.nearbyDisabled)) return false;
+    }
+    if (_talkChannel == ch) return true;
+    if (_transmitting) _endStream();
+    _talkChannel = ch;
+    if (ch != TalkChannel.ride && _mode == IntercomMode.vox) {
+      _voxSilenceTimer?.cancel();
+      if (_micOpen) _closeMic().ignore();
+      _mode = IntercomMode.ptt;
+    }
+    notifyListeners();
+    refreshVoicePath();
+    return true;
+  }
+
+  void disableCrossRideForSafety() {
+    if (_talkChannel != TalkChannel.ride) {
+      if (_transmitting) _endStream();
+      _talkChannel = TalkChannel.ride;
+      notifyListeners();
+    }
+    _nearbyChannels?.disableNearbyForSafety();
+  }
+  // ---- Phase 1 Talk, build 3 END
+
+  // ---- Phase 1 Talk, build 2: three-way voice (Close / Data / Mesh) & data meter BEGIN
+  final VoicePathPicker pathPicker = VoicePathPicker();
+  final TalkDeduplicator _talkDedupe = TalkDeduplicator();
+  final VoiceDataCounter dataMeter = VoiceDataCounter();
+  DirectVoiceService? _directVoice;
+  StreamSubscription<VoicePacket>? _directVoiceSub;
+  double Function()? packetLossProvider;
+  Set<String> Function()? targetListenerIdsProvider;
+  Future<void> Function(VoiceTransitionTone tone)? onTransitionTone;
+  int? _rideStartedAtMs;
+  int Function() nowMsProvider = () => DateTime.now().millisecondsSinceEpoch;
+
+  VoicePathDecision? _lastDecision;
+  VoicePathDecision? _txDecision;
+  String? _activeTalkId;
+  final BytesBuilder _weakClipBuf = BytesBuilder(copy: false);
+  Timer? _clipCountdownTimer;
+  Timer? _pathPollTimer;
+
+  DirectVoiceService? get directVoice => _directVoice;
+  set directVoice(DirectVoiceService? svc) {
+    if (identical(_directVoice, svc)) return;
+    _directVoiceSub?.cancel();
+    _directVoiceSub = null;
+    _directVoice?.removeListener(_onDirectVoiceChanged);
+    _directVoice = svc;
+    if (svc != null) {
+      _directVoiceSub = svc.packets.listen(_onVoicePacket);
+      svc.addListener(_onDirectVoiceChanged);
+    }
+    refreshVoicePath();
+  }
+
+  void _onDirectVoiceChanged() {
+    refreshVoicePath();
+  }
+
+  void _recordVoiceBytes(int bytes, {required bool tx}) {
+    dataMeter.addBytes(bytes, isTx: tx, path: VoicePath.data);
+  }
+
+  VoicePathInputs _buildPathInputs() {
+    final listeners = targetListenerIdsProvider?.call() ??
+        <String>{
+          if (_talkTargetUserId != null)
+            _talkTargetUserId!
+          else
+            for (final uid in _riderRoles.keys)
+              if (_channel != IntercomChannel.leadOnly ||
+                  _riderRoles[uid]?.toUpperCase() == 'LEAD' ||
+                  _riderRoles[uid]?.toUpperCase() == 'SWEEPER')
+                uid,
+        };
+    final closePeers = _directVoice?.reachableUserIds ?? const <String>{};
+    return VoicePathInputs(
+      threeWayEnabled: isThreeWayEnabled,
+      directVoiceEnabled: isDirectVoiceEnabled,
+      voiceDataMeterEnabled: isVoiceDataMeterEnabled,
+      directReady: _directVoice?.isActive ?? false,
+      reachableClosePeerIds: closePeers,
+      targetListenerIds: listeners,
+      dataConnected: _rt.isConnected,
+      voiceSocketReady: _link?.isReady == true,
+      meshReady: offlineVoice?.canTalk ?? false,
+      packetLoss: packetLossProvider?.call() ?? _measuredLossRate(),
+      rttMs: _rt.slowLink.smoothedMs ?? 0,
+      lowData: settings?.lowData ?? false,
+      groupSupportsOpus: _groupCodec == null || _groupCodec == VoiceCodecs.opus,
+      hasOpusEncoder: micHub != null && _opus.encoder,
+      groupCodec: _groupCodec,
+    );
+  }
+
+  /// Evaluates current path (and emits soft live<->mesh transition tone only when enabled).
+  VoicePathDecision refreshVoicePath({bool atFrameBoundary = false, bool notify = true}) {
+    final prevChip = _lastDecision?.barChip;
+    final decision = pathPicker.evaluate(
+      _buildPathInputs(),
+      nowMs: nowMsProvider(),
+      transmitting: _transmitting,
+      atFrameBoundary: atFrameBoundary,
+    );
+    _lastDecision = decision;
+    if (decision.tone != VoiceTransitionTone.none) {
+      final cb = onTransitionTone;
+      if (cb != null) {
+        cb(decision.tone).ignore();
+      } else {
+        NativeVoiceEngine.voicePathTone(toMesh: decision.tone == VoiceTransitionTone.toMesh).ignore();
+      }
+    }
+    if (notify && prevChip != null && (prevChip.label != decision.barChip.label || prevChip.isAmber != decision.barChip.isAmber)) {
+      notifyListeners();
+    }
+    return decision;
+  }
+
+  String get _txChannelWire => switch (_talkChannel) {
+        TalkChannel.friends => 'FRIENDS',
+        TalkChannel.nearby => 'NEARBY',
+        TalkChannel.ride => _channel == IntercomChannel.leadOnly ? 'LEAD_ONLY' : 'ALL',
+      };
+
+  static TalkChannel _channelFromWire(Object? raw) => switch (raw?.toString().toUpperCase()) {
+        'FRIENDS' => TalkChannel.friends,
+        'NEARBY' => TalkChannel.nearby,
+        _ => TalkChannel.ride,
+      };
+
+  VoiceBarChip get barChip {
+    if (_talkChannel != TalkChannel.ride) {
+      return VoiceBarChip.forState(path: VoicePath.data, weakSignalClip: false);
+    }
+    if (!isThreeWayEnabled) {
+      final legacyPath = !_rt.isConnected && (offlineVoice?.canTalk ?? false) ? VoicePath.mesh : VoicePath.data;
+      return VoiceBarChip.forState(path: legacyPath, weakSignalClip: false);
+    }
+    return (_lastDecision ?? refreshVoicePath(notify: false)).barChip;
+  }
+
+  VoicePath get activeVoicePath => (_lastDecision ?? refreshVoicePath(notify: false)).primaryPath;
+
+  int? get meshClipRemainingSec {
+    if (!isThreeWayEnabled || !_transmitting || _txStartedAt == null) return null;
+    if (!barChip.showClipTimer) return null;
+    final elapsedMs = nowMsProvider() - _txStartedAt!.millisecondsSinceEpoch;
+    final remMs = (MeshVoicePolicy.clipMaxMs - elapsedMs).clamp(0, MeshVoicePolicy.clipMaxMs);
+    return (remMs / 1000).ceil();
+  }
+
+  String get dataUsedSummary {
+    final elapsed = _rideStartedAtMs == null ? 0 : math.max(0, nowMsProvider() - _rideStartedAtMs!);
+    return dataMeter.formatSummary(rideElapsedMs: elapsed);
+  }
+  // ---- Phase 1 Talk, build 2 END
 
   // ---- transmit state ----
-  bool _micMuted = false;
+  bool _micMuted = true; // Voice mic starts OFF by default and stays closed until explicitly turned ON
   bool _deafened = false;
   bool _transmitting = false; // a stream is open to the gateway
   bool _micOpen = false; // recorder is running (VOX keeps it open)
@@ -317,10 +560,12 @@ class IntercomService extends ChangeNotifier with WidgetsBindingObserver {
   int? _playerRate; // rate the player was set up with
   Future<void>? _playerSetup;
   String? _activeStreamId;
+  String? _activeTalkIdRx;
   String? _activeSpeakerId;
   String? _activeSpeakerName;
   bool _activeIsPrivate = false;
   bool _activeIsLead = false;
+  bool _activeStreamEnded = false;
   bool _isPriorityDucked = false;
   IntercomChannel _activeChannel = IntercomChannel.all;
   DateTime _lastRxAt = DateTime.fromMillisecondsSinceEpoch(0);
@@ -336,10 +581,12 @@ class IntercomService extends ChangeNotifier with WidgetsBindingObserver {
 
   // ---- public getters ----
   bool get isMicMuted => _micMuted;
+  bool get isMicOpen => _micOpen;
+  bool get isVoiceOn => !_micMuted && _micOpen;
   bool get isDeafened => _deafened;
   bool get isTransmitting => _transmitting;
   bool get isPausedByPhoneCall => _pausedByPhoneCall;
-  bool get isVoxArmed => _mode == IntercomMode.vox && _micOpen;
+  bool get isVoxArmed => !_micMuted && _micOpen && _mode == IntercomMode.vox;
   IntercomMode get mode => _mode;
   IntercomChannel get channel => _channel;
   IntercomChannel get activeChannel => _activeChannel;
@@ -387,6 +634,10 @@ class IntercomService extends ChangeNotifier with WidgetsBindingObserver {
 
   // ---------------------------------------------------------------- config
   void setMode(IntercomMode m) {
+    if (m == IntercomMode.vox && _talkChannel != TalkChannel.ride) {
+      // Friends & Nearby channels are strictly push-to-talk (zero VOX open-mic leakage).
+      return;
+    }
     if (_mode == m) return;
     if (_mode == IntercomMode.vox) stopVox();
     _mode = m;
@@ -408,31 +659,58 @@ class IntercomService extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
   }
 
-  /// 3.55 fix: hands-free was armed when the mic was muted; unmuting arms it again.
-  bool _rearmVoxOnUnmute = false;
-
-  /// 3.55: hands-free was armed when a phone call began; re-armed after it ([setPhoneCallActive]).
+  /// 3.55: Voice mic was ON when a phone call began; re-opened after it ([setPhoneCallActive]).
   bool _rearmVoxAfterCall = false;
   Timer? _rearmAfterCallTimer;
 
   void setMicMuted(bool v) {
-    final wasMuted = _micMuted;
     _micMuted = v;
     if (v) {
-      if (!wasMuted) _rearmVoxOnUnmute = isVoxArmed;
-      if (_transmitting) endTransmission();
-      if (_mode == IntercomMode.vox) stopVox();
+      _voxSilenceTimer?.cancel();
+      if (_transmitting) _endStream();
       _closeMic();
+      _mode = IntercomMode.ptt;
     }
     _rt.send({'type': 'MIC_STATE', 'muted': v});
     notifyListeners();
-    // 3.55 fix: muting (e.g. Quick settings > Voice off) disarmed hands-free and unmuting left it
-    // off, so talk did not come back with the switch. It is re-armed when it was armed before.
-    if (!v && wasMuted && _rearmVoxOnUnmute) {
-      _rearmVoxOnUnmute = false;
-      if (_mode == IntercomMode.vox && !_micOpen) startVox().ignore();
-    }
   }
+
+  /// Single ON / OFF control for the Voice Mic:
+  /// * `on == true`: requests/checks permission and opens capture only while turned ON.
+  /// * `on == false`: ends any stream and releases the microphone immediately.
+  Future<bool> setMicOn(bool on) async {
+    if (!on) {
+      _rearmVoxAfterCall = false;
+      _voxSilenceTimer?.cancel();
+      _micMuted = true;
+      _mode = IntercomMode.ptt;
+      if (_transmitting) _endStream();
+      _rt.send({'type': 'MIC_STATE', 'muted': true});
+      notifyListeners();
+      await _closeMic();
+      return false;
+    }
+    if (isVoiceOn) return true;
+    if (!_talkSwitchOn || _pausedByPhoneCall || _microphoneRevoked || !_canCarryTalk) {
+      return false;
+    }
+    if (!await _ensurePermission()) return false;
+    _micMuted = false;
+    _mode = IntercomMode.vox;
+    final ok = await _openMic();
+    if (!ok || !_micOpen) {
+      _micMuted = true;
+      _mode = IntercomMode.ptt;
+      notifyListeners();
+      return false;
+    }
+    _rt.send({'type': 'MIC_STATE', 'muted': false});
+    notifyListeners();
+    return true;
+  }
+
+  /// Toggles Voice Mic between OFF and ON, returning `true` when active afterwards.
+  Future<bool> toggleMic() => isVoiceOn ? setMicOn(false) : setMicOn(true);
 
   void setDeafened(bool v) {
     _deafened = v;
@@ -443,11 +721,16 @@ class IntercomService extends ChangeNotifier with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     _appInForeground = state == AppLifecycleState.resumed;
+    if (state == AppLifecycleState.detached) {
+      // Never leave the microphone open when the app is closing.
+      setMicOn(false).ignore();
+      return;
+    }
     if (state == AppLifecycleState.paused ||
-        state == AppLifecycleState.inactive ||
-        state == AppLifecycleState.detached) {
-      // Never maintain a continuous recording session in the background in PTT mode.
-      if (_mode == IntercomMode.ptt && (_transmitting || _micOpen)) {
+        state == AppLifecycleState.inactive) {
+      // Never maintain a continuous recording session when no active group talk is possible or when in PTT mode.
+      if ((!_canCarryTalk && (_transmitting || _micOpen)) ||
+          (_mode == IntercomMode.ptt && (_transmitting || _micOpen))) {
         endTransmission();
       }
     } else if (state == AppLifecycleState.resumed) {
@@ -483,23 +766,22 @@ class IntercomService extends ChangeNotifier with WidgetsBindingObserver {
     _pausedByPhoneCall = inCall;
     _rearmAfterCallTimer?.cancel();
     if (inCall) {
-      _rearmVoxAfterCall = isVoxArmed;
+      _rearmVoxAfterCall = isVoiceOn;
+      if (_transmitting) _endStream();
+      if (_micOpen) _closeMic();
+      if (!_micMuted || _mode == IntercomMode.vox) {
+        _micMuted = true;
+        _mode = IntercomMode.ptt;
+        _rt.send({'type': 'MIC_STATE', 'muted': true});
+      }
+      _resetPlayback(clearSpeaker: true);
     } else if (_rearmVoxAfterCall) {
       _rearmVoxAfterCall = false;
       // A short wait: the phone's audio leaves call mode first, else the mic may fail to open.
       _rearmAfterCallTimer = Timer(const Duration(milliseconds: 1500), () {
-        if (_disposed || _pausedByPhoneCall || _micMuted || _mode != IntercomMode.vox || _micOpen) return;
-        startVox().ignore();
+        if (_disposed || _pausedByPhoneCall || _micOpen) return;
+        setMicOn(true).ignore();
       });
-    }
-    if (inCall) {
-      if (_transmitting) _endStream();
-      if (_micOpen) _closeMic();
-      if (_playerReady) {
-        FlutterPcmSound.release().catchError((_) {});
-        _playerReady = false;
-        _playerRate = null;
-      }
     }
     notifyListeners();
   }
@@ -513,6 +795,8 @@ class IntercomService extends ChangeNotifier with WidgetsBindingObserver {
     await _closeMic();
     _micMuted = true;
     _mode = IntercomMode.ptt;
+    if (_talkChannel == TalkChannel.nearby) _talkChannel = TalkChannel.ride;
+    _nearbyChannels?.disableNearbyForRideEnd();
     _resetPlayback(clearSpeaker: true);
     notifyListeners();
   }
@@ -542,30 +826,11 @@ class IntercomService extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
   }
 
-  /// Explicitly disables hands-free (VOX) mode and returns to push-to-talk (PTT) mode,
-  /// releasing all microphone capture resources immediately.
-  Future<void> disableHandsFree() async {
-    _mode = IntercomMode.ptt;
-    await stopVox();
-    notifyListeners();
-  }
+  /// Turns Voice Mic OFF and releases microphone capture resources immediately.
+  Future<void> disableHandsFree() => setMicOn(false);
 
-  /// 3.55: hands-free talk on / off in one call (notification action, remote, quick setting).
-  /// Returns true when hands-free is armed afterwards.
-  Future<bool> toggleHandsFreeTalk() async {
-    if (isVoxArmed) {
-      await disableHandsFree();
-      return false;
-    }
-    if (_micMuted) setMicMuted(false);
-    _mode = IntercomMode.vox;
-    final ok = await startVox();
-    if (!ok && !_micOpen) {
-      _mode = IntercomMode.ptt;
-      notifyListeners();
-    }
-    return isVoxArmed;
-  }
+  /// Toggles Voice Mic ON / OFF in one call (button, notification action, remote, quick setting).
+  Future<bool> toggleHandsFreeTalk() => toggleMic();
 
   /// 3.55: stop / resume hearing the group in one call (notification action). Returns true when
   /// the group is muted (deafened) afterwards. My own talk is not affected.
@@ -655,9 +920,9 @@ class IntercomService extends ChangeNotifier with WidgetsBindingObserver {
       _micRate = _rateFor(_txCodec);
       _decimator = null;
       _micOpen = true; // set first: frames may arrive before claim returns
-      // Hands-free talk shares the phone's own mic with siren detection; push-to-talk
-      // with a headset uses the headset mic while held (RideMicHub / MicPlan).
-      final ok = await hub.claimIntercom(_onHubFrame, handsFree: _mode == IntercomMode.vox);
+      // Explicit Voice Mic ON prefers the helmet Bluetooth headset mic whenever connected
+      // so riding wind does not drown out speech (RideMicHub / MicPlan.headsetTalk).
+      final ok = await hub.claimIntercom(_onHubFrame, handsFree: false);
       if (!ok) {
         DiagLog.warn(DiagCat.intercom, 'mic_claim_refused', {'mode': _mode});
         _micOpen = false;
@@ -728,6 +993,7 @@ class IntercomService extends ChangeNotifier with WidgetsBindingObserver {
     if (voiceCleanupOn) {
       final plan = voiceChainPlan;
       var src = frame;
+      double? vad;
       final native = plan.nativeMode != null ? _nativeStage() : null;
       if (native != null) {
         // Round 8: RNNoise stage first (12.5 ms), then the Dart gate / breath / AGC / limiter.
@@ -736,14 +1002,18 @@ class IntercomService extends ChangeNotifier with WidgetsBindingObserver {
           _nativeMode = plan.nativeMode;
           _nativeWind = plan.nativeWindDuck;
         }
-        if (frame.length % 160 == 0 && frame.length <= 960) src = native.process(frame);
+        if (frame.length % 160 == 0 && frame.length <= 960) {
+          src = native.process(frame);
+          vad = native.lastVad;
+        }
       }
       _cleanup
         ..handsFree = _mode == IntercomMode.vox
         ..suppressNoise = plan.dartSuppressNoise
-        ..spectralSuppression = native == null && plan.dartSuppressNoise
+        // Avoid double Wiener noise suppression when Bluetooth SCO / OS NS already cleaned the stream.
+        ..spectralSuppression = native == null && plan.dartSuppressNoise && !info.processed
         ..windSuppression = native == null ? plan.dartWind : false;
-      x = _cleanup.process(int16ToFloat(src));
+      x = _cleanup.process(int16ToFloat(src), externalVad: vad);
       gate = _cleanup.gateOpen;
       // v3.64: a windy hands-free mic (speech rarely passes the gate at riding speed): suggest push-to-talk once.
       if (_windyDetector.add(wind: _cleanup.last.wind, handsFree: _mode == IntercomMode.vox)) {
@@ -766,8 +1036,29 @@ class IntercomService extends ChangeNotifier with WidgetsBindingObserver {
   void _startStream() {
     _seq = 0;
     _transmitting = true;
-    _txStartedAt = DateTime.now();
-    _txOffline = _offlineTalk; // Round 10: the whole talk stays on the path it started on
+    final nowMs = nowMsProvider();
+    _txStartedAt = DateTime.fromMillisecondsSinceEpoch(nowMs);
+    _weakClipBuf.clear();
+    _clipCountdownTimer?.cancel();
+
+    final isCross = _talkChannel != TalkChannel.ride;
+    final threeWay = !isCross && isThreeWayEnabled;
+    VoicePathDecision? decision;
+    if (threeWay) {
+      decision = refreshVoicePath(atFrameBoundary: true);
+      _txDecision = decision;
+      _activeTalkId = TalkDeduplicator.newTalkId();
+      _txOffline = !decision.sendClose && !decision.sendData && decision.sendMesh;
+      if (decision.barChip.showClipTimer) {
+        _clipCountdownTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+          if (_transmitting && !_disposed) notifyListeners();
+        });
+      }
+    } else {
+      _txDecision = null;
+      _activeTalkId = null;
+      _txOffline = !isCross && _offlineTalk; // Cross-ride is strictly data-only
+    }
     // Round 8: the codec is decided per talk (the group may have changed since the mic opened).
     final codec = _chooseCodec();
     if (codec != _txCodec) {
@@ -779,27 +1070,46 @@ class IntercomService extends ChangeNotifier with WidgetsBindingObserver {
         _preRoll.clear(); // recorded at the other rate
       }
     }
-    _txViaLink = _link?.isReady == true;
-    DiagLog.info(DiagCat.intercom, 'talk_start', {'mode': _mode, 'channel': _channel, 'lead': isRoadCaptain, 'direct': _talkTargetUserId != null, 'rate': _micRate, 'codec': _txCodec, 'link': _txViaLink});
+    _txViaLink = !isCross && _link?.isReady == true;
+    DiagLog.info(DiagCat.intercom, 'talk_start', {
+      'mode': _mode,
+      'channel': _txChannelWire,
+      'lead': !isCross && isRoadCaptain,
+      'direct': !isCross && _talkTargetUserId != null,
+      'rate': _micRate,
+      'codec': _txCodec,
+      'link': _txViaLink,
+      if (threeWay && decision != null) 'path': decision.primaryPath.name,
+    });
     final header = <String, dynamic>{
-      'to': _talkTargetUserId,
+      if (!isCross) 'to': _talkTargetUserId,
       'sampleRate': _micRate,
       'codec': _txCodec,
-      'channel': _channel == IntercomChannel.leadOnly ? 'LEAD_ONLY' : 'ALL',
+      'channel': _txChannelWire,
+      if (_activeTalkId != null) 'talkId': _activeTalkId,
     };
-    if (isRoadCaptain) {
+    if (!isCross && isRoadCaptain) {
       header['role'] = 'LEAD';
       header['priority'] = true;
     }
-    _sendVoice(VoiceKind.start, header);
+    if (decision == null || !decision.weakSignalClip || decision.sendClose) {
+      _sendVoice(VoiceKind.start, header);
+    }
     if (_txCodec == VoiceCodecs.opus) {
+      final lowData = settings?.lowData ?? false;
       final tx = OpusTx(
         sender: _tx,
-        bitrate: _txOffline ? offlineVoice!.opusBitrate : VoiceCodecs.opusBitrate(lowData: settings?.lowData ?? false), // Round 10: 8-12 kbit/s on the mesh
+        bitrate: _txOffline
+            ? offlineVoice!.opusBitrate
+            : VoiceCodecs.opusBitrate(lowData: lowData, lowest: threeWay && lowData), // Round 10: 8-12 kbit/s on the mesh
         onFrame: (payload) {
           if (!_transmitting) return;
-          final h = <String, dynamic>{'to': _talkTargetUserId, 'seq': _seq++};
-          if (isRoadCaptain) {
+          final h = <String, dynamic>{
+            if (!isCross) 'to': _talkTargetUserId else 'channel': _txChannelWire,
+            'seq': _seq++,
+            if (_activeTalkId != null) 'talkId': _activeTalkId,
+          };
+          if (!isCross && isRoadCaptain) {
             h['role'] = 'LEAD';
             h['priority'] = true;
           }
@@ -828,10 +1138,70 @@ class IntercomService extends ChangeNotifier with WidgetsBindingObserver {
 
   /// The voice socket of a process-mode gateway when this talk started on it, else the live socket.
   void _sendVoiceNow(int kind, Map<String, dynamic> header, [Uint8List? payload]) {
-    if (_txOffline) return offlineVoice?.send(kind, header, payload); // Round 10 offline link
-    final link = _link;
-    if (_txViaLink && link != null && link.isReady && link.send(VoiceLink.encode(kind, header, payload))) return;
-    _rt.sendVoice(kind, header, payload);
+    final d = _txDecision;
+    if (d == null) {
+      if (_txOffline) return offlineVoice?.send(kind, header, payload); // Round 10 offline link
+      final link = _link;
+      if (_txViaLink && link != null && link.isReady && link.send(VoiceLink.encode(kind, header, payload))) return;
+      _rt.sendVoice(kind, header, payload);
+      return;
+    }
+    final h = _activeTalkId != null && !header.containsKey('talkId')
+        ? <String, dynamic>{...header, 'talkId': _activeTalkId}
+        : header;
+    if (d.sendClose) {
+      _directVoice?.sendVoice(kind, h, payload, d.closeTargetUserIds);
+    }
+    if (d.sendData) {
+      if (d.weakSignalClip) {
+        if (kind == VoiceKind.frame && payload != null && payload.isNotEmpty) {
+          if (_txCodec == VoiceCodecs.opus) {
+            _weakClipBuf.addByte((payload.length >> 8) & 0xff);
+            _weakClipBuf.addByte(payload.length & 0xff);
+          }
+          _weakClipBuf.add(payload);
+        } else if (kind == VoiceKind.end) {
+          _flushWeakClip(h);
+        }
+      } else {
+        final gwHeader = (kind == VoiceKind.start && d.dataSkipUserIds.isNotEmpty)
+            ? <String, dynamic>{...h, 'skipUsers': d.dataSkipUserIds}
+            : h;
+        final link = _link;
+        if (!(_txViaLink && link != null && link.isReady && link.send(VoiceLink.encode(kind, gwHeader, payload)))) {
+          _rt.sendVoice(kind, gwHeader, payload);
+        }
+      }
+    } else if (d.sendMesh) {
+      offlineVoice?.send(kind, h, payload);
+    }
+    if (kind == VoiceKind.frame) {
+      final updated = refreshVoicePath(atFrameBoundary: true);
+      if (updated.primaryPath != d.primaryPath && updated.primaryPath != VoicePath.mesh) {
+        // Apply seamless live<->close upgrade/fallback on frame boundary when active talk continues.
+        _txDecision = updated;
+      }
+    }
+  }
+
+  void _flushWeakClip(Map<String, dynamic> endHeader) {
+    final raw = _weakClipBuf.takeBytes();
+    if (raw.isEmpty || !_rt.isConnected) return;
+    final Uint8List body = kIsWeb ? raw : Uint8List.fromList(gzip.encode(raw));
+    final burstHdr = <String, dynamic>{
+      'type': 'VOICE_BURST',
+      'codec': _txCodec,
+      'sampleRate': _micRate,
+      'compressed': !kIsWeb,
+      'channel': _channel == IntercomChannel.leadOnly ? 'LEAD_ONLY' : 'ALL',
+      if (_activeTalkId != null) 'talkId': _activeTalkId,
+      if (_txDecision != null && _txDecision!.dataSkipUserIds.isNotEmpty) 'skipUsers': _txDecision!.dataSkipUserIds,
+      if (endHeader['to'] != null) 'to': endHeader['to'],
+      if (isRoadCaptain) ...{'role': 'LEAD', 'priority': true},
+    };
+    _rt.sendVoice(VoiceKind.start, {'to': endHeader['to'], 'sampleRate': _micRate, 'codec': _txCodec, 'channel': burstHdr['channel'], if (_activeTalkId != null) 'talkId': _activeTalkId});
+    _rt.sendVoice(VoiceKind.frame, burstHdr, body);
+    _rt.sendVoice(VoiceKind.end, endHeader);
   }
 
   /// Round 8: back to PCM (the relay refused Opus, the group got an old build, or the encoder failed). A talk
@@ -858,10 +1228,16 @@ class IntercomService extends ChangeNotifier with WidgetsBindingObserver {
   void _endStream() {
     DiagLog.info(DiagCat.intercom, 'talk_end', {'ms': _txStartedAt == null ? -1 : DateTime.now().difference(_txStartedAt!).inMilliseconds, 'frames': _seq});
     _transmitting = false;
+    _clipCountdownTimer?.cancel();
+    _clipCountdownTimer = null;
     audioLevel.value = 0.0;
     _pending.clear();
-    final header = <String, dynamic>{'to': _talkTargetUserId};
-    if (isRoadCaptain) {
+    final isCross = _talkChannel != TalkChannel.ride;
+    final header = <String, dynamic>{
+      if (!isCross) 'to': _talkTargetUserId else 'channel': _txChannelWire,
+      if (_activeTalkId != null) 'talkId': _activeTalkId,
+    };
+    if (!isCross && isRoadCaptain) {
       header['role'] = 'LEAD';
       header['priority'] = true;
     }
@@ -869,9 +1245,17 @@ class IntercomService extends ChangeNotifier with WidgetsBindingObserver {
     _opusTx = null;
     if (tx != null) {
       // Round 8: the last Opus packet goes out first, then END (in order).
-      tx.finish(() => _sendVoiceNow(VoiceKind.end, header));
+      tx.finish(() {
+        _sendVoiceNow(VoiceKind.end, header);
+        _txDecision = null;
+        _activeTalkId = null;
+      });
     } else {
       _sendVoice(VoiceKind.end, header);
+      _tx.run(() {
+        _txDecision = null;
+        _activeTalkId = null;
+      });
     }
     notifyListeners();
   }
@@ -895,14 +1279,14 @@ class IntercomService extends ChangeNotifier with WidgetsBindingObserver {
       final talk = voiceGate ?? (rms >= _voxOpenRms);
       if (voiceGate != null && !voiceGate && !_transmitting) {
         _preRoll.add(chunk);
-        if (_preRoll.length > 2) _preRoll.removeAt(0);
+        if (_preRoll.length > _preRollFrames) _preRoll.removeAt(0);
       }
       if (talk) {
         // 3.55 fix: an armed VOX mic never starts a stream once the admin switched talk off.
         if (!_transmitting && _canCarryTalk && _talkSwitchOn) _startStream(); // Round 10: or offline link
         _voxSilenceTimer?.cancel();
         // (the voice gate already holds 500 ms after the last voiced frame)
-        _voxSilenceTimer = Timer(voiceGate != null ? const Duration(milliseconds: 120) : _voxHangover, () {
+        _voxSilenceTimer = Timer(voiceGate != null ? const Duration(milliseconds: 240) : _voxHangover, () {
           if (_transmitting) _endStream();
           _applyMicRate(); // 3.55 fix: a Data saver change made during the burst applies now
         });
@@ -921,8 +1305,13 @@ class IntercomService extends ChangeNotifier with WidgetsBindingObserver {
     final normalized = (rms * 5.0).clamp(0.0, 1.0);
     audioLevel.value = normalized;
 
-    // Guard: streams longer than the gateway allows are cut off server-side.
-    if (_txStartedAt != null && DateTime.now().difference(_txStartedAt!).inMilliseconds > 55000) {
+    // Guard: Friends 30s, Nearby 20s, Mesh clips clipMaxMs, Ride live 55s.
+    final maxMs = switch (_talkChannel) {
+      TalkChannel.friends => ChannelsPolicy.friendsMaxDurationMs,
+      TalkChannel.nearby => ChannelsPolicy.nearbyMaxDurationMs,
+      TalkChannel.ride => (isThreeWayEnabled && barChip.showClipTimer) ? MeshVoicePolicy.clipMaxMs : 55000,
+    };
+    if (_txStartedAt != null && nowMsProvider() - _txStartedAt!.millisecondsSinceEpoch >= maxMs) {
       _endStream();
       return;
     }
@@ -932,14 +1321,20 @@ class IntercomService extends ChangeNotifier with WidgetsBindingObserver {
       opus.add(chunk); // 20 ms packets, two per frame, sent by OpusTx.onFrame
       return;
     }
+    // Guard against VOX sending silence frames; pass talkId when present.
     _pending.add(chunk);
     final frameBytes = _txFrameBytes;
+    final isCross = _talkChannel != TalkChannel.ride;
     while (_pending.length >= frameBytes) {
       final all = _pending.takeBytes();
       final frame = Uint8List.sublistView(all, 0, frameBytes);
       if (all.length > frameBytes) _pending.add(Uint8List.sublistView(all, frameBytes));
-      final header = <String, dynamic>{'to': _talkTargetUserId, 'seq': _seq++};
-      if (isRoadCaptain) {
+      final header = <String, dynamic>{
+        if (!isCross) 'to': _talkTargetUserId else 'channel': _txChannelWire,
+        'seq': _seq++,
+        if (_activeTalkId != null) 'talkId': _activeTalkId,
+      };
+      if (!isCross && isRoadCaptain) {
         header['role'] = 'LEAD';
         header['priority'] = true;
       }
@@ -986,6 +1381,12 @@ class IntercomService extends ChangeNotifier with WidgetsBindingObserver {
 
   Future<void> _setupPlayer(int sampleRate, {required bool release}) async {
     try {
+      if (_rxHpfRate != sampleRate) {
+        _rxHpf = Biquad.highPass(sampleRate.toDouble(), 100);
+        _rxHpfRate = sampleRate;
+      } else {
+        _rxHpf.reset();
+      }
       if (release) await FlutterPcmSound.release();
       await FlutterPcmSound.setup(sampleRate: sampleRate, channelCount: 1);
       // Ask for more data when < 60 ms is left; we top up from the jitter buffer.
@@ -1011,6 +1412,7 @@ class IntercomService extends ChangeNotifier with WidgetsBindingObserver {
     try {
       // Feed up to ~200 ms at a time so the native buffer stays small (low latency).
       var budget = _rxFrameBytes * 10;
+      final activeIsEmergency = activeSpeakerNotifier.value?.isEmergency == true;
       while (_jitter.isNotEmpty && budget > 0) {
         var bytes = _jitter.removeFirst();
         _queuedBytes -= bytes.length;
@@ -1018,8 +1420,11 @@ class IntercomService extends ChangeNotifier with WidgetsBindingObserver {
         if (_isSirenDucked) {
           bytes = attenuatePcm16(bytes, sirenDuckingFactor);
         }
-        // 3.55: light limiter so one loud rider does not blast (no added latency).
-        bytes = _rxLimiter.processPcm16(bytes);
+        if (_isSafetyDucked && !activeIsEmergency) {
+          bytes = attenuatePcm16(bytes, safetyDuckingFactor);
+        }
+        // Clean DC/rumble (<100 Hz), smooth stream-start edge, and peak-limit without extra latency.
+        bytes = _cleanRxPcm16(bytes);
         final even = bytes.length & ~1;
         if (even == 0) continue;
         final copy = Uint8List.fromList(bytes.sublist(0, even)); // aligned copy
@@ -1030,6 +1435,27 @@ class IntercomService extends ChangeNotifier with WidgetsBindingObserver {
     } finally {
       _draining = false;
     }
+  }
+
+  Uint8List _cleanRxPcm16(Uint8List pcm) {
+    final len = pcm.length ~/ 2;
+    if (len == 0) return pcm;
+    final even = len * 2;
+    final inData = ByteData.sublistView(pcm, 0, even);
+    final outBytes = Uint8List(even);
+    final outData = ByteData.sublistView(outBytes, 0, even);
+    final fadeTotal = math.max(1, (_rxHpfRate * 4) ~/ 1000);
+    for (var i = 0; i < len; i++) {
+      var x = _rxHpf.process(inData.getInt16(i * 2, Endian.little) / 32768.0);
+      if (_rxFadeInLeft > 0) {
+        final pos = fadeTotal - _rxFadeInLeft;
+        x *= pos / fadeTotal;
+        _rxFadeInLeft--;
+      }
+      final s = (x * 32767.0).round().clamp(-32768, 32767);
+      outData.setInt16(i * 2, s, Endian.little);
+    }
+    return _rxLimiter.processPcm16(outBytes);
   }
 
   // -------------------------------------------------------------- ducking & priority
@@ -1043,10 +1469,32 @@ class IntercomService extends ChangeNotifier with WidgetsBindingObserver {
   static const double sirenDuckingDecibels = -20.0;
   static final double sirenDuckingFactor = math.pow(10.0, sirenDuckingDecibels / 20.0).toDouble();
 
+  /// Attenuation for incoming non-emergency intercom while a P0..P2 safety voice alert speaks (-12 dB).
+  static const double safetyDuckingDecibels = -12.0;
+  static final double safetyDuckingFactor = math.pow(10.0, safetyDuckingDecibels / 20.0).toDouble();
+
   bool _isSirenDucked = false;
+  bool _isSafetyDucked = false;
 
   /// Whether intercom playback is currently ducked due to an emergency siren detection.
   bool get isSirenDucked => _isSirenDucked;
+
+  /// Whether non-emergency intercom playback is currently ducked for a safety TTS announcement.
+  bool get isSafetyDucked => _isSafetyDucked;
+
+  /// Ducks/restores incoming casual intercom while P0..P2 safety speech plays.
+  void setSafetyDucking(bool ducked) {
+    if (_isSafetyDucked == ducked) return;
+    _isSafetyDucked = ducked;
+    if (ducked && activeSpeakerNotifier.value?.isEmergency != true && _jitter.isNotEmpty) {
+      final count = _jitter.length;
+      for (var i = 0; i < count; i++) {
+        final chunk = _jitter.removeFirst();
+        _jitter.addLast(attenuatePcm16(chunk, safetyDuckingFactor));
+      }
+    }
+    notifyListeners();
+  }
 
   /// Controls emergency siren ducking (-20 dB / 0.10 amplitude factor).
   void setSirenDucking(bool ducked) {
@@ -1121,7 +1569,29 @@ class IntercomService extends ChangeNotifier with WidgetsBindingObserver {
 
   void _onVoicePacket(VoicePacket p) {
     if (_deafened) return;
-    final isLead = _isRoadCaptainPacket(p);
+    final talkId = p.header['talkId']?.toString();
+    if (isThreeWayEnabled && talkId != null && talkId.isNotEmpty) {
+      if (!_talkDedupe.accept(
+        fromUserId: p.from,
+        talkId: talkId,
+        streamId: p.streamId,
+        nowMs: nowMsProvider(),
+      )) {
+        return; // already playing or played via first-arriving path
+      }
+    }
+    if (p.header['type'] == 'VOICE_BURST' && p.payload.isNotEmpty) {
+      _handleVoiceBurstPacket(p);
+      return;
+    }
+    final inChannel = _channelFromWire(p.header['channel']);
+    if (inChannel == TalkChannel.friends && !(featureOn?.call('friendsChannel') ?? true)) return;
+    if (inChannel == TalkChannel.nearby) {
+      if (!(featureOn?.call('nearbyChannel') ?? true)) return;
+      if (_nearbyChannels != null && !_nearbyChannels!.nearbyOptIn) return;
+    }
+
+    final isLead = inChannel == TalkChannel.ride && _isRoadCaptainPacket(p);
     final duckingEnabled = FeatureGates.isUnlocked(Feature.priorityIntercomDucking);
     final isEmergency = p.header['emergency'] == true ||
         p.header['isEmergency'] == true ||
@@ -1131,16 +1601,57 @@ class IntercomService extends ChangeNotifier with WidgetsBindingObserver {
     // Pause casual intercom during active phone call; emergency broadcasts cut through
     if (_pausedByPhoneCall && !isEmergency) return;
 
+    final distanceLabel = inChannel == TalkChannel.nearby ? p.header['distanceLabel']?.toString() : null;
+    final bikeType = (inChannel == TalkChannel.nearby || inChannel == TalkChannel.friends)
+        ? ChannelsPolicy.normalizePublicBikeType(p.header['bikeType']?.toString())
+        : null;
+    final resolvedDisplayName = switch (inChannel) {
+      TalkChannel.friends => ChannelsPolicy.friendReceiverLine(p.fromName, bikeType: bikeType),
+      TalkChannel.nearby => NearbySpeakerMeta(
+          userId: p.from,
+          firstName: p.fromName,
+          distanceLabel: distanceLabel ?? 'nearby',
+          bikeType: bikeType,
+        ).displayLine,
+      TalkChannel.ride => p.fromName.isNotEmpty ? p.fromName : 'Rider',
+    };
+
+    bool acceptNewStream() {
+      final activeNow = _activeStreamId != null &&
+          _activeStreamId != p.streamId &&
+          !_activeStreamEnded &&
+          !_rxStale();
+      if (inChannel != TalkChannel.ride) {
+        return ChannelsPolicy.shouldAcceptIncoming(
+          incomingChannel: inChannel,
+          incomingEmergency: isEmergency,
+          incomingLead: isLead,
+          rideGroupActive: _rt.groupId != null,
+          activeAudioPlaying: activeNow,
+          activeChannel: _activeRxChannel,
+          activeEmergency: activeSpeakerNotifier.value?.isEmergency == true,
+          activeLead: _activeIsLead,
+          safetyOrTurnSpeaking: _isSafetyDucked || (isSafetyOrTurnSpeaking?.call() ?? false),
+        );
+      }
+      final activeIsEmergency = activeSpeakerNotifier.value?.isEmergency == true;
+      final shouldPreempt = p.isPrivate ||
+          (_activeRxChannel != TalkChannel.ride) ||
+          (isEmergency && !activeIsEmergency) ||
+          (isLead && duckingEnabled && !_activeIsLead && !activeIsEmergency);
+      return _activeStreamEnded || _activeStreamId == null || _activeStreamId == p.streamId || shouldPreempt || _rxStale();
+    }
+
     switch (p.kind) {
       case VoiceKind.start:
-        // One speaker at a time: a newer group stream normally does not pre-empt an active stream.
-        // But if the Road Captain transmits, do NOT drop packets due to casual chatter (!p.isPrivate).
-        // Instead, prioritize the Lead's audio stream!
-        final shouldPreempt = p.isPrivate || (isLead && duckingEnabled && !_activeIsLead);
-        if (_activeStreamId != null && _activeStreamId != p.streamId && !shouldPreempt && !_rxStale()) return;
+        // One speaker at a time: Ride > Friends > Nearby; Emergency/Lead preempt ordinary chatter.
+        if (!acceptNewStream()) return;
+        _rxIdleTimer?.cancel();
+        _rxIdleTimer = null;
 
         // If the Road Captain pre-empts casual chatter, duck existing incoming playback volume by -18 dB:
-        if (isLead && duckingEnabled && _activeStreamId != null && _activeStreamId != p.streamId && !_activeIsLead) {
+        final activeIsEmergency = activeSpeakerNotifier.value?.isEmergency == true;
+        if (isLead && duckingEnabled && !activeIsEmergency && _activeStreamId != null && _activeStreamId != p.streamId && !_activeIsLead) {
           _duckExistingPlayback();
         } else {
           _jitter.clear();
@@ -1149,26 +1660,36 @@ class IntercomService extends ChangeNotifier with WidgetsBindingObserver {
         }
 
         _activeStreamId = p.streamId;
+        _activeTalkIdRx = talkId;
+        _activeStreamEnded = false;
         _activeSpeakerId = p.from;
-        _activeSpeakerName = p.fromName;
-        _activeIsPrivate = p.isPrivate;
+        _activeSpeakerName = resolvedDisplayName;
+        _activeIsPrivate = inChannel == TalkChannel.ride && p.isPrivate;
         _activeIsLead = isLead;
-        _activeChannel = p.isLeadOnly ? IntercomChannel.leadOnly : IntercomChannel.all;
-        if (p.from.isNotEmpty) _speakingRiders[p.from] = true;
+        _activeRxChannel = inChannel;
+        _activeChannel = inChannel == TalkChannel.ride && p.isLeadOnly ? IntercomChannel.leadOnly : IntercomChannel.all;
+        if (inChannel == TalkChannel.ride && p.from.isNotEmpty) _speakingRiders[p.from] = true;
+        if (inChannel == TalkChannel.nearby && p.from.isNotEmpty) {
+          _nearbyChannels?.noteIncomingNearbySpeaker(NearbySpeakerMeta(
+            userId: p.from,
+            firstName: p.fromName,
+            distanceLabel: distanceLabel ?? 'nearby',
+            bikeType: bikeType,
+          ));
+        }
         _lastRxAt = DateTime.now();
         _rxLimiter.reset();
-        _rxStreamStarted(p);
+        _rxStreamStarted(p, isEmergency: isEmergency);
 
         _triggerIncomingHapticPulse(isLead: isLead);
-        final isEmergency = p.header['emergency'] == true ||
-            p.header['isEmergency'] == true ||
-            p.header['type'] == 'SOS' ||
-            p.header['sos'] == true;
         activeSpeakerNotifier.value = ActiveSpeakerInfo(
-          speakerName: p.fromName.isNotEmpty ? p.fromName : 'Rider',
+          speakerName: resolvedDisplayName,
           speakerId: p.from.isNotEmpty ? p.from : null,
           isLead: isLead,
           isEmergency: isEmergency,
+          channel: inChannel,
+          distanceLabel: distanceLabel,
+          bikeType: bikeType,
           timestamp: DateTime.now(),
         );
 
@@ -1179,10 +1700,10 @@ class IntercomService extends ChangeNotifier with WidgetsBindingObserver {
       case VoiceKind.frame:
         if (p.streamId != _activeStreamId) {
           // Frames of a stream we never saw START for (e.g. joined mid-sentence).
-          final shouldPreempt = p.isPrivate || (isLead && duckingEnabled && !_activeIsLead);
-          if (_activeStreamId != null && !shouldPreempt && !_rxStale()) return;
+          if (!acceptNewStream()) return;
 
-          if (isLead && duckingEnabled && _activeStreamId != null && !_activeIsLead) {
+          final activeIsEmergency = activeSpeakerNotifier.value?.isEmergency == true;
+          if (isLead && duckingEnabled && !activeIsEmergency && _activeStreamId != null && !_activeIsLead) {
             _duckExistingPlayback();
           } else {
             _jitter.clear();
@@ -1191,27 +1712,29 @@ class IntercomService extends ChangeNotifier with WidgetsBindingObserver {
           }
 
           _activeStreamId = p.streamId;
+          _activeTalkIdRx = talkId;
+          _activeStreamEnded = false;
           _activeSpeakerId = p.from;
-          _activeSpeakerName = p.fromName;
-          _activeIsPrivate = p.isPrivate;
+          _activeSpeakerName = resolvedDisplayName;
+          _activeIsPrivate = inChannel == TalkChannel.ride && p.isPrivate;
           _activeIsLead = isLead;
-          _activeChannel = p.isLeadOnly ? IntercomChannel.leadOnly : IntercomChannel.all;
-          if (p.from.isNotEmpty) _speakingRiders[p.from] = true;
+          _activeRxChannel = inChannel;
+          _activeChannel = inChannel == TalkChannel.ride && p.isLeadOnly ? IntercomChannel.leadOnly : IntercomChannel.all;
+          if (inChannel == TalkChannel.ride && p.from.isNotEmpty) _speakingRiders[p.from] = true;
 
           _triggerIncomingHapticPulse(isLead: isLead);
-          final isEmergency = p.header['emergency'] == true ||
-              p.header['isEmergency'] == true ||
-              p.header['type'] == 'SOS' ||
-              p.header['sos'] == true;
           activeSpeakerNotifier.value = ActiveSpeakerInfo(
-            speakerName: p.fromName.isNotEmpty ? p.fromName : 'Rider',
+            speakerName: resolvedDisplayName,
             speakerId: p.from.isNotEmpty ? p.from : null,
             isLead: isLead,
             isEmergency: isEmergency,
+            channel: inChannel,
+            distanceLabel: distanceLabel,
+            bikeType: bikeType,
             timestamp: DateTime.now(),
           );
 
-          _rxStreamStarted(p);
+          _rxStreamStarted(p, isEmergency: isEmergency);
           _ensurePlayer(p.sampleRate).ignore();
           notifyListeners();
         }
@@ -1236,7 +1759,13 @@ class IntercomService extends ChangeNotifier with WidgetsBindingObserver {
         break;
 
       case VoiceKind.end:
+        _talkDedupe.markEnded(
+          fromUserId: p.from,
+          talkId: talkId ?? _activeTalkIdRx,
+          streamId: p.streamId,
+        );
         if (p.streamId == _activeStreamId) {
+          _activeStreamEnded = true;
           // Round 8: the buffered tail plays out without waiting for the jitter target.
           final jb = _jb;
           if (jb != null) {
@@ -1255,12 +1784,79 @@ class IntercomService extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
+  void _handleVoiceBurstPacket(VoicePacket p) {
+    try {
+      final raw = (!kIsWeb && p.header['compressed'] == true)
+          ? Uint8List.fromList(gzip.decode(p.payload))
+          : p.payload;
+      final codec = p.header['codec']?.toString() ?? VoiceCodecs.pcm;
+      if (_activeStreamId == null || (_activeStreamEnded && _activeStreamId != p.streamId)) {
+        _activeStreamId = p.streamId;
+        _activeTalkIdRx = p.header['talkId']?.toString();
+        _activeStreamEnded = false;
+        _activeSpeakerId = p.from;
+        _activeSpeakerName = p.fromName;
+        _rxStreamStarted(p);
+        _ensurePlayer(p.sampleRate).ignore();
+      }
+      if (codec == VoiceCodecs.opus) {
+        var o = 0;
+        var seq = 0;
+        final sid = _activeStreamId ?? p.streamId;
+        while (o + 2 <= raw.length) {
+          final len = (raw[o] << 8) | raw[o + 1];
+          if (len == 0 || o + 2 + len > raw.length) break;
+          final frame = Uint8List.sublistView(raw, o + 2, o + 2 + len);
+          o += 2 + len;
+          final curSeq = seq++;
+          _opusRx.decode(sid, Uint8List.fromList(frame), (pcm) {
+            if (_deafened) return;
+            _rxPush(curSeq, pcm);
+          });
+        }
+      } else {
+        final step = AppConfig.frameBytesFor(p.sampleRate) * 2;
+        var seq = 0;
+        for (var off = 0; off < raw.length; off += step) {
+          final end = math.min(off + step, raw.length);
+          final even = (end - off) & ~1;
+          if (even == 0) continue;
+          final copy = Uint8List.fromList(Uint8List.sublistView(raw, off, off + even));
+          _rxPush(seq++, Int16List.view(copy.buffer, 0, even ~/ 2));
+        }
+      }
+      final jb = _jb;
+      if (jb != null) {
+        jb.markEnded();
+        _rxRelease(jb);
+      }
+      _activeStreamEnded = true;
+      _talkDedupe.markEnded(
+        fromUserId: p.from,
+        talkId: p.header['talkId']?.toString(),
+        streamId: p.streamId,
+      );
+      _rxIdleTimer?.cancel();
+      _rxIdleTimer = Timer(const Duration(milliseconds: 1500), () => _resetPlayback(clearSpeaker: true));
+      notifyListeners();
+    } catch (_) {}
+  }
+
+  double _measuredLossRate() {
+    final total = _diagRxGood + _diagRxLost;
+    if (total >= 5) return _diagRxLost / total;
+    return _jitterProfile.lossEwma;
+  }
+
   /// Round 8: a new incoming stream gets a fresh jitter buffer (40 ms frames on the wire) and concealer.
-  void _rxStreamStarted(VoicePacket p) {
+  void _rxStreamStarted(VoicePacket p, {bool isEmergency = false}) {
     _diagRxStreamDone();
     _rxCodec = p.header['codec']?.toString() ?? VoiceCodecs.pcm;
     _jb = _newJitterBuffer();
     _concealer.reset();
+    _rxHpf.reset();
+    _rxFadeInLeft = math.max(1, (_rxHpfRate * 4) ~/ 1000);
+    onPlaybackFocusChanged?.call(active: true, emergency: isEmergency);
   }
 
   /// v3.64: the link's recent loss decides how deep the next stream's buffer may grow (see JitterProfile).
@@ -1339,14 +1935,23 @@ class IntercomService extends ChangeNotifier with WidgetsBindingObserver {
     _concealer.reset();
     _isPriorityDucked = false;
     if (clearSpeaker) {
+      _talkDedupe.markEnded(
+        fromUserId: _activeSpeakerId,
+        talkId: _activeTalkIdRx,
+        streamId: _activeStreamId,
+      );
+      _activeStreamEnded = false;
+      _activeTalkIdRx = null;
       if (_activeSpeakerId != null) _speakingRiders[_activeSpeakerId!] = false;
       _activeStreamId = null;
       _activeSpeakerId = null;
       _activeSpeakerName = null;
+      _activeRxChannel = TalkChannel.ride;
       _activeIsPrivate = false;
       _activeIsLead = false;
       _activeChannel = IntercomChannel.all;
       activeSpeakerNotifier.value = null;
+      onPlaybackFocusChanged?.call(active: false, emergency: false);
       // Release PCM sound playback track when idle so other audio/music apps (Spotify, etc.) are unblocked
       if (_playerReady) {
         FlutterPcmSound.release().catchError((_) {});
@@ -1385,6 +1990,7 @@ class IntercomService extends ChangeNotifier with WidgetsBindingObserver {
     } else if (e['type'] == 'VOICE_CODEC') {
       _onVoiceCodec(e);
     } else if (e['type'] == 'SNAPSHOT' && e['convoy'] is Map) {
+      _rideStartedAtMs ??= nowMsProvider();
       _announceVoiceCaps(); // Round 8: after every JOIN (and re-JOIN after a reconnect)
       final riders = e['convoy']['riders'];
       if (riders is Map) {
@@ -1439,6 +2045,7 @@ class IntercomService extends ChangeNotifier with WidgetsBindingObserver {
 
   VoiceLink _newLink() {
     final link = VoiceLink();
+    link.onVoiceBytes = (bytes, {required bool tx}) => _recordVoiceBytes(bytes, tx: tx);
     link.packets.listen(_onVoicePacket);
     link.onState = (ready) {
       if (_disposed) return;
@@ -1482,6 +2089,14 @@ class IntercomService extends ChangeNotifier with WidgetsBindingObserver {
     _riderRoles.clear();
     _activeIsLead = false;
     _isPriorityDucked = false;
+    _rideStartedAtMs = null;
+    _txDecision = null;
+    _lastDecision = null;
+    _activeTalkId = null;
+    dataMeter.reset();
+    _talkDedupe.clear();
+    pathPicker.reset();
+    unawaited(_directVoice?.stop());
   }
 
   void _setupHardwareKeyboard() {
@@ -1522,28 +2137,11 @@ class IntercomService extends ChangeNotifier with WidgetsBindingObserver {
 
     if (!isPttKey(event.logicalKey)) return false;
 
-    if (_mode == IntercomMode.vox) {
-      if (event is KeyDownEvent) {
-        if (isVoxArmed) {
-          stopVox();
-        } else {
-          startVox();
-        }
-      }
+    if (event is KeyDownEvent) {
+      toggleMic().ignore();
       return true;
     }
-
-    if (event is KeyDownEvent) {
-      if (!_transmitting && !_micMuted) {
-        beginTransmission();
-      }
-      return true;
-    } else if (event is KeyUpEvent) {
-      if (_transmitting) {
-        endTransmission();
-      }
-      return true;
-    } else if (event is KeyRepeatEvent) {
+    if (event is KeyUpEvent || event is KeyRepeatEvent) {
       return true;
     }
 
@@ -1571,9 +2169,14 @@ class IntercomService extends ChangeNotifier with WidgetsBindingObserver {
     audioLevel.dispose();
     activeSpeakerNotifier.dispose();
     _voiceSub?.cancel();
+    _directVoiceSub?.cancel();
+    _directVoice?.removeListener(_onDirectVoiceChanged);
+    _nearbyChannels?.removeListener(_onNearbyChannelsChanged);
     _eventSub?.cancel();
     _micSub?.cancel();
     _voxSilenceTimer?.cancel();
+    _clipCountdownTimer?.cancel();
+    _pathPollTimer?.cancel();
     _rxIdleTimer?.cancel();
     _busyTimer?.cancel();
     if (_transmitting) {
@@ -1600,6 +2203,7 @@ class IntercomService extends ChangeNotifier with WidgetsBindingObserver {
       } catch (_) {}
       _playerReady = false;
     }
+    onPlaybackFocusChanged?.call(active: false, emergency: false);
     super.dispose();
   }
 }

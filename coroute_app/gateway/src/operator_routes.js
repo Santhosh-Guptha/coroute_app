@@ -216,11 +216,29 @@ function attachOperators({ app, repo, gate, convoys, hub = null, tracks = null, 
   };
   pages.get(['/operators/apply', '/operators/apply.html'], sitePage('operators_apply.html'));
   pages.get(['/clubs', '/clubs.html'], sitePage('clubs.html'));
-  pages.get('/clubs/join/:code', (req, res, next) => {
+  const CRAWLER_UA = /WhatsApp|TelegramBot|Twitterbot|facebookexternalhit|Discordbot|Slackbot|LinkedInBot|Applebot|Pinterest/i;
+  pages.get('/clubs/join/:code', wrap(async (req, res, next) => {
     const code = String(req.params.code || '');
     if (!OP.isInviteCode(code)) return notFoundPage ? notFoundPage(req, res) : next();
+    const isPreview = CRAWLER_UA.test(String(req.get('user-agent') || '')) || req.query.preview === '1';
+    if (isPreview && isOn()) {
+      const IC = require('./invite_cards');
+      const op = await OP.operatorByInviteCode(soda, code.toUpperCase()).catch(() => null);
+      const pv = pageVars(req);
+      const origin = pv.__ORIGIN__ || '';
+      const meta = IC.inviteMeta('club', op ? { clubName: op.name, city: op.city } : null, origin, `/clubs/join/${encodeURIComponent(code)}`, {
+        assetHash: site ? site.assetHash : null,
+        dynamic: !!(featureFlags && featureFlags.isOn('dynamicOgImages')),
+        code: code.toUpperCase(),
+      });
+      const dest = `/clubs?code=${encodeURIComponent(code)}`;
+      return res.set('Cache-Control', 'private, max-age=60').set('X-Robots-Tag', 'noindex').type('html').send(
+        `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${esc(meta.title)}</title>${IC.ogTags(meta)}`
+        + `<meta http-equiv="refresh" content="0;url=${esc(dest)}"></head><body><a href="${esc(dest)}">Open club in CoRoute</a></body></html>`
+      );
+    }
     res.set('Cache-Control', 'no-store').redirect(302, `/clubs?code=${encodeURIComponent(code)}`);
-  });
+  }));
   pages.get('/rides/:slug', wrap(async (req, res) => {
     const slug = String(req.params.slug || '');
     const ride = isOn() && OP.isSlug(slug) ? await OP.rideBySlug(soda, slug) : null;

@@ -100,7 +100,7 @@ class SmsChannel(context: Context, private val activity: () -> Activity? = { nul
                 // bystander only has to press Send in the messages app.
                 val list = call.argument<List<String>>("toList")
                 val to = if (!list.isNullOrEmpty()) {
-                    val sep = if ((Build.MANUFACTURER ?: "").lowercase().contains("samsung")) "," else ";"
+                    val sep = DeviceCompat.smsRecipientSeparator()
                     list.map { it.replace(Regex("[^0-9+]"), "") }.filter { it.isNotEmpty() }.distinct().joinToString(sep)
                 } else {
                     call.argument<String>("to")?.trim().orEmpty()

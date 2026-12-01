@@ -15,6 +15,10 @@ import 'data/services/fuel_settings_binding.dart';
 import 'data/services/garage_binding.dart';
 import 'data/services/garage_service.dart';
 import 'data/services/phone_call_service.dart';
+import 'data/services/helmet_voice_service.dart';
+import 'data/services/voice_command_service.dart';
+import 'data/services/turn_voice_service.dart';
+import 'data/services/ride_together_service.dart';
 import 'dart:async';
 import 'dart:isolate';
 import 'package:app_links/app_links.dart';
@@ -50,6 +54,7 @@ import 'presentation/auth/mfa_prompt_dialog.dart';
 import 'presentation/security/app_lock_gate.dart';
 import 'presentation/security/locked_cockpit_gate.dart'; // cockpit on the lock screen while riding
 import 'data/services/lock_screen_cockpit_service.dart';
+import 'data/services/ride_window_native.dart';
 import 'presentation/safety/sos_hold_screen.dart';
 import 'presentation/widgets/emergency_sos_sheet.dart';
 import 'data/services/background_service.dart';
@@ -60,9 +65,11 @@ import 'data/services/offline_link/offline_link_service.dart'; // Round 10 offli
 import 'data/services/convoy_service.dart';
 import 'data/services/geo_service.dart';
 import 'data/services/intercom_service.dart';
+import 'data/services/voice/direct_voice_service.dart';
+import 'data/services/voice/nearby_channel_service.dart';
 import 'data/services/speed_audio_service.dart';
-import 'data/services/turn_voice_service.dart';
 import 'data/services/focus_mode_service.dart';
+import 'data/services/share_kit_service.dart';
 import 'data/services/meta_service.dart';
 import 'data/services/app_version_service.dart';
 import 'data/services/device_diagnostic_service.dart';
@@ -306,7 +313,11 @@ class CoRouteApp extends StatelessWidget {
         ),
         // 3.55 diagnostics log (Settings › More › Diagnostics, the post-ride safety prompt).
         ChangeNotifierProvider<DiagLogService>.value(value: DiagLogService.instance),
-        ChangeNotifierProvider<DeviceDiagnosticService>(create: (ctx) => DeviceDiagnosticService(apiClient: ctx.read<ApiClient>())..loadCachedReport()),
+        ChangeNotifierProvider<DeviceDiagnosticService>(
+          create: (ctx) => DeviceDiagnosticService(apiClient: ctx.read<ApiClient>())
+            ..loadCompatState()
+            ..loadCachedReport(),
+        ),
         // Weather along the route (3.16): two small requests per ride through the gateway.
         ChangeNotifierProvider<WeatherService>(create: (ctx) => WeatherService(ctx.read<ApiClient>(), ctx.read<SettingsService>())),
         // v3.64 route weather (#53): planner strip + gear advice, live badges / changes on the cockpit (gateway proxy only).
@@ -329,6 +340,7 @@ class CoRouteApp extends StatelessWidget {
           api.onServerReached = rt.retryNow;
           // v3.64: an HTTP call failed on the network while the socket looks open (Wi-Fi <-> 4G switch): check it now.
           api.onNetworkTrouble = rt.probeLinkNow;
+          RideWindowNative.addNetworkListener(rt.onNetworkChanged);
           AppLifecycleListener(onResume: rt.retryNow);
           return rt;
         }),
@@ -371,7 +383,12 @@ class CoRouteApp extends StatelessWidget {
         Provider<FuelSettingsBinding>(lazy: false,
           create: (ctx) => FuelSettingsBinding(ctx.read<AuthService>(), ctx.read<SettingsService>()),
           dispose: (_, binding) => binding.dispose()),
-        ChangeNotifierProvider(create: (ctx) => MetaService(ctx.read<ApiClient>())..load()),
+        ChangeNotifierProvider(create: (ctx) {
+          final meta = MetaService(ctx.read<ApiClient>());
+          meta.onCompatConfig = (cfg) => ctx.read<DeviceDiagnosticService>().updateServerCompatConfig(cfg);
+          meta.load();
+          return meta;
+        }),
         ChangeNotifierProvider(create: (ctx) => AppVersionService(ctx.read<MetaService>())),
         ChangeNotifierProvider(create: (ctx) {
           // The membership is the single source of the rider's plan; sign-out forgets it.
@@ -416,6 +433,7 @@ class CoRouteApp extends StatelessWidget {
             convoys.speaker = (line, key) => ctx.read<VoiceService>().speak(line, priority: VoicePriority.important, key: key).ignore();
             // 3.55 admin feature switches (road warnings, riding roles): no hard dependency on the service.
             convoys.featureOn = FeatureFlagsService.on;
+            ctx.read<FeatureFlagsService>().addListener(convoys.featureSwitchesChanged);
             // v3.57.4 tracking watchdog: the ride service's own isolate rings on this phone when the app's
             // engine stops sending beats, or a beat says location is off / revoked / silent while moving.
             // An offline solo ride (crash detection and SOS by text, no group) counts as live too.
@@ -450,7 +468,9 @@ class CoRouteApp extends StatelessWidget {
           create: (_) => PhoneCallService(),
         ),
         ChangeNotifierProvider(create: (ctx) {
-          final intercom = IntercomService(ctx.read<RealtimeService>(), settings: ctx.read<SettingsService>());
+          final intercom = IntercomService(ctx.read<RealtimeService>(), settings: ctx.read<SettingsService>())
+            ..onPlaybackFocusChanged = ({required active, required emergency}) =>
+                NativeVoiceEngine.setIntercomFocus(active: active, emergency: emergency);
           intercom.featureOn = FeatureFlagsService.on; // 3.55 admin feature switch 'intercom'
           // 3.55 fix: a switch turned off mid-ride also stops a talk in progress / an armed VOX mic.
           ctx.read<FeatureFlagsService>().addListener(intercom.featureSwitchesChanged);
@@ -463,13 +483,88 @@ class CoRouteApp extends StatelessWidget {
         ChangeNotifierProvider<OfflineLinkService>(
           lazy: false,
           create: (ctx) {
-            final link = OfflineLinkService(ctx.read<RealtimeService>(), ctx.read<ConvoyService>());
+            final convoys = ctx.read<ConvoyService>();
+            final link = OfflineLinkService(ctx.read<RealtimeService>(), convoys);
             final intercom = ctx.read<IntercomService>();
             intercom.offlineVoice = link;
             link.onVoicePacket = intercom.deliverOfflineVoice;
+            convoys.onSendMeshRoadReport = link.sendRoadReport;
+            link.onRoadReportReceived = (orig, rr, _) => convoys.applyMeshRoadReport(rr, userId: 'mesh_$orig');
             link.advisoryGate = (key, text) => ctx.read<SafetyService>().roadCare.mayAdviseFallingBehind(key, text);
             link.speaker = (text, key) => ctx.read<VoiceService>().speak(text, priority: VoicePriority.warning, key: key).ignore();
             return link;
+          },
+        ),
+        // Phase 1 Talk, build 2: phone-to-phone close path over Nearby Connections (Android only, ride key gated).
+        ChangeNotifierProvider<DirectVoiceService>(
+          lazy: false,
+          create: (ctx) {
+            final convoys = ctx.read<ConvoyService>();
+            final link = ctx.read<OfflineLinkService>();
+            final intercom = ctx.read<IntercomService>();
+            final flags = ctx.read<FeatureFlagsService>();
+            final dv = DirectVoiceService(
+              convoy: convoys,
+              offlineLink: link,
+              featureOn: FeatureFlagsService.on,
+            );
+            intercom.directVoice = dv;
+            intercom.targetListenerIdsProvider = () {
+              final c = convoys.activeConvoy;
+              final me = convoys.myUserId;
+              if (c == null) return const <String>{};
+              if (intercom.talkTargetUserId != null) return {intercom.talkTargetUserId!};
+              return {
+                for (final r in c.riders.values)
+                  if (r.userId != me &&
+                      (intercom.channel != IntercomChannel.leadOnly ||
+                          r.role.toUpperCase() == 'LEAD' ||
+                          r.role.toUpperCase() == 'SWEEPER'))
+                    r.userId,
+              };
+            };
+            void syncDirect() {
+              final c = convoys.activeConvoy;
+              final rideActive = c != null && c.tripStatus != 'ENDED' && !c.isSolo;
+              dv.syncState(
+                rideActive: rideActive,
+                intercomOn: intercom.isVoiceOn || intercom.isTransmitting,
+                rideKey: link.currentRideKey,
+              ).ignore();
+              intercom.refreshVoicePath();
+            }
+            convoys.addListener(syncDirect);
+            intercom.addListener(syncDirect);
+            flags.addListener(syncDirect);
+            link.addListener(syncDirect);
+            return dv;
+          },
+        ),
+        // Phase 1 Talk, build 3: Friends Channel + Opt-in Nearby Riders Channel.
+        ChangeNotifierProvider<NearbyChannelService>(
+          lazy: false,
+          create: (ctx) {
+            final rt = ctx.read<RealtimeService>();
+            final friends = ctx.read<FriendsService>();
+            final intercom = ctx.read<IntercomService>();
+            final convoys = ctx.read<ConvoyService>();
+            final flags = ctx.read<FeatureFlagsService>();
+            final nc = NearbyChannelService(
+              realtime: rt,
+              friendsService: friends,
+              featureOn: FeatureFlagsService.on,
+            );
+            intercom.nearbyChannels = nc;
+            flags.addListener(nc.featureSwitchesChanged);
+            convoys.myFixes.listen((fix) {
+              if (!nc.nearbyOptIn) return;
+              nc.sendPositionIfOptedIn(
+                lat: fix.lat,
+                lng: fix.lng,
+                speedKmh: fix.speedKmh,
+              );
+            });
+            return nc;
           },
         ),
         // ==== Round 10 offline link END
@@ -481,6 +576,7 @@ class CoRouteApp extends StatelessWidget {
         ChangeNotifierProvider<VoiceService>(create: (ctx) {
           final voice = VoiceService(ctx.read<SettingsService>());
           voice.attachPhoneCallService(ctx.read<PhoneCallService>());
+          voice.priorityManager.onSafetySpeechChanged = ctx.read<IntercomService>().setSafetyDucking;
           // Audio output diagnostics (latency, focus, music volume; no text, no names) to logcat.
           // 3.55: also into the persistent diagnostics log (alert latency, focus, music volume).
           AudioDiagLog.sink = (line) {
@@ -514,6 +610,7 @@ class CoRouteApp extends StatelessWidget {
             final safety = SafetyService(convoys, settings, ctx.read<AuthService>(),
               voice: ctx.read<VoiceService>(), weather: ctx.read<WeatherService>(), tiles: ctx.read<TilePrefetcher>());
             safety.featureOn = FeatureFlagsService.on; // 3.55 admin feature switches (engine care)
+            ctx.read<FeatureFlagsService>().addListener(safety.featureSwitchesChanged);
             // 3.55: potholes, speed breakers and rough road felt at the front warn the riders
             // behind and are saved for later rides (ConvoyService decides whether to send).
             safety.onRoadSurface = convoys.reportRoadSurface;
@@ -522,8 +619,10 @@ class CoRouteApp extends StatelessWidget {
             safety.onRideStatsEnded = () => RiderScoreService.syncAfterRide(scoreApi);
             // Automatic offline maps (Nov 11): kept 7 days after the trip, then deleted (300 MB cap).
             safety.onTripEnded = (gid) => OfflineMapRetentionService.tripEnded(gid).ignore();
-            // 3.57 phone-first emergency texts: an SOS closed anywhere sends "I'm safe now".
+            // 3.57 phone-first emergency texts: an SOS closed anywhere sends "I'm safe now" / "ALL CLEAR".
             convoys.onMySosClosed = safety.noteMySosClosed;
+            convoys.onMySosClosedDetailed = (reason, checkerName, wasChecking) =>
+                safety.noteMySosClosedWith(reason: reason, checkerName: checkerName, wasChecking: wasChecking);
             // Round 4 road & safety intelligence: consent, warnings, uploads (docs/intelligence/).
             var deviceModel = '';
             SafetyNative.deviceInfo()
@@ -600,18 +699,21 @@ class CoRouteApp extends StatelessWidget {
             final safety = ctx.read<SafetyService>();
             final settings = ctx.read<SettingsService>();
             final intercom = ctx.read<IntercomService>();
+            final phoneCall = ctx.read<PhoneCallService>();
             final hub = RideMicHub()
               ..rideActive = (() => convoys.activeConvoy?.tripStatus == 'STARTED' || safety.offlineSoloActive)
               ..batteryLow = (() =>
                   SosBatteryReserve.isActive || settings.batterySaver || (convoys.currentBatteryLevel < 15 && !convoys.isCharging))
-              ..onNotice = ((m) => ctx.read<VoiceService>().speak(m, key: 'mic_permission_notice').ignore());
+              ..onNotice = ((m) => ctx.read<VoiceService>().speak(m, key: 'mic_permission_notice').ignore())
+              ..onOwnCommunicationMode = phoneCall.setOwnCommunicationMode
+              ..onReleaseAudioRoute = NativeVoiceEngine.releaseIntercomAudio;
             intercom.micHub = hub;
-            final phoneCall = ctx.read<PhoneCallService>();
             phoneCall.addListener(() => hub.setPhoneCallActive(phoneCall.isCallActive));
             void again() => hub.reevaluate().ignore();
             convoys.addListener(again);
             safety.addListener(again);
             settings.addListener(again);
+            intercom.addListener(again);
             SosBatteryReserve.shared.addListener(again);
             return hub;
           },
@@ -633,7 +735,7 @@ class CoRouteApp extends StatelessWidget {
                     pauseOthers: urgent,
                   ))
               ..tone = (() => NativeVoiceEngine.alertTone().ignore())
-              ..sirenSettingOn = (() => settings.sirenAlerts)
+              ..sirenSettingOn = (() => settings.sirenAlerts && intercom.isVoiceOn)
               // Give-way side is fixed to Automatic (Nov 11): from the phone's country.
               ..giveWaySide = (() => SirenAcousticDetector.keepSideForCountry(country))
               ..intercomPlaying = (() => intercom.isReceiving)
@@ -645,16 +747,15 @@ class CoRouteApp extends StatelessWidget {
             d.backgroundAlert = (title, body, {required strong}) => AlarmNotifier.showSoundAwarenessAlert(title, body,
                 showFor: strong ? const Duration(seconds: 60) : const Duration(seconds: 10));
             d.attachHub(hub);
-            // 3.55: the ride foreground service starts as location|microphone (when the mic
-            // permission is already granted) if siren alerts are on or the intercom may be used.
+            // Include microphone FGS type when already granted in foreground during a group ride
+            // (so lock-screen Talk toggle works on Android 14+ without opening the mic before Talk ON).
             final safetyForMic = ctx.read<SafetyService>();
             BackgroundService.micMayBeNeeded = () =>
-                d.detectionWanted ||
-                (FeatureFlagsService.on('intercom') &&
-                    !safetyForMic.offlineSoloActive &&
-                    (convoys.activeConvoy?.hasGroupFeatures ?? true));
-            // Setting or admin switch off releases the mic at once; a new ride starts fresh.
+                intercom.isVoiceOn ||
+                ((convoys.activeConvoy != null && !convoys.activeConvoy!.isSoloRide) && FeatureFlagsService.on('intercom'));
+            // Setting, intercom state, or admin switch off releases the mic at once; a new ride starts fresh.
             settings.addListener(d.settingsChanged);
+            intercom.addListener(d.settingsChanged);
             ctx.read<FeatureFlagsService>().addListener(d.settingsChanged);
             var wasRiding = false;
             void rideChanged() {
@@ -827,10 +928,70 @@ class CoRouteApp extends StatelessWidget {
           },
           dispose: (_, b) => b.dispose(),
         ),
-        // 3.55 platform: HelmetVoiceService (hotwords) is no longer created at start-up. Nothing
-        // feeds it speech (no recogniser; the mic runs only during PTT/VOX, FEAT-MIC-01), so it
-        // only cost memory. Readers use context.read<HelmetVoiceService?>() and get null.
-        // Register it here again (lazy) once a speech source exists.
+        // Phase 1 build 1: offline voice commands, spoken road reports, ephemeral voice notes, and personal assistant.
+        ChangeNotifierProvider<VoiceCommandService>(
+          lazy: false,
+          create: (ctx) {
+            final convoys = ctx.read<ConvoyService>();
+            final auth = ctx.read<AuthService>();
+            final friends = ctx.read<FriendsService>();
+            return VoiceCommandService(
+              convoyService: convoys,
+              safetyService: ctx.read<SafetyService>(),
+              intercomService: ctx.read<IntercomService>(),
+              nearbyChannelService: ctx.read<NearbyChannelService>(),
+              voiceService: ctx.read<VoiceService>(),
+              settingsService: ctx.read<SettingsService>(),
+              micHub: ctx.read<RideMicHub>(),
+              weatherService: ctx.read<RouteWeatherService>(),
+              themeController: ctx.read<ThemeController>(),
+              turnVoicePrefs: TurnVoicePrefs.instance,
+              contactsProvider: () {
+                final list = <VoiceCallableContact>[];
+                final icePhone = (auth.emergencyContact ?? '').trim();
+                final iceName = (auth.emergencyContactName ?? '').trim();
+                if (icePhone.isNotEmpty) {
+                  list.add(VoiceCallableContact(
+                    name: iceName.isEmpty ? 'Emergency contact' : iceName,
+                    phone: icePhone,
+                    isEmergency: true,
+                  ));
+                }
+                final favNames = <String>{
+                  for (final f in friends.friends) ...[
+                    if (f.displayName.trim().isNotEmpty) f.displayName.trim().toLowerCase(),
+                    if (f.username.trim().isNotEmpty) f.username.trim().toLowerCase(),
+                  ],
+                };
+                final riders = convoys.activeConvoy?.riders.values ?? const [];
+                for (final r in riders) {
+                  if (r.userId == convoys.myUserId) continue;
+                  final rName = r.name.trim().toLowerCase();
+                  if (favNames.contains(rName) && r.phone.trim().isNotEmpty) {
+                    list.add(VoiceCallableContact(name: r.name, phone: r.phone, isFavourite: true));
+                  }
+                }
+                return list;
+              },
+              phoneDialer: (phone) async {
+                final clean = phone.replaceAll(RegExp(r'[^0-9+]'), '');
+                if (clean.isEmpty) return false;
+                final uri = Uri.parse('tel:$clean');
+                if (!await canLaunchUrl(uri)) return false;
+                return launchUrl(uri, mode: LaunchMode.externalApplication);
+              },
+            );
+          },
+        ),
+        ChangeNotifierProvider<HelmetVoiceService>(
+          create: (ctx) => HelmetVoiceService(
+            convoyService: ctx.read<ConvoyService>(),
+            safetyService: ctx.read<SafetyService>(),
+            intercomService: ctx.read<IntercomService>(),
+            voiceService: ctx.read<VoiceService>(),
+            commandService: ctx.read<VoiceCommandService>(),
+          ),
+        ),
         ChangeNotifierProvider<PermissionRevocationSafetyService>(
           lazy: false,
           create: (ctx) => PermissionRevocationSafetyService(
@@ -931,6 +1092,23 @@ class CoRouteApp extends StatelessWidget {
             f.start(convoys: ctx.read<ConvoyService>(), auth: ctx.read<AuthService>()).ignore();
             return f;
           },
+        ),
+        // v3.58.4 Share Kit: multi-language messages, dynamic invite/trip/friend/club cards, text-only Guardian link.
+        ChangeNotifierProvider<ShareKitService>(
+          create: (ctx) => ShareKitService(api: ctx.read<ApiClient>()),
+        ),
+        // v3.58.7 Phase 2 Ride Together: follow-the-lead trail, safe snapped meet points, calm behind, single road hazard, privacy fuel card.
+        ChangeNotifierProvider<RideTogetherService>(
+          lazy: false,
+          create: (ctx) => RideTogetherService(
+            convoys: ctx.read<ConvoyService>(),
+            rt: ctx.read<RealtimeService>(),
+            offlineLink: ctx.read<OfflineLinkService?>(),
+            safety: ctx.read<SafetyService?>(),
+            essentials: ctx.read<RideEssentialsCoordinator?>()?.essentials,
+            routeWeather: ctx.read<RouteWeatherService?>(),
+            placesProvider: () => MapPlacesService.shared(ctx.read<ApiClient>()).all,
+          ),
         ),
       ],
       child: const _SessionBinder(
@@ -1076,6 +1254,7 @@ class _UpdateGateState extends State<_UpdateGate> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     final meta = context.watch<MetaService>();
+    final diag = context.watch<DeviceDiagnosticService?>();
     final m = meta.meta;
     if (m == null) return widget.child;
     final step = UpdatePolicy.decide(
@@ -1088,6 +1267,11 @@ class _UpdateGateState extends State<_UpdateGate> with WidgetsBindingObserver {
     );
     final url = m.downloadUrl.isNotEmpty ? m.downloadUrl : AppConstants.playStoreUrl;
     if (step == UpdateStep.force) return _forced(UpdatePolicy.message(m.updateMessage, forced: true), url);
+    if (diag != null && diag.isBlockedByCompatibility && !SessionGuard.instance.busy) {
+      final summary = diag.lastCompatEvaluation?.summary ??
+          'This device or Android version does not meet CoRoute mobile requirements.';
+      return _forced(summary, url, title: 'Device not supported');
+    }
     if (step != UpdateStep.banner) return widget.child;
     return Stack(
       children: [
@@ -1131,7 +1315,7 @@ class _UpdateGateState extends State<_UpdateGate> with WidgetsBindingObserver {
     );
   }
 
-  Widget _forced(String text, String url) {
+  Widget _forced(String text, String url, {String title = 'Update required'}) {
     return PopScope(
       canPop: false,
       child: Material(
@@ -1147,7 +1331,7 @@ class _UpdateGateState extends State<_UpdateGate> with WidgetsBindingObserver {
                   children: [
                     const CoRouteAppIcon(size: 72),
                     const SizedBox(height: Space.s24),
-                    Text('Update required', textAlign: TextAlign.center, style: AppText.title),
+                    Text(title, textAlign: TextAlign.center, style: AppText.title),
                     const SizedBox(height: Space.s8),
                     Text(text, textAlign: TextAlign.center, style: AppText.body.copyWith(color: AppTheme.textSecondary)),
                     const SizedBox(height: Space.s24),
@@ -1182,13 +1366,36 @@ class _SessionBinder extends StatefulWidget {
   State<_SessionBinder> createState() => _SessionBinderState();
 }
 
-class _SessionBinderState extends State<_SessionBinder> {
+class _SessionBinderState extends State<_SessionBinder> with WidgetsBindingObserver {
   String? _boundUserId;
   bool _wired = false;
   String _shownNotice = '';
   List<Listenable> _lockCockpitSources = const [];
   VoidCallback? _lockCockpitRefresh;
   Timer? _recheck;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (!mounted) return;
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden ||
+        state == AppLifecycleState.detached) {
+      final convoys = context.read<ConvoyService>();
+      final safety = context.read<SafetyService>();
+      if (!convoys.hasJoinedLiveTrip && !safety.offlineSoloActive) {
+        BackgroundService.stopOrphan().ignore();
+      }
+      if (state == AppLifecycleState.detached) {
+        context.read<IntercomService>().setMicOn(false).ignore();
+      }
+    }
+  }
 
   /// v3.63: looked signed out during a ride (or with the token still held): look again when the ride state changes
   /// and every few seconds, and only then decide (SessionWatch).
@@ -1284,6 +1491,7 @@ class _SessionBinderState extends State<_SessionBinder> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _recheck?.cancel();
     SessionGuard.instance.removeListener(_guardChanged);
     final refresh = _lockCockpitRefresh;
@@ -1345,6 +1553,7 @@ class _SessionBinderState extends State<_SessionBinder> {
         intercom.reset();
         convoys.endSession();
         trips.clearLocal();
+        BackgroundService.stopOrphan().ignore();
         // Session expired, was revoked, or the account was deleted: back to sign-in.
         final nav = appNavigatorKey.currentState;
         if (nav != null) {

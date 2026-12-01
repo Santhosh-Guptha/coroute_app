@@ -1,20 +1,32 @@
+import 'dart:async';
+import 'dart:io' show Platform;
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:geolocator/geolocator.dart';
+import 'package:provider/provider.dart';
+
 import '../../core/theme/app_theme.dart';
 import '../../core/ui/ui.dart';
+import '../../data/services/device_diagnostic_service.dart';
 import '../../data/services/permissions_service.dart';
+import '../../data/services/safety_native.dart';
+import '../../domain/diagnostics/device_compatibility.dart';
 import '../safety/emergency_texts_disclosure.dart';
+import '../safety/oem_battery_guide.dart';
 
-/// Explains each permission before asking for it. Opened in context (before
-/// starting or joining a ride) and from the Profile tab.
+/// Explains each permission and device setting, auto-checks status on return or state
+/// changes, supports fast batch-granting of mandatory items, and previews device
+/// compatibility impacts right before a ride starts.
 class PermissionsScreen extends StatefulWidget {
-  /// When true the screen pops with `true` once the required permissions are granted.
+  /// When true the screen pops with `true` once all mandatory permissions/settings are granted.
   final bool gate;
   const PermissionsScreen({super.key, this.gate = false});
 
   static bool _isEnsuring = false;
 
-  /// Shows the screen if required permissions are missing. Returns true when the
-  /// caller may continue (everything required is granted or the platform needs nothing).
+  /// Shows the screen if mandatory permissions or critical OS settings are missing.
+  /// Returns true when the caller may continue.
   static Future<bool> ensure(BuildContext context) async {
     if (await PermissionsService.coreGranted()) {
       await PermissionsService.markIntroShown();
@@ -24,7 +36,10 @@ class PermissionsScreen extends StatefulWidget {
     if (_isEnsuring) return false;
     _isEnsuring = true;
     try {
-      final ok = await Navigator.push<bool>(context, MaterialPageRoute(builder: (_) => const PermissionsScreen(gate: true)));
+      final ok = await Navigator.push<bool>(
+        context,
+        MaterialPageRoute(builder: (_) => const PermissionsScreen(gate: true)),
+      );
       return ok == true;
     } finally {
       _isEnsuring = false;
@@ -37,9 +52,16 @@ class PermissionsScreen extends StatefulWidget {
 
 class _PermissionsScreenState extends State<PermissionsScreen> with WidgetsBindingObserver {
   List<PermissionItem> _items = const [];
-  bool _loading = true;
+  PreRideFeatureReport? _compatReport;
+  String _deviceLabel = '';
+  String _canonicalOem = CanonicalOem.other;
+  bool _initialLoading = true;
+  bool _refreshing = false;
   bool _isRequesting = false;
+  bool _isGrantingAll = false;
   bool _isContinuing = false;
+  bool _autoCompleted = false;
+  Timer? _autoCheckTimer;
 
   @override
   void initState() {
@@ -50,44 +72,183 @@ class _PermissionsScreenState extends State<PermissionsScreen> with WidgetsBindi
 
   @override
   void dispose() {
+    _autoCheckTimer?.cancel();
+    _autoCheckTimer = null;
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) _refresh(); // back from system settings
+    // Immediate fast re-check when coming back from Android Settings dialogs.
+    if (state == AppLifecycleState.resumed) {
+      _refresh(silent: true);
+    }
   }
 
-  Future<void> _refresh() async {
-    if (mounted && !_loading) setState(() => _loading = true);
-    final items = await PermissionsService.status();
-    if (!mounted) return;
-    setState(() {
-      _items = items;
-      _loading = false;
+  void _syncAutoTimer(bool requiredOk) {
+    if (requiredOk) {
+      _autoCheckTimer?.cancel();
+      _autoCheckTimer = null;
+      return;
+    }
+    _autoCheckTimer ??= Timer.periodic(const Duration(seconds: 2), (_) {
+      if (mounted && !_isRequesting && !_isGrantingAll) {
+        _refresh(silent: true);
+      }
     });
   }
 
+  Future<void> _refresh({bool silent = false}) async {
+    if (_refreshing) return;
+    _refreshing = true;
+    if (mounted && !silent && _items.isNotEmpty) {
+      setState(() {});
+    }
+    try {
+      final diag = Provider.of<DeviceDiagnosticService?>(context, listen: false);
+      final android = !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+      final ios = !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
+      final results = await Future.wait([
+        PermissionsService.status(),
+        SafetyNative.deviceInfo().catchError((_) => DeviceSafetyInfo.unknown),
+        android ? SafetyNative.quickState().catchError((_) => const <String, dynamic>{}) : Future.value(const <String, dynamic>{}),
+        !kIsWeb && (Platform.isAndroid || Platform.isIOS)
+            ? Geolocator.isLocationServiceEnabled().catchError((_) => true)
+            : Future.value(true),
+      ]);
+      if (!mounted) return;
+
+      final items = results[0] as List<PermissionItem>;
+      final info = results[1] as DeviceSafetyInfo;
+      final quick = results[2] as Map<String, dynamic>;
+      final locServiceOn = results[3] as bool;
+
+      await diag?.loadCompatState();
+      if (!mounted) return;
+
+      bool grantedFor(String key, {bool def = true}) {
+        for (final p in items) {
+          if (p.key == key) return p.granted;
+        }
+        return def;
+      }
+
+      final snapshot = DeviceCompatSnapshot(
+        platform: ios ? 'ios' : (android ? 'android' : 'other'),
+        manufacturer: info.manufacturer,
+        brand: info.brand,
+        model: info.model,
+        device: info.device,
+        hardware: info.hardware,
+        sdkInt: info.sdkInt,
+        osVersion: info.release,
+        cpuAbi: info.cpuAbi,
+        hasAccel: info.sdkInt > 0 ? info.hasAccel : true,
+        accelWakeUp: info.accelWakeUp,
+        hasGyro: info.sdkInt > 0 ? info.hasGyro : true,
+        hasLocation: info.hasLocation,
+        hasTelephony: info.hasTelephony,
+        hasBle: info.hasBle,
+        bleCodedPhy: info.bleCodedPhy,
+        bleExtendedAdv: info.bleExtendedAdv,
+      );
+      final eval = DeviceCompatEvaluator.evaluate(
+        snapshot,
+        config: diag?.serverCompatConfig ?? DeviceCompatConfig.empty,
+        localOverride: diag?.localOverride ?? LocalDeviceCompatOverride.empty,
+      );
+      final report = DeviceCompatFeatureAdvisor.assess(
+        device: snapshot,
+        compatEval: eval,
+        locationServiceOn: locServiceOn && grantedFor('locationService', def: true),
+        locationGranted: grantedFor('location'),
+        locationAlwaysGranted: grantedFor('locationAlways'),
+        notificationGranted: grantedFor('notification'),
+        microphoneGranted: grantedFor('microphone'),
+        bluetoothGranted: grantedFor('bluetooth'),
+        batteryExempt: grantedFor('battery'),
+        bgRestricted: quick['bgRestricted'] == true,
+        dataSaverRestricted: quick['dataSaverRestricted'] == true,
+        smsCapable: info.hasTelephony,
+        smsGranted: grantedFor('sms', def: true),
+        smsDefaultSimSet: quick['smsDefaultSimSet'] != false,
+        fullScreenAllowed: grantedFor('fullScreen', def: true),
+      );
+
+      final requiredOk = items.where((p) => p.required).every((p) => p.granted);
+      _syncAutoTimer(requiredOk);
+
+      setState(() {
+        _items = items;
+        _compatReport = report;
+        _deviceLabel = '${info.manufacturer} ${info.model}'.trim();
+        _canonicalOem = CanonicalOem.resolve(manufacturer: info.manufacturer, brand: info.brand);
+        _initialLoading = false;
+      });
+
+      if (widget.gate && requiredOk && !_autoCompleted && !silent) {
+        await _completeGate();
+      } else if (widget.gate && requiredOk && !_autoCompleted && _isRequesting == false) {
+        // Also auto-advance after an OS settings return or periodic auto-check once mandatory items turn green.
+        await _completeGate();
+      }
+    } finally {
+      _refreshing = false;
+    }
+  }
+
+  Future<void> _completeGate() async {
+    if (_autoCompleted || _isContinuing || !mounted) return;
+    _autoCompleted = true;
+    _autoCheckTimer?.cancel();
+    _autoCheckTimer = null;
+    setState(() => _isContinuing = true);
+    try {
+      await PermissionsService.markIntroShown();
+      if (mounted) Navigator.pop(context, true);
+    } finally {
+      if (mounted) setState(() => _isContinuing = false);
+    }
+  }
+
   Future<void> _request(PermissionItem p) async {
-    if (_isRequesting) return;
+    if (_isRequesting || _isGrantingAll) return;
     _isRequesting = true;
     try {
       if (p.key == 'sms') {
-        // 3.57: the one-screen disclosure first, then the system prompt.
         await EmergencyTextsDisclosure.show(context);
       } else {
         await PermissionsService.request(p.key);
       }
       await _refresh();
     } finally {
-      if (mounted) setState(() => _isRequesting = false);
+      _isRequesting = false;
+      if (mounted) setState(() {});
+    }
+  }
+
+  Future<void> _grantAllRequired() async {
+    if (_isGrantingAll || _isRequesting) return;
+    setState(() => _isGrantingAll = true);
+    try {
+      await PermissionsService.requestAllRequired();
+      await _refresh();
+    } finally {
+      if (mounted) setState(() => _isGrantingAll = false);
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final requiredOk = _items.where((p) => p.required).every((p) => p.granted);
+    final requiredItems = _items.where((p) => p.required).toList();
+    final optionalItems = _items.where((p) => !p.required).toList();
+    final missingRequired = requiredItems.where((p) => !p.granted).toList();
+    final requiredOk = missingRequired.isEmpty;
+    final showOemShortcut =
+        !kIsWeb && defaultTargetPlatform == TargetPlatform.android && CanonicalOem.aggressiveBackgroundFamilies.contains(_canonicalOem);
+    final impacted = _compatReport?.unavailableFeatures ?? const <FeatureCompatIssue>[];
+
     return Scaffold(
       backgroundColor: AppTheme.bg,
       resizeToAvoidBottomInset: true,
@@ -96,8 +257,8 @@ class _PermissionsScreenState extends State<PermissionsScreen> with WidgetsBindi
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 680),
             child: LoadingState(
-              loading: _loading,
-              hasData: _items.isNotEmpty || !_loading,
+              loading: _initialLoading && _items.isEmpty,
+              hasData: _items.isNotEmpty || !_initialLoading,
               child: ListView(
                 padding: dsScreenPadding,
                 physics: const BouncingScrollPhysics(),
@@ -105,26 +266,89 @@ class _PermissionsScreenState extends State<PermissionsScreen> with WidgetsBindi
                 children: [
                   DsScreenHeader(
                     title: 'Permissions',
-                    subtitle: 'Used only during a ride',
+                    subtitle: requiredOk
+                        ? 'Used only during a ride • Auto-checking'
+                        : '${missingRequired.length} mandatory ${missingRequired.length == 1 ? 'item' : 'items'} required before riding',
                     onBack: widget.gate ? null : () => Navigator.maybePop(context),
                   ),
-                  const SizedBox(height: Space.s24),
-                  for (final p in _items) _PermissionRow(item: p, onAllow: () => _request(p)),
+                  const SizedBox(height: Space.s12),
+                  if (_refreshing) const LinearProgressIndicator(minHeight: 2),
+                  if (missingRequired.isNotEmpty) ...[
+                    const SizedBox(height: Space.s12),
+                    DsButton(
+                      label: _isGrantingAll
+                          ? 'Checking & requesting...'
+                          : 'Allow all required (${missingRequired.length})',
+                      icon: Icons.verified_user_rounded,
+                      onPressed: _isGrantingAll ? null : _grantAllRequired,
+                    ),
+                  ],
+                  if (impacted.isNotEmpty) ...[
+                    const SizedBox(height: Space.s16),
+                    DsCard(
+                      warning: true,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Icon(Icons.devices_rounded, size: 18, color: AppTheme.warnText),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  _deviceLabel.isEmpty
+                                      ? 'Device compatibility summary'
+                                      : 'On $_deviceLabel',
+                                  style: AppText.label.copyWith(color: AppTheme.warnText),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 6),
+                          for (final f in impacted.take(4))
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 4),
+                              child: Text(
+                                '• ${f.featureName}: ${f.impact}',
+                                style: AppText.caption.copyWith(color: AppTheme.text2),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
+                  if (requiredItems.isNotEmpty) ...[
+                    const SizedBox(height: Space.s16),
+                    DsSectionHeader('Mandatory before riding'),
+                    const SizedBox(height: Space.s8),
+                    for (final p in requiredItems)
+                      _PermissionRow(
+                        item: p,
+                        onAllow: () => _request(p),
+                      ),
+                  ],
+                  if (optionalItems.isNotEmpty) ...[
+                    const SizedBox(height: Space.s16),
+                    DsSectionHeader('Recommended safety & audio'),
+                    const SizedBox(height: Space.s8),
+                    for (final p in optionalItems)
+                      _PermissionRow(
+                        item: p,
+                        onAllow: () => _request(p),
+                        secondaryLabel: (p.key == 'battery' && !p.granted && showOemShortcut) ? 'OEM steps' : null,
+                        onSecondary: (p.key == 'battery' && !p.granted && showOemShortcut)
+                            ? () async {
+                                await OemBatteryGuide.show(context);
+                                await _refresh();
+                              }
+                            : null,
+                      ),
+                  ],
                   const SizedBox(height: Space.s12),
                   if (widget.gate)
                     DsButton(
-                      label: requiredOk ? 'Continue' : 'Allow required to continue',
-                      onPressed: (requiredOk && !_isContinuing)
-                          ? () async {
-                              setState(() => _isContinuing = true);
-                              try {
-                                await PermissionsService.markIntroShown();
-                                if (context.mounted) Navigator.pop(context, true);
-                              } finally {
-                                if (mounted) setState(() => _isContinuing = false);
-                              }
-                            }
-                          : null,
+                      label: requiredOk ? 'Continue' : 'Allow mandatory items to continue',
+                      onPressed: (requiredOk && !_isContinuing) ? _completeGate : null,
                     ),
                 ],
               ),
@@ -139,12 +363,21 @@ class _PermissionsScreenState extends State<PermissionsScreen> with WidgetsBindi
 class _PermissionRow extends StatelessWidget {
   final PermissionItem item;
   final VoidCallback onAllow;
-  const _PermissionRow({required this.item, required this.onAllow});
+  final String? secondaryLabel;
+  final VoidCallback? onSecondary;
+  const _PermissionRow({
+    required this.item,
+    required this.onAllow,
+    this.secondaryLabel,
+    this.onSecondary,
+  });
 
   /// One outline icon per permission, so the list reads at a glance.
   static IconData iconFor(String key) => switch (key) {
+        'locationService' => Icons.gps_fixed_rounded,
         'location' => Icons.location_on_outlined,
         'locationAlways' => Icons.my_location_outlined,
+        'bgRestricted' => Icons.battery_alert_outlined,
         'microphone' => Icons.mic_none_outlined,
         'bluetooth' => Icons.bluetooth_outlined,
         'notification' => Icons.notifications_none_outlined,
@@ -157,7 +390,7 @@ class _PermissionRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = item;
-    final statusText = p.granted ? 'Allowed' : (p.required ? 'Required' : 'Optional');
+    final statusText = p.granted ? 'Allowed' : (p.required ? 'Mandatory' : 'Recommended');
     final attention = !p.granted && p.required;
     return Padding(
       padding: const EdgeInsets.only(bottom: Space.s12),
@@ -191,15 +424,30 @@ class _PermissionRow extends StatelessWidget {
                         DsChip(statusText, warning: attention, color: attention ? null : AppTheme.muted, background: attention ? null : AppTheme.soft),
                     ],
                   ),
-                  // Shown in full: the background-location line is the
-                  // required prominent disclosure.
                   if (!p.granted) ...[
                     const SizedBox(height: Space.s4),
                     Text(p.reason, style: AppText.label),
                     const SizedBox(height: Space.s12),
-                    SizedBox(
-                      width: 160,
-                      child: DsButton(label: 'Fix Permission', height: 44, fontSize: 14, onPressed: onAllow),
+                    Wrap(
+                      spacing: Space.s8,
+                      runSpacing: Space.s8,
+                      children: [
+                        SizedBox(
+                          width: 160,
+                          child: DsButton(
+                            label: p.key == 'locationService' || p.key == 'bgRestricted' ? 'Fix Setting' : 'Fix Permission',
+                            height: 44,
+                            fontSize: 14,
+                            onPressed: onAllow,
+                          ),
+                        ),
+                        if (secondaryLabel != null && onSecondary != null)
+                          OutlinedButton(
+                            onPressed: onSecondary,
+                            style: OutlinedButton.styleFrom(minimumSize: const Size(110, 44)),
+                            child: Text(secondaryLabel!),
+                          ),
+                      ],
                     ),
                   ],
                 ],

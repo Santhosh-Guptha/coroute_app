@@ -1,9 +1,6 @@
-/// v3.61: what the cockpit's compact talk button shows (pure, no Flutter).
+/// What the cockpit's compact Voice Mic button shows (pure, no Flutter).
 ///
-/// One button, three easy ways to talk (owner, 15 Nov 2026):
-/// * hold to talk (default): press and hold, let go to stop;
-/// * hands-free: the mic opens by itself when the rider speaks (tap the button to stop);
-/// * private: either of the above, heard by one rider only.
+/// Single ON / OFF Voice Mic control (default OFF), with optional private listener target.
 enum TalkButtonLook { idle, talking, hearing, handsFree, muted, off }
 
 class TalkButtonState {
@@ -11,7 +8,7 @@ class TalkButtonState {
 
   final TalkButtonLook look;
 
-  /// Short text on the button ("Talk", "Live", "Anu", "Muted").
+  /// Short text on the button ("Mic off", "Mic on", "Live", "Anu").
   final String label;
 
   /// Screen reader text and the tap hint.
@@ -31,18 +28,18 @@ class TalkButtonState {
     final first = privateName == null || privateName.trim().isEmpty ? null : privateName.trim().split(RegExp(r'\s+')).first;
     final private = first != null;
     final to = private ? 'only $first hears you' : 'the group hears you';
-    if (!available) return const TalkButtonState(look: TalkButtonLook.off, label: 'Talk', hint: 'Talk is not available right now', private: false);
-    if (muted) return const TalkButtonState(look: TalkButtonLook.muted, label: 'Muted', hint: 'Microphone muted. Tap to unmute', private: false);
+    if (!available) return const TalkButtonState(look: TalkButtonLook.off, label: 'Mic off', hint: 'Voice mic is not available right now', private: false);
+    if (muted) return const TalkButtonState(look: TalkButtonLook.muted, label: 'Mic off', hint: 'Voice mic is off. Tap to turn on', private: false);
     if (transmitting) {
-      return TalkButtonState(look: TalkButtonLook.talking, label: private ? first : 'Live', hint: 'Talking, $to', private: private);
+      return TalkButtonState(look: TalkButtonLook.talking, label: private ? first : 'Live', hint: 'Voice mic on, $to. Tap to turn off', private: private);
     }
     if (handsFree) {
-      return TalkButtonState(look: TalkButtonLook.handsFree, label: private ? first : 'Free', hint: 'Hands-free on: just speak, $to. Tap to stop hands-free', private: private);
+      return TalkButtonState(look: TalkButtonLook.handsFree, label: private ? first : 'Mic on', hint: 'Voice mic on: just speak, $to. Tap to turn off', private: private);
     }
     if (receiving) {
       final who = speakerName == null || speakerName.trim().isEmpty ? 'A rider' : speakerName.trim().split(RegExp(r'\s+')).first;
-      return TalkButtonState(look: TalkButtonLook.hearing, label: who, hint: '$who is talking. Hold to talk', private: private);
+      return TalkButtonState(look: TalkButtonLook.hearing, label: who, hint: '$who is talking. Tap to turn voice mic on', private: private);
     }
-    return TalkButtonState(look: TalkButtonLook.idle, label: private ? first : 'Talk', hint: 'Hold to talk, $to', private: private);
+    return TalkButtonState(look: TalkButtonLook.idle, label: private ? first : 'Mic off', hint: 'Voice mic off, $to. Tap to turn on', private: private);
   }
 }

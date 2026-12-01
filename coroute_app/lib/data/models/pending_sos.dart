@@ -24,6 +24,9 @@ class PendingSos {
   final String type;
   final int createdAt;
 
+  /// v3.58: epoch ms when [lat]/[lng] was recorded (for stale-position SMS note when using last shared fix).
+  final int? positionAtMs;
+
   /// Raised automatically by crash detection.
   final bool auto;
 
@@ -51,6 +54,14 @@ class PendingSos {
   /// Empty for an SOS stored by an older version (no link in its text).
   final String linkToken;
 
+  /// v3.58.2 Calm Alerts fields (optional, wire-compatible).
+  final int? countdownEndsAt;
+  final bool confirmedLate;
+  final bool immediateRed;
+  final double movedSinceM;
+  final double? lastTrackLat;
+  final double? lastTrackLng;
+
   /// A new random link code (16 bytes, base64url without padding = 22 characters).
   static String newLinkToken([Random? random]) {
     final r = random ?? Random.secure();
@@ -67,6 +78,7 @@ class PendingSos {
     required this.lng,
     required this.type,
     required this.createdAt,
+    this.positionAtMs,
     this.auto = false,
     this.speedBeforeKmh,
     this.impactG,
@@ -77,6 +89,12 @@ class PendingSos {
     this.biometrics,
     this.traumaLevel,
     this.linkToken = '',
+    this.countdownEndsAt,
+    this.confirmedLate = false,
+    this.immediateRed = false,
+    this.movedSinceM = 0.0,
+    this.lastTrackLat,
+    this.lastTrackLng,
   });
 
   /// The same SOS (same [clientId]) with a newer position, or upgraded to a crash.
@@ -85,6 +103,7 @@ class PendingSos {
     double? lng,
     String? type,
     int? createdAt,
+    int? positionAtMs,
     bool? auto,
     double? speedBeforeKmh,
     double? impactG,
@@ -94,6 +113,12 @@ class PendingSos {
     double? accuracyM,
     Map<String, dynamic>? biometrics,
     String? traumaLevel,
+    int? countdownEndsAt,
+    bool? confirmedLate,
+    bool? immediateRed,
+    double? movedSinceM,
+    double? lastTrackLat,
+    double? lastTrackLng,
   }) =>
       PendingSos(
         clientId: clientId,
@@ -102,6 +127,7 @@ class PendingSos {
         lng: lng ?? this.lng,
         type: type ?? this.type,
         createdAt: createdAt ?? this.createdAt,
+        positionAtMs: positionAtMs ?? this.positionAtMs,
         auto: auto ?? this.auto,
         speedBeforeKmh: speedBeforeKmh ?? this.speedBeforeKmh,
         impactG: impactG ?? this.impactG,
@@ -112,27 +138,43 @@ class PendingSos {
         biometrics: biometrics ?? this.biometrics,
         traumaLevel: traumaLevel ?? this.traumaLevel,
         linkToken: linkToken,
+        countdownEndsAt: countdownEndsAt ?? this.countdownEndsAt,
+        confirmedLate: confirmedLate ?? this.confirmedLate,
+        immediateRed: immediateRed ?? this.immediateRed,
+        movedSinceM: movedSinceM ?? this.movedSinceM,
+        lastTrackLat: lastTrackLat ?? this.lastTrackLat,
+        lastTrackLng: lastTrackLng ?? this.lastTrackLng,
       );
 
+  int queuedForMs(int nowMs) => createdAt > 0 && nowMs > createdAt ? nowMs - createdAt : 0;
+
   /// The message the gateway expects. Older gateways ignore the extra fields.
-  Map<String, dynamic> toMessage() => {
-        'type': 'SOS',
-        'lat': lat,
-        'lng': lng,
-        'alertType': type,
-        'clientId': clientId,
-        'auto': auto,
-        'occurredAt': createdAt,
-        'speedBeforeKmh': ?speedBeforeKmh,
-        'impactG': ?impactG,
-        'source': source.wire,
-        if (heading != null) 'heading': heading!.round() % 360,
-        if (speedKmh != null) 'speedKmh': double.parse(speedKmh!.clamp(0.0, 300.0).toStringAsFixed(1)),
-        if (accuracyM != null) 'accuracyM': accuracyM!.round().clamp(0, 5000),
-        if (biometrics != null) 'biometrics': biometrics,
-        if (traumaLevel != null) 'traumaLevel': traumaLevel,
-        if (_linkTokenRe.hasMatch(linkToken)) 'smsLinkToken': linkToken,
-      };
+  Map<String, dynamic> toMessage({int? nowMs}) {
+    final qMs = nowMs != null ? queuedForMs(nowMs) : 0;
+    return {
+      'type': 'SOS',
+      'lat': lat,
+      'lng': lng,
+      'alertType': type,
+      'clientId': clientId,
+      'auto': auto,
+      'occurredAt': createdAt,
+      'speedBeforeKmh': ?speedBeforeKmh,
+      'impactG': ?impactG,
+      'source': source.wire,
+      if (heading != null) 'heading': heading!.round() % 360,
+      if (speedKmh != null) 'speedKmh': double.parse(speedKmh!.clamp(0.0, 300.0).toStringAsFixed(1)),
+      if (accuracyM != null) 'accuracyM': accuracyM!.round().clamp(0, 5000),
+      if (biometrics != null) 'biometrics': biometrics,
+      if (traumaLevel != null) 'traumaLevel': traumaLevel,
+      if (_linkTokenRe.hasMatch(linkToken)) 'smsLinkToken': linkToken,
+      if (countdownEndsAt != null) 'countdownEndsAt': countdownEndsAt,
+      if (confirmedLate) 'confirmedLate': true,
+      if (immediateRed) 'immediateRed': true,
+      if (qMs > 0) 'queuedForMs': qMs,
+      if (movedSinceM > 0) 'movedSinceM': movedSinceM.round(),
+    };
+  }
 
   Map<String, dynamic> toJson() => {
         'clientId': clientId,
@@ -141,6 +183,7 @@ class PendingSos {
         'lng': lng,
         'type': type,
         'createdAt': createdAt,
+        if (positionAtMs != null) 'positionAtMs': positionAtMs,
         if (auto) 'auto': true,
         'speedBeforeKmh': ?speedBeforeKmh,
         'impactG': ?impactG,
@@ -151,6 +194,12 @@ class PendingSos {
         if (biometrics != null) 'biometrics': biometrics,
         if (traumaLevel != null) 'traumaLevel': traumaLevel,
         if (linkToken.isNotEmpty) 'linkToken': linkToken,
+        if (countdownEndsAt != null) 'countdownEndsAt': countdownEndsAt,
+        if (confirmedLate) 'confirmedLate': true,
+        if (immediateRed) 'immediateRed': true,
+        if (movedSinceM > 0) 'movedSinceM': movedSinceM,
+        if (lastTrackLat != null) 'lastTrackLat': lastTrackLat,
+        if (lastTrackLng != null) 'lastTrackLng': lastTrackLng,
       };
 
   static PendingSos? fromJson(Object? json) {
@@ -165,6 +214,7 @@ class PendingSos {
       lng: (json['lng'] as num?)?.toDouble() ?? 0.0,
       type: json['type']?.toString() ?? 'EMERGENCY',
       createdAt: (json['createdAt'] as num?)?.toInt() ?? 0,
+      positionAtMs: (json['positionAtMs'] as num?)?.toInt(),
       auto: json['auto'] == true,
       speedBeforeKmh: (json['speedBeforeKmh'] as num?)?.toDouble(),
       impactG: (json['impactG'] as num?)?.toDouble(),
@@ -175,6 +225,12 @@ class PendingSos {
       biometrics: (json['biometrics'] is Map) ? Map<String, dynamic>.from(json['biometrics'] as Map) : null,
       traumaLevel: json['traumaLevel']?.toString(),
       linkToken: _linkTokenRe.hasMatch(json['linkToken']?.toString() ?? '') ? json['linkToken'].toString() : '',
+      countdownEndsAt: (json['countdownEndsAt'] as num?)?.toInt(),
+      confirmedLate: json['confirmedLate'] == true,
+      immediateRed: json['immediateRed'] == true,
+      movedSinceM: (json['movedSinceM'] as num?)?.toDouble() ?? 0.0,
+      lastTrackLat: (json['lastTrackLat'] as num?)?.toDouble(),
+      lastTrackLng: (json['lastTrackLng'] as num?)?.toDouble(),
     );
   }
 

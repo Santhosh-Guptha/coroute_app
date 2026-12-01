@@ -26,10 +26,12 @@ void main() {
       expect(HelmetVoiceMatcher.match("all clear")?.hotword, equals(HelmetVoiceHotword.imOk));
     });
 
-    test('Recognizes "CoRoute SOS" and distress beacons', () {
+    test('Recognizes "CoRoute SOS" and "Help help help" only; ignores single generic words', () {
       expect(HelmetVoiceMatcher.match("coroute sos")?.hotword, equals(HelmetVoiceHotword.emergency));
-      expect(HelmetVoiceMatcher.match("Emergency! Mayday!")?.hotword, equals(HelmetVoiceHotword.emergency));
-      expect(HelmetVoiceMatcher.match("Need help quickly")?.hotword, equals(HelmetVoiceHotword.emergency));
+      expect(HelmetVoiceMatcher.match("help help help")?.hotword, equals(HelmetVoiceHotword.emergency));
+      expect(HelmetVoiceMatcher.match("Emergency! Mayday!"), isNull);
+      expect(HelmetVoiceMatcher.match("Need help quickly"), isNull);
+      expect(HelmetVoiceMatcher.match("help me"), isNull);
     });
 
     test('Recognizes "CoRoute Fuel" and petrol requests', () {
@@ -106,14 +108,16 @@ void main() {
       convoyService.dispose();
     });
 
-    test('Spoken "CoRoute SOS" triggers emergency SOS alert in convoy', () async {
+    test('Spoken "CoRoute SOS" enters 5 s countdown and sends MANUAL SOS only after countdown (or cancels)', () async {
       final match = await helmetVoice.processSpeech("CoRoute SOS");
       expect(match, isNotNull);
       expect(match!.hotword, equals(HelmetVoiceHotword.emergency));
-
-      // Pending SOS is created in convoy
-      expect(convoyService.pendingSos, isNotNull);
-      expect(convoyService.pendingSos!.type, equals('CRASH_OR_EMERGENCY'));
+      expect(helmetVoice.isSosCountdownActive, isTrue);
+      // Not sent instantaneously (Rule 8: 5 s spoken countdown)
+      expect(convoyService.pendingSos, isNull);
+      helmetVoice.cancelSosCountdown();
+      expect(helmetVoice.isSosCountdownActive, isFalse);
+      expect(convoyService.pendingSos, isNull);
     });
 
     test('Spoken "CoRoute Fuel" dispatches fuel request message to convoy', () async {

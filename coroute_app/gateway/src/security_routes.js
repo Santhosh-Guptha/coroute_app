@@ -156,13 +156,30 @@ const istTime = (ms) => {
   try { return new Date(ms).toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' }) + ' IST'; } catch { return new Date(ms).toISOString(); }
 };
 
-/** Transactional security e-mails (plain text). Never throws; never logs addresses (the mailer logs codes only). */
-function securityMailer({ mailerOf, origin, logger = console }) {
+/** Transactional security e-mails (plain text + optional branded HTML). Never throws; never logs addresses (the mailer logs codes only). */
+function securityMailer({ mailerOf, origin, branded = null, logger = console }) {
+  const isBranded = () => !!(typeof branded === 'function' ? branded() : branded);
   const send = (to, subject, lines) => {
     const mailer = mailerOf ? mailerOf() : null;
     if (!mailer || !to) return Promise.resolve({ sent: false });
     const text = [...lines, '', '— CoRoute', `${origin}/security`].join('\n');
-    return Promise.resolve(mailer.send({ to, subject, text, headers: { 'X-CoRoute-Mail': 'security' } }))
+    let html;
+    if (isBranded()) {
+      const { renderBrandedEmail, esc } = require('./email_layout');
+      const blocks = lines.filter((l) => String(l || '').trim()).map((l) =>
+        `<tr><td class="cr-text" style="font-size:15px;line-height:1.58;color:#2F363E;padding:0 0 12px 0;">${esc(l)}</td></tr>`);
+      html = renderBrandedEmail({
+        subject,
+        preheader: lines.find((l) => String(l || '').trim()) || subject,
+        heading: subject,
+        blocks,
+        whyLine: 'This is a security message about your CoRoute account.',
+        accountUrl: `${origin}/security`,
+        origin,
+        category: 'security',
+      }).html;
+    }
+    return Promise.resolve(mailer.send({ to, subject, text, ...(html ? { html } : {}), headers: { 'X-CoRoute-Mail': 'security' } }))
       .catch((e) => { logger.warn?.(`[security-mail] ${e && e.message}`); return { sent: false }; });
   };
   /** Round 4 templates (src/security_emails.js): text + HTML. Resolves { sent } and never throws. */
@@ -170,7 +187,7 @@ function securityMailer({ mailerOf, origin, logger = console }) {
     const mailer = mailerOf ? mailerOf() : null;
     if (!mailer || !to) return Promise.resolve({ sent: false });
     let m;
-    try { m = require('./security_emails').render(id, vars, { origin }); } catch (e) { logger.warn?.(`[security-mail] ${e.message}`); return Promise.resolve({ sent: false }); }
+    try { m = require('./security_emails').render(id, vars, { origin, branded: isBranded() }); } catch (e) { logger.warn?.(`[security-mail] ${e.message}`); return Promise.resolve({ sent: false }); }
     return Promise.resolve(mailer.send({ to, subject: m.subject, text: m.text, html: m.html, headers: { 'X-CoRoute-Mail': 'security', 'X-CoRoute-Template': id } }))
       .catch((e) => { logger.warn?.(`[security-mail] ${e && e.message}`); return { sent: false }; });
   };
@@ -233,10 +250,11 @@ function securityMailer({ mailerOf, origin, logger = console }) {
  * Mounts the endpoints. Call before the main /api router (its catch-all requireAuth would answer first).
  * @param {{app: any, auth: any, gate: any, sessions: any, mailerOf?: () => any, logger?: object}} deps
  */
-function attachSecurityRoutes({ app, auth, gate, sessions, rideLock = null, mailerOf = null, logger = console }) {
+function attachSecurityRoutes({ app, auth, gate, sessions, rideLock = null, mailerOf = null, flagsOf = null, logger = console }) {
   const origin = config.publicOrigin || '';
   const allowed = new Set([...siteOriginsOf(config), ...config.corsOrigins].map((o) => String(o).toLowerCase()));
-  const mail = securityMailer({ mailerOf, origin, logger });
+  const branded = () => !!(flagsOf && typeof flagsOf === 'function' && flagsOf()?.isOn('brandedEmails'));
+  const mail = securityMailer({ mailerOf, origin, branded, logger });
   auth.onSecurityEvent = (type, user, data) => mail.onEvent(type, user, data);
   // Round 4: verification links, ride sign-in codes, 2-step codes and notices go out as SMTP templates.
   auth.mailTemplate = (id, to, vars) => mail.sendTemplate(id, to, vars);

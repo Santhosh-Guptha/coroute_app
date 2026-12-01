@@ -13,9 +13,9 @@ import '../../data/services/convoy_service.dart';
 import '../../data/services/crews_service.dart';
 import '../../data/services/ride_invites_service.dart';
 import '../../domain/social/ride_invite_rules.dart';
+import '../diagnostics/pre_ride_compat_gate.dart';
 import '../garage/complete_bike_sheet.dart';
 import '../home/ride_start_view.dart';
-import '../onboarding/permissions_screen.dart';
 import '../widgets/pre_ride_checklist_sheet.dart';
 import '../widgets/push_router_host.dart';
 import 'user_avatar.dart';
@@ -88,7 +88,7 @@ class _RideInviteScreenState extends State<RideInviteScreen> {
       if (!ok || !mounted) return setState(() => _busy = false);
     }
     if (!mounted) return;
-    if (!await PermissionsScreen.ensure(context)) {
+    if (!await PreRideCompatGate.ensure(context)) {
       if (mounted) setState(() => _busy = false);
       return;
     }

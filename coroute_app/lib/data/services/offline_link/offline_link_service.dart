@@ -156,6 +156,7 @@ class OfflineLinkService extends ChangeNotifier implements MeshVoiceGate {
 
   OfflineLinkMode get mode => _mode;
   bool get hasRideKey => _keyring != null;
+  Uint8List? get currentRideKey => _keyring?.key;
   MeshBleCaps get bleCaps => _bleCaps;
   MeshNodeEngine? get engine => _engine;
 
@@ -412,6 +413,8 @@ class OfflineLinkService extends ChangeNotifier implements MeshVoiceGate {
     eng.onPosition = _onMeshPosition;
     eng.onSos = _onMeshSos;
     eng.onAlert = _onMeshAlert;
+    eng.onRoadReport = _onMeshRoadReport;
+    eng.onMeetPoint = _onMeshMeetPoint;
     eng.onFreshFrame = (f, sealed) {
       if (_mode == OfflineLinkMode.bridge && _rt.supports('mesh1') && _uplink.offer(f, sealed, myId: _myShort) && _uplink.urgent) {
         _flushUplink(_clock()); // an SOS goes to the gateway at once
@@ -609,6 +612,33 @@ class OfflineLinkService extends ChangeNotifier implements MeshVoiceGate {
 
   /// Unknown kinds show as CRASH (the most urgent) - never as nothing.
   static String _sosTypeFor(String t) => switch (t) { 'BREAKDOWN' => 'BREAKDOWN', 'MEDICAL' => 'MEDICAL', 'STOPPED' => 'STOPPED', 'CUSTOM' => 'CUSTOM', _ => 'CRASH' };
+
+  void Function(int origin, MeshRoadReport report, MeshFrame f)? onRoadReportReceived;
+  void Function(int origin, MeshMeetPoint meetPoint, MeshFrame f)? onMeetPointReceived;
+
+  void _onMeshRoadReport(int origin, MeshRoadReport r, MeshFrame f) {
+    onRoadReportReceived?.call(origin, r, f);
+  }
+
+  void _onMeshMeetPoint(int origin, MeshMeetPoint m, MeshFrame f) {
+    onMeetPointReceived?.call(origin, m, f);
+  }
+
+  /// Broadcasts a typed spoken road report rider-to-rider when cellular signal is lost.
+  bool sendRoadReport(MeshRoadReport report) {
+    final eng = _engine;
+    if (eng == null || _sosOnly) return false;
+    eng.sendRoadReport(report);
+    return true;
+  }
+
+  /// Broadcasts Lead's safe meeting point (`0x12`, <= 40 B) over the offline mesh.
+  bool sendMeetPoint(MeshMeetPoint meetPoint) {
+    final eng = _engine;
+    if (eng == null || _sosOnly) return false;
+    eng.sendMeetPoint(meetPoint);
+    return true;
+  }
 
   void _onMeshAlert(int origin, MeshAlert a, MeshFrame f) {
     if (a.code != MeshAlertCode.chainStretch) return;

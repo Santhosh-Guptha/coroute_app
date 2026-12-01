@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Make your trip card</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&amp;family=Barlow+Condensed:wght@600;700&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}a{color:#2B7A8C}</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #F6F4F0; font-family: Manrope, sans-serif; color: #15181C; display: flex; flex-direction: column; padding: 16px 16px 20px; gap: 12px">
+  <div style="display: flex; align-items: center; gap: 10px">
+    <button aria-label="Close" style="width: 44px; height: 44px; border-radius: 22px; border: none; background: #FFFFFF; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#15181C" stroke-width="2.4" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+    <h1 style="margin: 0; font-size: 20px; font-weight: 800; flex-grow: 1">Your trip card</h1>
+    <span style="font-size: 13px; color: #5B616B">Story · 9:16</span>
+  </div>
+  <div style="display: flex; gap: 12px; align-items: stretch">
+    <div style="width: 150px; height: 267px; border-radius: 14px; overflow: hidden; position: relative; flex-shrink: 0; box-shadow: 0 4px 14px rgba(0,0,0,0.18)">
+      <svg width="150" height="267" viewBox="0 0 540 960" role="img" aria-label="Preview: rider photo of a ghat road at dusk with the card text">
+        <rect width="540" height="960" fill="#E9B67A"></rect>
+        <circle cx="380" cy="250" r="70" fill="#F6DDB0"></circle>
+        <path d="M0 420 L120 330 L230 400 L360 300 L540 390 L540 960 L0 960Z" fill="#8FA9A3"></path>
+        <path d="M0 520 L140 440 L300 520 L420 450 L540 500 L540 960 L0 960Z" fill="#557F7B"></path>
+        <path d="M0 640 L160 580 L340 650 L540 600 L540 960 L0 960Z" fill="#2F4B49"></path>
+        <path d="M250 960 C 250 800, 420 760, 330 640 C 280 580, 300 540, 330 520" stroke="#3B3F45" stroke-width="70" fill="none"></path>
+        <path d="M250 960 C 250 800, 420 760, 330 640 C 280 580, 300 540, 330 520" stroke="#F6F4F0" stroke-width="5" stroke-dasharray="18 22" fill="none"></path>
+        <rect x="0" y="600" width="540" height="360" fill="#15181C" opacity="0.55"></rect>
+        <text x="40" y="720" font-family="Barlow Condensed" font-weight="700" font-size="76" fill="#F6F4F0">Srisailam run</text>
+        <text x="40" y="790" font-family="Manrope" font-weight="700" font-size="34" fill="#F6F4F0">212 km · 5 h 40 · 6 riders</text>
+        <rect x="320" y="868" width="196" height="64" rx="14" fill="#15181C"></rect>
+        <text x="418" y="910" text-anchor="middle" font-family="Manrope" font-weight="800" font-size="28" fill="#F6F4F0">CoRoute</text>
+      </svg>
+    </div>
+    <div style="flex-grow: 1; display: flex; flex-direction: column; gap: 8px">
+      <div style="font-size: 13px; font-weight: 700; color: #5B616B">Photo</div>
+      <button style="height: 48px; border-radius: 14px; border: none; background: #2B7A8C; color: #FFFFFF; font: inherit; font-size: 15px; font-weight: 700">Gallery</button>
+      <button style="height: 48px; border-radius: 14px; border: 1px solid #D8D3CA; background: #FFFFFF; color: #15181C; font: inherit; font-size: 15px; font-weight: 700">Camera</button>
+      <button style="height: 44px; border-radius: 14px; border: none; background: transparent; color: #5B616B; font: inherit; font-size: 14px; font-weight: 600">No photo</button>
+    </div>
+  </div>
+  <div style="display: flex; gap: 8px">
+    <button style="flex: 1 1 0; height: 44px; border-radius: 12px; border: 2px solid #2B7A8C; background: #FFFFFF; color: #1F5C69; font: inherit; font-size: 14px; font-weight: 700">Photo</button>
+    <button style="flex: 1 1 0; height: 44px; border-radius: 12px; border: 1px solid #D8D3CA; background: #FFFFFF; color: #15181C; font: inherit; font-size: 14px; font-weight: 600">Photo + stats</button>
+    <button style="flex: 1 1 0; height: 44px; border-radius: 12px; border: 1px solid #D8D3CA; background: #FFFFFF; color: #15181C; font: inherit; font-size: 14px; font-weight: 600">Route</button>
+  </div>
+  <label style="display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 700; color: #5B616B">Title
+    <input value="Srisailam run" style="height: 44px; border-radius: 12px; border: 1px solid #D8D3CA; padding: 0 12px; font: inherit; font-size: 16px; font-weight: 600; color: #15181C; background: #FFFFFF">
+  </label>
+  <label style="display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 700; color: #5B616B">Caption (optional)
+    <input placeholder="Say something about the ride" style="height: 44px; border-radius: 12px; border: 1px solid #D8D3CA; padding: 0 12px; font: inherit; font-size: 15px; color: #15181C; background: #FFFFFF">
+  </label>
+  <div style="display: flex; gap: 6px; flex-wrap: wrap">
+    <span style="height: 36px; padding: 0 12px; border-radius: 18px; background: #D7ECEF; color: #1F5C69; font-size: 14px; font-weight: 700; display: flex; align-items: center">✓ Distance</span>
+    <span style="height: 36px; padding: 0 12px; border-radius: 18px; background: #D7ECEF; color: #1F5C69; font-size: 14px; font-weight: 700; display: flex; align-items: center">✓ Time</span>
+    <span style="height: 36px; padding: 0 12px; border-radius: 18px; background: #D7ECEF; color: #1F5C69; font-size: 14px; font-weight: 700; display: flex; align-items: center">✓ Riders</span>
+    <span style="height: 36px; padding: 0 12px; border-radius: 18px; background: #FFFFFF; border: 1px solid #D8D3CA; color: #3A3F46; font-size: 14px; font-weight: 600; display: flex; align-items: center">Places</span>
+    <span style="height: 36px; padding: 0 12px; border-radius: 18px; background: #FFFFFF; border: 1px solid #D8D3CA; color: #3A3F46; font-size: 14px; font-weight: 600; display: flex; align-items: center">Climb</span>
+  </div>
+  <div style="display: flex; align-items: center; gap: 10px; background: #FFFFFF; border-radius: 14px; padding: 10px 12px">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#5B616B" stroke-width="2.2" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V8a4 4 0 0 1 8 0v3"></path></svg>
+    <span style="flex-grow: 1; font-size: 14px; font-weight: 600">CoRoute mark</span>
+    <span style="font-size: 13px; color: #5B616B">Left · <b style="color: #1F5C69">Right</b></span>
+  </div>
+  <div style="flex-grow: 1"></div>
+  <button style="height: 56px; border-radius: 16px; border: none; background: #15181C; color: #F6F4F0; font: inherit; font-size: 17px; font-weight: 800">Share card</button>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic { renderVals() { return {}; } }
+</script>
+</body>
+</html>

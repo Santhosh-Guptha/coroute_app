@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Generic link preview for a live ride link</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&amp;family=Barlow+Condensed:wght@600;700&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}a{color:#2B7A8C}</style>
+</helmet>
+<div style="width: 600px; height: 315px; box-sizing: border-box; background: #F6F4F0; font-family: Manrope, sans-serif; color: #15181C; padding: 30px 34px; display: flex; align-items: center; gap: 28px">
+  <div style="flex-grow: 1; display: flex; flex-direction: column; gap: 10px">
+    <img src="/_blob/23440809b875c436f9854ef99691fff6" alt="CoRoute" style="height: 26px; width: auto; align-self: flex-start">
+    <div style="font-size: 13px; font-weight: 800; color: #1F5C69; letter-spacing: 1px; margin-top: 14px">SHARED WITH YOU</div>
+    <div style="font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 50px; line-height: 0.95">Follow the ride, live</div>
+    <div style="font-size: 16px; color: #3A3F46; max-width: 300px">Open to see where they are and when they arrive safely.</div>
+  </div>
+  <img src="/_blob/32d50d679260414421d0cfaa662dc16e" alt="" style="width: 170px; height: 170px; flex-shrink: 0">
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":600,"height":315}}'>
+class Component extends DCLogic { renderVals() { return {}; } }
+</script>
+</body>
+</html>

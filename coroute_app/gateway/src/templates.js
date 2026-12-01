@@ -19,6 +19,8 @@
  *    20 versions). Reset writes the defaults as a new version. Reads are cached for 30 s per node.
  */
 const { forbiddenTermIn, policyRefusal } = require('./policy_terms');
+const { LANGUAGES, SHARE_KIT_DEFINITIONS } = require('./share_kit_definitions');
+const { renderBrandedEmail } = require('./email_layout');
 
 const COLLECTION = 'message_templates';
 const VAR_RE = /\{\{\s*([A-Za-z][A-Za-z0-9_]*)\s*\}\}/g;
@@ -182,6 +184,17 @@ const DEFINITIONS = Object.freeze({
       text: 'CoRoute: {{name}} is safe now. The SOS alert was closed at {{time}} IST. No action is needed. -CoRoute',
     },
   },
+  // v3.58.2 Calm Alerts all-clear SMS (rule 9, section 5).
+  sos_all_clear_sms: {
+    label: 'SOS all-clear SMS (DLT)', channel: 'sms', dlt: true,
+    description: 'Sent to the same contacts when an SOS closes as a false alarm or verified safe.',
+    fields: { text: { label: 'SMS text', max: 300, multiline: true } },
+    variables: [v('name', 'Asha', 'Rider name (30 characters at most)'), v('confirmation', 'checked by Arjun', 'Who confirmed it (30 characters at most)'),
+      v('time', '14:20 IST', 'Time closed (30 characters at most)')],
+    defaults: {
+      text: 'CoRoute ALL CLEAR: {{name}} is safe. It was a false alarm, {{confirmation}} at {{time}}. No action needed. The location link is now off.',
+    },
+  },
   push_plan_active: {
     label: 'Push: plan active', channel: 'push', playNeutral: true,
     description: 'Neutral account status when a plan becomes active (Play policy: no prices, buying or offer words).',
@@ -218,7 +231,22 @@ const DEFINITIONS = Object.freeze({
     variables: [],
     defaults: { title: 'CoRoute: arrived safely', body: 'The rider arrived safely. Location sharing has stopped.' },
   },
+  ...SHARE_KIT_DEFINITIONS,
 });
+
+const normalizeLang = (lang, def = null) => {
+  if (def && def.dlt) return 'en';
+  const l = String(lang || 'en').trim().toLowerCase();
+  return LANGUAGES.includes(l) ? l : 'en';
+};
+
+function defaultFieldsFor(def, lang = 'en') {
+  const l = normalizeLang(lang, def);
+  if (l !== 'en' && def.translations && def.translations[l]) {
+    return { ...def.defaults, ...def.translations[l] };
+  }
+  return { ...def.defaults };
+}
 
 class TemplateError extends Error {
   constructor(message, code = 'BAD_TEMPLATE', status = 400) { super(message); this.code = code; this.status = status; }
@@ -251,9 +279,22 @@ function validateFields(id, fields) {
     if (bad.length) errors.push(`${spec.label} uses unknown variable${bad.length > 1 ? 's' : ''} ${[...new Set(bad)].map((n) => `{{${n}}}`).join(', ')}. Allowed: ${[...allowed].map((n) => `{{${n}}}`).join(', ') || 'none'}.`);
     // Single braces that look like a mistyped placeholder.
     if (/\{[^{}]*\}/.test(text.replace(VAR_RE, ''))) errors.push(`${spec.label} has a { } that is not a {{variable}}.`);
-    if (def.playNeutral || def.channel === 'push') {
+    if (def.playNeutral || ['push', 'message', 'image', 'og'].includes(def.channel)) {
       const term = forbiddenTermIn(fill(text, Object.fromEntries(def.variables.map((x) => [x.name, '']))));
       if (term) errors.push(policyRefusal(term, `${spec.label}`));
+    }
+  }
+  if (def.channel === 'message') {
+    const rawLines = clean(fields.text).split('\n').map((l) => l.trim()).filter((l) => l.length > 0);
+    if (rawLines.length > 5) {
+      errors.push('Share message must be at most 4 lines plus the link (5 lines max).');
+    }
+    if (rawLines.length > 0 && !/^\*[^*\n]{2,120}\*$/.test(rawLines[0])) {
+      errors.push('First line of a share message must be bold WhatsApp text (*Heading*).');
+    }
+    const hasLinkVar = def.variables.some((x) => x.name === 'link');
+    if (hasLinkVar && rawLines.length > 0 && rawLines[rawLines.length - 1] !== '{{link}}') {
+      errors.push('Place {{link}} on its own last line.');
     }
   }
   if (def.dlt) {
@@ -267,6 +308,31 @@ function validateFields(id, fields) {
     if (text !== clean(def.defaults.text)) warnings.push('DLT: the operator only delivers SMS that match the registered template exactly. Register this new text (and its template id) before saving it, or texts will be blocked.');
   }
   return { errors, warnings };
+}
+
+function shareEmailPreview(def, rendered, { origin = '', lang = 'en', forceDark = false, vars = null } = {}) {
+  const o = String(origin || '').replace(/\/+$/, '');
+  const sampleVars = Object.fromEntries((def.variables || []).map((v) => [v.name, v.sample]));
+  const varSource = { ...sampleVars, ...(vars && typeof vars === 'object' ? vars : {}) };
+  const varLinkKey = Object.keys(varSource).find((k) => /url$/i.test(k) && String(varSource[k] || '').trim());
+  const renderedLinkKey = Object.keys(rendered || {}).find((k) => /url$/i.test(k) && String(rendered[k] || '').trim());
+  const rawCtaUrl = varLinkKey
+    ? String(varSource[varLinkKey]).trim()
+    : (renderedLinkKey ? String(rendered[renderedLinkKey]).trim() : '');
+  const ctaUrl = rawCtaUrl ? (rawCtaUrl.startsWith('/') ? `${o}${rawCtaUrl}` : rawCtaUrl) : `${o}/`;
+  const category = def.lifecycle ? 'lifecycle' : 'account';
+  return renderBrandedEmail({
+    subject: rendered.subject || def.label,
+    preheader: rendered.preheader || '',
+    heading: rendered.heading || rendered.subject || def.label,
+    intro: rendered.intro || '',
+    cta: rendered.buttonLabel ? { label: rendered.buttonLabel, url: ctaUrl } : null,
+    footerNote: rendered.footer || '',
+    origin,
+    category,
+    lang,
+    forceDark,
+  });
 }
 
 class TemplateStore {
@@ -300,25 +366,30 @@ class TemplateStore {
     return doc;
   }
 
-  /** Current fields of a template (saved version, else the defaults). */
-  async fields(id) {
+  /** Current fields of a template for `lang` (saved version -> translated default -> English). */
+  async fields(id, { lang = 'en' } = {}) {
     const def = DEFINITIONS[id];
     if (!def) throw new TemplateError('Unknown template.', 'UNKNOWN_TEMPLATE', 404);
+    const l = normalizeLang(lang, def);
     const doc = await this._doc(id);
-    const f = doc && doc.fields && typeof doc.fields === 'object' ? doc.fields : null;
-    // A saved version that no longer validates (definitions changed) falls back to the defaults.
-    if (f && validateFields(id, f).errors.length === 0) return { ...def.defaults, ...f };
-    return { ...def.defaults };
+    const f = l === 'en'
+      ? (doc && doc.fields && typeof doc.fields === 'object' ? doc.fields : null)
+      : (doc && doc.langs && doc.langs[l] && typeof doc.langs[l] === 'object' ? doc.langs[l] : null);
+    const fallback = defaultFieldsFor(def, l);
+    // A saved version that no longer validates (definitions changed) falls back to defaults.
+    if (f && validateFields(id, f).errors.length === 0) return { ...fallback, ...f };
+    if (l !== 'en') return defaultFieldsFor(def, l);
+    return fallback;
   }
 
   /**
    * Rendered text of every field. `vars` values are strings; DLT templates cap each at 30 characters.
    * `override`: fields to render instead of the stored ones (preview).
    */
-  async render(id, vars = {}, { override = null, constants = {} } = {}) {
+  async render(id, vars = {}, { lang = 'en', override = null, constants = {} } = {}) {
     const def = DEFINITIONS[id];
     if (!def) throw new TemplateError('Unknown template.', 'UNKNOWN_TEMPLATE', 404);
-    const fields = override || (await this.fields(id));
+    const fields = override || (await this.fields(id, { lang }));
     const values = {};
     for (const x of def.variables) {
       let s = clean(vars[x.name] == null ? '' : vars[x.name]).replace(/\s+/g, ' ').trim();
@@ -336,9 +407,16 @@ class TemplateStore {
     const out = [];
     for (const [id, def] of Object.entries(DEFINITIONS)) {
       const doc = await this._doc(id);
-      const current = await this.fields(id);
+      const current = await this.fields(id, { lang: 'en' });
+      const langs = {};
+      const langDefaults = {};
+      for (const l of (def.dlt ? ['en'] : LANGUAGES)) {
+        langs[l] = await this.fields(id, { lang: l });
+        langDefaults[l] = defaultFieldsFor(def, l);
+      }
       out.push({
-        id, label: def.label, channel: def.channel, description: def.description, dlt: !!def.dlt, playNeutral: !!def.playNeutral, lifecycle: !!def.lifecycle,
+        id, label: def.label, item: def.item || null, channel: def.channel, description: def.description, dlt: !!def.dlt, playNeutral: !!def.playNeutral, lifecycle: !!def.lifecycle,
+        languages: def.dlt ? ['en'] : [...LANGUAGES], langs, langDefaults,
         fields: def.fields, variables: def.variables, constants: def.constants || [], defaults: def.defaults, current,
         version: (doc && doc.version) || 0, updatedAt: (doc && doc.updatedAt) || null, updatedBy: (doc && doc.updatedBy) || null,
         isDefault: JSON.stringify(current) === JSON.stringify(def.defaults),
@@ -354,10 +432,11 @@ class TemplateStore {
     return (doc && Array.isArray(doc.history) ? doc.history : []).slice().reverse();
   }
 
-  /** Validates and stores a new version. Returns { version, warnings }. Throws TemplateError. */
-  async save(id, fields, { by = 'admin', reset = false } = {}) {
+  /** Validates and stores a new version for `lang`. Returns { version, lang, warnings }. Throws TemplateError. */
+  async save(id, fields, { by = 'admin', reset = false, lang = 'en' } = {}) {
     const def = DEFINITIONS[id];
     if (!def) throw new TemplateError('Unknown template.', 'UNKNOWN_TEMPLATE', 404);
+    const l = normalizeLang(lang, def);
     const picked = {};
     for (const k of Object.keys(def.fields)) picked[k] = clean(fields && fields[k]);
     const extra = fields && typeof fields === 'object' ? Object.keys(fields).filter((k) => !def.fields[k]) : [];
@@ -369,34 +448,54 @@ class TemplateStore {
     const prev = row ? row.value : null;
     const now = this.clock();
     const version = ((prev && prev.version) || 0) + 1;
-    const entry = { version, fields: picked, updatedAt: now, updatedBy: String(by).slice(0, 120), reset: !!reset };
+    const entry = { version, lang: l, fields: picked, updatedAt: now, updatedBy: String(by).slice(0, 120), reset: !!reset };
     const history = [...((prev && prev.history) || []), entry].slice(-MAX_HISTORY);
-    const doc = { id, version, fields: picked, updatedAt: now, updatedBy: entry.updatedBy, history };
+    const nextLangs = { ...(prev && prev.langs ? prev.langs : {}) };
+    nextLangs[l] = picked;
+    const enFields = l === 'en' ? picked : (prev && prev.fields ? prev.fields : { ...def.defaults });
+    const doc = { id, version, fields: enFields, langs: nextLangs, updatedAt: now, updatedBy: entry.updatedBy, history };
     await this.soda.upsertBy(COLLECTION, { id }, doc);
     this.cache.set(id, { at: now, doc });
-    return { version, warnings };
+    return { version, lang: l, warnings };
   }
 
-  async reset(id, { by = 'admin' } = {}) {
+  async reset(id, { by = 'admin', lang = 'en' } = {}) {
     const def = DEFINITIONS[id];
     if (!def) throw new TemplateError('Unknown template.', 'UNKNOWN_TEMPLATE', 404);
-    return this.save(id, def.defaults, { by, reset: true });
+    const l = normalizeLang(lang, def);
+    return this.save(id, defaultFieldsFor(def, l), { by, reset: true, lang: l });
   }
 
   /** Rendered sample (the variables' samples) of `fields` (or the stored ones), with problems. */
-  async preview(id, fields = null, { constants = {} } = {}) {
+  async preview(id, fields = null, { lang = 'en', constants = {} } = {}) {
     const def = DEFINITIONS[id];
     if (!def) throw new TemplateError('Unknown template.', 'UNKNOWN_TEMPLATE', 404);
-    const f = fields ? Object.fromEntries(Object.keys(def.fields).map((k) => [k, clean(fields[k])])) : await this.fields(id);
+    const l = normalizeLang(lang, def);
+    const f = fields ? Object.fromEntries(Object.keys(def.fields).map((k) => [k, clean(fields[k])])) : await this.fields(id, { lang: l });
     const check = validateFields(id, fields || f);
     const sample = Object.fromEntries(def.variables.map((x) => [x.name, x.sample]));
-    const rendered = await this.render(id, sample, { override: f, constants });
-    return { rendered, errors: check.errors, warnings: check.warnings };
+    const rendered = await this.render(id, sample, { lang: l, override: f, constants });
+    const out = { rendered, lang: l, errors: check.errors, warnings: check.warnings };
+    if (def.channel === 'message') {
+      const lines = clean(rendered.text).split('\n').filter((x) => x.length > 0);
+      out.messageBubble = {
+        text: rendered.text,
+        headline: (lines[0] || '').replace(/^\*|\*$/g, ''),
+        bodyLines: lines.slice(1, -1),
+        linkLine: lines.length > 1 ? lines[lines.length - 1] : '',
+        lineCount: lines.length,
+      };
+    } else if (def.channel === 'image') {
+      out.imageSpec = { ...rendered };
+    } else if (def.channel === 'og') {
+      out.ogPreview = { ...rendered };
+    }
+    return out;
   }
 }
 
 /** /api/admin/templates (mounted behind requireAuth + requireAdmin). */
-function templatesAdminRouter({ templates, constants = () => ({}), audit = null, mailPreview = null }) {
+function templatesAdminRouter({ templates, constants = () => ({}), audit = null, mailPreview = null, testSend = null }) {
   const express = require('express');
   const r = express.Router();
   r.use((req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
@@ -405,34 +504,61 @@ function templatesAdminRouter({ templates, constants = () => ({}), audit = null,
     return next(e);
   };
   const by = (req) => (req.user && (req.user.email || req.user.userId)) || 'admin';
-  r.get('/', async (req, res, next) => { try { res.json({ templates: await templates.list() }); } catch (e) { fail(res, e, next); } });
+  const langOf = (req) => (req.body && req.body.lang) || req.query.lang || 'en';
+  r.get('/', async (req, res, next) => { try { res.json({ languages: LANGUAGES, templates: await templates.list() }); } catch (e) { fail(res, e, next); } });
   r.get('/:id/history', async (req, res, next) => { try { res.json({ history: await templates.history(req.params.id) }); } catch (e) { fail(res, e, next); } });
   r.post('/:id/preview', async (req, res, next) => {
     try {
-      const out = await templates.preview(req.params.id, req.body && req.body.fields ? req.body.fields : null, { constants: constants() });
-      // 3.57 lifecycle e-mails: the whole e-mail as sent (layout, sample facts, route picture), when the words are valid.
-      if (mailPreview && !out.errors.length) {
-        const mail = await mailPreview(req.params.id, out.rendered).catch(() => null);
-        if (mail) out.mail = mail;
+      const lang = langOf(req);
+      const out = await templates.preview(req.params.id, req.body && req.body.fields ? req.body.fields : null, { lang, constants: constants() });
+      const def = DEFINITIONS[req.params.id];
+      if (!out.errors.length && def && def.channel === 'email') {
+        const customMail = mailPreview ? await mailPreview(req.params.id, out.rendered, { lang }).catch(() => null) : null;
+        if (customMail) {
+          out.mail = customMail;
+        } else {
+          const light = shareEmailPreview(def, out.rendered, { origin: constants().origin || '', lang, forceDark: false });
+          const dark = shareEmailPreview(def, out.rendered, { origin: constants().origin || '', lang, forceDark: true });
+          out.mail = { ...light, htmlDark: dark.html };
+        }
       }
       res.json(out);
     } catch (e) { fail(res, e, next); }
   });
+  r.post('/:id/test-send', async (req, res, next) => {
+    try {
+      const def = DEFINITIONS[req.params.id];
+      if (!def) throw new TemplateError('Unknown template.', 'UNKNOWN_TEMPLATE', 404);
+      if (def.channel !== 'email') throw new TemplateError('Only e-mail templates support test send.', 'BAD_CHANNEL', 400);
+      const lang = langOf(req);
+      const out = await templates.preview(req.params.id, req.body && req.body.fields ? req.body.fields : null, { lang, constants: constants() });
+      if (out.errors.length) throw Object.assign(new TemplateError(out.errors.join(' '), 'BAD_TEMPLATE', 400), { errors: out.errors, warnings: out.warnings });
+      const customMail = mailPreview ? await mailPreview(req.params.id, out.rendered, { lang }).catch(() => null) : null;
+      const mail = customMail || shareEmailPreview(def, out.rendered, { origin: constants().origin || '', lang });
+      if (!testSend) return res.status(503).json({ error: 'Test send is not configured.', code: 'MAIL_OFF' });
+      const result = await testSend(req, mail, req.params.id);
+      if (audit) audit({ by: by(req), action: 'template.test_send', target: req.params.id, details: { lang, sent: !!result.sent }, at: Date.now() });
+      res.status(result.status || (result.sent ? 200 : 503)).json(result);
+    } catch (e) { fail(res, e, next); }
+  });
   r.put('/:id', async (req, res, next) => {
     try {
-      const out = await templates.save(req.params.id, (req.body && req.body.fields) || {}, { by: by(req) });
-      if (audit) audit({ by: by(req), action: 'template.save', target: req.params.id, details: { version: out.version }, at: Date.now() });
+      const out = await templates.save(req.params.id, (req.body && req.body.fields) || {}, { by: by(req), lang: langOf(req) });
+      if (audit) audit({ by: by(req), action: 'template.save', target: req.params.id, details: { version: out.version, lang: out.lang }, at: Date.now() });
       res.json({ ok: true, ...out });
     } catch (e) { fail(res, e, next); }
   });
   r.post('/:id/reset', async (req, res, next) => {
     try {
-      const out = await templates.reset(req.params.id, { by: by(req) });
-      if (audit) audit({ by: by(req), action: 'template.reset', target: req.params.id, details: { version: out.version }, at: Date.now() });
+      const out = await templates.reset(req.params.id, { by: by(req), lang: langOf(req) });
+      if (audit) audit({ by: by(req), action: 'template.reset', target: req.params.id, details: { version: out.version, lang: out.lang }, at: Date.now() });
       res.json({ ok: true, ...out });
     } catch (e) { fail(res, e, next); }
   });
   return r;
 }
 
-module.exports = { DEFINITIONS, TemplateStore, TemplateError, validateFields, templatesAdminRouter, fill, varsIn, COLLECTION, DLT_VAR_MAX };
+module.exports = {
+  DEFINITIONS, LANGUAGES, TemplateStore, TemplateError, validateFields, templatesAdminRouter,
+  shareEmailPreview, fill, varsIn, normalizeLang, defaultFieldsFor, COLLECTION, DLT_VAR_MAX,
+};

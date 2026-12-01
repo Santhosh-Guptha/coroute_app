@@ -1,0 +1,14 @@
+{"v":3,"createdOnFiles":{"v":1,"at":"2026-12-01T12:30:00Z"},"title":"CoRoute Website","launch":{"view":"focused","file":"Main.dc.html"},"pages":[],
+"boards":{
+"Main.dc.html":{"x":0,"y":0,"w":1440,"h":22000,"title":"Home: one ride, start to finish (scroll story, motion)","expand":"fill","is_interactive":true},
+"Rider.dc.html":{"x":1520,"y":760,"w":420,"h":260,"title":"Adventure rider (animated illustration, reused)"},
+"HowItWorks.dc.html":{"x":2560,"y":0,"w":1440,"h":5600,"title":"How it works: 3D phone story (open, create, invite, join, ride, calm, arrive)","expand":"fill","is_interactive":true},
+"Safety.dc.html":{"x":2560,"y":5720,"w":1440,"h":5200,"title":"Safety stories with real app screens","expand":"fill","is_interactive":true}
+},
+"order":["Main.dc.html","Rider.dc.html","HowItWorks.dc.html","Safety.dc.html"],
+"notes":{
+"n1":{"x":1520,"y":0,"w":520,"fill":"teal","size":"m","text":"Story mode with motion\n\nOpen it full window and scroll. The dawn scene moves in layers (parallax), the hero text lifts away, every chapter rises in, and phones swing from a 3D angle to face you. The road on the left marks the current chapter in amber; the bar under the menu fills.\n\nThe rider is an original animated illustration: wheels spin, the bike bobs, the road rushes past. Real ride photos go in the photo strip slots (your own or licensed shots; never other brands').\n\nMotion turns off for people who ask their phone for less motion. Browsers without scroll animations show the finished layout."},
+"n2":{"x":2020,"y":760,"w":420,"fill":"orange","size":"m","text":"Rider component\n\nUsed in the hero and in the pack scene. One prop: bike colour. Animations are inside the drawing (no extra code), so it can go anywhere on the site."},
+"n3":{"x":4080,"y":0,"w":520,"fill":"blue","size":"m","text":"How it works (3D)\n\nA pinned stage right after the hero. While you scroll through it, one 3D phone (real depth: sides, back, camera) turns and tells the story in 7 steps: wakes up in a gloved hand, creates the ride, sends the invite (codes fly to three friends' phones), friends join (they fly back, the roster fills 1 to 8), the live ride map, a calm check, and the trip card.\n\nNot scrolling? It plays by itself every 4 s. The dots jump to any step."}
+},
+"designSystems":[]}

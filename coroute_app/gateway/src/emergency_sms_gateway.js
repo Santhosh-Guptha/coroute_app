@@ -79,9 +79,16 @@ class EmergencySmsGateway {
     if (convoys && typeof convoys.on === 'function') {
       convoys.on('emergency', (gid, alert, kind) => {
         if (kind === 'RESOLVED' && alert && alert.userId) this.revokeLinksFor(alert.userId);
-        // 3.56: the contacts who got the SOS text hear that it is over (not for an alert that only expired).
+        // 3.56 / 3.58.2: the contacts who got the SOS text hear that it is over (not for an alert that only expired).
         if (kind === 'RESOLVED' && alert && alert.alertId && this.sosSms && alert.status !== 'EXPIRED') {
-          this.sosSms.dispatchSafe(alert.alertId).catch((e) => this.log.warn(`[emergency_gateway] safe-now SMS failed: ${redactPhones(e.message)}`));
+          // v3.58.2 review: the allClearText switch off = the older "safe now" wording (no ALL CLEAR template).
+          const ff = convoys.featureFlags;
+          const allClearOn = !ff || ff.isOn('allClearText');
+          this.sosSms.dispatchSafe(alert.alertId, {
+            reason: allClearOn ? alert.status : '',
+            checker: (alert.check && alert.check.checkerName) || '',
+            at: alert.resolvedAt || Date.now(),
+          }).catch((e) => this.log.warn(`[emergency_gateway] safe-now SMS failed: ${redactPhones(e.message)}`));
         }
       });
     }

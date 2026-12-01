@@ -28,7 +28,7 @@
 #define FRAME48 480
 #define LATENCY_48K (FRAME48 + (TAPS - 1)) /* RNNoise 480 + two filters x 60 */
 #define LATENCY_16K (LATENCY_48K / 3)      /* 200 */
-#define HP_HZ 120.0
+#define HP_HZ 140.0
 #define WIND_LP_HZ 100.0
 
 #ifndef M_PI
@@ -55,13 +55,14 @@ struct CvState {
   /* dry (high-passed) delay line for NORMAL, LATENCY_16K samples */
   float dry[LATENCY_16K];
   int dry_pos;
-  Biquad hp;
+  Biquad hp, hp2;
   Biquad wind_lp, wind_lp2;
-  /* wind detector */
+  /* wind & silence detector */
   float floor_db;      /* slow low-band reference, dBFS (diagnostics) */
   double low_fast, low_slow, tot_fast;
   int floor_blocks; /* kept across cv_reset: the road did not change between two presses */
   int wind_hold;
+  int silence_blocks;
   float wind_gain;     /* linear, smoothed per sample */
   long blocks, wind_blocks;
   float last_vad, prev_vad;
@@ -142,9 +143,11 @@ void cv_reset(CvState *st) {
   memset(st->dry, 0, sizeof(st->dry));
   st->dry_pos = 0;
   biquad_hp(&st->hp, HP_HZ, 16000.0);
+  biquad_hp(&st->hp2, HP_HZ, 16000.0);
   biquad_lp(&st->wind_lp, WIND_LP_HZ, 16000.0);
   biquad_lp(&st->wind_lp2, WIND_LP_HZ, 16000.0);
   st->wind_hold = 0;
+  st->silence_blocks = 0;
   st->wind_gain = 1.0f;
   st->blocks = st->wind_blocks = 0;
   st->last_vad = st->prev_vad = 0.0f;
@@ -202,11 +205,23 @@ static float wind_target(CvState *st, int burst, float vad) {
   int windy = st->wind_hold > 0;
   st->blocks++;
   if (windy) st->wind_blocks++;
-  if (!windy || !st->wind_duck || st->mode == CV_MODE_OFF) return 1.0f;
+  if (vad > 0.25f) {
+    st->silence_blocks = 0;
+  } else if (st->silence_blocks < 100) {
+    st->silence_blocks++;
+  }
+  if (!st->wind_duck || st->mode == CV_MODE_OFF) return 1.0f;
   /* A voice under the gust: RNNoise already keeps the voice and cuts the wind; ducking would cut words. */
-  if (vad > 0.6f || st->prev_vad > 0.6f) return 1.0f;
-  float duck_db = st->mode == CV_MODE_STRONG ? -20.0f : -12.0f;
-  return powf(10.0f, duck_db / 20.0f);
+  if (vad > 0.45f || st->prev_vad > 0.45f) return 1.0f;
+  if (windy) {
+    float duck_db = st->mode == CV_MODE_STRONG ? -20.0f : -12.0f;
+    return powf(10.0f, duck_db / 20.0f);
+  }
+  /* Quiet residual attenuation during idle pauses in Strong mode (-8 dB) for cleaner background between words. */
+  if (st->mode == CV_MODE_STRONG && st->silence_blocks >= 8) {
+    return 0.3981f;
+  }
+  return 1.0f;
 }
 
 int cv_process(CvState *st, int n) {
@@ -221,7 +236,7 @@ int cv_process(CvState *st, int n) {
     float raw[CV_BLOCK_16K], hp[CV_BLOCK_16K];
     for (int i = 0; i < CV_BLOCK_16K; i++) raw[i] = (float)st->io[off + i];
     int burst = wind_burst(st, raw, CV_BLOCK_16K);
-    for (int i = 0; i < CV_BLOCK_16K; i++) hp[i] = biquad_run(&st->hp, raw[i]);
+    for (int i = 0; i < CV_BLOCK_16K; i++) hp[i] = biquad_run(&st->hp2, biquad_run(&st->hp, raw[i]));
 
     /* x3 polyphase upsampling: y48[3m+p] = 3 * sum_k h[p+3k] * x16[m-k]. */
     for (int m = 0; m < CV_BLOCK_16K; m++) {

@@ -4,27 +4,26 @@ import '../../domain/voice/helmet_voice_hotword.dart';
 import 'convoy_service.dart';
 import 'intercom_service.dart';
 import 'safety_service.dart';
+import 'voice_command_service.dart';
 import 'voice_service.dart';
 
-/// Hands-free helmet intercom hotwords coordinator.
+/// Hands-free helmet intercom hotwords coordinator rebuilt over [VoiceCommandService].
 ///
-/// Enables motorcycle riders to execute critical safety and convoy actions
-/// without removing hands from the handlebars:
-/// - "CoRoute I'm OK" -> Clears crash countdown and confirms safety.
-/// - "CoRoute SOS" -> Dispatches immediate SOS distress beacon via Gateway & P2P Mesh.
-/// - "CoRoute Fuel" -> Requests a fuel stop to the convoy lead.
-/// - "CoRoute Regroup" -> Dispatches a WAIT request to the group.
-/// - "CoRoute Intercom" -> Toggles microphone mute.
+/// Safety fix (v3.58.3): "emergency" / "help me" / "need help" no longer trigger an instant SOS.
+/// "Help help help" and "CoRoute SOS" enter a cancellable 5 s spoken countdown before sending a
+/// MANUAL SOS.
 class HelmetVoiceService extends ChangeNotifier {
   final ConvoyService convoyService;
   final SafetyService? safetyService;
   final IntercomService? intercomService;
   final VoiceService? voiceService;
+  final VoiceCommandService? commandService;
 
   bool _isListening = false;
   bool _enabled = true;
   HotwordMatch? _lastMatch;
   String _lastSpoken = '';
+  Timer? _sosCountdownTimer;
 
   final StreamController<HotwordMatch> _matchStream = StreamController<HotwordMatch>.broadcast();
 
@@ -33,13 +32,15 @@ class HelmetVoiceService extends ChangeNotifier {
     this.safetyService,
     this.intercomService,
     this.voiceService,
+    this.commandService,
   });
 
-  bool get isListening => _isListening;
+  bool get isListening => _isListening || commandService?.phase == VoiceCommandPhase.listening;
   bool get isEnabled => _enabled;
   HotwordMatch? get lastMatch => _lastMatch;
   String get lastSpoken => _lastSpoken;
   Stream<HotwordMatch> get onHotwordTriggered => _matchStream.stream;
+  bool get isSosCountdownActive => _sosCountdownTimer?.isActive == true;
 
   void setEnabled(bool value) {
     if (_enabled == value) return;
@@ -53,12 +54,21 @@ class HelmetVoiceService extends ChangeNotifier {
   void startListening() {
     if (!_enabled || _isListening) return;
     _isListening = true;
+    commandService?.startListening().ignore();
     notifyListeners();
   }
 
   void stopListening() {
     if (!_isListening) return;
     _isListening = false;
+    commandService?.stopListening().ignore();
+    notifyListeners();
+  }
+
+  void cancelSosCountdown() {
+    _sosCountdownTimer?.cancel();
+    _sosCountdownTimer = null;
+    commandService?.cancelVoiceSos();
     notifyListeners();
   }
 
@@ -69,20 +79,32 @@ class HelmetVoiceService extends ChangeNotifier {
     notifyListeners();
 
     final match = HelmetVoiceMatcher.match(rawSpeech);
-    if (match == null) return null;
+    if (match == null) {
+      await commandService?.processTranscript(rawSpeech);
+      return null;
+    }
 
     _lastMatch = match;
-    _matchStream.add(match);
+    if (!_matchStream.isClosed) _matchStream.add(match);
     notifyListeners();
+
+    if (commandService != null) {
+      await commandService!.processTranscript(rawSpeech);
+      return match;
+    }
 
     await _executeAction(match);
     return match;
   }
 
-  /// Dispatches the appropriate action for the detected hotword.
   Future<void> _executeAction(HotwordMatch match) async {
     switch (match.hotword) {
       case HelmetVoiceHotword.imOk:
+        if (_sosCountdownTimer?.isActive == true) {
+          cancelSosCountdown();
+          await _speak('SOS cancelled.', priority: VoicePriority.critical);
+          return;
+        }
         safetyService?.alarmImOk();
         await _speak(match.confirmationSpeech, priority: VoicePriority.critical);
         break;
@@ -93,16 +115,18 @@ class HelmetVoiceService extends ChangeNotifier {
         break;
 
       case HelmetVoiceHotword.emergency:
-        final uid = convoyService.myUserId ?? 'unknown';
-        final me = convoyService.activeConvoy?.riders[uid];
-        convoyService.triggerSosAlert(
-          userId: uid,
-          userName: me?.name ?? 'Rider',
-          lat: me?.lat ?? 0.0,
-          lng: me?.lng ?? 0.0,
-          type: 'CRASH_OR_EMERGENCY',
-        );
-        await _speak(match.confirmationSpeech, priority: VoicePriority.critical);
+        // Rule 8: Always 5 s cancellable spoken countdown; never instant SOS on speech.
+        _sosCountdownTimer?.cancel();
+        await _speak('Sending SOS in 5. Say cancel to stop.', priority: VoicePriority.critical);
+        _sosCountdownTimer = Timer(const Duration(seconds: 5), () {
+          final uid = convoyService.myUserId;
+          final me = uid == null ? null : convoyService.activeConvoy?.riders[uid];
+          convoyService.raiseSos(
+            type: 'MANUAL',
+            lat: me?.lat ?? 0.0,
+            lng: me?.lng ?? 0.0,
+          );
+        });
         break;
 
       case HelmetVoiceHotword.fuel:
@@ -127,9 +151,8 @@ class HelmetVoiceService extends ChangeNotifier {
 
       case HelmetVoiceHotword.intercom:
         if (intercomService != null) {
-          final newMuted = !intercomService!.isMicMuted;
-          intercomService!.setMicMuted(newMuted);
-          final feedback = newMuted ? 'Intercom microphone muted.' : 'Intercom microphone active.';
+          final isOn = await intercomService!.toggleMic();
+          final feedback = isOn ? 'Mic on.' : 'Mic off.';
           await _speak(feedback, priority: VoicePriority.important);
         }
         break;
@@ -149,6 +172,7 @@ class HelmetVoiceService extends ChangeNotifier {
 
   @override
   void dispose() {
+    _sosCountdownTimer?.cancel();
     _matchStream.close();
     super.dispose();
   }

@@ -14,6 +14,7 @@ import '../../data/services/convoy_service.dart';
 import '../../data/services/device_diagnostic_service.dart';
 import '../../data/services/permissions_service.dart';
 import '../../data/services/safety_service.dart';
+import '../../domain/diagnostics/device_compatibility.dart';
 import '../../domain/safety/emergency_texts.dart';
 import '../../data/services/safety_native.dart';
 import '../../data/services/settings_service.dart';
@@ -149,12 +150,18 @@ class _PreRidePhoneCheckScreenState extends State<PreRidePhoneCheckScreen> with 
         return 'Sound settings';
       case PhoneCheckFix.backgroundUse:
         return 'Battery settings';
+      case PhoneCheckFix.dataSaver:
+        return 'Allow data';
       case PhoneCheckFix.appSettings:
       case PhoneCheckFix.fullScreen:
       case PhoneCheckFix.notificationChannels:
         return 'Open settings';
       case PhoneCheckFix.emergencyContact:
         return 'Set contact';
+      case PhoneCheckFix.safeFallback:
+        return 'Safe mode';
+      case PhoneCheckFix.compatOverride:
+        return 'Override';
       default:
         return 'Allow';
     }
@@ -191,6 +198,10 @@ class _PreRidePhoneCheckScreenState extends State<PreRidePhoneCheckScreen> with 
           rerunNow = false;
           _rerunOnResume = true;
           if (!await SafetyNative.openAppBatterySettings()) await Geolocator.openAppSettings();
+        case PhoneCheckFix.dataSaver:
+          rerunNow = false;
+          _rerunOnResume = true;
+          if (!await SafetyNative.openDataSaverSettings()) await Geolocator.openAppSettings();
         case PhoneCheckFix.locationAlways:
           final go = await _backgroundLocationDisclosure();
           if (!mounted) return;
@@ -217,6 +228,10 @@ class _PreRidePhoneCheckScreenState extends State<PreRidePhoneCheckScreen> with 
           final after = await NearbyPermission.request(sdk: sdk);
           // App settings were opened: read it again when the rider comes back.
           if (after == NearbyAccess.permanentlyDenied) _rerunOnResume = true;
+        case PhoneCheckFix.safeFallback:
+          rerunNow = await _handleCompatFix(item, safeFallback: true);
+        case PhoneCheckFix.compatOverride:
+          rerunNow = await _handleCompatFix(item, safeFallback: false);
         default:
           // location, notification, microphone, bluetooth, battery, fullScreen
           await PermissionsService.request(fix);
@@ -240,6 +255,48 @@ class _PreRidePhoneCheckScreenState extends State<PreRidePhoneCheckScreen> with 
       _rerunOnResume = true;
       await Geolocator.openAppSettings();
     }
+  }
+
+  Future<bool> _handleCompatFix(DiagnosticCheckItem item, {required bool safeFallback}) async {
+    final service = context.read<DeviceDiagnosticService>();
+    if (!service.localOverride.isCheckOverridable(item.key)) return false;
+
+    final ok = await showAppDialog<bool>(
+      context,
+      builder: (ctx) => AlertDialog(
+        title: Text(safeFallback ? 'Switch to standard safe mode?' : 'Override compatibility check?'),
+        content: Text(
+          safeFallback
+              ? 'CoRoute will use standard motion sensor and Bluetooth modes instead of manufacturer-specific hardware paths, then test again.'
+              : 'You are confirming "${item.name}" works on this phone (${item.detail}). Critical permissions and SOS safety checks stay enforced.',
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(safeFallback ? 'Enable safe mode' : 'Override'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return false;
+
+    if (safeFallback) {
+      await service.applyCompatOverride(
+        enableQuirk: DeviceQuirk.disableWakeUpAccel,
+        quirkEnabled: true,
+        allowWarnOverride: item.key == 'model_compatibility',
+        acknowledgeCheck: item.key == 'model_compatibility' ? 'model_compatibility' : null,
+      );
+      await service.applyCompatOverride(enableQuirk: DeviceQuirk.disableBleCodedPhy, quirkEnabled: true);
+      await service.applyCompatOverride(enableQuirk: DeviceQuirk.relaxAccelHzThreshold, quirkEnabled: true);
+    } else {
+      await service.applyCompatOverride(
+        acknowledgeCheck: item.key,
+        allowWarnOverride: item.key == 'model_compatibility' ? true : null,
+      );
+    }
+    return true;
   }
 
   /// Prominent disclosure (Google Play) before asking for "Allow all the time".
@@ -464,6 +521,33 @@ class _PreRidePhoneCheckScreenState extends State<PreRidePhoneCheckScreen> with 
                 DsSectionHeader(fails > 0 ? 'Needs attention' : 'Could be better'),
                 const SizedBox(height: 8),
                 ...problems.map(_problemRow),
+                const SizedBox(height: 12),
+              ],
+              if ((context.watch<DeviceDiagnosticService?>()?.localOverride.hasAnyOverride ?? false)) ...[
+                DsCard(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  child: Row(
+                    children: [
+                      Icon(Icons.tune_rounded, color: AppTheme.brand, size: 20),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          'Device compatibility overrides or safe fallback modes are active on this phone.',
+                          style: AppText.caption.copyWith(color: AppTheme.text2),
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: _isLoading
+                            ? null
+                            : () async {
+                                await context.read<DeviceDiagnosticService>().resetCompatOverrides();
+                                await _runDiagnostics();
+                              },
+                        child: const Text('Reset'),
+                      ),
+                    ],
+                  ),
+                ),
                 const SizedBox(height: 12),
               ],
               InkWell(

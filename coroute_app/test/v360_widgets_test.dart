@@ -21,6 +21,8 @@ import 'package:coroute_app/data/services/auth_service.dart';
 import 'package:coroute_app/data/services/chat_service.dart';
 import 'package:coroute_app/data/services/convoy_service.dart';
 import 'package:coroute_app/data/services/realtime_service.dart';
+import 'package:coroute_app/domain/safety/calm_alert_policy.dart';
+import 'package:coroute_app/domain/tracking/track_point.dart';
 import 'package:coroute_app/presentation/chat/chat_thread_screen.dart';
 import 'package:coroute_app/presentation/home/join_waiting_screen.dart';
 import 'package:coroute_app/presentation/rider/live_cockpit_map_screen.dart';
@@ -47,6 +49,10 @@ class _FakeAuthService extends ChangeNotifier implements AuthService {
 class _FakeConvoyService extends ChangeNotifier implements ConvoyService {
   @override
   String? activeGroupId = 'GRP-COCKPIT-1';
+  @override
+  bool get myLocationHidden => false;
+  @override
+  Stream<TrackPoint> get myFixes => const Stream.empty();
   @override
   ConvoyModel? activeConvoy;
   @override
@@ -109,6 +115,14 @@ class _FakeConvoyService extends ChangeNotifier implements ConvoyService {
   List<RoadHazardObservation> get roadHazards => const [];
   @override
   List<OutboxItem> get outbox => const [];
+  @override
+  List<CalmClearNotice> get calmClears => const [];
+  @override
+  GuardedClosePrompt? get guardedClosePrompt => null;
+  @override
+  AskOkNotice? get askOkNotice => null;
+  @override
+  LateSosPrompt? get lateSosPrompt => null;
   @override
   AssistRequest? get activeAssist => null;
   @override

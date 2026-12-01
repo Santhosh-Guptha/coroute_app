@@ -246,6 +246,36 @@ class NativeVoiceEngine implements VoiceEngine, VoiceEngineLanguage, VoiceEngine
     } catch (_) {}
   }
 
+  /// Phase 1 Talk, build 2: short soft tone when three-way voice switches to Mesh ("Msgs") or back to Live.
+  static Future<void> voicePathTone({required bool toMesh, MethodChannel? channel}) async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
+    try {
+      await (channel ?? const MethodChannel(NotifConstants.ttsChannel)).invokeMethod<void>(
+        'voicePathTone',
+        {'toMesh': toMesh},
+      );
+    } catch (_) {}
+  }
+
+  /// Requests or releases transient ducking/pause focus while intercom audio plays on Android.
+  static Future<void> setIntercomFocus({required bool active, bool emergency = false, MethodChannel? channel}) async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
+    try {
+      await (channel ?? const MethodChannel(NotifConstants.ttsChannel)).invokeMethod<void>(
+        'intercomFocus',
+        {'active': active, 'emergency': emergency},
+      );
+    } catch (_) {}
+  }
+
+  /// Restores A2DP music route and releases SCO/communication mode after Bluetooth mic capture closes.
+  static Future<void> releaseIntercomAudio({MethodChannel? channel}) async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
+    try {
+      await (channel ?? const MethodChannel(NotifConstants.ttsChannel)).invokeMethod<void>('releaseIntercomAudio');
+    } catch (_) {}
+  }
+
   @override
   Future<void> stop() async {
     try {

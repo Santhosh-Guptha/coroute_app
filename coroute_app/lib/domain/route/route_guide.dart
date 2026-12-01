@@ -68,6 +68,7 @@ class RouteGuide extends ChangeNotifier {
   final HeadingTracker _heading = HeadingTracker();
   final OffRouteDetector _rejoin = OffRouteDetector(initial: OffRouteState.offRoute);
   int _lastFixMs = 0;
+  double? _lastHeadingDeg;
   bool _online = true;
   bool _offStatusShown = false;
 
@@ -332,7 +333,12 @@ class RouteGuide extends ChangeNotifier {
     final gen = ++_generation;
     RouteModel? route;
     try {
-      route = await fetchRoute(waypoints).timeout(RerouteRules.requestTimeout + const Duration(seconds: 5), onTimeout: () => null);
+      final headed = fetchRouteHeaded;
+      final heading = _lastHeadingDeg ?? _heading.heading;
+      final Future<RouteModel?> req = headed != null
+          ? Future<RouteModel?>.value(headed(waypoints, heading))
+          : Future<RouteModel?>.value(fetchRoute(waypoints));
+      route = await req.timeout(RerouteRules.requestTimeout + const Duration(seconds: 5), onTimeout: () => null);
     } catch (_) {
       route = null;
     } finally {
@@ -521,6 +527,7 @@ class RouteGuide extends ChangeNotifier {
     reroute.reset();
     _rejoin.reset(OffRouteState.offRoute);
     _lastFix = null;
+    _lastHeadingDeg = null;
     _offStatusShown = false;
     if (hadPersonal || _status != null) {
       _status = null;
@@ -561,6 +568,7 @@ class RouteGuide extends ChangeNotifier {
     _lastFixMs = nowMs;
     _online = online;
     final heading = _heading.update(lat, lng, gpsHeadingDeg: headingDeg, speedKmh: speedKmh);
+    if (heading != null) _lastHeadingDeg = heading;
     var changed = false;
     if (_statusUntilMs > 0 && nowMs >= _statusUntilMs) {
       _status = null;

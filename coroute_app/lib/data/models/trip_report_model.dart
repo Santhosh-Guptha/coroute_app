@@ -23,6 +23,8 @@ class TripReportModel {
 
   /// v3.57.5: report version (1: before the destination-from-track, SOS recap and partly-recorded flags).
   final int version;
+  final String rideKind;
+  final int tripDay;
 
   const TripReportModel({
     required this.name,
@@ -41,6 +43,8 @@ class TripReportModel {
     required this.members,
     this.sosAlerts = const [],
     this.version = 1,
+    this.rideKind = 'together',
+    this.tripDay = 1,
   });
 
   /// "5 SOS alerts: 4 false alarms, 1 resolved" (empty when there was none).
@@ -69,6 +73,8 @@ class TripReportModel {
       members: ms,
       sosAlerts: (g['sosAlerts'] as List? ?? const []).whereType<Map>().map((m) => SosRecapItem.fromJson(Map<String, dynamic>.from(m))).toList(),
       version: j['version'] is num ? (j['version'] as num).toInt() : 1,
+      rideKind: g['rideKind']?.toString() ?? 'together',
+      tripDay: _i(g['tripDay']) > 0 ? _i(g['tripDay']) : 1,
     );
   }
 }
@@ -81,6 +87,8 @@ class MemberReport {
   final bool trackAvailable;
   final int durationMs;
   final double distanceM;
+  final double? riddenDistanceM;
+  final double? pillionDistanceM;
   final int movingMs;
   final int restMs;
   final int stops;
@@ -120,6 +128,8 @@ class MemberReport {
     this.trackAvailable = false,
     this.durationMs = 0,
     this.distanceM = 0,
+    this.riddenDistanceM,
+    this.pillionDistanceM,
     this.movingMs = 0,
     this.restMs = 0,
     this.stops = 0,
@@ -154,6 +164,8 @@ class MemberReport {
       trackAvailable: j['trackAvailable'] == true,
       durationMs: i('durationMs'),
       distanceM: d('distanceM'),
+      riddenDistanceM: j['riddenDistanceM'] is num ? (j['riddenDistanceM'] as num).toDouble() : null,
+      pillionDistanceM: j['pillionDistanceM'] is num ? (j['pillionDistanceM'] as num).toDouble() : null,
       movingMs: i('movingMs'),
       restMs: i('restMs'),
       stops: i('stops'),

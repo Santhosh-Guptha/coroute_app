@@ -6,10 +6,13 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
+import android.media.AudioAttributes
 import android.media.AudioManager
+import android.media.AudioPlaybackConfiguration
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.telephony.TelephonyCallback
 import android.telephony.TelephonyManager
 import io.flutter.plugin.common.EventChannel
@@ -38,7 +41,8 @@ class PhoneCallChannel(private val context: Context) : MethodChannel.MethodCallH
         @Volatile
         var ownCommunicationMode: Boolean = false
 
-        private const val POLL_MS = 1500L
+        private const val POLL_MS = 500L
+        private const val OWN_COMM_TEARDOWN_GRACE_MS = 1200L
     }
 
     private val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
@@ -49,10 +53,13 @@ class PhoneCallChannel(private val context: Context) : MethodChannel.MethodCallH
     private var isCallActive = false
     private var currentCallState = "IDLE" // IDLE, RINGING, OFFHOOK (what Dart was told last)
     private var telephonyState = "IDLE"
+    private var ownCommClearedAtMs = 0L
 
     private var telephonyCallback: Any? = null
     private var callReceiver: BroadcastReceiver? = null
     private var modeListener: Any? = null
+    private var playbackCallback: Any? = null
+    private var externalRingtoneActive = false
     private var polling = false
 
     private val poll = object : Runnable {
@@ -66,6 +73,7 @@ class PhoneCallChannel(private val context: Context) : MethodChannel.MethodCallH
     init {
         registerCallStateListener()
         registerModeListener()
+        registerPlaybackListener()
     }
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
@@ -82,7 +90,14 @@ class PhoneCallChannel(private val context: Context) : MethodChannel.MethodCallH
                 result.success(isMusicActive)
             }
             "setOwnCommunication" -> {
-                ownCommunicationMode = call.argument<Boolean>("active") == true
+                val active = call.argument<Boolean>("active") == true
+                if (!active && ownCommunicationMode) {
+                    ownCommClearedAtMs = SystemClock.elapsedRealtime()
+                    mainHandler.postDelayed({ refresh() }, OWN_COMM_TEARDOWN_GRACE_MS + 50L)
+                } else if (active) {
+                    ownCommClearedAtMs = 0L
+                }
+                ownCommunicationMode = active
                 refresh()
                 result.success(null)
             }
@@ -109,7 +124,12 @@ class PhoneCallChannel(private val context: Context) : MethodChannel.MethodCallH
 
     private fun modeState(): String {
         val amMode = audioManager?.mode ?: AudioManager.MODE_NORMAL
-        if (amMode == AudioManager.MODE_IN_COMMUNICATION && ownCommunicationMode) return "IDLE"
+        if (amMode == AudioManager.MODE_IN_COMMUNICATION) {
+            if (ownCommunicationMode) return "IDLE"
+            if (ownCommClearedAtMs > 0L && (SystemClock.elapsedRealtime() - ownCommClearedAtMs) < OWN_COMM_TEARDOWN_GRACE_MS) {
+                return "IDLE"
+            }
+        }
         if (amMode == AudioManager.MODE_IN_CALL || amMode == AudioManager.MODE_IN_COMMUNICATION) return "OFFHOOK"
         if (Build.VERSION.SDK_INT >= 30 && amMode == AudioManager.MODE_CALL_SCREENING) return "RINGING"
         if (amMode == AudioManager.MODE_RINGTONE) return "RINGING"
@@ -122,7 +142,7 @@ class PhoneCallChannel(private val context: Context) : MethodChannel.MethodCallH
         val t = telephonyState
         return when {
             a == "OFFHOOK" || t == "OFFHOOK" -> "OFFHOOK"
-            a == "RINGING" || t == "RINGING" -> "RINGING"
+            a == "RINGING" || t == "RINGING" || externalRingtoneActive -> "RINGING"
             else -> "IDLE"
         }
     }
@@ -202,6 +222,31 @@ class PhoneCallChannel(private val context: Context) : MethodChannel.MethodCallH
         }
     }
 
+    /** Android 8+: catches incoming VoIP / SIP call ringtones even when telephony or mode listeners miss them. */
+    private fun registerPlaybackListener() {
+        if (Build.VERSION.SDK_INT < 26) return
+        val am = audioManager ?: return
+        try {
+            val cb = object : AudioManager.AudioPlaybackCallback() {
+                override fun onPlaybackConfigChanged(configs: MutableList<AudioPlaybackConfiguration>?) {
+                    val ringing = configs?.any {
+                        it.audioAttributes?.usage == AudioAttributes.USAGE_NOTIFICATION_RINGTONE
+                    } == true
+                    mainHandler.post {
+                        if (externalRingtoneActive != ringing) {
+                            externalRingtoneActive = ringing
+                            refresh()
+                        }
+                    }
+                }
+            }
+            am.registerAudioPlaybackCallback(cb, mainHandler)
+            playbackCallback = cb
+        } catch (_: Exception) {
+            playbackCallback = null
+        }
+    }
+
     /** Older phones (or no mode listener): read the audio mode while Dart listens. */
     private fun startPollingIfNeeded() {
         if (modeListener != null || polling) return
@@ -233,5 +278,11 @@ class PhoneCallChannel(private val context: Context) : MethodChannel.MethodCallH
             }
         } catch (e: Exception) {}
         modeListener = null
+        try {
+            if (Build.VERSION.SDK_INT >= 26) {
+                (playbackCallback as? AudioManager.AudioPlaybackCallback)?.let { audioManager?.unregisterAudioPlaybackCallback(it) }
+            }
+        } catch (_: Exception) {}
+        playbackCallback = null
     }
 }

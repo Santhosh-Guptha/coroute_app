@@ -78,6 +78,8 @@ class MeshNodeEngine {
   void Function(int origin, MeshSos sos, MeshFrame f)? onSos;
   void Function(MeshSosAck ack, MeshFrame f)? onSosAck;
   void Function(int origin, MeshAlert alert, MeshFrame f)? onAlert;
+  void Function(int origin, MeshRoadReport report, MeshFrame f)? onRoadReport;
+  void Function(int origin, MeshMeetPoint meetPoint, MeshFrame f)? onMeetPoint;
   void Function(int origin, MeshVoice voice, MeshFrame f)? onLiveVoice;
   void Function(MeshClip clip)? onClip;
   void Function(int origin, MeshChat chat, MeshFrame f)? onChat;
@@ -141,6 +143,8 @@ class MeshNodeEngine {
   }
 
   String sendAlert(MeshAlert a) => _originate(a.encode(), MeshClass.alert);
+  String sendRoadReport(MeshRoadReport r) => _originate(r.encode(), MeshClass.alert, storeKey: 'rr:${r.clientId}');
+  String sendMeetPoint(MeshMeetPoint m) => _originate(m.encode(), MeshClass.alert, storeKey: 'mp:${m.setBy}');
   String sendChat(MeshChat c) => _originate(c.encode(), MeshClass.chat);
 
   void sendHello() => router.originate(MeshHello(caps: caps, name: myName).encode(), MeshClass.control, ttl: 1);
@@ -236,6 +240,16 @@ class MeshNodeEngine {
         final a = MeshAlert.decode(f.payload);
         if (a == null) return;
         onAlert?.call(f.origin, a, f);
+      case MeshKind.roadReport:
+        final rr = MeshRoadReport.decode(f.payload);
+        if (rr == null) return;
+        storeKey = 'rr:${rr.clientId}';
+        onRoadReport?.call(f.origin, rr, f);
+      case MeshKind.meetPoint:
+        final mp = MeshMeetPoint.decode(f.payload);
+        if (mp == null) return;
+        storeKey = 'mp:${mp.setBy}';
+        onMeetPoint?.call(f.origin, mp, f);
       case MeshKind.voice:
         final v = MeshVoice.decode(f.payload);
         if (v == null) return;

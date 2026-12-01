@@ -67,6 +67,25 @@ class SettingsService extends ChangeNotifier {
   bool _netConsentSeen = false;
   int _netConsentPrompts = 0;
 
+  // Phase 1 build 1 voice commands (all optional ride preferences; admin switches still gate everything).
+  static const String keyVoiceCommandsEnabled = 'coroute_voice_commands_v1';
+  static const String keyWakePhraseEnabled = 'coroute_voice_wake_phrase_v1';
+  static const String keyVoiceLanguageCode = 'coroute_voice_lang_v1';
+  static const String keyHearRoadReports = 'coroute_hear_road_reports_v1';
+  static const String keyHearVoiceNotes = 'coroute_hear_voice_notes_v1';
+
+  bool _voiceCommandsEnabled = true;
+  bool _wakePhraseEnabled = false;
+  String _voiceLanguageCode = 'en-IN';
+  bool _hearRoadReports = true;
+  bool _hearVoiceNotes = true;
+
+  bool get voiceCommandsEnabled => _voiceCommandsEnabled;
+  bool get wakePhraseEnabled => _wakePhraseEnabled;
+  String get voiceLanguageCode => _voiceLanguageCode;
+  bool get hearRoadReports => _hearRoadReports;
+  bool get hearVoiceNotes => _hearVoiceNotes;
+
   // 3.16.
   AppLanguage _language = AppLanguage.system;
   int _fuelRangeKm = 0;
@@ -105,26 +124,46 @@ class SettingsService extends ChangeNotifier {
   }
   bool get hasFuelProfile => _fuelProfile != null;
   FuelProfile get fuelProfile => _fuelProfile ?? FuelProfile(fullRangeKm: _fuelRangeKm.toDouble());
-  Future<void> setFuelProfile(FuelProfile profile) async {
+  Future<void> setFuelProfile(FuelProfile profile, {String? activeGarageBikeId, bool fromGarage = false}) async {
     if (!profile.valid) throw ArgumentError('Invalid fuel profile');
     final generation = _fuelGeneration, key = _fuelKey('fuel_profile_v1');
     final prefs = await _p();
-    if (!await prefs.setString(key, jsonEncode(profile.toJson()))) throw StateError('Fuel settings could not be saved');
-    // 3.55: the rider's own fuel settings: the garage never replaces them.
-    await prefs.remove(_fuelKey(_keyGarageFuel));
+    final encoded = jsonEncode(profile.toJson());
+    if (!await prefs.setString(key, encoded)) throw StateError('Fuel settings could not be saved');
+    if (fromGarage) {
+      await prefs.setString(_fuelKey(_keyGarageFuel), encoded);
+      if (activeGarageBikeId != null && activeGarageBikeId.isNotEmpty) {
+        await prefs.setString(_fuelKey(_keyGarageBikeId), activeGarageBikeId);
+        final manual = List<String>.from(prefs.getStringList(_fuelKey(_keyManualOverrideBikes)) ?? const <String>[])
+          ..remove(activeGarageBikeId);
+        await prefs.setStringList(_fuelKey(_keyManualOverrideBikes), manual);
+      }
+    } else {
+      // 3.55: the rider's own fuel settings for the current setup win over garage auto-updates.
+      await prefs.remove(_fuelKey(_keyGarageFuel));
+      if (activeGarageBikeId != null && activeGarageBikeId.isNotEmpty) {
+        await prefs.setString(_fuelKey(_keyGarageBikeId), activeGarageBikeId);
+        final manual = List<String>.from(prefs.getStringList(_fuelKey(_keyManualOverrideBikes)) ?? const <String>[]);
+        if (!manual.contains(activeGarageBikeId)) {
+          manual.add(activeGarageBikeId);
+          await prefs.setStringList(_fuelKey(_keyManualOverrideBikes), manual);
+        }
+      }
+    }
     if (generation != _fuelGeneration) return;
     _fuelProfile = profile;
     notifyListeners();
   }
 
   static const String _keyGarageFuel = 'fuel_profile_from_garage_v1';
+  static const String _keyGarageBikeId = 'fuel_profile_garage_bike_id_v1';
+  static const String _keyManualOverrideBikes = 'fuel_profile_manual_bikes_v1';
 
   /// 3.55: fills the fuel profile from the active garage bike (tank, reserve, mileage) when the
-  /// signed-in rider has set none (no profile and no simple range), or when the one there was
-  /// filled from the garage before (a bike change or edit updates it). The rider's own settings
-  /// always win. Reads storage directly, so a profile still loading is never overwritten.
-  /// True when the profile changed.
-  Future<bool> adoptGarageFuelProfile(FuelProfile profile) async {
+  /// signed-in rider has set none (no profile and no simple range), when the one there was
+  /// filled from the garage before, or when switching to a different garage bike [bikeId] that
+  /// has no manual override. The rider's own settings for a bike always win.
+  Future<bool> adoptGarageFuelProfile(FuelProfile profile, {String? bikeId}) async {
     if (!profile.valid || !profile.litresMode || !_fuelScoped || _fuelUser == null) return false;
     final generation = _fuelGeneration;
     try {
@@ -134,11 +173,28 @@ class SettingsService extends ChangeNotifier {
       final stored = prefs.getString(key);
       final mark = prefs.getString(markKey);
       final rangeSet = (prefs.getInt(_fuelKey(NetworkConstants.keyFuelRangeKm)) ?? 0) > 0;
-      final fromGarage = stored == null ? !rangeSet : (mark != null && stored == mark);
+      final lastBikeId = prefs.getString(_fuelKey(_keyGarageBikeId));
+      final manualBikes = prefs.getStringList(_fuelKey(_keyManualOverrideBikes)) ?? const <String>[];
+      final bikeSwitched = bikeId != null &&
+          bikeId.isNotEmpty &&
+          lastBikeId != null &&
+          lastBikeId != bikeId &&
+          !manualBikes.contains(bikeId);
+      final fromGarage = bikeSwitched || (stored == null ? !rangeSet : (mark != null && stored == mark));
       final next = jsonEncode(profile.toJson());
-      if (!fromGarage || stored == next) return false;
+      if (!fromGarage) return false;
+      if (stored == next) {
+        if (bikeId != null && bikeId.isNotEmpty) {
+          await prefs.setString(_fuelKey(_keyGarageBikeId), bikeId);
+          await prefs.setString(markKey, next);
+        }
+        return false;
+      }
       if (!await prefs.setString(key, next)) return false;
       await prefs.setString(markKey, next);
+      if (bikeId != null && bikeId.isNotEmpty) {
+        await prefs.setString(_fuelKey(_keyGarageBikeId), bikeId);
+      }
       if (generation != _fuelGeneration) return true;
       _fuelProfile = profile;
       notifyListeners();
@@ -348,6 +404,11 @@ class SettingsService extends ChangeNotifier {
       final speed = prefs.get(SafetyConstants.keySpeedLimitWarningKmh);
       _speedLimitWarningKmh = speed is int ? speed.clamp(0, SafetyConstants.speedWarningMaxKmh) : 0;
       _autoReroute = true;
+      _voiceCommandsEnabled = prefs.getBool(keyVoiceCommandsEnabled) ?? true;
+      _wakePhraseEnabled = prefs.getBool(keyWakePhraseEnabled) ?? false;
+      _voiceLanguageCode = prefs.getString(keyVoiceLanguageCode) ?? 'en-IN';
+      _hearRoadReports = prefs.getBool(keyHearRoadReports) ?? true;
+      _hearVoiceNotes = prefs.getBool(keyHearVoiceNotes) ?? true;
       await _migrateSafetyDefaults(prefs);
     } catch (e) {
       debugPrint('settings load note: $e');
@@ -725,4 +786,45 @@ class SettingsService extends ChangeNotifier {
 
   /// Kept for callers (round 9): always on, nothing is stored.
   Future<void> setWindNoiseMode(bool value) async {}
+
+  Future<void> setVoiceCommandsEnabled(bool value) async {
+    if (value == _voiceCommandsEnabled) return;
+    _voiceCommandsEnabled = value;
+    notifyListeners();
+    await _save(keyVoiceCommandsEnabled, value);
+  }
+
+  Future<void> setWakePhraseEnabled(bool value) async {
+    if (value == _wakePhraseEnabled) return;
+    _wakePhraseEnabled = value;
+    notifyListeners();
+    await _save(keyWakePhraseEnabled, value);
+  }
+
+  Future<void> setVoiceLanguageCode(String code) async {
+    final clean = code.trim().isEmpty ? 'en-IN' : code.trim();
+    if (clean == _voiceLanguageCode) return;
+    _voiceLanguageCode = clean;
+    notifyListeners();
+    try {
+      final prefs = await _p();
+      await prefs.setString(keyVoiceLanguageCode, clean);
+    } catch (e) {
+      debugPrint('settings save voiceLanguageCode note: $e');
+    }
+  }
+
+  Future<void> setHearRoadReports(bool value) async {
+    if (value == _hearRoadReports) return;
+    _hearRoadReports = value;
+    notifyListeners();
+    await _save(keyHearRoadReports, value);
+  }
+
+  Future<void> setHearVoiceNotes(bool value) async {
+    if (value == _hearVoiceNotes) return;
+    _hearVoiceNotes = value;
+    notifyListeners();
+    await _save(keyHearVoiceNotes, value);
+  }
 }

@@ -35,8 +35,13 @@ import '../../data/services/api_client.dart';
 import '../admin/master_admin_dashboard.dart';
 import '../../data/services/auth_service.dart';
 import '../../data/services/engagement_service.dart';
+import '../../data/services/lock_screen_cockpit_service.dart';
+import '../../data/services/safety_native.dart';
+import '../../data/services/safety_service.dart';
 import '../../domain/security/lock_screen_cockpit_policy.dart';
+import '../safety/sos_hold_screen.dart';
 import '../security/locked_cockpit_gate.dart';
+import '../widgets/emergency_sos_sheet.dart';
 
 /// The tabs of the app shell. v3.58 (docs/design/REDESIGN_v3.58.md): the bottom bar shows
 /// Home (ride) · Explore · + · Community (people) · Chat; Trips, Alerts and Profile are kept as tabs
@@ -166,6 +171,8 @@ class _RiderHomeScreenState extends State<RiderHomeScreen> {
     // Let the home screen settle first (deep links, the join sheet).
     await Future<void>.delayed(const Duration(seconds: 2));
     if (!mounted) return;
+    // Never pop unprompted wrap-up or review dialogs over a locked cockpit (they trigger LockedShield).
+    if (Provider.of<LockScreenCockpitService?>(context, listen: false)?.locked ?? false) return;
     final on = context.featureOnNow('placeReviews') && context.featureOnNow('reviewPrompt');
     final nav = Navigator.maybeOf(context, rootNavigator: true);
     if (nav == null || !nav.mounted) return;
@@ -183,8 +190,9 @@ class _RiderHomeScreenState extends State<RiderHomeScreen> {
         await AfterRidePlaceReviews.show(nav.context, service: places, enabled: on);
       }
     }
+    if (!mounted || (Provider.of<LockScreenCockpitService?>(context, listen: false)?.locked ?? false)) return;
     // 3.55 "Rate CoRoute": a finished clean ride still waiting for its ask (its own rules decide).
-    if (mounted && nav.mounted) await AppReviewPrompt.maybeAskAtAppOpen(nav.context);
+    if (nav.mounted) await AppReviewPrompt.maybeAskAtAppOpen(nav.context);
   }
 
   /// A tap on the ride notification: show the ride map; SOS opens the hold
@@ -214,8 +222,12 @@ class _RiderHomeScreenState extends State<RiderHomeScreen> {
             return c.canEditRoute ? c.addStop(picked) : c.suggestStop(picked);
           });
         break;
-      case RideNotifActionKind.openMap:
       case RideNotifActionKind.sos:
+        if (_convoys?.activeConvoy == null) {
+          _openSoloSosFromNotification().ignore();
+        }
+        break;
+      case RideNotifActionKind.openMap:
       case RideNotifActionKind.wait:
       case RideNotifActionKind.talk:
         // Talk: the ride screen (selected above) has the hold-to-talk bar; nothing is sent by the tap.
@@ -237,6 +249,31 @@ class _RiderHomeScreenState extends State<RiderHomeScreen> {
         guidance.start(NavTarget(kind: own ? NavTargetKind.groupEmergency : NavTargetKind.assist, ref: ref)).ignore();
         break;
     }
+  }
+
+  Future<void> _openSoloSosFromNotification() async {
+    final safety = Provider.of<SafetyService?>(context, listen: false);
+    if (safety == null) return;
+    if (!SosHoldScreen.isOpen) {
+      final send = await SosHoldScreen.show(context);
+      if (!send) return;
+      if (!mounted) {
+        if (safety.alarm == null) SafetyNative.alarmWindow(false).ignore();
+        return;
+      }
+    }
+    final f = safety.lastFix;
+    await safety.triggerManualSos(fallbackLat: f?.lat, fallbackLng: f?.lng);
+    if (!mounted) {
+      if (safety.alarm == null) SafetyNative.alarmWindow(false).ignore();
+      return;
+    }
+    await EmergencySosSheet.show(
+      context,
+      lat: f?.lat ?? 0,
+      lng: f?.lng ?? 0,
+      overLockScreen: true,
+    );
   }
 
   @override

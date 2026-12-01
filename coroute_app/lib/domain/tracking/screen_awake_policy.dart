@@ -175,6 +175,7 @@ class ScreenAwakePolicy {
     KeepScreenOnMode keepOnMode = KeepScreenOnMode.always,
     int lastAlertMs = 0,
     int thermalStatus = 0,
+    bool lockedOnKeyguard = false,
   }) {
     if (!riding || !foreground || !userKeepOn) {
       return const ScreenAwakeDecision(keepOn: false, dim: false, reason: ScreenAwakeReason.notRiding);
@@ -189,16 +190,22 @@ class ScreenAwakePolicy {
     if (thermalStatus >= thermalCritical) {
       return const ScreenAwakeDecision(keepOn: false, dim: false, reason: ScreenAwakeReason.tooHot);
     }
+    final hot = thermalStatus >= thermalSevere;
+    final reason = hot ? ScreenAwakeReason.hot : ScreenAwakeReason.riding;
+    final anchor = lastAlertMs > lastTouchMs ? lastAlertMs : lastTouchMs;
+    final idleAfter = hot ? hotIdleAfter : dimAfter;
+    // Over a locked keyguard, a recent wake or single tap overrides the stopped/parked sleep rule for the
+    // interactive window (30 s) so Android's short lock-screen display timeout cannot snap dark while reading
+    // the map, while releasing cleanly once the 30 s window expires.
+    if (lockedOnKeyguard && nowMs - anchor < idleAfter.inMilliseconds) {
+      return ScreenAwakeDecision(keepOn: true, dim: false, reason: reason, display: RideDisplay.full);
+    }
     if (parkedSinceMs > 0 && nowMs - parkedSinceMs > parkedOffAfter.inMilliseconds) {
       return const ScreenAwakeDecision(keepOn: false, dim: false, reason: ScreenAwakeReason.parked);
     }
     if (keepOnMode == KeepScreenOnMode.whileMoving && parkedSinceMs > 0 && nowMs - parkedSinceMs > stoppedGrace.inMilliseconds) {
       return const ScreenAwakeDecision(keepOn: false, dim: false, reason: ScreenAwakeReason.stopped);
     }
-    final hot = thermalStatus >= thermalSevere;
-    final reason = hot ? ScreenAwakeReason.hot : ScreenAwakeReason.riding;
-    final anchor = lastAlertMs > lastTouchMs ? lastAlertMs : lastTouchMs;
-    final idleAfter = hot ? hotIdleAfter : dimAfter;
     if (nowMs - anchor < idleAfter.inMilliseconds) {
       return ScreenAwakeDecision(keepOn: true, dim: false, reason: reason, display: RideDisplay.full);
     }
@@ -220,14 +227,18 @@ class ScreenAwakePolicy {
     required int parkedSinceMs,
     int lastAlertMs = 0,
     KeepScreenOnMode keepOnMode = KeepScreenOnMode.always,
+    bool lockedOnKeyguard = false,
   }) {
     if (!current.keepOn) return null;
     final anchor = lastAlertMs > lastTouchMs ? lastAlertMs : lastTouchMs;
     final idleAfter = current.reason == ScreenAwakeReason.hot ? hotIdleAfter : dimAfter;
+    final wakeUntil = anchor + idleAfter.inMilliseconds;
+    final lockedGraceActive = lockedOnKeyguard && nowMs < wakeUntil;
     final candidates = <int>[
-      if (current.display == RideDisplay.full) anchor + idleAfter.inMilliseconds,
-      if (parkedSinceMs > 0) parkedSinceMs + parkedOffAfter.inMilliseconds + 1,
-      if (parkedSinceMs > 0 && keepOnMode == KeepScreenOnMode.whileMoving) parkedSinceMs + stoppedGrace.inMilliseconds + 1,
+      if (current.display == RideDisplay.full) wakeUntil,
+      if (parkedSinceMs > 0 && !lockedGraceActive) parkedSinceMs + parkedOffAfter.inMilliseconds + 1,
+      if (parkedSinceMs > 0 && keepOnMode == KeepScreenOnMode.whileMoving && !lockedGraceActive)
+        parkedSinceMs + stoppedGrace.inMilliseconds + 1,
     ].where((t) => t > nowMs).toList()..sort();
     return candidates.isEmpty ? null : candidates.first;
   }

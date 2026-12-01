@@ -6,6 +6,7 @@ const { decodePolyline, cumulative, pointToSegment } = require("./geo_math");
 // Provider objects stay here; the wire contract uses metres, seconds and epoch ms.
 const FILTERS = Object.freeze({
   FUEL: "[amenity=fuel]",
+  EV: "[amenity=charging_station]",
   FOOD: "[amenity~\"^(restaurant|cafe|fast_food)$\"]",
   HOSPITAL: "[amenity~\"^(hospital|clinic|doctors)$\"],[healthcare~\"^(hospital|centre|clinic)$\"]",
   REPAIR: "[shop~\"^(motorcycle|two_wheeler|mechanic)$\"],[\"service:motorcycle:repair\"=\"yes\"],[craft=welder]",

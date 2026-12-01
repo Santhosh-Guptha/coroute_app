@@ -7,8 +7,12 @@ import 'package:provider/provider.dart';
 import '../widgets/person.dart'; // v3.64 profiles everywhere
 import '../../data/services/rider_score_service.dart';
 import '../../domain/share/ride_card.dart';
+import '../../domain/share/share_kit_models.dart';
+import '../../data/services/feature_flags_service.dart';
 import '../../domain/privacy/private_places.dart';
 import '../../data/services/private_places_store.dart';
+import '../share/share_kit_sheet.dart';
+import '../share/trip_card_editor_screen.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/theme/app_theme.dart';
@@ -52,6 +56,7 @@ import '../journey/journey_stops_screen.dart';
 import '../journey/journey_story_card.dart';
 import '../journey/journey_story_screen.dart';
 import '../journey/journey_summary_view.dart';
+import '../../domain/ride/ride_kind.dart';
 
 /// Full report of a finished trip, in two tabs:
 ///  * Summary: the key numbers first (shown at once from the saved trip, no
@@ -346,26 +351,50 @@ class _TripReportScreenState extends State<TripReportScreen> with SingleTickerPr
       setState(() => _preparingCard = false);
     }
     if (!mounted) return;
+    if (FeatureFlagsService.on('tripCardCustom')) {
+      await TripCardEditorScreen.open(context, data: _shareData(myId, passRawSketch: true));
+      return;
+    }
+    if (FeatureFlagsService.on('shareKit')) {
+      await showShareKitSheet(
+        context,
+        payload: ShareItemPayload.rideReport(data: _shareData(myId, passRawSketch: true)),
+      );
+      return;
+    }
     await showRideShareSheet(context, _shareData(myId), text: _summaryText());
   }
 
-  RideShareData _shareData(String? myId) {
+  RideShareData _shareData(String? myId, {bool passRawSketch = false}) {
     final r = _report;
     final t = widget.trip;
     final me = _memberFor(r, myId);
     final moving = me?.movingMs ?? t.movingMs;
     final hasTimes = me != null || moving > 0 || t.restMs > 0;
-    // v3.63 privacy: the shared route never shows the first or last 300 m (home, a friend's place).
+    // v3.63 privacy: the shared route never shows the first or last 300 m (500 m in customizer).
     final raw = _sketch(myId);
-    final ends = RideCard.trimEnds(raw.points, raw.breaks);
-    // v3.63 privacy zones: nothing near a saved place (home, work) is drawn either.
-    final zones = PrivatePlacesStore.shared.places;
-    final sketch = zones.isEmpty ? ends : RideCard.withoutZones(ends.points, ends.breaks, (p) => PrivatePlaces.isNear(zones, p.latitude, p.longitude));
+    late final ({List<LatLng> points, Set<int> breaks}) sketch;
+    if (passRawSketch) {
+      sketch = raw;
+    } else {
+      final ends = RideCard.trimEnds(raw.points, raw.breaks);
+      final zones = PrivatePlacesStore.shared.places;
+      sketch = zones.isEmpty ? ends : RideCard.withoutZones(ends.points, ends.breaks, (p) => PrivatePlaces.isNear(zones, p.latitude, p.longitude));
+    }
     final rs = context.read<RiderScoreService?>()?.score;
+    final totalDistM = me?.distanceM ?? t.totalDistanceKm * 1000;
+    final pM = (me?.pillionDistanceM ?? 0) > 0
+        ? me!.pillionDistanceM
+        : (_stats != null && _stats!.pillionM > 0 ? _stats!.pillionM : null);
+    final rM = pM != null
+        ? ((me?.riddenDistanceM ?? _stats?.riddenM) ?? (totalDistM - pM).clamp(0.0, totalDistM))
+        : me?.riddenDistanceM;
     return RideShareData(
       tripName: t.tripName,
       date: DateTime.fromMillisecondsSinceEpoch(t.startTimeEpochMs),
-      distanceM: me?.distanceM ?? t.totalDistanceKm * 1000,
+      distanceM: totalDistM,
+      riddenM: rM,
+      pillionM: pM,
       ridingMs: hasTimes ? moving : null,
       riders: r?.memberCount ?? t.riderCount,
       stops: me?.stops ?? t.stopCount,
@@ -541,6 +570,8 @@ class _TripReportScreenState extends State<TripReportScreen> with SingleTickerPr
       groupId: t.groupId,
       rideKey: t.groupId.isNotEmpty ? t.groupId : t.tripId,
       rodeWith: [for (final m in others) JourneyRider(m.userId, m.name, _colors[m.userId])],
+      rideKind: rideKindOf(r?.rideKind ?? t.rideKind),
+      tripDay: r != null ? r.tripDay : t.tripDay,
       banner: error == null ? null : RideAlert(tier: AlertTier.normal, title: 'Could not load the group report', message: error, actionLabel: 'Try again', onAction: _load),
       onRelive: t.groupId.isEmpty ? null : _relive,
       onShare: _preparingCard ? null : _openShareCard,
@@ -752,8 +783,18 @@ class _TripReportScreenState extends State<TripReportScreen> with SingleTickerPr
     final hasTimes = me != null || moving > 0 || rest > 0;
     final sketch = widget.adminView ? (points: const <LatLng>[], breaks: const <int>{}) : _sketch(myId);
 
+    final pillionM = (me?.pillionDistanceM ?? 0) > 0
+        ? me!.pillionDistanceM!
+        : (_stats?.pillionM ?? 0.0);
+    final totalDistM = me?.distanceM ?? t.totalDistanceKm * 1000;
+    final riddenM = (me?.riddenDistanceM ?? _stats?.riddenM ?? (totalDistM - pillionM)).clamp(0.0, totalDistM);
+
     final heroStats = <_HeroStat>[
-      _HeroStat(label: 'Distance', value: formatDistance(me?.distanceM ?? t.totalDistanceKm * 1000)),
+      if (pillionM > 0) ...[
+        _HeroStat(label: 'Ridden', value: formatDistance(riddenM)),
+        _HeroStat(label: 'Pillion', value: formatDistance(pillionM)),
+      ] else
+        _HeroStat(label: 'Distance', value: formatDistance(totalDistM)),
       _HeroStat(label: 'Duration', value: dur(me?.durationMs ?? (t.endTimeEpochMs - t.startTimeEpochMs))),
       _HeroStat(label: 'Average speed', value: avg > 0 ? '${avg.round()} km/h' : '-'),
     ];

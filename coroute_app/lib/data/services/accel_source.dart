@@ -19,6 +19,9 @@ abstract class AccelSource {
 class NativeAccelSource implements AccelSource {
   static const EventChannel _channel = EventChannel('coroute/accel');
 
+  /// Runtime quirk override (e.g. `DeviceQuirk.disableWakeUpAccel` sets this to `false`).
+  static bool preferWakeUpOverride = true;
+
   // 3.55 fix: one native subscription shared by every listener. Flutter's EventChannel keeps a
   // single sink per channel on the native side: a second receiveBroadcastStream() replaced the
   // first listener's sink, and whichever listener cancelled first stopped the sensor for both
@@ -35,7 +38,11 @@ class NativeAccelSource implements AccelSource {
     c = StreamController<AccelBucket>.broadcast(
       onListen: () {
         _nativeSub ??= _channel
-            .receiveBroadcastStream(<String, int>{'samplingUs': samplingUs, 'maxLatencyUs': maxLatencyUs})
+            .receiveBroadcastStream(<String, dynamic>{
+              'samplingUs': samplingUs,
+              'maxLatencyUs': maxLatencyUs,
+              'preferWakeUp': preferWakeUpOverride,
+            })
             .listen((event) {
           for (final b in _decode(event)) {
             c.add(b);

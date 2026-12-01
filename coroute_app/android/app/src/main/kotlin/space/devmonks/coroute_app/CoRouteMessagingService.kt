@@ -136,7 +136,7 @@ class CoRouteMessagingService : FirebaseMessagingService() {
         val kind = if (news) newsKind(data) else ""
         val channelId = when {
             groupSos -> CHANNEL_SOS
-            type == "GROUP_SOS_RESOLVED" -> CHANNEL_GROUP_ALERTS
+            type == "GROUP_SOS_RESOLVED" || type == "SOS_CHECK_ASK" || type == "SOS_CLEAR" -> CHANNEL_GROUP_ALERTS
             // v3.64 quiet hours (never for the SOS above).
             data["silent"] == "1" -> CHANNEL_QUIET
             rideInvite -> CHANNEL_RIDE_INVITES
@@ -331,7 +331,8 @@ class CoRouteMessagingService : FirebaseMessagingService() {
         return if (k == "event" || k == "safety_tip" || k == "community" || k == "partner_perk") k else "update"
     }
 
-    private fun isSos(type: String): Boolean = type == "GROUP_SOS" || type == "GROUP_SOS_RESOLVED"
+    private fun isSos(type: String): Boolean =
+        type == "GROUP_SOS" || type == "GROUP_SOS_RESOLVED" || type == "SOS_CHECK_ASK" || type == "SOS_CLEAR"
 
     /** One notification per thing (a later push about the same request / crew / ride replaces it). */
     private fun notificationId(type: String, data: Map<String, String>): Int {

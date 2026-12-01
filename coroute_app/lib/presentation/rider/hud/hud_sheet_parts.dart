@@ -328,7 +328,7 @@ class _Card extends StatelessWidget {
   }
 }
 
-/// "Ride so far": average moving speed, peak, distance, moving time, stops.
+/// "Ride so far": average moving speed, peak, distance (split Ridden / Pillion when both exist), moving time, stops.
 class HudRideSoFar extends StatelessWidget {
   const HudRideSoFar({super.key, required this.stats});
   final RideStatsAccumulator stats;
@@ -336,6 +336,7 @@ class HudRideSoFar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = stats;
+    final splitSeats = s.pillionM > 0;
     return _Card(
       cardKey: const Key('hud_ride_so_far'),
       title: 'Ride so far',
@@ -343,8 +344,16 @@ class HudRideSoFar extends StatelessWidget {
         Row(children: [
           Expanded(child: HudMetric(value: HudFormat.kmh(s.avgMovingKmh), unit: 'km/h', label: 'Avg moving')),
           Expanded(child: HudMetric(value: HudFormat.kmh(s.peakKmh), unit: 'km/h', label: 'Peak')),
-          Expanded(child: HudMetric(value: HudFormat.km(s.distanceM), unit: 'km', label: 'Ridden')),
+          if (!splitSeats)
+            Expanded(child: HudMetric(value: HudFormat.km(s.distanceM), unit: 'km', label: 'Ridden')),
         ]),
+        if (splitSeats) ...[
+          const SizedBox(height: Space.s12),
+          Row(children: [
+            Expanded(child: HudMetric(value: HudFormat.km(s.riddenM), unit: 'km', label: 'Ridden')),
+            Expanded(child: HudMetric(value: HudFormat.km(s.pillionM), unit: 'km', label: 'Pillion')),
+          ]),
+        ],
         const SizedBox(height: Space.s12),
         Row(children: [
           Expanded(child: HudMetric(value: HudFormat.clock(s.movingMs), label: 'Moving time', big: false)),

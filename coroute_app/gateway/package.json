@@ -1,6 +1,6 @@
 {
   "name": "coroute-gateway",
-  "version": "3.57.9",
+  "version": "3.59.0",
   "description": "CoRoute real-time gateway: JWT auth, Oracle Autonomous DB (SODA) persistence, room-scoped WebSocket telemetry and low-latency voice relay.",
   "main": "src/server.js",
   "private": true,
@@ -10,10 +10,11 @@
   "scripts": {
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
-    "test": "node --test test/*.test.js",
+    "test": "node --test --test-concurrency=4 test/*.test.js",
     "init-db": "node scripts/init_db.js"
   },
   "dependencies": {
+    "@resvg/resvg-js": "^2.6.2",
     "bcryptjs": "^3.0.2",
     "cors": "^2.8.5",
     "dotenv": "^16.4.5",

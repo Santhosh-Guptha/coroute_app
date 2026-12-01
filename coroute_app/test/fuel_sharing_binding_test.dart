@@ -10,6 +10,9 @@ class SharingConvoy extends ChangeNotifier implements ConvoyService {
   @override
   Map<String, dynamic>? Function()? fuelEstimate;
   int refreshes = 0;
+  double? borrowedHint;
+  @override
+  double? consumeBorrowedBikeFuelHintKm() => borrowedHint;
   @override
   void refreshFuelSharing() {
     refreshes++;
@@ -23,6 +26,14 @@ class SharingSafety extends ChangeNotifier implements SafetyService {
   double? range = 83.7;
   bool uncertain = false;
   int confirmed = 1700000000000;
+  bool pillionMode = false;
+  bool untrackedBike = false;
+  @override
+  double? Function()? sharedBorrowedBikeFuelSource;
+  @override
+  bool get isPillionMode => pillionMode;
+  @override
+  bool get isRidingUntrackedBike => untrackedBike;
   @override
   double? get estimatedUsableKm => range;
   @override
@@ -56,6 +67,16 @@ void main() {
     expect(convoy.fuelEstimate!(), isNull);
     expect(convoy.refreshes, 2);
     safety.uncertain = false;
+    safety.changed();
+    // Item 6: while riding pillion or on an untracked borrowed bike, own fuel never shares out.
+    safety.pillionMode = true;
+    safety.changed();
+    expect(convoy.fuelEstimate!(), isNull);
+    safety.pillionMode = false;
+    safety.untrackedBike = true;
+    safety.changed();
+    expect(convoy.fuelEstimate!(), isNull);
+    safety.untrackedBike = false;
     safety.changed();
     await settings.setShareFuelEstimate(false);
     expect(convoy.fuelEstimate!(), isNull);

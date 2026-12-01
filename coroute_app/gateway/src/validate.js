@@ -176,8 +176,8 @@ function bikeFields(input) {
 
 // ---------------------------------------------------------------- trips
 const TRIP_ID = /^[A-Za-z0-9_-]{4,80}$/;
-const TRIP_TEXT = { groupId: 40, tripName: 120, startLocationName: 120, destinationName: 120, createdByUserName: 40 };
-const TRIP_NUM = ['startTimeEpochMs', 'endTimeEpochMs', 'totalDistanceKm', 'topSpeedKmh', 'avgSpeedKmh', 'riderCount', 'stopCount', 'movingMs', 'restMs'];
+const TRIP_TEXT = { groupId: 40, tripName: 120, startLocationName: 120, destinationName: 120, createdByUserName: 40, rideKind: 20 };
+const TRIP_NUM = ['startTimeEpochMs', 'endTimeEpochMs', 'totalDistanceKm', 'topSpeedKmh', 'avgSpeedKmh', 'riderCount', 'stopCount', 'movingMs', 'restMs', 'tripDay'];
 
 const CLIENT_STATS = ['v', 'distanceM', 'recordedDistanceM', 'gapDistanceM', 'movingMs', 'restMs', 'gapMs', 'maxKmh', 'avgMovingKmh', 'stops', 'longestStopMs', 'firstFixAt', 'lastFixAt', 'points', 'pieces'];
 

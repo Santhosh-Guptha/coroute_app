@@ -13,57 +13,40 @@ import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
-    private var accelStream: AccelStream? = null
-    private var smsChannel: SmsChannel? = null
-    private var rideNotification: RideNotification? = null
-    private var ttsChannel: TtsChannel? = null
-    private var phoneCallChannel: PhoneCallChannel? = null
+    // Channels that need this Activity (created on attach, released on detach). Everything that works without
+    // a screen lives in RideKeepAlive (one set per engine).
+    private var ambient: AmbientLightStream? = null
     private var pushChannel: PushChannel? = null
     private var appSecurity: AppSecurityChannel? = null
     private var rideWindow: RideWindowChannel? = null
-    private var voiceCodec: VoiceCodecChannel? = null // Round 8 intercom Opus (VoiceCodecChannel.kt)
-    private var rescueBeacon: RescueBeaconChannel? = null // Round 10 rescue beacon (RescueBeaconChannel.kt)
-    private var meshBle: MeshBleChannel? = null // Round 10 offline link (MeshBleChannel.kt, LongRangeBle.kt)
     private var focusMode: FocusModeChannel? = null // v3.64 Focus mode (FocusModeChannel.kt)
+
+    /** True when this activity started the Dart code (cold start); false when it joined a running engine. */
+    private var startedDart = true
+
+    // v3.57.4: one engine for the process (RideKeepAlive.kt). During a live ride it outlives this activity,
+    // so swiping CoRoute away closes the screen, not the ride.
+    override fun provideFlutterEngine(context: Context): FlutterEngine? {
+        val (engine, created) = RideKeepAlive.engineFor(context)
+        startedDart = created
+        return engine
+    }
+
+    /** Decided in cleanUpFlutterEngine (which FlutterActivity calls first on detach). */
+    private var destroyEngineOnDetach: Boolean? = null
+
+    override fun shouldDestroyEngineWithHost(): Boolean = destroyEngineOnDetach ?: !RideKeepAlive.rideLive
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        RideKeepAlive.onActivityAttached(this)
         val messenger = flutterEngine.dartExecutor.binaryMessenger
-        EventChannel(messenger, "coroute/ambient_light")
-            .setStreamHandler(AmbientLightStream(applicationContext))
+        val light = AmbientLightStream(applicationContext)
+        ambient = light
+        EventChannel(messenger, "coroute/ambient_light").setStreamHandler(light)
 
-        // Rider safety (3.14): accelerometer buckets for crash detection, device helpers
-        // for the lock-screen alarm and the brand battery guide, and emergency texts.
-        val accel = AccelStream(applicationContext)
-        accelStream = accel
-        EventChannel(messenger, "coroute/accel").setStreamHandler(accel)
+        // Device helpers for the lock-screen alarm and the brand battery guide.
         MethodChannel(messenger, "coroute/safety").setMethodCallHandler(SafetyChannel(this))
-        // 3.56: the activity (weakly held) lets the SOS composer ask to unlock first when the SOS
-        // screen is shown over the lock screen.
-        val self = java.lang.ref.WeakReference(this)
-        val sms = SmsChannel(applicationContext) { self.get() }
-        smsChannel = sms
-        val smsMethods = MethodChannel(messenger, "coroute/sms")
-        smsMethods.setMethodCallHandler(sms)
-        sms.events = smsMethods // 3.57: emergency text status (sent / delivered / retry) back to Dart
-
-        // 3.15: the big ride notification (replaces the foreground service notification in
-        // place) and spoken alerts with the phone's text-to-speech engine.
-        val rideChannel = MethodChannel(messenger, "coroute/ride_notification")
-        val ride = RideNotification(this, rideChannel)
-        ride.register()
-        rideNotification = ride
-        rideChannel.setMethodCallHandler(ride)
-        val tts = TtsChannel(applicationContext)
-        ttsChannel = tts
-        val ttsMethods = MethodChannel(messenger, "coroute/tts")
-        ttsMethods.setMethodCallHandler(tts)
-        tts.events = ttsMethods // 3.55: speech start / done and audio diagnostics back to Dart
-
-        val phoneCall = PhoneCallChannel(applicationContext)
-        phoneCallChannel = phoneCall
-        MethodChannel(messenger, "coroute/phone_call").setMethodCallHandler(phoneCall)
-        EventChannel(messenger, "coroute/phone_call_events").setStreamHandler(phoneCall)
 
         // 3.55 push notifications (FCM): token, foreground messages, tapped notifications.
         val pushMethods = MethodChannel(messenger, "coroute/push")
@@ -81,8 +64,6 @@ class MainActivity : FlutterActivity() {
         // 3.55 "Navigate in Google Maps / Mappls": installed check and package-targeted links.
         MethodChannel(messenger, "coroute/nav_handoff").setMethodCallHandler(NavHandoffChannel(this))
 
-        // 3.56 profile-picture cropper: JPEG encoding of the app's own canvas (ImageEncodeChannel.kt).
-        MethodChannel(messenger, "coroute/image").setMethodCallHandler(ImageEncodeChannel())
         // Round 4: FLAG_SECURE on sensitive screens, fingerprint / screen-lock app lock, Medical ID (AppSecurityChannel.kt).
         val security = AppSecurityChannel(this)
         appSecurity = security
@@ -94,22 +75,7 @@ class MainActivity : FlutterActivity() {
         rideWin.register()
         rideWindow = rideWin
         rideWindowMethods.setMethodCallHandler(rideWin)
-        // Round 8: intercom Opus encode / decode on MediaCodec (VoiceCodecChannel.kt).
-        val codec = VoiceCodecChannel()
-        voiceCodec = codec
-        MethodChannel(messenger, "coroute/voice_codec").setMethodCallHandler(codec)
-        // ==== Round 10 rescue beacon BEGIN: siren / locator audio, torch, BLE locator (RescueBeaconChannel.kt)
-        val rescueMethods = MethodChannel(messenger, "coroute/rescue")
-        val rescue = RescueBeaconChannel(applicationContext, rescueMethods)
-        rescueBeacon = rescue
-        rescueMethods.setMethodCallHandler(rescue)
-        // ==== Round 10 rescue beacon END
-        // ==== Round 10 offline link BEGIN: Bluetooth LE Long Range rider mesh (MeshBleChannel.kt / LongRangeBle.kt)
-        val mesh = MeshBleChannel(applicationContext)
-        meshBle = mesh
-        MethodChannel(messenger, "coroute/mesh_ble").setMethodCallHandler(mesh)
-        EventChannel(messenger, "coroute/mesh_ble_events").setStreamHandler(mesh)
-        // ==== Round 10 offline link END
+
         // v3.64 Focus mode: other apps' notifications silent during the ride (manual switch).
         val focus = FocusModeChannel(this)
         focusMode = focus
@@ -128,19 +94,25 @@ class MainActivity : FlutterActivity() {
         // 3.55 diagnostics log: native crashes go to files/diag (merged into the app log next start).
         CrashLog.install(applicationContext)
         super.onCreate(savedInstanceState)
-        // A ride notification button started the app: kept until Dart asks (takeLaunchAction).
-        if (savedInstanceState == null) rideNotification?.handleActivityIntent(intent, coldStart = true)
-        // A tapped push notification started the app: kept until Dart asks (takeLaunchMessage).
-        if (savedInstanceState == null) pushChannel?.handleActivityIntent(intent, coldStart = true)
-        // Text shared to CoRoute started the app: kept until Dart asks (takeSharedText).
-        if (savedInstanceState == null) ShareIn.handleActivityIntent(intent, coldStart = true)
+        if (!startedDart && RideKeepAlive.rideLive && RideKeepAlive.lockScreenCockpitWanted) {
+            LockWindow.setCockpit(this, true)
+        }
+        // Cold start: the launch intent is kept until Dart asks (takeLaunchAction / takeLaunchMessage /
+        // takeSharedText). Joining a running engine (the ride was kept alive): Dart is already listening,
+        // so the intent is delivered at once (a kept one would never be asked for).
+        if (savedInstanceState == null) {
+            RideKeepAlive.rideNotification?.handleActivityIntent(intent, coldStart = startedDart)
+            pushChannel?.handleActivityIntent(intent, coldStart = startedDart)
+            ShareIn.handleActivityIntent(intent, coldStart = startedDart)
+        }
+        rideWindow?.checkKeyguard()
     }
 
     override fun onResume() {
         super.onResume()
         PushChannel.foreground = true
         CrashLog.startStallWatch() // 3.55: main-thread stalls of 5 s+ while in front (ANR-like)
-        rideWindow?.checkKeyguard() // locked cockpit: the keyguard may have changed while away
+        rideWindow?.noteResumed() // locked cockpit: refresh keyguard state and wake window
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -157,63 +129,39 @@ class MainActivity : FlutterActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        rideNotification?.handleActivityIntent(intent, coldStart = false)
+        RideKeepAlive.rideNotification?.handleActivityIntent(intent, coldStart = false)
         pushChannel?.handleActivityIntent(intent, coldStart = false)
         ShareIn.handleActivityIntent(intent, coldStart = false)
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
-        // The sensor must never outlive the screen's engine (battery).
-        accelStream?.stop()
-        accelStream = null
-        smsChannel?.dispose()
-        smsChannel = null
         val messenger = flutterEngine.dartExecutor.binaryMessenger
-        // v3.64: Focus mode never outlives the app (the rider's Do Not Disturb state is put back).
+        // The light sensor never outlives the screen.
+        ambient?.onCancel(null)
+        ambient = null
+        EventChannel(messenger, "coroute/ambient_light").setStreamHandler(null)
+        // v3.64: Focus mode never outlives the screen (the rider's Do Not Disturb state is put back).
         focusMode?.dispose()
         focusMode = null
         MethodChannel(messenger, "coroute/focus_mode").setMethodCallHandler(null)
         MethodChannel(messenger, "coroute/calendar").setMethodCallHandler(null)
-        EventChannel(messenger, "coroute/accel").setStreamHandler(null)
         MethodChannel(messenger, "coroute/safety").setMethodCallHandler(null)
-        MethodChannel(messenger, "coroute/sms").setMethodCallHandler(null)
-        rideNotification?.dispose()
-        rideNotification = null
-        MethodChannel(messenger, "coroute/ride_notification").setMethodCallHandler(null)
-        ttsChannel?.events = null
-        ttsChannel?.dispose() // also gives back music lowered by "Lower music when speeding"
-        ttsChannel = null
-        MethodChannel(messenger, "coroute/tts").setMethodCallHandler(null)
-        phoneCallChannel?.dispose()
-        phoneCallChannel = null
-        MethodChannel(messenger, "coroute/phone_call").setMethodCallHandler(null)
-        EventChannel(messenger, "coroute/phone_call_events").setStreamHandler(null)
         pushChannel?.dispose()
         pushChannel = null
         MethodChannel(messenger, "coroute/push").setMethodCallHandler(null)
         MethodChannel(messenger, "coroute/nav_handoff").setMethodCallHandler(null)
-        MethodChannel(messenger, "coroute/install_referrer").setMethodCallHandler(null)
         MethodChannel(messenger, "coroute/in_app_review").setMethodCallHandler(null)
-        MethodChannel(messenger, "coroute/image").setMethodCallHandler(null)
         appSecurity?.dispose()
         appSecurity = null
         MethodChannel(messenger, "coroute/app_security").setMethodCallHandler(null)
         rideWindow?.dispose() // also takes the window off the keyguard
         rideWindow = null
         MethodChannel(messenger, "coroute/ride_window").setMethodCallHandler(null)
-        MethodChannel(messenger, "coroute/voice_codec").setMethodCallHandler(null)
-        voiceCodec?.dispose()
-        voiceCodec = null
-        // Round 10 rescue beacon: nothing keeps sounding, flashing or advertising without the engine.
-        rescueBeacon?.dispose()
-        rescueBeacon = null
-        MethodChannel(messenger, "coroute/rescue").setMethodCallHandler(null)
-        // Round 10 offline link: radios off with the engine.
-        meshBle?.dispose()
-        meshBle = null
-        MethodChannel(messenger, "coroute/mesh_ble").setMethodCallHandler(null)
-        EventChannel(messenger, "coroute/mesh_ble_events").setStreamHandler(null)
         ShareIn.channel?.let { ShareIn.dispose(it) }
+        // No live ride: the engine goes with this activity (shouldDestroyEngineWithHost), and with it the
+        // sensors, radios, speech and the ride notification (RideKeepAlive releases them). A live ride:
+        // they all keep running without a screen.
+        destroyEngineOnDetach = RideKeepAlive.onActivityDetached(this)
         super.cleanUpFlutterEngine(flutterEngine)
     }
 }

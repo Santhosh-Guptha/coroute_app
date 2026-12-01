@@ -47,10 +47,31 @@ class BleRemoteEvent {
 ///
 /// Features:
 /// * Single Press: PTT Intercom speak toggle or momentary hold.
-/// * Double Press (<400ms): Quick tactical marker / "Hazard on road" signal.
-/// * Triple Press (<600ms) or 2.5s Long Press: Emergency SOS alarm trigger.
+/// * Double Press (<380ms): Quick tactical marker / "Hazard on road" signal.
+/// * Triple Press: Intentionally ignored to avoid false-SOS triggers from bouncy/gloved presses.
+/// * Long Press (3.0s hold, excluding phone/headset volume keys): Emergency SOS trigger.
 /// * Tactile haptic confirmation pulse for gloved feedback.
 /// * Zero interference with Bluetooth Classic helmet audio headsets.
+class CalmRemoteBinding {
+  final bool Function() isAskOpen;
+  final VoidCallback onAskOk;
+  final VoidCallback onAskHelp;
+  final bool Function() isVetoOpen;
+  final VoidCallback onVetoKeep;
+  final bool Function() isCountdownOpen;
+  final VoidCallback onCountdownOk;
+
+  const CalmRemoteBinding({
+    required this.isAskOpen,
+    required this.onAskOk,
+    required this.onAskHelp,
+    required this.isVetoOpen,
+    required this.onVetoKeep,
+    required this.isCountdownOpen,
+    required this.onCountdownOk,
+  });
+}
+
 class BleRemoteService extends ChangeNotifier {
   BleRemoteService({
     this.intercomService,
@@ -127,6 +148,9 @@ class BleRemoteService extends ChangeNotifier {
   int _pressCount = 0;
   Timer? _multiClickTimer;
   Timer? _longPressTimer;
+  CalmRemoteBinding? calmBinding;
+  /// Optional hook for starting offline voice command listening when Calm Alerts and intercom mic are idle.
+  Future<bool> Function()? voiceCommandTrigger;
   DateTime? _lastKeyDownTime;
   LogicalKeyboardKey? _currentKey;
   bool _longPressFired = false;
@@ -143,6 +167,7 @@ class BleRemoteService extends ChangeNotifier {
   /// Only a long press raises an SOS, never from a volume key, and always through the crash alarm
   /// countdown (cancellable) when the safety service runs.
   static const Duration longPressThreshold = Duration(milliseconds: 3000);
+  static const Duration calmHoldThreshold = Duration(milliseconds: 1000);
 
   static bool _isVolumeKey(LogicalKeyboardKey k) =>
       k == LogicalKeyboardKey.audioVolumeUp || k == LogicalKeyboardKey.audioVolumeDown || k == LogicalKeyboardKey.audioVolumeMute;
@@ -205,12 +230,25 @@ class BleRemoteService extends ChangeNotifier {
         statusNotifier.value = BleRemoteStatus.paired;
       }
 
-      // Start long press timer (2.5s)
+      // Start long press timer (1 s during Calm Alert Ask/Veto, else 3 s SOS)
       _longPressTimer?.cancel();
-      _longPressTimer = Timer(longPressThreshold, () {
+      final binding = calmBinding;
+      final calmAskOrVeto = binding != null && (binding.isAskOpen() || binding.isVetoOpen());
+      final holdDelay = calmAskOrVeto ? calmHoldThreshold : longPressThreshold;
+      _longPressTimer = Timer(holdDelay, () {
         _longPressFired = true;
         _multiClickTimer?.cancel();
         _pressCount = 0;
+        if (binding != null && binding.isAskOpen()) {
+          HapticFeedback.mediumImpact().ignore();
+          binding.onAskHelp();
+          return;
+        }
+        if (binding != null && binding.isVetoOpen()) {
+          HapticFeedback.mediumImpact().ignore();
+          binding.onVetoKeep();
+          return;
+        }
         _dispatchGesture(BleRemoteGesture.longPress, event.logicalKey);
       });
 
@@ -297,16 +335,36 @@ class BleRemoteService extends ChangeNotifier {
     }
   }
 
-  /// Single Press: Toggle PTT transmission in IntercomService.
+  /// Single Press priority:
+  /// 1. Calm Alerts / Countdown open -> I'm OK / Peer OK (never overridden).
+  /// 2. Intercom mic active -> toggle Intercom OFF (never cuts off talking rider).
+  /// 3. Voice Commands switch ON & trigger wired -> start <= 4 s offline listening.
+  /// 4. Otherwise (default when switch off) -> toggle Intercom mic.
   void _handleSinglePress() {
     HapticFeedback.lightImpact().ignore();
-    final ic = intercomService;
-    if (ic != null) {
-      if (ic.isTransmitting) {
-        ic.endTransmission();
-      } else if (!ic.isMicMuted) {
-        ic.beginTransmission();
+    final binding = calmBinding;
+    if (binding != null) {
+      if (binding.isCountdownOpen()) {
+        binding.onCountdownOk();
+        return;
       }
+      if (binding.isAskOpen()) {
+        binding.onAskOk();
+        return;
+      }
+    }
+    final ic = intercomService;
+    if (ic != null && ic.isVoiceOn) {
+      ic.toggleMic().ignore();
+      return;
+    }
+    final vc = voiceCommandTrigger;
+    if (vc != null && FeatureFlagsService.on('voiceCommands')) {
+      vc().ignore();
+      return;
+    }
+    if (ic != null) {
+      ic.toggleMic().ignore();
     }
   }
 

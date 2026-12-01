@@ -397,7 +397,8 @@ class RouteWeather {
     this._soon = new Map();
     this.stats = { checks: 0, updates: 0, material: 0, errors: 0 };
     this._onEvent = (gid, ev) => {
-      if (!ev || (ev.type !== 'ROUTE' && !(ev.type === 'TRIP_STATUS' && ev.status === 'STARTED'))) return;
+      const started = ev?.type === 'TRIP_STATUS' && (ev.tripStatus === 'STARTED' || ev.status === 'STARTED');
+      if (!ev || (ev.type !== 'ROUTE' && !started)) return;
       if (!this.canRunLive() || this.soonMs <= 0) return;
       if (this._soon.has(gid)) return;
       const t = setTimeout(() => { this._soon.delete(gid); this.liveCheck(gid, { force: true }).catch(() => {}); }, this.soonMs);

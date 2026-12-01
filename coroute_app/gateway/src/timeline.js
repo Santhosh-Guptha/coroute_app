@@ -65,6 +65,9 @@ const newId = () => `EV-${crypto.randomBytes(6).toString('hex').toUpperCase()}`;
 function oncePerBike(list, keep) {
   const byId = new Map(list.map((r) => [r.userId, r]));
   return list.filter((r) => {
+    if (r.bikeParked && String(r.vehicleNo || '').toUpperCase() === 'PILLION' && !r.isCoRiding) {
+      return !!(keep && keep(r));
+    }
     if (!r.isCoRiding || !r.ridingWithUserId || r.ridingWithUserId === r.userId) return true;
     const bike = byId.get(r.ridingWithUserId);
     if (!bike || bike.isCoRiding) return true;
@@ -402,7 +405,7 @@ class TimelineEngine {
         await this.convoys.updateGathering(gid, { userId: owner }, { start: true });
       }
       const openAlerts = [...room.alerts.values()].filter((a) => !a.resolved).length;
-      if (RK.destinationDone(m, t, { openAlerts })) await this.convoys.setTripStatus(gid, 'ENDED', { system: true });
+      if (RK.shouldAutoEnd(m, t, { openAlerts })) await this.convoys.setTripStatus(gid, 'ENDED', { system: true });
     } catch (e) { this.log.warn('[timeline] ride kind tick', e.message); }
   }
 

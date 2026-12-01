@@ -109,8 +109,8 @@ class GarageBinding {
   void _shareFuel(BikeProfile? bike) {
     final s = settings;
     final p = bike == null ? null : fuelProfileOf(bike);
-    if (s == null || p == null) return;
-    s.adoptGarageFuelProfile(p).ignore();
+    if (s == null || p == null || bike == null) return;
+    s.adoptGarageFuelProfile(p, bikeId: bike.id).ignore();
   }
 
   void _shareSummary(BikeProfile? bike) {

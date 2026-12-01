@@ -1,0 +1,286 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>How CoRoute works, in 3D</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;0,800;1,800&amp;family=Manrope:wght@400;600;700;800&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<section id="how" style="position: relative; height: 5600px; background: #0E1114; font-family: Manrope, sans-serif; color: #F6F4F0">
+  <div style="position: sticky; top: 60px; height: 780px; overflow: hidden">
+
+    <!-- moving 3D floor grid -->
+    <div aria-hidden="true" style="position: absolute; left: -20%; right: -20%; bottom: -120px; height: 520px; transform: perspective(700px) rotateX(72deg); transform-origin: 50% 100%; -webkit-mask-image: linear-gradient(transparent, #000 70%); mask-image: linear-gradient(transparent, #000 70%)">
+      <svg width="100%" height="100%" preserveAspectRatio="none" viewBox="0 0 1600 520">
+        <g stroke="#2B7A8C" stroke-width="1.2" opacity="0.45">
+          <animateTransform attributeName="transform" type="translate" values="0 0; 0 52" dur="1.6s" repeatCount="indefinite"></animateTransform>
+          <line x1="0" y1="-52" x2="1600" y2="-52"></line><line x1="0" y1="0" x2="1600" y2="0"></line><line x1="0" y1="52" x2="1600" y2="52"></line><line x1="0" y1="104" x2="1600" y2="104"></line><line x1="0" y1="156" x2="1600" y2="156"></line><line x1="0" y1="208" x2="1600" y2="208"></line><line x1="0" y1="260" x2="1600" y2="260"></line><line x1="0" y1="312" x2="1600" y2="312"></line><line x1="0" y1="364" x2="1600" y2="364"></line><line x1="0" y1="416" x2="1600" y2="416"></line><line x1="0" y1="468" x2="1600" y2="468"></line><line x1="0" y1="520" x2="1600" y2="520"></line>
+        </g>
+        <g stroke="#2B7A8C" stroke-width="1.2" opacity="0.45">
+          <line x1="0" y1="0" x2="0" y2="520"></line><line x1="100" y1="0" x2="100" y2="520"></line><line x1="200" y1="0" x2="200" y2="520"></line><line x1="300" y1="0" x2="300" y2="520"></line><line x1="400" y1="0" x2="400" y2="520"></line><line x1="500" y1="0" x2="500" y2="520"></line><line x1="600" y1="0" x2="600" y2="520"></line><line x1="700" y1="0" x2="700" y2="520"></line><line x1="800" y1="0" x2="800" y2="520"></line><line x1="900" y1="0" x2="900" y2="520"></line><line x1="1000" y1="0" x2="1000" y2="520"></line><line x1="1100" y1="0" x2="1100" y2="520"></line><line x1="1200" y1="0" x2="1200" y2="520"></line><line x1="1300" y1="0" x2="1300" y2="520"></line><line x1="1400" y1="0" x2="1400" y2="520"></line><line x1="1500" y1="0" x2="1500" y2="520"></line><line x1="1600" y1="0" x2="1600" y2="520"></line>
+        </g>
+      </svg>
+    </div>
+    <div aria-hidden="true" style="position: absolute; left: 50%; top: 52%; width: 760px; height: 760px; margin: -380px 0 0 -100px; border-radius: 50%; background: radial-gradient(closest-side, rgba(43,122,140,0.35), transparent)"></div>
+
+    <div style="position: relative; max-width: 1280px; height: 100%; margin: 0 auto; padding: 0 24px; box-sizing: border-box; display: flex; flex-wrap: wrap; align-items: center; gap: 24px">
+
+      <!-- step copy, crossfading -->
+      <div style="flex: 1 1 340px; min-width: 0; position: relative; height: 340px">
+        <div style="{{t0}}"><span style="font-size: 13px; font-weight: 800; letter-spacing: 3px; color: #D9822B">01 / 07 · OPEN</span><h2 style="margin: 12px 0 0; font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-style: italic; text-transform: uppercase; font-size: clamp(44px, 5vw, 78px); line-height: 0.9">Gloves off.<br>App on.</h2><p style="margin: 16px 0 0; font-size: 18px; line-height: 1.6; color: #C7CFD6; max-width: 420px">Anu pulls in, picks up her phone and opens CoRoute. Saturday night, one tap.</p></div>
+        <div style="{{t1}}"><span style="font-size: 13px; font-weight: 800; letter-spacing: 3px; color: #D9822B">02 / 07 · CREATE</span><h2 style="margin: 12px 0 0; font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-style: italic; text-transform: uppercase; font-size: clamp(44px, 5vw, 78px); line-height: 0.9">Name it.<br>Time it. Done.</h2><p style="margin: 16px 0 0; font-size: 18px; line-height: 1.6; color: #C7CFD6; max-width: 420px">Ride name, start time, where to. CoRoute makes the ride and a join code.</p></div>
+        <div style="{{t2}}"><span style="font-size: 13px; font-weight: 800; letter-spacing: 3px; color: #D9822B">03 / 07 · INVITE</span><h2 style="margin: 12px 0 0; font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-style: italic; text-transform: uppercase; font-size: clamp(44px, 5vw, 78px); line-height: 0.9">One code<br>to everyone.</h2><p style="margin: 16px 0 0; font-size: 18px; line-height: 1.6; color: #C7CFD6; max-width: 420px">The invite goes out as an image and a link in any chat. Friends see the ride before they tap.</p></div>
+        <div style="{{t3}}"><span style="font-size: 13px; font-weight: 800; letter-spacing: 3px; color: #D9822B">04 / 07 · JOIN</span><h2 style="margin: 12px 0 0; font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-style: italic; text-transform: uppercase; font-size: clamp(44px, 5vw, 78px); line-height: 0.9">They tap.<br>They're in.</h2><p style="margin: 16px 0 0; font-size: 18px; line-height: 1.6; color: #C7CFD6; max-width: 420px">Each friend joins with one tap. Anu watches the roster fill up.</p></div>
+        <div style="{{t4}}"><span style="font-size: 13px; font-weight: 800; letter-spacing: 3px; color: #D9822B">05 / 07 · RIDE</span><h2 style="margin: 12px 0 0; font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-style: italic; text-transform: uppercase; font-size: clamp(44px, 5vw, 78px); line-height: 0.9">Eight bikes.<br>One map.</h2><p style="margin: 16px 0 0; font-size: 18px; line-height: 1.6; color: #C7CFD6; max-width: 420px">Sunday, 5:30. Everyone on one live map, one voice, one group strip.</p></div>
+        <div style="{{t5}}"><span style="font-size: 13px; font-weight: 800; letter-spacing: 3px; color: #D9822B">06 / 07 · CALM</span><h2 style="margin: 12px 0 0; font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-style: italic; text-transform: uppercase; font-size: clamp(44px, 5vw, 78px); line-height: 0.9">A quiet check<br>before panic.</h2><p style="margin: 16px 0 0; font-size: 18px; line-height: 1.6; color: #C7CFD6; max-width: 420px">A hard stop? The nearest riders are asked first. Kiran is fine, and nobody panicked.</p></div>
+        <div style="{{t6}}"><span style="font-size: 13px; font-weight: 800; letter-spacing: 3px; color: #D9822B">07 / 07 · ARRIVE</span><h2 style="margin: 12px 0 0; font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-style: italic; text-transform: uppercase; font-size: clamp(44px, 5vw, 78px); line-height: 0.9">8 of 8.<br>Story made.</h2><p style="margin: 16px 0 0; font-size: 18px; line-height: 1.6; color: #C7CFD6; max-width: 420px">Everyone arrives. One tap turns the ride into a trip card to share.</p></div>
+        <div style="position: absolute; left: 0; bottom: -10px; display: flex; gap: 10px" role="group" aria-label="Steps">
+          <sc-for list="{{dots}}" as="d" hint-placeholder-count="7"><button aria-label="{{d.label}}" onClick="{{d.go}}" style="{{d.style}}"></button></sc-for>
+        </div>
+      </div>
+
+      <!-- 3D stage -->
+      <div style="flex: 1 1 560px; min-width: 0; position: relative; height: 720px; display: flex; align-items: center; justify-content: center">
+
+        <!-- friend phones -->
+        <div style="{{f1}}"><div style="width: 100%; height: 100%; border-radius: 22px; background: #0C0E10; padding: 6px; box-sizing: border-box; box-shadow: 0 30px 60px rgba(0,0,0,0.6)"><div style="position: relative; width: 100%; height: 100%; border-radius: 17px; background: #F6F4F0; overflow: hidden; color: #15181C">
+          <div style="{{fa}}"><div style="background: #2B7A8C; color: #F6F4F0; border-radius: 10px; padding: 8px; font-size: 9px; font-weight: 800">INVITE · ANU<div style="font-family: 'Barlow Condensed', sans-serif; font-size: 18px; line-height: 0.95; margin-top: 3px">Nandi Hills sunrise</div></div><div style="margin-top: 8px; background: #15181C; color: #FFFFFF; border-radius: 8px; padding: 7px; text-align: center; font-size: 11px; font-weight: 800">Join</div></div>
+          <div style="{{fb}}"><div style="width: 40px; height: 40px; border-radius: 20px; background: #17643F; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-size: 20px; font-weight: 800; margin: 18px auto 8px">✓</div><div style="text-align: center; font-size: 12px; font-weight: 800">Ravi joined</div></div>
+        </div></div></div>
+        <div style="{{f2}}"><div style="width: 100%; height: 100%; border-radius: 22px; background: #0C0E10; padding: 6px; box-sizing: border-box; box-shadow: 0 30px 60px rgba(0,0,0,0.6)"><div style="position: relative; width: 100%; height: 100%; border-radius: 17px; background: #F6F4F0; overflow: hidden; color: #15181C">
+          <div style="{{fa}}"><div style="background: #2B7A8C; color: #F6F4F0; border-radius: 10px; padding: 8px; font-size: 9px; font-weight: 800">INVITE · ANU<div style="font-family: 'Barlow Condensed', sans-serif; font-size: 18px; line-height: 0.95; margin-top: 3px">Nandi Hills sunrise</div></div><div style="margin-top: 8px; background: #15181C; color: #FFFFFF; border-radius: 8px; padding: 7px; text-align: center; font-size: 11px; font-weight: 800">Join</div></div>
+          <div style="{{fb}}"><div style="width: 40px; height: 40px; border-radius: 20px; background: #17643F; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-size: 20px; font-weight: 800; margin: 18px auto 8px">✓</div><div style="text-align: center; font-size: 12px; font-weight: 800">Meera joined</div></div>
+        </div></div></div>
+        <div style="{{f3}}"><div style="width: 100%; height: 100%; border-radius: 22px; background: #0C0E10; padding: 6px; box-sizing: border-box; box-shadow: 0 30px 60px rgba(0,0,0,0.6)"><div style="position: relative; width: 100%; height: 100%; border-radius: 17px; background: #F6F4F0; overflow: hidden; color: #15181C">
+          <div style="{{fa}}"><div style="background: #2B7A8C; color: #F6F4F0; border-radius: 10px; padding: 8px; font-size: 9px; font-weight: 800">INVITE · ANU<div style="font-family: 'Barlow Condensed', sans-serif; font-size: 18px; line-height: 0.95; margin-top: 3px">Nandi Hills sunrise</div></div><div style="margin-top: 8px; background: #15181C; color: #FFFFFF; border-radius: 8px; padding: 7px; text-align: center; font-size: 11px; font-weight: 800">Join</div></div>
+          <div style="{{fb}}"><div style="width: 40px; height: 40px; border-radius: 20px; background: #17643F; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-size: 20px; font-weight: 800; margin: 18px auto 8px">✓</div><div style="text-align: center; font-size: 12px; font-weight: 800">Kiran joined</div></div>
+        </div></div></div>
+
+        <!-- flying invites and returning riders -->
+        <div style="{{b1}}">K7M-42Q</div>
+        <div style="{{b2}}">K7M-42Q</div>
+        <div style="{{b3}}">K7M-42Q</div>
+        <div style="{{r1}}">R</div>
+        <div style="{{r2}}">M</div>
+        <div style="{{r3}}">K</div>
+
+        <!-- floor shadow -->
+        <div aria-hidden="true" style="position: absolute; left: 50%; bottom: 28px; width: 300px; height: 40px; margin-left: -150px; border-radius: 50%; background: radial-gradient(closest-side, rgba(0,0,0,0.75), transparent); transition: transform 1.1s cubic-bezier(.2,.8,.2,1); {{shadow}}"></div>
+
+        <!-- the main 3D phone -->
+        <div style="perspective: 1700px; width: 300px; height: 610px; position: relative; z-index: 3">
+          <div style="position: relative; width: 300px; height: 610px; transform-style: preserve-3d; transition: transform 1.1s cubic-bezier(.2,.8,.2,1); {{phoneTf}}">
+            <div aria-hidden="true" style="position: absolute; top: 24px; left: 141px; width: 18px; height: 562px; background: linear-gradient(90deg, #1A1E22, #3A4048, #1A1E22); transform: rotateY(90deg) translateZ(150px)"></div>
+            <div aria-hidden="true" style="position: absolute; top: 24px; left: 141px; width: 18px; height: 562px; background: linear-gradient(90deg, #1A1E22, #3A4048, #1A1E22); transform: rotateY(-90deg) translateZ(150px)"></div>
+            <div aria-hidden="true" style="position: absolute; top: 296px; left: 24px; width: 252px; height: 18px; background: #2A2F35; transform: rotateX(90deg) translateZ(305px)"></div>
+            <div aria-hidden="true" style="position: absolute; top: 296px; left: 24px; width: 252px; height: 18px; background: #2A2F35; transform: rotateX(-90deg) translateZ(305px)"></div>
+            <div aria-hidden="true" style="position: absolute; inset: 0; border-radius: 46px; background: #1C2126; transform: rotateY(180deg) translateZ(9px); display: flex; align-items: center; justify-content: center; box-shadow: inset 0 0 0 2px #2A2F35">
+              <div style="position: absolute; top: 26px; left: 26px; width: 96px; height: 96px; border-radius: 26px; background: #15181C; box-shadow: inset 0 0 0 2px #3A4048"></div>
+              <img src="/_blob/9117951270fd38cb5529ff79fa74a13b" alt="" style="height: 22px; width: auto; opacity: 0.8">
+            </div>
+            <div style="position: absolute; inset: 0; border-radius: 46px; background: #0C0E10; padding: 11px; box-sizing: border-box; transform: translateZ(9px); box-shadow: 0 0 0 2px #2A2F35, 0 60px 120px rgba(0,0,0,0.5)">
+              <div style="position: relative; width: 100%; height: 100%; border-radius: 36px; overflow: hidden; background: #F6F4F0; color: #15181C">
+
+                <!-- S0 splash -->
+                <div style="{{s0}}; background: #15181C; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px">
+                  <svg width="120" height="120" viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="30" fill="none" stroke="#2B7A8C" stroke-width="2"><animate attributeName="r" values="30;56" dur="1.8s" repeatCount="indefinite"></animate><animate attributeName="opacity" values="0.8;0" dur="1.8s" repeatCount="indefinite"></animate></circle><circle cx="60" cy="60" r="30" fill="#2B7A8C"></circle><circle cx="60" cy="60" r="12" fill="none" stroke="#F6F4F0" stroke-width="4"></circle><circle cx="60" cy="60" r="4" fill="#D9822B"></circle></svg>
+                  <img src="/_blob/9117951270fd38cb5529ff79fa74a13b" alt="CoRoute" style="height: 30px; width: auto">
+                  <span style="font-size: 13px; color: #8E979F; font-weight: 700; letter-spacing: 2px">RIDE TOGETHER</span>
+                </div>
+
+                <!-- S1 create ride -->
+                <div style="{{s1}}; padding: 22px 18px; display: flex; flex-direction: column; gap: 12px">
+                  <span style="font-size: 22px; font-weight: 800">New ride</span>
+                  <div style="background: #FFFFFF; border: 2px solid #2B7A8C; border-radius: 12px; padding: 10px 12px"><div style="font-size: 11px; color: #5B616B; font-weight: 700">Ride name</div><div style="display: flex; align-items: center; gap: 2px; font-size: 16px; font-weight: 800">Nandi Hills sunrise<svg width="3" height="18" aria-hidden="true"><rect width="2" height="18" fill="#2B7A8C"><animate attributeName="opacity" values="1;0;1" dur="1s" repeatCount="indefinite"></animate></rect></svg></div></div>
+                  <div style="background: #FFFFFF; border: 1px solid #DCD7CE; border-radius: 12px; padding: 10px 12px"><div style="font-size: 11px; color: #5B616B; font-weight: 700">Start</div><div style="font-size: 15px; font-weight: 700">Sun 7 Dec · 5:30 AM</div></div>
+                  <div style="background: #FFFFFF; border: 1px solid #DCD7CE; border-radius: 12px; padding: 10px 12px"><div style="font-size: 11px; color: #5B616B; font-weight: 700">To</div><div style="font-size: 15px; font-weight: 700">Nandi Hills</div></div>
+                  <div style="display: flex; gap: 6px; flex-wrap: wrap"><span style="background: #2B7A8C; color: #FFFFFF; border-radius: 999px; padding: 6px 10px; font-size: 12px; font-weight: 700">Ride together</span><span style="background: #FFFFFF; border: 1px solid #DCD7CE; border-radius: 999px; padding: 6px 10px; font-size: 12px; font-weight: 700">Meet up first</span></div>
+                  <span style="flex-grow: 1"></span>
+                  <div style="height: 58px; border-radius: 16px; background: #15181C; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-size: 17px; font-weight: 800; {{press}}">Create ride</div>
+                </div>
+
+                <!-- S2 share invite -->
+                <div style="{{s2}}; padding: 22px 18px; display: flex; flex-direction: column; gap: 12px; background: #ECE8E1">
+                  <span style="font-size: 20px; font-weight: 800">Invite riders</span>
+                  <div style="aspect-ratio: 1 / 1; border-radius: 18px; background: #2B7A8C; color: #F6F4F0; padding: 16px; box-sizing: border-box; display: flex; flex-direction: column; position: relative; overflow: hidden"><svg viewBox="0 0 240 240" aria-hidden="true" style="position: absolute; inset: 0; width: 100%; height: 100%"><path d="M140 260 C 144 200, 205 190, 188 140 C 175 104, 205 78, 260 70" stroke="#256C7C" stroke-width="34" fill="none"></path></svg><span style="position: relative; font-size: 10px; font-weight: 800; color: #CFE8EC">YOU'RE INVITED · RIDE WITH ANU</span><span style="position: relative; font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 32px; line-height: 0.92; margin-top: 6px">Nandi Hills sunrise</span><span style="flex-grow: 1"></span><span style="position: relative; align-self: flex-start; background: #15181C; border-radius: 8px; padding: 5px 9px; font-size: 16px; font-weight: 800">K7M-42Q</span></div>
+                  <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px"><span style="height: 48px; border-radius: 12px; background: #1E8E5A; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 800">WhatsApp</span><span style="height: 48px; border-radius: 12px; background: #FFFFFF; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700">Copy link</span><span style="height: 48px; border-radius: 12px; background: #FFFFFF; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700">More</span></div>
+                  <div style="background: #15181C; color: #F6F4F0; border-radius: 12px; padding: 10px 12px; font-size: 13px; font-weight: 700">Sent to Weekend riders</div>
+                </div>
+
+                <!-- S3 roster filling -->
+                <div style="{{s3}}; padding: 22px 18px; display: flex; flex-direction: column; gap: 14px">
+                  <span style="font-size: 13px; font-weight: 800; color: #1F5C69; letter-spacing: 1px">NANDI HILLS SUNRISE</span>
+                  <div style="font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-size: 64px; line-height: 0.9">{{joinedLabel}}</div>
+                  <span style="font-size: 15px; font-weight: 700; color: #5B616B">riders in</span>
+                  <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px">
+                    <sc-for list="{{roster}}" as="p" hint-placeholder-count="8"><span style="{{p.style}}">{{p.initial}}</span></sc-for>
+                  </div>
+                  <span style="flex-grow: 1"></span>
+                  <div style="height: 58px; border-radius: 16px; background: #2B7A8C; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-size: 17px; font-weight: 800">Start ride</div>
+                </div>
+
+                <!-- S4 cockpit -->
+                <div style="{{s4}}; background: #E9EEE8; display: flex; flex-direction: column">
+                  <svg viewBox="0 0 278 588" aria-hidden="true" style="position: absolute; inset: 0; width: 100%; height: 100%">
+                    <path id="hwRoute" d="M120 588 C 128 450, 150 340, 142 220 C 138 150, 170 90, 186 0" stroke="#D6DDD3" stroke-width="22" fill="none"></path>
+                    <path d="M120 588 C 128 450, 150 340, 142 220 C 138 150, 170 90, 186 0" stroke="#2B7A8C" stroke-width="5" fill="none"></path>
+                    <circle r="7" fill="#15181C" stroke="#FFFFFF" stroke-width="3"><animateMotion dur="9s" repeatCount="indefinite" keyPoints="0.55;0.95" keyTimes="0;1" calcMode="linear" path="M120 588 C 128 450, 150 340, 142 220 C 138 150, 170 90, 186 0"></animateMotion></circle>
+                    <circle r="5" fill="#5FB3C4" stroke="#FFFFFF" stroke-width="2.5"><animateMotion dur="9s" repeatCount="indefinite" keyPoints="0.45;0.85" keyTimes="0;1" calcMode="linear" path="M120 588 C 128 450, 150 340, 142 220 C 138 150, 170 90, 186 0"></animateMotion></circle>
+                    <circle r="8" fill="#2B7A8C" stroke="#FFFFFF" stroke-width="3"><animateMotion dur="9s" repeatCount="indefinite" keyPoints="0.35;0.75" keyTimes="0;1" calcMode="linear" path="M120 588 C 128 450, 150 340, 142 220 C 138 150, 170 90, 186 0"></animateMotion></circle>
+                    <circle r="5" fill="#5FB3C4" stroke="#FFFFFF" stroke-width="2.5"><animateMotion dur="9s" repeatCount="indefinite" keyPoints="0.25;0.65" keyTimes="0;1" calcMode="linear" path="M120 588 C 128 450, 150 340, 142 220 C 138 150, 170 90, 186 0"></animateMotion></circle>
+                    <circle r="7" fill="#15181C" stroke="#FFFFFF" stroke-width="3"><animateMotion dur="9s" repeatCount="indefinite" keyPoints="0.15;0.55" keyTimes="0;1" calcMode="linear" path="M120 588 C 128 450, 150 340, 142 220 C 138 150, 170 90, 186 0"></animateMotion></circle>
+                  </svg>
+                  <div style="position: relative; margin: 12px 10px 0; background: #1F5C69; color: #FFFFFF; border-radius: 14px; padding: 10px 12px"><div style="font-size: 19px; font-weight: 800">2.6 km</div><div style="font-size: 12px; opacity: 0.9">Continue on NH 44</div></div>
+                  <div style="flex-grow: 1"></div>
+                  <div style="position: relative; margin: 0 10px 6px; background: #FFFFFF; border-radius: 12px; padding: 8px 10px; display: flex; justify-content: space-between; font-size: 12px; font-weight: 800"><span>Group 1.4 km</span><span style="color: #1A7A4E">all moving</span></div>
+                  <div style="position: relative; background: #FFFFFF; padding: 8px 12px 14px; display: flex; align-items: center; gap: 8px"><div style="flex-grow: 1; font-size: 16px; font-weight: 800">52 km/h</div><span style="width: 58px; height: 44px; border-radius: 12px; background: #D93A2F; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 800">SOS</span></div>
+                </div>
+
+                <!-- S5 calm check -->
+                <div style="{{s5}}; background: #DDE3DD; display: flex; flex-direction: column; justify-content: flex-end; padding: 0 10px 16px; gap: 8px">
+                  <div style="background: #FBF1E4; border: 1px solid #E9C38F; border-radius: 16px; padding: 12px 14px"><div style="font-size: 11px; font-weight: 800; color: #8A4C12; letter-spacing: 1px">CHECKING</div><div style="font-size: 18px; font-weight: 800">Checking on Kiran</div><div style="font-size: 12px; color: #5B616B">Asking the nearest riders</div></div>
+                  <div style="background: #EEF7F2; border: 1px solid #B9DEC9; border-radius: 16px; padding: 12px 14px; transition: opacity 0.6s, transform 0.6s; {{clear}}"><div style="font-size: 11px; font-weight: 800; color: #17643F; letter-spacing: 1px">CLEAR</div><div style="font-size: 18px; font-weight: 800">Kiran is OK</div><div style="font-size: 12px; color: #3F4A45">Dev checked in. All good.</div></div>
+                </div>
+
+                <!-- S6 trip card -->
+                <div style="{{s6}}; background: #15181C; color: #F6F4F0; padding: 24px; display: flex; flex-direction: column">
+                  <svg viewBox="0 0 278 588" aria-hidden="true" style="position: absolute; inset: 0; width: 100%; height: 100%"><path d="M60 520 C 82 420, 196 420, 176 320 C 156 236, 228 196, 218 110" stroke="#2B7A8C" stroke-width="7" fill="none" stroke-linecap="round" stroke-dasharray="620"><animate attributeName="stroke-dashoffset" values="620;0;0" keyTimes="0;0.5;1" dur="4s" repeatCount="indefinite"></animate></path><circle cx="218" cy="110" r="9" fill="#D9822B"></circle></svg>
+                  <span style="position: relative; font-size: 11px; font-weight: 800; letter-spacing: 1.5px; color: #5FB3C4">SUNDAY · 8 OF 8 ARRIVED</span>
+                  <span style="position: relative; font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-style: italic; font-size: 42px; line-height: 0.9; margin-top: 8px; text-transform: uppercase">Nandi Hills sunrise</span>
+                  <span style="flex-grow: 1"></span>
+                  <div style="position: relative; display: flex; gap: 18px"><div><div style="font-size: 24px; font-weight: 800">62 km</div><div style="font-size: 11px; color: #8E979F">distance</div></div><div><div style="font-size: 24px; font-weight: 800">2 h 05</div><div style="font-size: 11px; color: #8E979F">riding</div></div></div>
+                  <img src="/_blob/9117951270fd38cb5529ff79fa74a13b" alt="CoRoute" style="position: relative; height: 16px; width: auto; align-self: flex-end; margin-top: 16px">
+                </div>
+
+                <div aria-hidden="true" style="position: absolute; inset: 0; background: linear-gradient(115deg, rgba(255,255,255,0.18) 0%, rgba(255,255,255,0) 35%); pointer-events: none"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- gloved hand holding the phone (steps 1-2) -->
+        <svg viewBox="0 0 260 220" aria-hidden="true" style="position: absolute; left: 50%; bottom: -10px; width: 260px; margin-left: -190px; z-index: 4; transition: opacity 0.8s, transform 1.1s cubic-bezier(.2,.8,.2,1); {{hand}}">
+          <path d="M40 220 C 40 170, 60 140, 96 120 L 150 96 C 166 90, 178 100, 172 114 L 150 160 L 196 150 C 212 148, 218 166, 204 174 L 140 210 L 130 220 Z" fill="#1C2024"></path>
+          <path d="M96 120 L 150 96 C 166 90, 178 100, 172 114 L 160 140" stroke="#3A4048" stroke-width="3" fill="none"></path>
+          <path d="M112 128 l 14 -6 M128 122 l 14 -6 M144 116 l 12 -5" stroke="#5B616B" stroke-width="6" stroke-linecap="round"></path>
+          <path d="M60 210 C 70 190, 90 176, 120 168" stroke="#2B7A8C" stroke-width="5" fill="none" stroke-linecap="round"></path>
+        </svg>
+      </div>
+    </div>
+  </div>
+</section>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":5600}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { step: 0, joined: 0, clear: false };
+    this.pauseUntil = 0;
+    this.onScroll = this.onScroll.bind(this);
+  }
+  componentDidMount() {
+    window.addEventListener('scroll', this.onScroll, { passive: true });
+    this.auto = setInterval(() => {
+      if (Date.now() < this.pauseUntil) return;
+      this.go((this.state.step + 1) % 7);
+    }, 4200);
+    this.onScroll();
+  }
+  componentWillUnmount() {
+    window.removeEventListener('scroll', this.onScroll);
+    clearInterval(this.auto); clearInterval(this.jt); clearTimeout(this.ct);
+  }
+  onScroll() {
+    const el = document.getElementById('how');
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    const span = el.offsetHeight - 780;
+    if (r.top <= 60 && r.bottom >= 840 && span > 0) {
+      const p = Math.min(0.999, Math.max(0, (60 - r.top) / span));
+      const s = Math.floor(p * 7);
+      this.pauseUntil = Date.now() + 6000;
+      if (s !== this.state.step) this.go(s);
+    }
+  }
+  go(s) {
+    clearInterval(this.jt); clearTimeout(this.ct);
+    const joined = s < 3 ? 0 : (s > 3 ? 7 : 0);
+    this.setState({ step: s, joined, clear: false });
+    if (s === 3) {
+      let n = 0;
+      this.jt = setInterval(() => { n += 1; this.setState({ joined: n }); if (n >= 7) clearInterval(this.jt); }, 300);
+    }
+    if (s === 5) this.ct = setTimeout(() => this.setState({ clear: true }), 1600);
+  }
+  renderVals() {
+    const s = this.state.step;
+    const ease = 'transition: opacity 0.7s ease, transform 0.9s cubic-bezier(.2,.8,.2,1)';
+    const scr = (i) => `position: absolute; inset: 0; ${ease}; ` + (i === s ? 'opacity: 1; transform: none' : (i < s ? 'opacity: 0; transform: translateX(-40%) scale(0.92)' : 'opacity: 0; transform: translateX(40%) scale(0.92)'));
+    const txt = (i) => `position: absolute; inset: 0; ${ease}; ` + (i === s ? 'opacity: 1; transform: none' : (i < s ? 'opacity: 0; transform: translateY(-40px); pointer-events: none' : 'opacity: 0; transform: translateY(40px); pointer-events: none'));
+    const tf = [
+      'transform: translateY(110px) rotateX(64deg) rotateZ(-20deg) scale(0.9)',
+      'transform: rotateY(-20deg) rotateX(8deg)',
+      'transform: translateX(-30px) rotateY(16deg) rotateX(6deg) scale(0.92)',
+      'transform: rotateY(-10deg) rotateX(4deg)',
+      'transform: rotateY(24deg) rotateX(10deg) rotateZ(-2deg)',
+      'transform: rotateY(-26deg) rotateX(6deg)',
+      'transform: rotateY(0deg) rotateX(0deg) scale(1.04)',
+    ][s];
+    const friendsOn = s === 2 || s === 3;
+    const fBase = 'position: absolute; width: 120px; height: 230px; z-index: 2; transition: opacity 0.8s ease, transform 1.1s cubic-bezier(.2,.8,.2,1); ';
+    const fPos = [
+      { pos: 'left: 2%; top: 60px;', on: 'transform: perspective(900px) rotateY(28deg) rotateX(8deg)', off: 'transform: perspective(900px) rotateY(60deg) translateX(-120px) scale(0.7)' },
+      { pos: 'right: 2%; top: 30px;', on: 'transform: perspective(900px) rotateY(-28deg) rotateX(8deg)', off: 'transform: perspective(900px) rotateY(-60deg) translateX(120px) scale(0.7)' },
+      { pos: 'right: 8%; bottom: 70px;', on: 'transform: perspective(900px) rotateY(-24deg) rotateX(-6deg)', off: 'transform: perspective(900px) rotateY(-60deg) translateY(120px) scale(0.7)' },
+    ];
+    const fStyle = (k) => fBase + fPos[k].pos + (friendsOn ? `opacity: 1; ${fPos[k].on}; transition-delay: ${0.2 + k * 0.15}s` : `opacity: 0; ${fPos[k].off}`);
+    const layer = 'position: absolute; inset: 0; padding: 12px 10px; transition: opacity 0.5s, transform 0.5s; ';
+    const bBase = 'position: absolute; left: 50%; top: 45%; margin: -16px 0 0 -46px; width: 92px; height: 32px; border-radius: 16px; background: #2B7A8C; color: #FFFFFF; font-size: 13px; font-weight: 800; display: flex; align-items: center; justify-content: center; z-index: 5; box-shadow: 0 10px 30px rgba(43,122,140,0.6); transition: transform 1.2s cubic-bezier(.3,.7,.2,1), opacity 0.4s; ';
+    const targets = [[-330, -230], [330, -250], [270, 190]];
+    const bStyle = (k) => bBase + (s === 2
+      ? `opacity: 1; transform: translate(${targets[k][0]}px, ${targets[k][1]}px) scale(0.9); transition-delay: ${0.6 + k * 0.25}s`
+      : 'opacity: 0; transform: translate(0, 0) scale(0.3)');
+    const rBase = 'position: absolute; left: 50%; top: 45%; margin: -22px 0 0 -22px; width: 44px; height: 44px; border-radius: 22px; background: #F6F4F0; color: #15181C; font-size: 17px; font-weight: 800; display: flex; align-items: center; justify-content: center; z-index: 5; border: 3px solid #17643F; transition: transform 1.2s cubic-bezier(.3,.7,.2,1), opacity 0.5s; ';
+    const rStyle = (k) => rBase + (s === 3
+      ? `opacity: 1; transform: translate(${(k - 1) * 54}px, 250px) scale(0.8); transition-delay: ${0.5 + k * 0.4}s`
+      : `opacity: 0; transform: translate(${targets[k][0]}px, ${targets[k][1]}px)`);
+    const names = ['A', 'R', 'M', 'K', 'D', 'S', 'P', 'V'];
+    const joinedTotal = Math.min(8, this.state.joined + 1);
+    const roster = names.map((n, i) => ({
+      initial: n,
+      style: 'aspect-ratio: 1 / 1; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 18px; font-weight: 800; transition: transform 0.4s cubic-bezier(.3,1.6,.5,1), background 0.3s; '
+        + (i < joinedTotal ? 'background: #2B7A8C; color: #FFFFFF; transform: scale(1)' : 'background: #E3DED5; color: #A39E95; transform: scale(0.82)'),
+    }));
+    const dots = [0, 1, 2, 3, 4, 5, 6].map((i) => ({
+      label: `Step ${i + 1}`,
+      go: () => { this.pauseUntil = Date.now() + 9000; this.go(i); },
+      style: 'height: 10px; border-radius: 5px; border: none; padding: 0; cursor: pointer; transition: width 0.4s, background 0.4s; ' + (i === s ? 'width: 34px; background: #D9822B' : 'width: 10px; background: #3A4048'),
+    }));
+    return {
+      t0: txt(0), t1: txt(1), t2: txt(2), t3: txt(3), t4: txt(4), t5: txt(5), t6: txt(6),
+      s0: scr(0), s1: scr(1), s2: scr(2), s3: scr(3), s4: scr(4), s5: scr(5), s6: scr(6),
+      phoneTf: tf,
+      shadow: s === 0 ? 'transform: scale(1.2, 0.8); opacity: 0.9' : 'transform: scale(0.85); opacity: 0.7',
+      hand: (s === 1 || s === 2) ? 'opacity: 1; transform: none' : 'opacity: 0; transform: translateY(80px)',
+      press: s === 1 ? 'box-shadow: 0 0 0 6px rgba(43,122,140,0.35)' : '',
+      f1: fStyle(0), f2: fStyle(1), f3: fStyle(2),
+      fa: layer + (s === 2 ? 'opacity: 1; transform: none' : 'opacity: 0; transform: scale(0.9)'),
+      fb: layer + (s === 3 ? 'opacity: 1; transform: none; transition-delay: 0.6s' : 'opacity: 0; transform: scale(0.9)'),
+      b1: bStyle(0), b2: bStyle(1), b3: bStyle(2),
+      r1: rStyle(0), r2: rStyle(1), r3: rStyle(2),
+      joinedLabel: `${joinedTotal} of 8`,
+      roster,
+      clear: this.state.clear ? 'opacity: 1; transform: none' : 'opacity: 0; transform: translateY(20px)',
+      dots,
+    };
+  }
+}
+</script>
+</body>
+</html>

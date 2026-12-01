@@ -23,6 +23,7 @@ const express = require('express');
 const rateLimit = require('express-rate-limit');
 const { validEmail } = require('./mailer');
 const { brandHeaderRow } = require('./email_brand');
+const { renderBrandedEmail } = require('./email_layout');
 
 const COLLECTION = 'mail_log';
 const MAX_ATTEMPTS = 3;
@@ -45,7 +46,25 @@ function istDate(ms, time = true) {
 const maskEmail = (e) => String(e || '').replace(/^(.).*?(@.*)$/, '$1***$2');
 
 /** The branded, calm HTML e-mail around the template words and the payment lines. */
-function layoutHtml({ heading, intro, rows = [], totalLabel, totalValue, details = [], buttonUrl, buttonLabel, footer, origin = '' }) {
+function layoutHtml({ subject = 'CoRoute', heading, intro, rows = [], totalLabel, totalValue, details = [], buttonUrl, buttonLabel, footer, origin = '', supportEmail = '', branded = false }) {
+  if (branded) {
+    return renderBrandedEmail({
+      subject,
+      preheader: intro,
+      heading,
+      intro,
+      rows,
+      totalLabel,
+      totalValue,
+      details,
+      cta: buttonUrl ? { url: buttonUrl, label: buttonLabel || 'View receipt' } : null,
+      footerNote: footer,
+      whyLine: 'You get this e-mail because of a payment on your CoRoute account.',
+      supportEmail,
+      origin,
+      category: 'receipt',
+    }).html;
+  }
   const para = (t) => esc(t).replace(/\n/g, '<br>');
   const row = (l, v, strong) => `<tr><td style="padding:8px 0;color:#3b4151;${strong ? 'font-weight:700;color:#111827;' : ''}">${esc(l)}</td><td style="padding:8px 0;text-align:right;white-space:nowrap;${strong ? 'font-weight:700;color:#111827;' : 'color:#3b4151;'}">${esc(v)}</td></tr>`;
   return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>CoRoute</title></head>'
@@ -75,12 +94,15 @@ function layoutText({ heading, intro, rows = [], totalLabel, totalValue, details
 }
 
 class PurchaseEmail {
-  constructor({ repo, mailer, templates, config = {}, logger = console, clock = Date.now } = {}) {
+  constructor({ repo, mailer, templates, config = {}, logger = console, clock = Date.now, branded = null } = {}) {
     this.repo = repo; this.mailer = mailer; this.templates = templates; this.config = config; this.logger = logger; this.clock = clock;
+    this.branded = branded;
     this.pending = new Set();
     this.ready = null;
     this.jobs = null; // round 8: set by src/jobs/producers.js
   }
+
+  isBranded() { return typeof this.branded === 'function' ? !!this.branded() : !!this.branded; }
 
   get soda() { return this.repo && this.repo.soda; }
   origin() { return this.config.publicOrigin || this.config.linkOrigin || ''; }
@@ -180,7 +202,7 @@ class PurchaseEmail {
     const rows = rc.lines.filter((l) => !/^to pay now$/i.test(l.label)).map((l) => [l.label, inr(l.amountInr)]);
     const details = [['Plan', rc.planName], period ? ['Period', period] : null, ['Payment id', rc.paymentId || '-'], ['Order id', rc.orderId],
       ['Receipt no.', rc.receiptNo], ['Date', vars.date], ['Paid with', String(rc.method || '').toUpperCase() === 'RAZORPAY' ? 'Razorpay' : String(rc.method || '-')]].filter(Boolean);
-    const parts = { heading: t.heading, intro: t.intro, rows, totalLabel: 'Amount charged', totalValue: inr(rc.amountInr), details, buttonUrl: receiptUrl, buttonLabel: 'View receipt', footer: t.footer, origin: this.origin() };
+    const parts = { subject: t.subject, heading: t.heading, intro: t.intro, rows, totalLabel: 'Amount charged', totalValue: inr(rc.amountInr), details, buttonUrl: receiptUrl, buttonLabel: 'View receipt', footer: t.footer, origin: this.origin(), supportEmail, branded: this.isBranded() };
     return { subject: t.subject, html: layoutHtml(parts), text: layoutText(parts) };
   }
 
@@ -193,7 +215,7 @@ class PurchaseEmail {
     const rows = [['Paid', inr(rc.amountInr)]];
     const details = [['Plan', rc.planName], ['Payment id', vars.paymentId], ['Order id', rc.orderId], ['Refund id', vars.refundId], ['Date', vars.date],
       ['Status', order.fullyRefunded ? 'Full refund' : 'Part refund']];
-    const parts = { heading: t.heading, intro: t.intro, rows, totalLabel: 'Refunded', totalValue: inr(refunded), details, buttonUrl: receiptUrl, buttonLabel: 'View receipt', footer: t.footer, origin: this.origin() };
+    const parts = { subject: t.subject, heading: t.heading, intro: t.intro, rows, totalLabel: 'Refunded', totalValue: inr(refunded), details, buttonUrl: receiptUrl, buttonLabel: 'View receipt', footer: t.footer, origin: this.origin(), supportEmail: this.config.supportEmail || '', branded: this.isBranded() };
     return { subject: t.subject, html: layoutHtml(parts), text: layoutText(parts) };
   }
 
@@ -252,8 +274,8 @@ class PurchaseEmail {
 }
 
 /** Wraps repo.updateRazorpayOrder once so every order write reaches the service. */
-function attachPurchaseEmail({ repo, mailer, templates, config, logger = console, clock } = {}) {
-  const svc = new PurchaseEmail({ repo, mailer, templates, config, logger, ...(clock ? { clock } : {}) });
+function attachPurchaseEmail({ repo, mailer, templates, config, logger = console, clock, branded = null } = {}) {
+  const svc = new PurchaseEmail({ repo, mailer, templates, config, logger, branded, ...(clock ? { clock } : {}) });
   if (!repo.__purchaseEmailHook) {
     repo.__purchaseEmailHook = true;
     const original = repo.updateRazorpayOrder.bind(repo);

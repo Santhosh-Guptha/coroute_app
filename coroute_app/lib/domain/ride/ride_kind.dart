@@ -68,8 +68,37 @@ class RideKindPolicy {
   /// The gateway ends a destination ride this long after the last rider arrived (never with an alert open).
   static const Duration destinationAutoEnd = Duration(minutes: 15);
 
+  /// v3.58: a daily commute auto-ends cleanly after the rider parks at their destination.
+  static const Duration commuteAutoEnd = Duration(minutes: 3);
+
+  /// v3.58: gentle hydration / fatigue break interval on long trips.
+  static const Duration hydrationBreak = Duration(minutes: 90);
+
   /// A meet-up moves to phase 2 by itself when every rider is this close to the meeting point.
   static const double meetupArrivedM = 150;
+
+  /// v3.58: default separation alert threshold per kind (tight pack for together, wider on highways for long).
+  static double defaultSeparationM(RideKind kind) => switch (kind) {
+        RideKind.together => 800,
+        RideKind.meetup => 1000,
+        RideKind.long => 2000,
+        RideKind.destination || RideKind.commute => 0,
+      };
+
+  /// v3.58: whether Lead/Middle/Sweeper formation roles are shown in the cockpit.
+  static bool showsGroupRoles(RideKind kind) => kind != RideKind.commute && kind != RideKind.destination;
+
+  /// v3.58: whether group voice intercom controls appear in the cockpit.
+  static bool showsIntercom(RideKind kind) => kind != RideKind.commute;
+
+  /// v3.58: riders can share a "Parked here" spot note on meetup / destination rides.
+  static bool supportsParkingPin(RideKind kind) => kind == RideKind.destination || kind == RideKind.meetup;
+
+  /// v3.58: multi-day overnight halt & day counter supported on long tours.
+  static bool supportsOvernightHalt(RideKind kind) => kind == RideKind.long;
+
+  /// v3.58: default checklist template key for the trip planner.
+  static String defaultChecklistTemplateId(RideKind kind) => kind == RideKind.long ? 'long' : 'day';
 
   /// True while the group-shape alerts (fallen behind, separated, regroup, group stop, off route, stretch,
   /// missing rider) apply. [gathering] = the ride has a meeting point; [gatheringStarted] = phase 2 began.

@@ -29,6 +29,7 @@ Future<T?> showAppSheet<T>(
   bool isDismissible = true,
   bool enableDrag = true,
   BoxConstraints? constraints,
+  RouteSettings? routeSettings,
 }) {
   final screenSize = MediaQuery.sizeOf(context);
   final effectiveConstraints = constraints ??
@@ -39,6 +40,7 @@ Future<T?> showAppSheet<T>(
 
   return showModalBottomSheet<T>(
     context: context,
+    routeSettings: routeSettings,
     isScrollControlled: isScrollControlled,
     isDismissible: isDismissible,
     enableDrag: enableDrag,

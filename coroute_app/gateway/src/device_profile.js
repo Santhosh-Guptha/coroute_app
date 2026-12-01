@@ -12,8 +12,8 @@
  * (admin rider detail and the support dossier only; selfUser / publicUser never include it).
  */
 const STR = {
-  platform: 24, manufacturer: 40, model: 60, osVersion: 24, appVersion: 24, cpuAbi: 24, locale: 16, timeZone: 40,
-  locationPermission: 16, notificationPermission: 16, backgroundLocation: 16,
+  platform: 24, manufacturer: 40, brand: 40, canonicalOem: 24, model: 60, osVersion: 24, appVersion: 24, cpuAbi: 24, locale: 16, timeZone: 40,
+  locationPermission: 16, notificationPermission: 16, backgroundLocation: 16, compatStatus: 24,
 };
 const NUM = { sdkInt: [0, 100], appBuild: [0, 10000000], screenWidthDp: [0, 10000], screenHeightDp: [0, 10000], pixelRatio: [0, 10], tzOffsetMin: [-900, 900], textScale: [0, 5] };
 const BOOL = ['batteryOptimizationExempt', 'powerSaveMode', 'hasGyro', 'hasAccel', 'exactAlarms', 'fullScreenIntent'];

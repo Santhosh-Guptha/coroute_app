@@ -9,6 +9,7 @@ import '../../core/constants/app_constants.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/ui/ui.dart';
 import '../../data/models/trip_history_model.dart';
+import '../../domain/ride/ride_kind.dart';
 import '../../data/services/api_client.dart';
 import '../../data/services/settings_service.dart';
 import '../../data/services/trip_storage_service.dart';
@@ -245,6 +246,13 @@ class _TripRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final date = DateFormat('EEE d MMM yyyy, HH:mm').format(DateTime.fromMillisecondsSinceEpoch(trip.startTimeEpochMs));
     final riders = trip.riderCount > 1 ? '${trip.riderCount} riders' : 'solo';
+    final kindTag = switch (rideKindOf(trip.rideKind)) {
+      RideKind.commute => ' · Commute',
+      RideKind.destination => ' · Meet there',
+      RideKind.meetup => ' · Meet & ride',
+      RideKind.long => trip.tripDay > 1 ? ' · Long tour (${trip.tripDay}d)' : ' · Long tour',
+      RideKind.together => '',
+    };
     final riding = trip.movingMs > 0
         ? '${formatDuration(Duration(milliseconds: trip.movingMs))} riding'
         : formatDuration(Duration(minutes: trip.durationMinutes));
@@ -262,7 +270,7 @@ class _TripRow extends StatelessWidget {
             children: [
               Text(trip.tripName, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.title.copyWith(fontSize: 15)),
               const SizedBox(height: 2),
-              Text('$date · $riders', maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.caption),
+              Text('$date · $riders$kindTag', maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.caption),
               const SizedBox(height: 2),
               Text(facts, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.label),
               if (trip.isEstimate)

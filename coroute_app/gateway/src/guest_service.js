@@ -107,7 +107,10 @@ class GuestService {
     try {
       const rows = await this.soda.query(COLLECTION, { groupId: String(groupId) }, { limit: 500 });
       for (const r of rows) if (!r.value.revokedAt) await this.revoke({ ...r.value, key: r.key }, 'ENDED');
-    } catch (e) { this.log.warn?.(`[guest] end group failed: ${e.message}`); }
+    } catch (e) {
+      if (e?.status === 404) return;
+      this.log.warn?.(`[guest] end group failed: ${e.message}`);
+    }
   }
 
   /** Name + device key + code -> a guest record (reused for the same browser and ride) and its first join answer. */

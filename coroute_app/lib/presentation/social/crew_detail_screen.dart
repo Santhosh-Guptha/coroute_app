@@ -14,6 +14,7 @@ import '../../data/services/crews_service.dart';
 import '../../data/services/feature_flags_service.dart';
 import '../../domain/social/crew_rules.dart';
 import '../widgets/feature_switch.dart';
+import '../widgets/offline_status.dart';
 import '../../data/services/ride_invites_service.dart';
 import '../../domain/social/ride_invite_rules.dart';
 import '../chat/chat_thread_screen.dart';
@@ -359,6 +360,7 @@ class _CrewDetailScreenState extends State<CrewDetailScreen> {
                           ),
                   ),
                   const SizedBox(height: 18),
+                  if (c != null) PendingChangesNote(prefix: '/crews/${c.crewId}'),
                   if (_loading && c == null)
                     const SkeletonProfile(cards: 2) // round 7: shaped like the crew page
                   else if (_gone || c == null)

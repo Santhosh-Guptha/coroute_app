@@ -45,6 +45,10 @@ class BikeMarkerPlan {
   /// vanishes. On my own phone the pair always sits at my position (it follows my camera).
   /// Riders without a position ([hasPosition] false) are left out. [mergePillions] false (admin
   /// switch `pillionSeat` off): every rider has their own marker, as before.
+  /// True while [r] parked their own bike and is not currently riding an active bike.
+  static bool isParkedWithoutBike(RiderModel r) =>
+      r.bikeParked && r.vehicleNo.trim().toUpperCase() == 'PILLION';
+
   static Map<String, BikeMarkerEntry> of(
     Map<String, RiderModel> riders, {
     required String myUserId,
@@ -62,6 +66,7 @@ class BikeMarkerPlan {
     final seated = {for (final p in pillionOf.values) p.userId};
     for (final r in riders.values) {
       if (seated.contains(r.userId)) continue; // drawn with their rider
+      if (isParkedWithoutBike(r)) continue; // parked bike stays out of map & group stats
       final p = pillionOf[r.userId];
       if (p == null) {
         if (hasPosition(r)) out[r.userId] = BikeMarkerEntry(markerId: r.userId, bikeRider: r, meOnBoard: r.userId == myUserId);
@@ -136,9 +141,12 @@ class BikeMarkerPlan {
   }
 
   /// Riders counted once per bike for group stats (spread, distances, speeds): seated pillions
-  /// are left out, so a pair is never counted twice.
-  static List<RiderModel> countedOncePerBike(Map<String, RiderModel> riders) =>
-      [for (final r in riders.values) if (riderOf(r, riders) == null) r];
+  /// and parked riders without an active bike are left out, so a pair is never counted twice
+  /// and a parked bike never counts as a moving unit.
+  static List<RiderModel> countedOncePerBike(Map<String, RiderModel> riders) => [
+        for (final r in riders.values)
+          if (riderOf(r, riders) == null && !isParkedWithoutBike(r)) r,
+      ];
 
   /// The other person on [userId]'s bike: their rider when [userId] is a seated pillion, or the
   /// pillion seated on their bike. Null when riding alone.

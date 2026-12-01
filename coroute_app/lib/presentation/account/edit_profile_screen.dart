@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/ui/ui.dart';
+import '../widgets/offline_status.dart';
 import 'profile_form.dart';
 
 /// Edit your profile: name, mobile number, bike, emergency contact, optional
@@ -31,7 +32,10 @@ class EditProfileScreen extends StatelessWidget {
                   ),
                 ),
                 Expanded(
-                  child: ProfileForm(onSaved: () => Navigator.of(context).pop(true)),
+                  child: ProfileForm(
+                    header: const PendingChangesNote(prefix: '/me'),
+                    onSaved: () => Navigator.of(context).pop(true),
+                  ),
                 ),
               ],
             ),

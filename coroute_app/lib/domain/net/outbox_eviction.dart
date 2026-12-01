@@ -22,6 +22,8 @@ class OutboxEviction {
     'ROLE_SWAP': 4,
     'SWAP_REQUEST': 4,
     'SWAP_ANSWER': 4,
+    'SEAT_CHANGE_ASK': 4,
+    'SEAT_CHANGE_ANSWER': 4,
     // Safety: kept as long as anything else can go.
     'TRIP_STATUS': 8,
     'NET_REPORT_FALSE': 8,

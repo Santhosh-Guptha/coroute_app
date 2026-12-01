@@ -40,6 +40,8 @@ const PUBLIC = Object.freeze({
   'GET /api/health': 'load balancer and monitoring',
   'GET /api/health/live': 'load balancer health of the live node',
   'GET /api/meta': 'app version gate and links',
+  'GET /api/device-compat': 'mobile compatibility baseline and manufacturer/model override rules',
+  'POST /api/device-compat/validate': 'validate device hardware and model against mobile requirements (rate limited)',
   // v3.64 tester checklist (website /testers): closed testers report without an account (rate limited, honeypot)
   'GET /api/public/tester-checks': 'the tester checklist (static text)',
   'POST /api/public/tester-report': 'a tester report: no account; 5 an hour per network; every field capped',
