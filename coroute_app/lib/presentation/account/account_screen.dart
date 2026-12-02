@@ -339,17 +339,26 @@ class _AccountScreenState extends State<AccountScreen> {
                     // v3.60: fewer rows. My trips is the "All trips" link above; notifications are always on; theme,
                     // invite and leaderboard live in Settings and Community; Rate CoRoute is inside Help & feedback.
                     card([
-                      _SettingsRow(key: const Key('profile_account'), icon: Icons.account_circle_outlined, title: AccountScreen.accountTitle, subtitle: 'Name, phone and vehicle', onTap: () => _push(const EditProfileScreen())),
                       _SettingsRow(
-                        key: const Key('profile_emergency'),
-                        icon: contactSet ? Icons.contact_emergency_rounded : Icons.person_add_alt_1_rounded,
-                        title: AccountScreen.emergencyTitle,
-                        subtitle: '${contactSet ? (contactName.isNotEmpty ? contactName : contactPhone) : 'Add a contact'} · '
-                            '${medicalSet ? 'Medical ID set' : 'No Medical ID'}',
-                        // Amber until a contact is set: the SOS screen calls or texts this person.
-                        color: contactSet ? null : AppTheme.warnText,
+                        key: const Key('profile_account'),
+                        icon: Icons.account_circle_outlined,
+                        title: AccountScreen.accountTitle,
+                        subtitle: context.featureOn('declutterMerge') && contactSet && medicalSet
+                            ? 'Name, phone, bike, emergency & medical ID'
+                            : 'Name, phone and vehicle',
                         onTap: () => _push(const EditProfileScreen()),
                       ),
+                      if (!context.featureOn('declutterMerge') || !contactSet || !medicalSet)
+                        _SettingsRow(
+                          key: const Key('profile_emergency'),
+                          icon: contactSet ? Icons.contact_emergency_rounded : Icons.person_add_alt_1_rounded,
+                          title: AccountScreen.emergencyTitle,
+                          subtitle: '${contactSet ? (contactName.isNotEmpty ? contactName : contactPhone) : 'Add a contact'} · '
+                              '${medicalSet ? 'Medical ID set' : 'No Medical ID'}',
+                          // Amber until a contact is set: the SOS screen calls or texts this person.
+                          color: contactSet ? null : AppTheme.warnText,
+                          onTap: () => _push(const EditProfileScreen()),
+                        ),
                       // v3.63 privacy zones: hide where the rider starts and ends (home, work); kept on the phone.
                       _SettingsRow(key: const Key('profile_privacy_zones'), icon: Icons.shield_moon_outlined, title: PrivacyZonesScreen.title, subtitle: PrivacyZonesScreen.rowSubtitle, onTap: () => PrivacyZonesScreen.open(context)),
                       // v3.59: routes I shared on Explore (delete any time).

@@ -428,11 +428,6 @@ class RiderCard extends StatelessWidget {
           if (canSwap && SwapRules.canSwapPillion(me, r))
             action(Icons.airline_seat_recline_normal_rounded, 'Change places (rider and pillion)', () => _askSwap(context, service, r, SwapKind.pillion)),
         ],
-        if (canSetRoles && !rolesOn) ...[
-          const SizedBox(height: 12),
-          Semantics(header: true, child: const DsSectionHeader('Riding role')),
-          const FeatureOffNote(),
-        ],
         if (canSetRoles && rolesOn) ...[
           const SizedBox(height: 12),
           Semantics(header: true, child: const DsSectionHeader('Riding role')),

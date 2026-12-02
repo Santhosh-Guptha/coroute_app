@@ -19,6 +19,7 @@ import '../../domain/explore/destinations.dart';
 import '../../domain/explore/explore_config.dart';
 import '../engagement/rate_and_feedback.dart';
 import '../home/ride_start_view.dart';
+import '../widgets/feature_switch.dart';
 import 'ride_detail_screen.dart';
 
 /// Icon for a destination category (outline, matches the chips). Custom admin categories use the route icon.
@@ -65,6 +66,8 @@ class _ExploreScreenState extends State<ExploreScreen> {
   String _cat = 'all';
   bool _loading = true;
   bool _failed = false;
+  bool _mapExpanded = false;
+  RankedDestination? _selectedPin;
   (double, double)? _fix;
 
   @override
@@ -134,9 +137,18 @@ class _ExploreScreenState extends State<ExploreScreen> {
 
   void _open(RankedDestination r) => RideDetailScreen.open(context, r, from: _fix, routeCount: _data?.routeCounts[r.destination.id] ?? 0);
 
-  void _openMap(List<RankedDestination> all) => Navigator.of(context).push(MaterialPageRoute<void>(
-        builder: (_) => ExploreMapScreen(places: all, from: _fix, onOpen: (r) => _open(r)),
-      ));
+  void _openMap(List<RankedDestination> all) {
+    if (context.featureOnNow('declutterMerge')) {
+      setState(() {
+        _mapExpanded = !_mapExpanded;
+        if (!_mapExpanded) _selectedPin = null;
+      });
+      return;
+    }
+    Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => ExploreMapScreen(places: all, from: _fix, onOpen: (r) => _open(r)),
+    ));
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -331,7 +343,15 @@ class _ExploreScreenState extends State<ExploreScreen> {
                 ),
                 if (everyPlace.isNotEmpty && !_underTest) ...[
                   const SizedBox(height: Space.s16),
-                  _MapStrip(places: everyPlace, from: _fix, onTap: () => _openMap(everyPlace)),
+                  _MapStrip(
+                    places: everyPlace,
+                    from: _fix,
+                    expanded: context.featureOn('declutterMerge') && _mapExpanded,
+                    selected: _selectedPin,
+                    onSelectPin: (p) => setState(() => _selectedPin = p),
+                    onOpenPlace: _open,
+                    onTap: () => _openMap(everyPlace),
+                  ),
                 ],
                 if (chips.length > 1) ...[
                   const SizedBox(height: Space.s16),
@@ -458,12 +478,120 @@ class _MapStrip extends StatelessWidget {
   final List<RankedDestination> places;
   final (double, double)? from;
   final VoidCallback onTap;
-  const _MapStrip({required this.places, required this.from, required this.onTap});
+  final bool expanded;
+  final RankedDestination? selected;
+  final ValueChanged<RankedDestination?>? onSelectPin;
+  final ValueChanged<RankedDestination>? onOpenPlace;
+  const _MapStrip({
+    required this.places,
+    required this.from,
+    required this.onTap,
+    this.expanded = false,
+    this.selected,
+    this.onSelectPin,
+    this.onOpenPlace,
+  });
 
   @override
   Widget build(BuildContext context) {
     final pts = [for (final p in places) LatLng(p.destination.lat, p.destination.lng), if (from != null) LatLng(from!.$1, from!.$2)];
     final bounds = pts.length >= 2 ? LatLngBounds.fromPoints(pts) : null;
+    if (expanded) {
+      final sel = selected;
+      return ClipRRect(
+        key: const Key('explore_map_expanded'),
+        borderRadius: BorderRadius.circular(20),
+        child: SizedBox(
+          height: 360,
+          child: Stack(
+            children: [
+              FlutterMap(
+                options: MapOptions(
+                  initialCenter: pts.first,
+                  initialZoom: 7,
+                  initialCameraFit: bounds == null ? null : CameraFit.bounds(bounds: bounds, padding: const EdgeInsets.all(40)),
+                  onTap: (_, _) => onSelectPin?.call(null),
+                ),
+                children: [
+                  appTileLayer(),
+                  MarkerLayer(markers: [
+                    for (final p in places)
+                      Marker(
+                        point: LatLng(p.destination.lat, p.destination.lng),
+                        width: 48,
+                        height: 48,
+                        child: Semantics(
+                          button: true,
+                          label: p.destination.name,
+                          child: Material(
+                            type: MaterialType.transparency,
+                            child: InkResponse(
+                              onTap: () => onSelectPin?.call(p),
+                              customBorder: const CircleBorder(),
+                              radius: 24,
+                              child: const Center(child: SizedBox(width: 22, height: 22, child: _Pin())),
+                            ),
+                          ),
+                        ),
+                      ),
+                    if (from != null) Marker(point: LatLng(from!.$1, from!.$2), width: 20, height: 20, child: const _YouDot()),
+                  ]),
+                ],
+              ),
+              Positioned(
+                right: 10,
+                top: 10,
+                child: Semantics(
+                  button: true,
+                  label: 'Close map',
+                  child: Material(
+                    color: AppTheme.card,
+                    borderRadius: BorderRadius.circular(12),
+                    elevation: 2,
+                    child: InkWell(
+                      onTap: onTap,
+                      borderRadius: BorderRadius.circular(12),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                        child: Row(mainAxisSize: MainAxisSize.min, children: [
+                          Icon(Icons.close_fullscreen_rounded, size: 18, color: AppTheme.primary),
+                          const SizedBox(width: 6),
+                          Text('Close map', style: AppText.label.copyWith(color: AppTheme.text, fontWeight: FontWeight.w600)),
+                        ]),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              if (sel != null)
+                Positioned(
+                  left: 12,
+                  right: 12,
+                  bottom: 12,
+                  child: DsCard(
+                    onTap: () => onOpenPlace?.call(sel),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(sel.destination.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.title),
+                              Text(destinationMeta(sel, region: true), maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.label),
+                            ],
+                          ),
+                        ),
+                        Icon(Icons.chevron_right_rounded, color: AppTheme.muted),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      );
+    }
     return Semantics(
       button: true,
       label: 'Map of ${places.length} places. Open the full map.',

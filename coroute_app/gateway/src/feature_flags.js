@@ -164,6 +164,8 @@ const CATALOG = Object.freeze([
   f('dynamicOgImages', 'Platform', 'Dynamic link-preview images', 'Render per-item OG preview PNGs on web nodes (off: static images; Guardian links stay generic).', { defaultOn: false }),
   f('tripCardCustom', 'Platform', 'Customizable trip card', 'Let riders customize photo, layout, theme, caption and facts on ride cards (off: classic card).', { defaultOn: false }),
   f('brandedEmails', 'Platform', 'Branded e-mail layout', 'Send all platform e-mails in the unified light/dark responsive CoRoute template (off: current layouts).', { defaultOn: false }),
+  // v3.60 U3 declutter: merged Replay, Pre-ride checklist, Trip page confirmation and Safety health flow.
+  f('declutterMerge', 'Platform', 'Unified declutter flows', 'Uses the single Replay screen, unified Pre-ride checklist, Trip page confirmation banner and compact Safety health flow.', { defaultOn: false }),
 ]);
 const BY_ID = new Map(CATALOG.map((e) => [e.id, e]));
 const ID_RE = /^[A-Za-z][A-Za-z0-9]{1,39}$/;

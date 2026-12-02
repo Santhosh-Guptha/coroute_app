@@ -96,8 +96,11 @@ class _AdminPlanFeaturesScreenState extends State<AdminPlanFeaturesScreen> {
         loading: _loading && d == null,
         child: d == null || plans == null
             ? AdminErrorState(message: _error ?? 'Could not load.', onRetry: _load)
-            : ListView(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 40),
+            : adminRefresh(
+                onRefresh: _load,
+                child: ListView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 40),
                 children: [
                   for (final p in ids) ...[
                     DsSectionHeader(names[p]?.toString() ?? p),
@@ -141,6 +144,7 @@ class _AdminPlanFeaturesScreenState extends State<AdminPlanFeaturesScreen> {
                   DsButton(key: const Key('plan_save'), label: _saving ? 'Saving…' : 'Save', onPressed: _saving ? null : _save),
                 ],
               ),
+            ),
       ),
     );
   }

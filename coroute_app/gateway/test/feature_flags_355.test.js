@@ -63,6 +63,8 @@ test('pure: defaults, locked features, cleaning and the socket message map', () 
     const e = CATALOG.find((x) => x.id === id);
     assert.ok(e && !e.locked && e.defaultOn === true && e.group === group && e.label && e.description, `${id} is a default-on switch in ${group}`);
   }
+  const dm = CATALOG.find((x) => x.id === 'declutterMerge');
+  assert.ok(dm && !dm.locked && dm.defaultOn === false, 'declutterMerge is switchable and off by default');
   assert.match(CATALOG.find((x) => x.id === 'sirenDetector').description, /ambulance, police and fire/);
   // Horn alerts were removed (3.55): no switch, and a value stored before is dropped.
   assert.equal(CATALOG.find((x) => x.id === 'hornAlert'), undefined, 'hornAlert is not in the catalog');

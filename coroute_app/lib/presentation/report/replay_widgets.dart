@@ -230,11 +230,63 @@ class ReplayToastBanner extends StatelessWidget {
       };
 }
 
-/// Behind the scrubber: the group's top speed over the ride as a strip, and a tick at each stop.
+/// Live speed and elevation capsule shown on the replay map.
+class ReplayTelemetryPill extends StatelessWidget {
+  final int speedKmh;
+  final int? elevationM;
+  const ReplayTelemetryPill({super.key, required this.speedKmh, this.elevationM});
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: ReplayPalette.card.withValues(alpha: 0.94),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: ReplayPalette.line),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.speed_rounded, size: 15, color: ReplayPalette.accent),
+            const SizedBox(width: 5),
+            Text(
+              '$speedKmh km/h',
+              style: TextStyle(
+                color: ReplayPalette.text,
+                fontSize: 12,
+                fontWeight: FontWeight.w800,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+            if (elevationM != null) ...[
+              const SizedBox(width: 10),
+              Icon(Icons.terrain_rounded, size: 15, color: ReplayPalette.text2),
+              const SizedBox(width: 4),
+              Text(
+                '$elevationM m',
+                style: TextStyle(
+                  color: ReplayPalette.text2,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Behind the scrubber: the group's top speed (and optional elevation profile) as a strip, and a tick at each stop.
 class ReplayStripPainter extends CustomPainter {
   final List<int> strip;
   final List<double> stopMarks; // 0..1 along the ride
-  ReplayStripPainter(this.strip, this.stopMarks);
+  final List<double> elevationStrip; // optional 0..1 normalised heights
+  ReplayStripPainter(this.strip, this.stopMarks, {this.elevationStrip = const []});
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -249,6 +301,25 @@ class ReplayStripPainter extends CustomPainter {
         canvas.drawRect(Rect.fromLTWH(i * w, size.height - h, w - 0.5, h), p);
       }
     }
+    if (elevationStrip.length >= 2) {
+      final path = Path();
+      for (var i = 0; i < elevationStrip.length; i++) {
+        final x = (i / (elevationStrip.length - 1)) * size.width;
+        final y = size.height - (2 + (size.height - 4) * elevationStrip[i].clamp(0.0, 1.0));
+        if (i == 0) {
+          path.moveTo(x, y);
+        } else {
+          path.lineTo(x, y);
+        }
+      }
+      canvas.drawPath(
+        path,
+        Paint()
+          ..color = ReplayPalette.text2.withValues(alpha: 0.7)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.4,
+      );
+    }
     final m = Paint()..color = AppTheme.accent;
     for (final s in stopMarks) {
       canvas.drawCircle(Offset(s * size.width, size.height - 2), 3, m);
@@ -256,5 +327,6 @@ class ReplayStripPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(ReplayStripPainter old) => old.strip != strip || old.stopMarks != stopMarks;
+  bool shouldRepaint(ReplayStripPainter old) =>
+      old.strip != strip || old.stopMarks != stopMarks || old.elevationStrip != elevationStrip;
 }

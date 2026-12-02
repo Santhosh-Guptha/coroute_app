@@ -16,6 +16,7 @@ import '../chat/chat_thread_screen.dart';
 import '../checklist/pre_ride_checklist_screen.dart';
 import '../trip_planner/trip_planner_screen.dart';
 import '../weather/route_weather_widgets.dart';
+import '../widgets/feature_switch.dart';
 import '../widgets/offline_status.dart';
 import '../widgets/person.dart';
 import 'trip_calendar_prompt.dart';
@@ -29,12 +30,17 @@ import 'trip_widgets.dart';
 /// are heading there or running late, and leaves. Opening it never opens the cockpit.
 class TripPageScreen extends StatefulWidget {
   final String tripId;
-  const TripPageScreen({super.key, required this.tripId});
+  final bool justPlanned;
+  const TripPageScreen({super.key, required this.tripId, this.justPlanned = false});
 
-  static Route<void> route(String tripId) =>
-      MaterialPageRoute<void>(builder: (_) => TripPageScreen(tripId: tripId), settings: RouteSettings(name: '/trip/$tripId'));
+  static Route<void> route(String tripId, {bool justPlanned = false}) =>
+      MaterialPageRoute<void>(
+        builder: (_) => TripPageScreen(tripId: tripId, justPlanned: justPlanned),
+        settings: RouteSettings(name: '/trip/$tripId'),
+      );
 
-  static Future<void> open(BuildContext context, String tripId) => Navigator.of(context).push(route(tripId));
+  static Future<void> open(BuildContext context, String tripId, {bool justPlanned = false}) =>
+      Navigator.of(context).push(route(tripId, justPlanned: justPlanned));
 
   @override
   State<TripPageScreen> createState() => _TripPageScreenState();
@@ -43,6 +49,7 @@ class TripPageScreen extends StatefulWidget {
 class _TripPageScreenState extends State<TripPageScreen> {
   bool _busy = false;
   bool _loaded = false;
+  late bool _showPlannedBanner = widget.justPlanned;
 
   @override
   void initState() {
@@ -238,6 +245,8 @@ class _TripPageScreenState extends State<TripPageScreen> {
     final now = DateTime.now();
     final acts = TripPlanRules.actionsFor(s, now);
     final host = s.isHostish;
+    final declutter = context.featureOn('declutterMerge');
+    final myUserId = context.read<AuthService>().currentUserId ?? '';
     return Scaffold(
       backgroundColor: AppTheme.bg,
       body: SafeArea(
@@ -255,6 +264,34 @@ class _TripPageScreenState extends State<TripPageScreen> {
             child: RefreshIndicator(
               onRefresh: _load,
               child: ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 24), children: [
+                if (_showPlannedBanner) ...[
+                  DsCard(
+                    key: const Key('trip_planned_banner'),
+                    padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
+                    child: Row(children: [
+                      Icon(Icons.check_circle_rounded, color: AppTheme.success),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text('Trip planned', style: AppText.body.copyWith(fontWeight: FontWeight.w700)),
+                          Text(
+                            s.scheduledAt == null
+                                ? 'Saved as a draft. Invite riders or set a date below.'
+                                : 'We will remind you the evening before and 1 hour before.',
+                            style: AppText.caption.copyWith(color: AppTheme.text2),
+                          ),
+                        ]),
+                      ),
+                      IconButton(
+                        tooltip: 'Dismiss notice',
+                        constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                        onPressed: () => setState(() => _showPlannedBanner = false),
+                        icon: const Icon(Icons.close_rounded, size: 18),
+                      ),
+                    ]),
+                  ),
+                  const SizedBox(height: 12),
+                ],
                 // v3.57.8 offline sync: this trip's changes saved on the phone, waiting for the internet.
                 PendingChangesNote(prefix: '/trips/${s.tripId}'),
                 if (TripPlanRules.timePassed(s, now)) ...[_timePassedCard(s), const SizedBox(height: 12)],
@@ -299,12 +336,23 @@ class _TripPageScreenState extends State<TripPageScreen> {
                 // v3.57.7 pre-ride checklist: the host sees who is ready; a rider ticks their own copy.
                 const SizedBox(height: 12),
                 if (host && d != null && s.status == TripStatus.planned)
-                  TripReadinessCard(detail: d, onEdit: () => TripChecklistEditScreen.open(context, s.tripId))
+                  TripReadinessCard(
+                    detail: d,
+                    onEdit: () => declutter
+                        ? PreRideChecklistScreen.open(context, tripId: s.tripId, userKey: myUserId)
+                        : TripChecklistEditScreen.open(context, s.tripId),
+                  )
                 else if (d != null && d.checklist.isNotEmpty && s.imIn)
-                  ChecklistProgressCard(key: const Key('trip_my_checklist'), readiness: d.myReadiness, onTap: () => TripChecklistScreen.open(context, s.tripId))
+                  ChecklistProgressCard(
+                    key: const Key('trip_my_checklist'),
+                    readiness: d.myReadiness,
+                    onTap: () => declutter
+                        ? PreRideChecklistScreen.open(context, tripId: s.tripId, userKey: myUserId)
+                        : TripChecklistScreen.open(context, s.tripId),
+                  )
                 else
                   DsCard(
-                    onTap: () => PreRideChecklistScreen.open(context, userKey: context.read<AuthService>().currentUserId ?? ''),
+                    onTap: () => PreRideChecklistScreen.open(context, userKey: myUserId),
                     semanticsLabel: 'Pre-ride checklist',
                     padding: const EdgeInsets.all(14),
                     child: Row(children: [
@@ -419,21 +467,29 @@ class _TripPageScreenState extends State<TripPageScreen> {
         ]),
       );
 
-  /// v3.57.7 one of the three host buttons (Invite / Edit route / Chat), 64 tall, with an unread badge.
+  /// v3.57.7 one of the three host buttons (Invite / Edit route / Chat), >=64 tall, with an unread badge.
   Widget _gridButton({Key? key, required IconData icon, required String label, VoidCallback? onTap, String badge = ''}) => DsCard(
         key: key,
         onTap: onTap,
         semanticsLabel: badge.isEmpty ? label : '$label, $badge new',
-        padding: const EdgeInsets.symmetric(vertical: 10),
-        child: SizedBox(
-          height: 44,
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
           child: Stack(clipBehavior: Clip.none, alignment: Alignment.center, children: [
-            Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+            Column(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, children: [
               Icon(icon, color: onTap == null ? AppTheme.muted : AppTheme.primary, size: 22),
               const SizedBox(height: 4),
-              Text(label, style: AppText.label.copyWith(fontWeight: FontWeight.w600, color: AppTheme.text)),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  softWrap: false,
+                  style: AppText.label.copyWith(fontWeight: FontWeight.w600, color: AppTheme.text),
+                ),
+              ),
             ]),
-            if (badge.isNotEmpty) Positioned(top: -4, right: 18, child: TripChatBadge(label: badge)),
+            if (badge.isNotEmpty) Positioned(top: -4, right: 12, child: TripChatBadge(label: badge)),
           ]),
         ),
       );

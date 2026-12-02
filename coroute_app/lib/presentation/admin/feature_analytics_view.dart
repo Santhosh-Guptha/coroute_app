@@ -120,8 +120,11 @@ class _FeatureAnalyticsViewState extends State<FeatureAnalyticsView> {
     final fresh = online && age != null && age >= 0 && age < 45000;
     final features = (_data?['features'] as List? ?? []).whereType<Map>().toList();
     final error = _error;
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
+    return adminRefresh(
+      onRefresh: _load,
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
       children: [
         DsCard(
           tinted: fresh,
@@ -157,21 +160,6 @@ class _FeatureAnalyticsViewState extends State<FeatureAnalyticsView> {
                 const SizedBox(height: 8),
                 StatusLine(icon: Icons.cloud_off_rounded, text: error, color: AppTheme.warnText),
               ],
-              const SizedBox(height: 12),
-              Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 260),
-                  child: DsButton(
-                    label: 'Refresh analytics',
-                    icon: Icons.refresh_rounded,
-                    tone: DsButtonTone.outline,
-                    height: 44,
-                    fontSize: 14,
-                    onPressed: _load,
-                  ),
-                ),
-              ),
             ],
           ),
         ),
@@ -243,6 +231,7 @@ class _FeatureAnalyticsViewState extends State<FeatureAnalyticsView> {
             ),
           ),
       ],
+      ),
     );
   }
 }

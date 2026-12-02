@@ -49,11 +49,14 @@ class FeatureFlagsService extends ChangeNotifier {
   /// Never gated (the gateway refuses to store them off too).
   static const Set<String> lockedIds = {'sos', 'crashDetection', 'emergencySms', 'medicalId'};
 
+  /// Features whose catalog default is OFF until turned on by the owner/admin.
+  static const Set<String> defaultOffIds = {'declutterMerge'};
+
   /// The live instance, for code without a BuildContext (services). Null in tests without it.
   static FeatureFlagsService? instance;
 
-  /// Static check for services: true when no instance exists (tests, early start-up).
-  static bool on(String id) => instance?.isOn(id) ?? true;
+  /// Static check for services: true when no instance exists (tests, early start-up) unless default-off.
+  static bool on(String id) => instance?.isOn(id) ?? !defaultOffIds.contains(id);
 
   /// Short note for a hidden / disabled entry point.
   static const String offNote = 'Turned off for now.';
@@ -73,8 +76,13 @@ class FeatureFlagsService extends ChangeNotifier {
   /// The server's `updatedAt` as an int (0 when missing).
   static int parseUpdatedAt(Object? raw) => raw is num ? raw.toInt() : int.tryParse('${raw ?? ''}') ?? 0;
 
-  /// True unless [flags] says exactly `false` for [id]; locked safety ids are always true.
-  static bool isOnIn(Map<String, bool> flags, String id) => lockedIds.contains(id) || flags[id] != false;
+  /// True unless [flags] says `false` for [id], or [id] is default-off and absent; locked safety ids are always true.
+  static bool isOnIn(Map<String, bool> flags, String id) {
+    if (lockedIds.contains(id)) return true;
+    final explicit = flags[id];
+    if (explicit != null) return explicit;
+    return !defaultOffIds.contains(id);
+  }
 
   /// Whether an incoming copy ([updatedAt]) should replace the one we have ([currentAt]). Equal
   /// times also apply (same state again is harmless) unless the incoming copy has no time at all

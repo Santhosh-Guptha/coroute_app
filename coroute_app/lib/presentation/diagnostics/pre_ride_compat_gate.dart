@@ -8,6 +8,7 @@ import 'package:provider/provider.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/ui/ui.dart';
 import '../../data/services/device_diagnostic_service.dart';
+import '../../data/services/feature_flags_service.dart';
 import '../../data/services/meta_service.dart';
 import '../../data/services/permissions_service.dart';
 import '../../data/services/safety_native.dart';
@@ -106,6 +107,96 @@ class PreRideCompatGate {
     final report = await inspect(context);
     if (!context.mounted) return false;
     if (!report.hasAnyIssue) return true;
+
+    if (FeatureFlagsService.on('declutterMerge')) {
+      final count = report.unavailableFeatures.length;
+      final blocked = report.isHardBlocked;
+      final ok = await showAppSheet<bool>(
+        context,
+        isScrollControlled: true,
+        title: 'Safety health',
+        builder: (sheetCtx) => Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            DsCard(
+              key: const Key('compat_compact_status'),
+              warning: true,
+              onTap: () async {
+                await PreRidePhoneCheckScreen.open(sheetCtx);
+                if (!sheetCtx.mounted) return;
+                final next = await inspect(sheetCtx);
+                if (sheetCtx.mounted && !next.hasAnyIssue) {
+                  Navigator.of(sheetCtx).pop(true);
+                }
+              },
+              padding: const EdgeInsets.all(14),
+              child: Row(
+                children: [
+                  Icon(
+                    blocked ? Icons.gpp_maybe_rounded : Icons.health_and_safety_rounded,
+                    color: blocked ? AppTheme.sos : AppTheme.warnText,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          blocked
+                              ? 'Required safety check needed ($count)'
+                              : '$count phone check${count == 1 ? '' : 's'} need attention',
+                          style: AppText.label,
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          'Tap to open Safety health and review or fix.',
+                          style: AppText.caption.copyWith(color: AppTheme.text2),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Icon(Icons.chevron_right_rounded, color: AppTheme.muted),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    icon: const Icon(Icons.health_and_safety_outlined, size: 18),
+                    label: const Text('Safety health'),
+                    onPressed: () async {
+                      await PreRidePhoneCheckScreen.open(sheetCtx);
+                      if (!sheetCtx.mounted) return;
+                      final next = await inspect(sheetCtx);
+                      if (sheetCtx.mounted && !next.hasAnyIssue) {
+                        Navigator.of(sheetCtx).pop(true);
+                      }
+                    },
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: DsButton(
+                    label: blocked ? 'Fix required first' : 'Continue anyway',
+                    tone: blocked ? DsButtonTone.warn : DsButtonTone.brand,
+                    onPressed: blocked ? null : () => Navigator.of(sheetCtx).pop(true),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            TextButton(
+              onPressed: () => Navigator.of(sheetCtx).pop(false),
+              child: const Text('Cancel'),
+            ),
+          ],
+        ),
+      );
+      return ok == true;
+    }
 
     final ok = await showAppSheet<bool>(
       context,

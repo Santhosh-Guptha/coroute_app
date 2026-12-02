@@ -9,9 +9,12 @@ import '../../data/models/timeline_event_model.dart';
 import '../../data/models/trip_plan_model.dart';
 import '../../data/services/api_client.dart';
 import '../../data/services/convoy_service.dart';
+import '../../data/services/gpx_service.dart';
+import '../../domain/garage/bike_profile.dart';
 import '../../domain/report/replay_board.dart';
 import '../../domain/ride/bike_markers.dart';
 import '../../domain/tracking/replay_math.dart';
+import '../rider/widgets/tactical_ride_share_card.dart';
 import '../timeline/member_colors.dart';
 import 'replay_widgets.dart';
 import 'trip_route_map.dart';
@@ -38,9 +41,16 @@ class ReplayScreen extends StatefulWidget {
   /// Timeline entries already loaded by the caller (stop moments come from here).
   final List<TimelineEventModel>? events;
 
+  /// Optional solo/local trackpoints (U3 unified replay: speed HUD, elevation strip & GPX export).
+  final String? convoyCode;
+  final List<GpxTrackpoint>? trackpoints;
+  final List<GpxWaypoint> waypoints;
+  final BikeProfile? bike;
+  final Set<int> breaks;
+
   const ReplayScreen({
     super.key,
-    required this.groupId,
+    this.groupId = '',
     this.title = 'Replay',
     this.initialTs,
     this.focusUserId,
@@ -48,6 +58,11 @@ class ReplayScreen extends StatefulWidget {
     this.pinLabel,
     this.colors,
     this.events,
+    this.convoyCode,
+    this.trackpoints,
+    this.waypoints = const [],
+    this.bike,
+    this.breaks = const {},
   });
 
   @override
@@ -67,8 +82,10 @@ class _ReplayScreenState extends State<ReplayScreen> with SingleTickerProviderSt
   ReplayBoard? _board;
   List<ReplayToast> _toasts = const [];
   List<int> _strip = const [];
+  List<double> _elevationStrip = const [];
   List<double> _stopMarks = const [];
   double? _lat, _lng;
+  bool _showingShareSheet = false;
 
   final _time = ValueNotifier<int>(0);
   final _rows = ValueNotifier<List<BoardRow>>(const []);
@@ -97,12 +114,197 @@ class _ReplayScreenState extends State<ReplayScreen> with SingleTickerProviderSt
 
   int get _wall => DateTime.now().millisecondsSinceEpoch;
 
+  List<ReplayTrack> _localTracks() {
+    final raw = widget.trackpoints;
+    if (raw == null || raw.isEmpty) return const [];
+    final pts = <ReplayPoint>[];
+    for (var i = 0; i < raw.length; i++) {
+      final p = raw[i];
+      if (p.latitude == 0 && p.longitude == 0) continue;
+      pts.add(ReplayPoint(
+        p.timestamp.millisecondsSinceEpoch,
+        p.latitude,
+        p.longitude,
+        p.speedKmh,
+        widget.breaks.contains(i),
+      ));
+    }
+    if (pts.length < 2) return const [];
+    pts.sort((a, b) => a.ts.compareTo(b.ts));
+    return [
+      ReplayTrack(
+        userId: widget.focusUserId ?? 'me',
+        name: widget.title,
+        points: pts,
+        segmented: widget.breaks.isNotEmpty,
+      ),
+    ];
+  }
+
+  static List<double> _buildElevationStrip(List<GpxTrackpoint>? pts) {
+    if (pts == null || pts.length < 2) return const [];
+    final elevs = [for (final p in pts) if (p.elevationM != null) p.elevationM!];
+    if (elevs.length < 2) return const [];
+    var minE = elevs.first, maxE = elevs.first;
+    for (final e in elevs) {
+      if (e < minE) minE = e;
+      if (e > maxE) maxE = e;
+    }
+    final span = (maxE - minE).abs();
+    const buckets = 60;
+    final out = <double>[];
+    for (var i = 0; i < buckets; i++) {
+      final idx = ((i / (buckets - 1)) * (pts.length - 1)).round().clamp(0, pts.length - 1);
+      final e = pts[idx].elevationM;
+      if (e == null) {
+        out.add(out.isEmpty ? 0.5 : out.last);
+      } else {
+        out.add(span < 0.5 ? 0.5 : (e - minE) / span);
+      }
+    }
+    return out;
+  }
+
+  int? _elevationAt(int ts) {
+    final raw = widget.trackpoints;
+    if (raw == null || raw.isEmpty) return null;
+    GpxTrackpoint? best;
+    var bestDiff = 1 << 60;
+    for (final p in raw) {
+      if (p.elevationM == null) continue;
+      final diff = (p.timestamp.millisecondsSinceEpoch - ts).abs();
+      if (diff < bestDiff) {
+        bestDiff = diff;
+        best = p;
+      }
+    }
+    return best?.elevationM?.round();
+  }
+
+  int _speedAt(int ts) {
+    final targetId = widget.focusUserId ?? (_tracks.isNotEmpty ? _tracks.first.userId : null);
+    for (final tr in _tracks) {
+      if (tr.userId == targetId) {
+        return tr.positionAt(ts)?.kmh.round() ?? 0;
+      }
+    }
+    return 0;
+  }
+
+  List<GpxTrackpoint> _shareTrackpoints() {
+    final raw = widget.trackpoints;
+    if (raw != null && raw.isNotEmpty) return raw;
+    if (_tracks.isEmpty) return const [];
+    final tr = widget.focusUserId != null
+        ? _tracks.firstWhere((t) => t.userId == widget.focusUserId, orElse: () => _tracks.first)
+        : _tracks.first;
+    return [
+      for (final p in tr.points)
+        GpxTrackpoint(
+          latitude: p.lat,
+          longitude: p.lng,
+          speedKmh: p.kmh,
+          timestamp: DateTime.fromMillisecondsSinceEpoch(p.ts),
+        ),
+    ];
+  }
+
+  void _openShareSheet() {
+    final pts = _shareTrackpoints();
+    if (pts.isEmpty || _showingShareSheet) return;
+    _showingShareSheet = true;
+    final first = pts.first;
+    final last = pts.last;
+    final duration = last.timestamp.difference(first.timestamp);
+    var totalDistKm = 0.0;
+    var maxSpeed = 0.0;
+    var speedSum = 0.0;
+    const distanceCalc = Distance();
+    for (var i = 0; i < pts.length; i++) {
+      final p = pts[i];
+      if (p.speedKmh > maxSpeed) maxSpeed = p.speedKmh;
+      speedSum += p.speedKmh;
+      if (i > 0) {
+        final prev = pts[i - 1];
+        totalDistKm += distanceCalc.as(
+          LengthUnit.Kilometer,
+          LatLng(prev.latitude, prev.longitude),
+          LatLng(p.latitude, p.longitude),
+        );
+      }
+    }
+    final avgSpeed = pts.isNotEmpty ? (speedSum / pts.length) : 0.0;
+
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.sizeOf(context).height * 0.88,
+        maxWidth: 600,
+      ),
+      backgroundColor: Colors.transparent,
+      barrierColor: AppScrim.color,
+      builder: (ctx) => Align(
+        alignment: Alignment.bottomCenter,
+        heightFactor: 1.0,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 600),
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: SingleChildScrollView(
+              physics: const BouncingScrollPhysics(),
+              child: TacticalRideShareCard(
+                rideTitle: widget.title,
+                convoyCode: widget.convoyCode,
+                startTime: first.timestamp,
+                distanceKm: totalDistKm,
+                duration: duration,
+                avgSpeedKmh: avgSpeed,
+                topSpeedKmh: maxSpeed,
+                bike: widget.bike,
+                onExportGpx: () async {
+                  if (ctx.mounted) Navigator.pop(ctx);
+                  await GpxService.shareGpxFile(
+                    rideName: widget.title,
+                    trackpoints: pts,
+                    waypoints: widget.waypoints,
+                  );
+                },
+                onShareCard: () {
+                  if (ctx.mounted) Navigator.pop(ctx);
+                  if (!mounted) return;
+                  ScaffoldMessenger.of(context).clearSnackBars();
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Ride summary card ready to share!')),
+                  );
+                },
+              ),
+            ),
+          ),
+        ),
+      ),
+    ).whenComplete(() => _showingShareSheet = false);
+  }
+
   Future<void> _load() async {
     if (_error != null) {
       setState(() {
         _error = null;
         _loading = true;
       });
+    }
+    final local = _localTracks();
+    final elevStrip = _buildElevationStrip(widget.trackpoints);
+    if (widget.groupId.isEmpty) {
+      if (!mounted) return;
+      _applyLoadedTracks(
+        tracks: local,
+        plan: null,
+        events: widget.events ?? const [],
+        elevationStrip: elevStrip,
+      );
+      return;
     }
     final api = context.read<ApiClient>();
     try {
@@ -120,49 +322,74 @@ class _ReplayScreenState extends State<ReplayScreen> with SingleTickerProviderSt
         }
       }
       if (!mounted) return;
-      final from = tracks.isEmpty ? 0 : tracks.map((t) => t.firstTs).reduce((a, b) => a < b ? a : b);
-      final to = tracks.isEmpty ? 0 : tracks.map((t) => t.lastTs).reduce((a, b) => a > b ? a : b);
-      final stopEvents = events.where((e) => e.type == 'STOPPED').toList();
-      final board = ReplayBoard(tracks, rideStart: from, rideEnd: to);
-      final dest = plan?.destination;
-      final lat = dest?.lat ?? (tracks.isEmpty ? null : tracks.first.points.first.lat);
-      final lng = dest?.lng ?? (tracks.isEmpty ? null : tracks.first.points.first.lng);
-      final toasts = tracks.isEmpty
-          ? const <ReplayToast>[]
-          : board.toasts(
-              stops: [
-                for (final e in stopEvents)
-                  if (e.userId != null) ReplayStop(userId: e.userId!, from: e.startedAt, to: e.endedAt ?? e.startedAt + e.durationMs, place: e.placeName),
-              ],
-              lat: lat,
-              lng: lng,
-              finishName: dest?.name ?? '',
-            );
-      final span = (to - from).toDouble();
-      setState(() {
-        _tracks = tracks;
-        _plan = plan;
-        _stops = stopEvents.where((e) => e.hasPlace).toList();
-        _colors = widget.colors ?? MemberColors.assign(tracks.map((t) => t.userId));
-        _pillions = _pillionOf();
-        _from = from;
-        _to = to;
-        _board = board;
-        _toasts = toasts;
-        _strip = board.speedStrip(60);
-        _stopMarks = span <= 0 ? const [] : [for (final t in toasts) if (t.kind == 'stop') (t.from - from) / span];
-        _lat = lat;
-        _lng = lng;
-        _loading = false;
-      });
-      final start = widget.initialTs ?? from;
-      _time.value = start.clamp(from, to < from ? from : to).toInt();
-      _refreshBoard(reset: true);
+      _applyLoadedTracks(
+        tracks: tracks.isNotEmpty ? tracks : local,
+        plan: plan,
+        events: events,
+        elevationStrip: elevStrip,
+      );
     } on ApiException catch (e) {
-      if (mounted) setState(() { _error = e.message; _loading = false; });
+      if (!mounted) return;
+      if (local.isNotEmpty) {
+        _applyLoadedTracks(tracks: local, plan: null, events: widget.events ?? const [], elevationStrip: elevStrip);
+      } else {
+        setState(() { _error = e.message; _loading = false; });
+      }
     } catch (_) {
-      if (mounted) setState(() { _error = 'Could not load the routes.'; _loading = false; });
+      if (!mounted) return;
+      if (local.isNotEmpty) {
+        _applyLoadedTracks(tracks: local, plan: null, events: widget.events ?? const [], elevationStrip: elevStrip);
+      } else {
+        setState(() { _error = 'Could not load the routes.'; _loading = false; });
+      }
     }
+  }
+
+  void _applyLoadedTracks({
+    required List<ReplayTrack> tracks,
+    required TripPlan? plan,
+    required List<TimelineEventModel> events,
+    required List<double> elevationStrip,
+  }) {
+    final from = tracks.isEmpty ? 0 : tracks.map((t) => t.firstTs).reduce((a, b) => a < b ? a : b);
+    final to = tracks.isEmpty ? 0 : tracks.map((t) => t.lastTs).reduce((a, b) => a > b ? a : b);
+    final stopEvents = events.where((e) => e.type == 'STOPPED').toList();
+    final board = ReplayBoard(tracks, rideStart: from, rideEnd: to);
+    final dest = plan?.destination;
+    final lat = dest?.lat ?? (tracks.isEmpty ? null : tracks.first.points.first.lat);
+    final lng = dest?.lng ?? (tracks.isEmpty ? null : tracks.first.points.first.lng);
+    final toasts = tracks.isEmpty
+        ? const <ReplayToast>[]
+        : board.toasts(
+            stops: [
+              for (final e in stopEvents)
+                if (e.userId != null) ReplayStop(userId: e.userId!, from: e.startedAt, to: e.endedAt ?? e.startedAt + e.durationMs, place: e.placeName),
+            ],
+            lat: lat,
+            lng: lng,
+            finishName: dest?.name ?? '',
+          );
+    final span = (to - from).toDouble();
+    setState(() {
+      _tracks = tracks;
+      _plan = plan;
+      _stops = stopEvents.where((e) => e.hasPlace).toList();
+      _colors = widget.colors ?? MemberColors.assign(tracks.map((t) => t.userId));
+      _pillions = _pillionOf();
+      _from = from;
+      _to = to;
+      _board = board;
+      _toasts = toasts;
+      _strip = board.speedStrip(60);
+      _elevationStrip = elevationStrip;
+      _stopMarks = span <= 0 ? const [] : [for (final t in toasts) if (t.kind == 'stop') (t.from - from) / span];
+      _lat = lat;
+      _lng = lng;
+      _loading = false;
+    });
+    final start = widget.initialTs ?? from;
+    _time.value = start.clamp(from, to < from ? from : to).toInt();
+    _refreshBoard(reset: true);
   }
 
   void _refreshBoard({bool reset = false}) {
@@ -221,9 +448,21 @@ class _ReplayScreenState extends State<ReplayScreen> with SingleTickerProviderSt
 
   @override
   Widget build(BuildContext context) {
+    final canShare = _tracks.isNotEmpty || (widget.trackpoints?.isNotEmpty ?? false);
     return Scaffold(
       backgroundColor: ReplayPalette.bg,
-      appBar: AppBar(title: Text(widget.title, overflow: TextOverflow.ellipsis)),
+      appBar: AppBar(
+        title: Text(widget.title, overflow: TextOverflow.ellipsis),
+        actions: [
+          if (canShare)
+            IconButton(
+              key: const Key('replay_share_gpx'),
+              tooltip: 'Share Card / Export GPX',
+              icon: const Icon(Icons.ios_share_rounded),
+              onPressed: _openShareSheet,
+            ),
+        ],
+      ),
       // Never blocks: the map (planned stops, destination) shows at once and the routes appear when they arrive.
       body: LayoutBuilder(builder: (context, c) {
         final wide = c.maxWidth > c.maxHeight && c.maxWidth > 700;
@@ -271,6 +510,15 @@ class _ReplayScreenState extends State<ReplayScreen> with SingleTickerProviderSt
             valueListenable: _time,
             // Sun times by the minute: the phase only changes a few times a ride.
             builder: (_, t, _) => _PhaseChipByMinute(minute: t ~/ 60000, lat: _lat!, lng: _lng!),
+          ),
+        ),
+      if (_tracks.isNotEmpty)
+        Positioned(
+          right: 12,
+          top: 12,
+          child: ValueListenableBuilder<int>(
+            valueListenable: _time,
+            builder: (_, t, _) => ReplayTelemetryPill(speedKmh: _speedAt(t), elevationM: _elevationAt(t)),
           ),
         ),
     ]);
@@ -373,7 +621,7 @@ class _ReplayScreenState extends State<ReplayScreen> with SingleTickerProviderSt
                       right: 24,
                       top: 6,
                       height: 20,
-                      child: RepaintBoundary(child: CustomPaint(painter: ReplayStripPainter(_strip, _stopMarks))),
+                      child: RepaintBoundary(child: CustomPaint(painter: ReplayStripPainter(_strip, _stopMarks, elevationStrip: _elevationStrip))),
                     ),
                     ValueListenableBuilder<int>(
                       valueListenable: _time,

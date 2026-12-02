@@ -27,6 +27,7 @@ class JourneyStoryScreen extends StatefulWidget {
 
   /// Shown on a stop's moment card when place reviews are on.
   final void Function(TimelineEventModel e)? onRatePlace;
+  final bool embedded;
 
   const JourneyStoryScreen({
     super.key,
@@ -41,6 +42,7 @@ class JourneyStoryScreen extends StatefulWidget {
     this.finishMs = 0,
     this.onShowOnMap,
     this.onRatePlace,
+    this.embedded = false,
   });
 
   static Future<void> open(BuildContext context, JourneyStoryScreen screen) =>
@@ -78,10 +80,7 @@ class _JourneyStoryScreenState extends State<JourneyStoryScreen> {
     final chapters = JourneyStory.chapters<_Item>(items, (i) => i.ts, lat: widget.lat, lng: widget.lng);
     final first = widget.events.isEmpty ? 0 : widget.events.map((e) => e.startedAt).reduce((a, b) => a < b ? a : b);
     final bottom = MediaQuery.paddingOf(context).bottom;
-    return Scaffold(
-      backgroundColor: JP.bg,
-      appBar: AppBar(title: Text(widget.title, maxLines: 1, overflow: TextOverflow.ellipsis)),
-      body: Center(
+    final body = Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 760),
           child: ListView(
@@ -104,7 +103,12 @@ class _JourneyStoryScreenState extends State<JourneyStoryScreen> {
             ],
           ),
         ),
-      ),
+      );
+    if (widget.embedded) return body;
+    return Scaffold(
+      backgroundColor: JP.bg,
+      appBar: AppBar(title: Text(widget.title, maxLines: 1, overflow: TextOverflow.ellipsis)),
+      body: body,
     );
   }
 

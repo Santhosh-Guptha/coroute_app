@@ -15,7 +15,8 @@ class JourneyStopsScreen extends StatefulWidget {
   final String title;
   final JourneyData data;
   final VoidCallback? onPlay;
-  const JourneyStopsScreen({super.key, required this.title, required this.data, this.onPlay});
+  final bool embedded;
+  const JourneyStopsScreen({super.key, required this.title, required this.data, this.onPlay, this.embedded = false});
 
   static Future<void> open(BuildContext context, JourneyStopsScreen screen) =>
       Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => Theme(data: JP.theme(context), child: screen)));
@@ -54,10 +55,7 @@ class _JourneyStopsScreenState extends State<JourneyStopsScreen> {
     final stopped = stops.fold<int>(0, (a, s) => a + s.durationMs);
     final longest = stops.isEmpty ? 0 : stops.map((s) => s.durationMs).reduce((a, b) => a > b ? a : b);
     final bottom = MediaQuery.paddingOf(context).bottom;
-    return Scaffold(
-      backgroundColor: JP.bg,
-      appBar: AppBar(title: Text(widget.title, maxLines: 1, overflow: TextOverflow.ellipsis)),
-      body: Stack(children: [
+    final body = Stack(children: [
         Positioned.fill(
           child: d.hasRoute || stops.isNotEmpty
               ? JourneyMap(
@@ -111,7 +109,12 @@ class _JourneyStopsScreenState extends State<JourneyStopsScreen> {
             ),
           ),
         ),
-      ]),
+      ]);
+    if (widget.embedded) return body;
+    return Scaffold(
+      backgroundColor: JP.bg,
+      appBar: AppBar(title: Text(widget.title, maxLines: 1, overflow: TextOverflow.ellipsis)),
+      body: body,
     );
   }
 

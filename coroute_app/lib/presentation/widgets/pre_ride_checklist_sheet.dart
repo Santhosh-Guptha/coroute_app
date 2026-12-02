@@ -6,10 +6,12 @@ import '../../core/theme/app_theme.dart';
 import '../../core/ui/ui.dart';
 import '../../data/services/auth_service.dart';
 import '../../data/services/convoy_service.dart';
+import '../../data/services/feature_flags_service.dart';
 import '../../data/services/permissions_service.dart';
 import '../../data/services/safety_native.dart';
 import '../../data/services/settings_service.dart';
 import '../account/edit_profile_screen.dart';
+import '../checklist/pre_ride_checklist_screen.dart';
 import '../diagnostics/pre_ride_phone_check_screen.dart';
 import '../ride/network_consent_sheet.dart';
 import '../safety/oem_battery_guide.dart';
@@ -222,6 +224,15 @@ class PreRideChecklistSheet extends StatefulWidget {
       brand: brand,
       oemGuideSeen: settings?.oemGuideSeen ?? true,
     );
+    if (FeatureFlagsService.on('declutterMerge')) {
+      final result = await PreRideChecklistScreen.open(
+        context,
+        beforeRide: true,
+        userKey: auth?.currentUserId ?? '',
+        initialAutoChecks: checks,
+      );
+      return result ?? false;
+    }
     final result = await showAppSheet<bool>(
       context,
       isScrollControlled: true,

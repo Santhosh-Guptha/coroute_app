@@ -85,8 +85,11 @@ class _AdminCrewsScreenState extends State<AdminCrewsScreen> {
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 900),
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
+          child: adminRefresh(
+            onRefresh: _load,
+            child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
             children: [
               TextField(
                 controller: _search,
@@ -119,6 +122,7 @@ class _AdminCrewsScreenState extends State<AdminCrewsScreen> {
                   ),
                 ),
             ],
+            ),
           ),
         ),
       ),

@@ -75,9 +75,11 @@ void main() {
       expect(s.isOn('rideRoles'), isTrue);
     });
 
-    test('no instance: everything is on', () {
+    test('no instance: everything is on except defaultOffIds', () {
       FeatureFlagsService.instance = null;
       expect(FeatureFlagsService.on('rideRoles'), isTrue);
+      expect(FeatureFlagsService.on('declutterMerge'), isFalse);
+      expect(FeatureFlagsService.isOnIn({'declutterMerge': true}, 'declutterMerge'), isTrue);
     });
   });
 

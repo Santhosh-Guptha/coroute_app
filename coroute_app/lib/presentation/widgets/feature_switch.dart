@@ -17,15 +17,15 @@ extension FeatureSwitchContext on BuildContext {
     } catch (_) {
       ff = null; // outside a build (callbacks): treat as on, the gateway still refuses
     }
-    return ff?.isOn(id) ?? true;
+    return ff?.isOn(id) ?? !FeatureFlagsService.defaultOffIds.contains(id);
   }
 
   /// Non-watching read for callbacks (button taps).
   bool featureOnNow(String id) {
     try {
-      return read<FeatureFlagsService?>()?.isOn(id) ?? true;
+      return read<FeatureFlagsService?>()?.isOn(id) ?? !FeatureFlagsService.defaultOffIds.contains(id);
     } catch (_) {
-      return true;
+      return !FeatureFlagsService.defaultOffIds.contains(id);
     }
   }
 }

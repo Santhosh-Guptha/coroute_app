@@ -28,8 +28,9 @@ import '../../domain/timeline/timeline_text.dart';
 import '../../domain/tracking/replay_math.dart';
 import '../timeline/member_colors.dart';
 import '../timeline/timeline_list.dart';
+import '../journey/journey_details_screen.dart';
+import '../widgets/feature_switch.dart';
 import 'replay_screen.dart';
-import '../rider/ride_replay_screen.dart';
 import '../../data/services/gpx_service.dart';
 import '../../data/services/place_review_service.dart';
 import '../map_places/after_ride_place_reviews.dart';
@@ -42,7 +43,6 @@ import '../../core/l10n/l10n.dart';
 import '../../data/services/engagement_service.dart';
 import '../../domain/engagement/engagement_config.dart';
 import '../../domain/engagement/ride_wrapup_flow.dart';
-import '../widgets/feature_switch.dart';
 import 'ride_safety_summary_card.dart';
 import '../explore/share_route_card.dart';
 import '../expenses/expenses_screen.dart'; // v3.63 trip planning lite
@@ -475,16 +475,75 @@ class _TripReportScreenState extends State<TripReportScreen> with SingleTickerPr
     );
   }
 
+  ({List<GpxTrackpoint> points, Set<int> breaks}) _localTrackpoints() {
+    final trail = widget.trip.breadcrumbTrail.where((p) => p.lat != 0 || p.lng != 0).toList();
+    final breaks = <int>{};
+    var at = 0;
+    for (final piece in TripBreadcrumbPoint.pieces(trail)) {
+      if (at > 0) breaks.add(at);
+      at += piece.length;
+    }
+    final pts = trail
+        .map((p) => GpxTrackpoint(
+              latitude: p.lat,
+              longitude: p.lng,
+              speedKmh: p.speedKmh,
+              timestamp: DateTime.fromMillisecondsSinceEpoch(p.timestamp),
+            ))
+        .toList();
+    return (points: pts, breaks: breaks);
+  }
+
   void _relive() {
     final g = widget.trip.groupId;
-    if (g.isEmpty) return;
+    final local = _localTrackpoints();
+    if (g.isEmpty && local.points.length < 2) return;
     Navigator.push(
       context,
-      MaterialPageRoute(builder: (_) => ReplayScreen(groupId: g, title: widget.trip.tripName, colors: _colors, events: _events)),
+      MaterialPageRoute(
+        builder: (_) => ReplayScreen(
+          groupId: g,
+          title: widget.trip.tripName,
+          colors: _colors,
+          events: _events,
+          trackpoints: local.points.length >= 2 ? local.points : null,
+          breaks: local.breaks,
+        ),
+      ),
+    );
+  }
+
+  void _openJourneyDetails(JourneyData d, {int initialTab = 0, StoryFilter filter = StoryFilter.all}) {
+    final dur = d.durationMs > 0 ? formatDuration(Duration(milliseconds: d.durationMs)) : '';
+    final canRelive = widget.trip.groupId.isNotEmpty || _localTrackpoints().points.length >= 2;
+    JourneyDetailsScreen.open(
+      context,
+      JourneyDetailsScreen(
+        title: widget.trip.tripName,
+        data: d,
+        events: _events,
+        initialTab: initialTab,
+        initialFilter: filter,
+        onPlay: canRelive ? _relive : null,
+        finishPlace: d.finishPlace,
+        finishMs: d.endMs > d.startMs ? d.endMs : 0,
+        finishLine: [
+          if (d.distanceKm > 0) '${d.distanceKm.round()} km',
+          if (dur.isNotEmpty) dur,
+        ].join(' and ') + (d.startPlace.isNotEmpty && (d.distanceKm > 0 || dur.isNotEmpty) ? ' after leaving ${d.startPlace}' : ''),
+        onShowOnMap: (e) {
+          Navigator.of(context).pop();
+          _showOnMap(e);
+        },
+      ),
     );
   }
 
   void _openStory(JourneyData d, StoryFilter filter) {
+    if (context.featureOnNow('declutterMerge')) {
+      _openJourneyDetails(d, initialTab: 1, filter: filter);
+      return;
+    }
     final dur = d.durationMs > 0 ? formatDuration(Duration(milliseconds: d.durationMs)) : '';
     JourneyStoryScreen.open(
       context,
@@ -564,6 +623,9 @@ class _TripReportScreenState extends State<TripReportScreen> with SingleTickerPr
         _reviewCard(),
       ],
     ];
+    final declutter = context.featureOn('declutterMerge');
+    final hasLocalRoute = _localTrackpoints().points.length >= 2;
+    final canRelive = t.groupId.isNotEmpty || (declutter && hasLocalRoute);
     return JourneySummaryView(
       key: const Key('journey_summary'),
       data: d,
@@ -573,9 +635,11 @@ class _TripReportScreenState extends State<TripReportScreen> with SingleTickerPr
       rideKind: rideKindOf(r?.rideKind ?? t.rideKind),
       tripDay: r != null ? r.tripDay : t.tripDay,
       banner: error == null ? null : RideAlert(tier: AlertTier.normal, title: 'Could not load the group report', message: error, actionLabel: 'Try again', onAction: _load),
-      onRelive: t.groupId.isEmpty ? null : _relive,
+      onRelive: canRelive ? _relive : null,
       onShare: _preparingCard ? null : _openShareCard,
-      onRoute: () => JourneyStopsScreen.open(context, JourneyStopsScreen(title: d.title, data: d, onPlay: t.groupId.isEmpty ? null : _relive)),
+      onRoute: () => declutter
+          ? _openJourneyDetails(d, initialTab: 0)
+          : JourneyStopsScreen.open(context, JourneyStopsScreen(title: d.title, data: d, onPlay: t.groupId.isEmpty ? null : _relive)),
       onExpenses: t.groupId.isEmpty ? null : () => ExpensesScreen.open(context, groupId: t.groupId, rideName: t.tripName),
       onRate: _openReview,
       onStory: (f) => _openStory(d, f),
@@ -666,41 +730,28 @@ class _TripReportScreenState extends State<TripReportScreen> with SingleTickerPr
               icon: Icon(Icons.receipt_long_rounded, color: AppTheme.accentText),
               onPressed: () => ExpensesScreen.open(context, groupId: widget.trip.groupId, rideName: widget.trip.tripName),
             ),
-          IconButton(
-            tooltip: '2D Replay & Scrubber',
-            icon: Icon(
-              Icons.slow_motion_video_rounded,
-              color: AppTheme.accentText,
-            ),
-            onPressed: () {
-              final trail = widget.trip.breadcrumbTrail.where((p) => p.lat != 0 || p.lng != 0).toList();
-              // Where a recorded piece starts after a signal gap (not drawn as a ridden line).
-              final breaks = <int>{};
-              var at = 0;
-              for (final piece in TripBreadcrumbPoint.pieces(trail)) {
-                if (at > 0) breaks.add(at);
-                at += piece.length;
-              }
-              final pts = trail
-                  .map((p) => GpxTrackpoint(
-                        latitude: p.lat,
-                        longitude: p.lng,
-                        speedKmh: p.speedKmh,
-                        timestamp: DateTime.fromMillisecondsSinceEpoch(p.timestamp),
-                      ))
-                  .toList();
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => RideReplayScreen(
-                    rideTitle: widget.trip.tripName,
-                    trackpoints: pts,
-                    breaks: breaks,
+          if (!context.featureOn('declutterMerge'))
+            IconButton(
+              key: const Key('report_replay_appbar'),
+              tooltip: '2D Replay & Scrubber',
+              icon: Icon(
+                Icons.slow_motion_video_rounded,
+                color: AppTheme.accentText,
+              ),
+              onPressed: () {
+                final local = _localTrackpoints();
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => ReplayScreen(
+                      title: widget.trip.tripName,
+                      trackpoints: local.points,
+                      breaks: local.breaks,
+                    ),
                   ),
-                ),
-              );
-            },
-          ),
+                );
+              },
+            ),
         ],
         bottom: TabBar(
           controller: _tabs,
@@ -1700,7 +1751,7 @@ class _RouteViewState extends State<_RouteView> with AutomaticKeepAliveClientMix
               child: SafeArea(
                 left: false,
                 top: false,
-                child: Column(children: [_playButton(), Expanded(child: _timeline())]),
+                child: Column(children: [if (!context.featureOn('declutterMerge')) _playButton(), Expanded(child: _timeline())]),
               ),
             ),
           ),
@@ -1708,7 +1759,7 @@ class _RouteViewState extends State<_RouteView> with AutomaticKeepAliveClientMix
       }
       return Column(children: [
         Expanded(flex: 5, child: _map()),
-        ColoredBox(color: AppTheme.bg, child: _playButton()),
+        if (!context.featureOn('declutterMerge')) ColoredBox(color: AppTheme.bg, child: _playButton()),
         Expanded(
           flex: 4,
           child: ColoredBox(color: AppTheme.bg, child: SafeArea(top: false, child: _timeline())),

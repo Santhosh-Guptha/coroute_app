@@ -13,7 +13,6 @@ import '../../data/models/ride_feature_policy.dart';
 import '../../data/models/network_wire.dart';
 import '../../data/models/safety_wire.dart';
 import '../../data/services/convoy_service.dart';
-import '../../data/services/feature_flags_service.dart';
 import '../../data/services/group_safety_service.dart';
 import 'group_safety_cards.dart';
 
@@ -175,58 +174,57 @@ class GroupSettingsView extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           // 1. Ride Guardian Live Link Banner
-          Padding(
-            padding: const EdgeInsets.only(bottom: 16),
-            child: DsHeroCard(
-              padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Row(
-                    children: [
-                      Container(
-                        width: 44,
-                        height: 44,
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(color: Colors.white.withOpacity(0.16), borderRadius: BorderRadius.circular(12)),
-                        child: const Icon(Icons.shield_rounded, color: Colors.white, size: 24),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Text('Ride Guardian', style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w600)),
-                            const SizedBox(height: 2),
-                            Text(
-                              !convoy.featurePolicy.guardianEnabled
-                                  ? 'Guardian links are turned off for this group.'
-                                  : !context.featureOn('guardianLink')
-                                      ? 'Guardian links: ${FeatureFlagsService.offNote.toLowerCase()}'
-                                      : 'Share your personal ride with someone you trust.',
-                              style: const TextStyle(color: DsHeroCard.secondary, fontSize: 13, fontWeight: FontWeight.w600),
-                            ),
-                          ],
+          if (context.featureOn('guardianLink'))
+            Padding(
+              padding: const EdgeInsets.only(bottom: 16),
+              child: DsHeroCard(
+                padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Row(
+                      children: [
+                        Container(
+                          width: 44,
+                          height: 44,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(color: Colors.white.withOpacity(0.16), borderRadius: BorderRadius.circular(12)),
+                          child: const Icon(Icons.shield_rounded, color: Colors.white, size: 24),
                         ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 14),
-                  DsButton(
-                    key: const Key('group_settings_guardian_share_btn'),
-                    label: 'Share with a Ride Guardian',
-                    icon: Icons.share_rounded,
-                    tone: DsButtonTone.onHero,
-                    height: 48,
-                    fontSize: 15,
-                    onPressed: convoy.featurePolicy.guardianEnabled && context.featureOn('guardianLink') ? () => showGuardianSheet(context, groupId: convoyId) : null,
-                  ),
-                ],
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Text('Ride Guardian', style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w600)),
+                              const SizedBox(height: 2),
+                              Text(
+                                !convoy.featurePolicy.guardianEnabled
+                                    ? 'Guardian links are turned off for this group.'
+                                    : 'Share your personal ride with someone you trust.',
+                                style: const TextStyle(color: DsHeroCard.secondary, fontSize: 13, fontWeight: FontWeight.w600),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+                    DsButton(
+                      key: const Key('group_settings_guardian_share_btn'),
+                      label: 'Share with a Ride Guardian',
+                      icon: Icons.share_rounded,
+                      tone: DsButtonTone.onHero,
+                      height: 48,
+                      fontSize: 15,
+                      onPressed: convoy.featurePolicy.guardianEnabled ? () => showGuardianSheet(context, groupId: convoyId) : null,
+                    ),
+                  ],
+                ),
               ),
             ),
-          ),
 
           RideFeatureSummary(groupId: convoyId),
           const SizedBox(height: Space.s12),
@@ -387,12 +385,7 @@ class GroupSettingsView extends StatelessWidget {
           const SizedBox(height: 8),
 
           // 3b. Riding roles (3.55): lead at the front, sweeper at the back, automatic or set by the lead.
-          // 3.55 admin feature switches: riding roles / automatic roles turned off for every rider.
-          if (service.supportsRideRoles && convoy.riders.length >= 2 && !(context.featureOn('rideRoles') && context.featureOn('autoRoles'))) ...[
-            SheetSectionTitle('Riding roles'),
-            FeatureOffNote(label: context.featureOn('rideRoles') ? 'Automatic roles' : null),
-            const SizedBox(height: 8),
-          ],
+          // U3: hidden (not shown disabled) when admin switch is OFF.
           if (service.supportsRideRoles && convoy.riders.length >= 2 && context.featureOn('rideRoles') && context.featureOn('autoRoles')) ...[
             SheetSectionTitle('Riding roles'),
             group([

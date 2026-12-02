@@ -36,8 +36,8 @@ import 'package:coroute_app/presentation/widgets/data_saver_tile.dart';
 
 // Other Screens
 import 'package:coroute_app/presentation/update/force_update_screen.dart';
+import 'package:coroute_app/presentation/report/replay_screen.dart';
 import 'package:coroute_app/presentation/report/trip_report_screen.dart';
-import 'package:coroute_app/presentation/rider/ride_replay_screen.dart';
 import 'package:coroute_app/presentation/rider/widgets/tactical_ride_share_card.dart';
 import 'package:coroute_app/presentation/rider/widgets/smart_airbag_hud_pill.dart';
 
@@ -392,8 +392,8 @@ void main() {
     await renderAndSaveScreen(
       tester: tester,
       env: env,
-      widget: RideReplayScreen(
-        rideTitle: 'Bangalore to Goa Monsoon Run',
+      widget: ReplayScreen(
+        title: 'Bangalore to Goa Monsoon Run',
         convoyCode: '650505',
         trackpoints: trackpoints,
       ),

@@ -94,8 +94,11 @@ class _AdminDiagLogsScreenState extends State<AdminDiagLogsScreen> {
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 900),
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
+          child: adminRefresh(
+            onRefresh: _load,
+            child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
             children: [
               if (!standalone) ...[
                 TextField(
@@ -163,6 +166,7 @@ class _AdminDiagLogsScreenState extends State<AdminDiagLogsScreen> {
                   ),
                 ),
             ],
+            ),
           ),
         ),
       ),

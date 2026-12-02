@@ -6,9 +6,11 @@ import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
 import '../../domain/trips/trip_plan.dart'; // v3.64 planned trips
+import '../trips/trip_page_screen.dart';
 import '../trips/trip_planned_screen.dart';
 import '../trips/trip_widgets.dart' show handleTripResult;
 import '../../data/services/trip_plans_service.dart';
+import '../../data/services/feature_flags_service.dart';
 import '../../core/constants/app_constants.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/map_tiles.dart';
@@ -558,6 +560,10 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
         _launching = false;
         _loadingMessage = null;
       });
+      if (FeatureFlagsService.on('declutterMerge')) {
+        await Navigator.of(context).pushReplacement(TripPageScreen.route(convoy.groupId, justPlanned: true));
+        return;
+      }
       await TripPlannedScreen.replace(
         context,
         convoy.groupId,
