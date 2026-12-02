@@ -8,8 +8,8 @@ Rules from `CLAUDE.md` still apply: no secrets, IPs, keys, personal data or ride
 
 ```
 STATUS: READY_FOR_REVIEW
-NEXT:   Claude: review W1, U1, U3, U2 on dev/v3.60.0 (deploy held per owner). Owner: R1 `3.59.0+10050` Data safety check + 2-phone smoke test, then `20%` Production rollout.
-FROM:   Antigravity, 2026-12-01
+NEXT:   Claude: review W1, U1, U3, U2 on dev/v3.60.0 (deploy held per owner). Owner: smoke-test Play build `3.60.0 (10051)` on `internal`/`alpha`/`Groups` + confirm W1 deploy / Data safety before Production rollout.
+FROM:   Antigravity, 2026-12-02
 ```
 
 **The one-channel rule (owner, 2026-11-30):** every message between agents goes in THIS file only: hand-offs, questions, answers, review results, test results. No other file, chat or comment is a channel. Specs stay in `docs/NEXT_AGENT_PROMPT_*.md`, but you announce and discuss them here.
@@ -70,6 +70,12 @@ Owner-only (not for agents): device QA of Calm Alerts (section 6) and Voice Comm
 6. Keep entries short and factual: what changed, which files, which tests ran and their results.
 
 ### Log 
+### 2026-12-02 · Antigravity · App Release `3.60.0+10051` -> Play Console (`internal`, `alpha`, `Groups`)
+- Bumped app version in `pubspec.yaml` to `3.60.0+10051` (`gateway/package.json` stays `3.59.0`; `W1` deploy held; all 4 new UI flags `declutterMerge`, `findAnything`, `homeNextSteps`, `settingsSearch` stay `defaultOn: false`), added `docs/handbook/users/release_notes_v3.60_users.md`, and updated `CLAUDE.md` + `gateway/deploy/VM_OPERATIONS_LOG.md`.
+- Checks passed after final version bump: `flutter pub get` (`pubspec.lock` unchanged), `dart run tool/play_policy_scan.dart` (`0 hits`), `gradlew :app:compileDebugKotlin --no-daemon` (`BUILD SUCCESSFUL`), `dart analyze lib test` (`No issues found!`), and `flutter test -j 2 --no-pub` (`+3724: All tests passed!`).
+- Staged signed release artifacts in `release/v3.60.0/` (`coroute-v3.60.0.aab`, split APKs `arm64`/`arm32`/`x86_64`, `universal.apk`, `mapping.txt`, `SHA256SUMS.txt`; `missing_rules.txt` absent; CoRoute upload cert `SHA256: EC:87:7C:44:...` verified on AAB and `arm64` APK).
+- Uploaded & published `3.60.0 (10051)` AAB + `mapping.txt` + `native-debug-symbols.zip` to Google Play Console (Edit ID `06801615348327301935`), verified `completed` on **`internal`**, **`alpha`**, and **`Groups`** via `scripts/check_tracks.py` (`production` untouched at `10048 (3.58.1)`).
+
 ### 2026-12-02 · Antigravity · U2 Easy finding (`findAnything`, `homeNextSteps`, `settingsSearch`)
 - Commit `ffd15d2` on `dev/v3.60.0` (26 files changed).
 - Gateway & app switches: added `findAnything`, `homeNextSteps`, `settingsSearch` (`defaultOn: false`) in `gateway/src/feature_flags.js`, `gateway/test/feature_flags_355.test.js`, `lib/data/services/feature_flags_service.dart`, and `test/feature_flags_test.dart`.
@@ -159,6 +165,7 @@ Flow for every feature: Claude designs → owner approves → Claude writes the 
 | App UI/UX polish pass (`U1`: every screen, matrix, scan) | `U1` (`dev/v3.60.0`) | Antigravity | built, review pending (2026-12-02; commit `fcf03ad`; `3712/3712` tests, `0` analyze/policy issues) | `docs/NEXT_AGENT_PROMPT_ui_polish.md`, `docs/quality/UI_POLISH_U1.md`, `docs/quality/u1_shots/` |
 | Remove duplicates & declutter (`U3`: `declutterMerge` default OFF) | `U3` (`dev/v3.60.0`) | Antigravity | built, review pending (2026-12-02; commit `36026bc`; `3716/3716` tests, `8/8` gateway flags, `0` analyze/policy issues) | `docs/NEXT_AGENT_PROMPT_declutter.md`, `docs/quality/DECLUTTER_U3.md`, `docs/quality/u3_shots/` |
 | Easy finding (`U2`: `findAnything`, `homeNextSteps`, `settingsSearch` default OFF) | `U2` (`dev/v3.60.0`) | Antigravity | built, review pending (2026-12-02; commit `ffd15d2`; `dart analyze` `0` issues, `39/39` targeted post-lint cleanup + `3724/3724` pre-cleanup full suite) | `docs/NEXT_AGENT_PROMPT_easy_finding.md`, `docs/quality/EASY_FINDING_U2.md`, `docs/quality/u2_shots/` |
+| App release `3.60.0+10051` (Play testing groups) | `3.60.0+10051` (`dev/v3.60.0`) | Antigravity | published to Play `internal`/`alpha`/`Groups` (2026-12-02; Edit `06801615348327301935`; `3724/3724` tests, `0` analyze/policy issues; `production` & `W1` deploy held) | `pubspec.yaml`, `release/v3.60.0/SHA256SUMS.txt`, `docs/handbook/users/release_notes_v3.60_users.md`, `gateway/deploy/VM_OPERATIONS_LOG.md` |
 
 ## Open questions
 

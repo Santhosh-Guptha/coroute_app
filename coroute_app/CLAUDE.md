@@ -6,7 +6,7 @@
 
 Read this first. Read [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md) for the long history (owner decisions up to v3.55, the documents map). Read the newest `docs/NEXT_AGENT_PROMPT_v*.md` for the work in flight. If this file disagrees with the code, the code wins: fix this file.
 
-Last updated: 1 Dec 2026, v3.59.0+10050 (gateway 3.59.0).
+Last updated: 2 Dec 2026, v3.60.0+10051 (gateway 3.59.0 live).
 
 ## 1. Rules (never break these)
 
@@ -117,6 +117,7 @@ Native channels include `CalendarChannel` and `SafetyChannel`.
 
 | Version | Round | What |
 |---|---|---|
+| 3.60.0+10051 | r47 | **App UI Polish (`U1`), Declutter (`U3`) & Easy Finding (`U2`)**: 26-screen responsive/font-scale UI polish, consolidated replay/checklist/compat/journey flows (`declutterMerge` default OFF), Find anything search + Home Next steps + grouped Settings (`findAnything`/`homeNextSteps`/`settingsSearch` default OFF), and always-on sticky list headers, section jump filters & nav long-press |
 | 3.59.0+10050 | r46 | **Calm Alerts, Voice, Share Kit, Channels, Ride Together, Seat Approvals & Phone Check**: verified false-SOS peer checks & all-clear texts, hands-free voice & three-way direct/mesh audio, Friends & opt-in Nearby channels, branded Share Kit cards/OG previews/emails, Ride Together follow/meet/pace/fuel cards, ask-then-approve seat & bike swaps, and pre-ride device checks (all new admin switches default OFF until field QA) |
 | gateway 3.57.9 | r45 | **Cluster placement**: node agent + heartbeats, admin Cluster page (specs, fit matrix, suggestion, main/backup per feature, rollback, auto), Caddy snippet applier on vm1, job placement, intercom on its own VM. [docs/CLUSTER_PLACEMENT.md](docs/CLUSTER_PLACEMENT.md), [NEXT_AGENT_PROMPT_v3.57.9_cluster.md](docs/NEXT_AGENT_PROMPT_v3.57.9_cluster.md). Gateway only, no app change |
 | 3.57.8+10045 | r44 | **Offline sync** (read cache + write queue + idempotency middleware + offline pill / sync sheet) and the **Raspberry Pi servers plan** (`docs/PI_SERVERS_PLAN.md`, `deploy/pi/*`, `release.sh` `PI_WEB_SSH`). [NEXT_AGENT_PROMPT_v3.57.8_offline_pi.md](docs/NEXT_AGENT_PROMPT_v3.57.8_offline_pi.md) |

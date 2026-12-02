@@ -418,3 +418,21 @@
   - Release artifacts staged in `release/v3.59.0/` (`coroute-v3.59.0.aab`, per-ABI & universal APKs, `mapping.txt`, `SHA256SUMS.txt`); upload signing certificate verified on AAB & arm64 APK (`Owner: CN=CoRoute, OU=TravelSafety, O=CoRouteApp, L=Hyderabad, ST=Telangana, C=IN`, `SHA256: EC:87:7C:44:...`).
   - Play Console: Uploaded `release/v3.59.0/coroute-v3.59.0.aab` (`3.59.0 (10050)`) + ProGuard `mapping.txt` and published cleanly on **`internal`**, **`alpha`**, and **`Groups`** tracks via `scripts/publish_play_console.py` (edit ID `08799592179005591872`); `production` track left untouched pending owner Data safety verification & 2-phone smoke test.
   - Safety & Database guarantees: Live rides, SOS, crash detection, and production safety databases/switches untouched. Zero private IPs, emails, or credentials stored or logged.
+
+### Release 3.60.0+10051 (Play Console App Update, 2026-12-02)
+- **Operator User**: `antigravity` / `santhosh`
+- **Scope**: Signed App client build `3.60.0+10051` on `dev/v3.60.0` (including `U1` UI polish, `U3` declutter with `declutterMerge` default OFF, and `U2` easy finding with `findAnything`, `homeNextSteps`, and `settingsSearch` default OFF). Production gateway remains unchanged at `3.59.0` (`W1` homepage deploy remains held pending owner confirmation; no `release.sh` run).
+- **Verification**:
+  - App & Android checks: `flutter pub get` (`pubspec.lock` unchanged), `dart run tool/play_policy_scan.dart` (`0` hits), `gradlew :app:compileDebugKotlin --no-daemon` (`BUILD SUCCESSFUL`), `dart analyze lib test` (`No issues found!`), and `flutter test -j 2 --no-pub` (`+3724: All tests passed!`).
+  - Staged artifacts in `release/v3.60.0/` (`SHA256SUMS.txt` verified, `missing_rules.txt` absent):
+    - `coroute-v3.60.0.aab` (`90,607,449` bytes, SHA256 `f4df9c248dfd59bc0da1547754e5d26f4c4f9c21c4f5d711aa5089395b759e4a`)
+    - `coroute-v3.60.0-arm64.apk` (`16,440,343` bytes, SHA256 `8634213f039ca8305b1a44904f4e0ac446d763a11ad8b665cb344d3d0eb69699`)
+    - `coroute-v3.60.0-arm32.apk` (`16,497,084` bytes, SHA256 `71909ffda2e1c75092e5a1441b9f20387ad35df91b0482c8eac2f2f740f2ee86`)
+    - `coroute-v3.60.0-universal.apk` (`43,568,886` bytes, SHA256 `91089a1782a50922e1196406ae52dc9278c92bf35b2b3507529eb46ed52a7bd8`)
+    - `coroute-v3.60.0-x86_64.apk` (`16,685,017` bytes, SHA256 `2db8e678c6cc718fa441cb576b8c84e6f9a13c39c28f730fb90bc06c85a0a0d8`)
+    - `mapping.txt` (`17,702,372` bytes)
+  - Upload signing certificate verified via `keytool -printcert -jarfile` on both AAB & `arm64` APK: `Owner: CN=CoRoute, OU=TravelSafety, O=CoRouteApp, L=Hyderabad, ST=Telangana, C=IN`, `SHA256: EC:87:7C:44:CD:5C:DA:E0:00:F3:E4:F0:B8:C4:D9:07:35:07:5C:09:29:B3:71:10:73:E9:21:12:2B:3B:B1:F8`.
+- **Play Console**:
+  - Uploaded `release/v3.60.0/coroute-v3.60.0.aab` (`3.60.0 (10051)`), ProGuard `mapping.txt`, and `native-debug-symbols.zip` via `scripts/publish_play_console.py` (Edit ID `06801615348327301935`).
+  - Published cleanly as `completed` across **`internal`**, **`alpha`**, and **`Groups`** tracks (confirmed via `scripts/check_tracks.py`; `production` left untouched at `10048 (3.58.1)` pending owner review/QA).
+- **Safety & Database guarantees**: Live rides, SOS, crash detection, and production gateway/database/switches untouched. Zero private IPs, emails, or credentials stored or logged.
