@@ -436,3 +436,9 @@
   - Uploaded `release/v3.60.0/coroute-v3.60.0.aab` (`3.60.0 (10051)`), ProGuard `mapping.txt`, and `native-debug-symbols.zip` via `scripts/publish_play_console.py` (Edit ID `06801615348327301935`).
   - Published cleanly as `completed` across **`internal`**, **`alpha`**, and **`Groups`** tracks (confirmed via `scripts/check_tracks.py`; `production` left untouched at `10048 (3.58.1)` pending owner review/QA).
 - **Safety & Database guarantees**: Live rides, SOS, crash detection, and production gateway/database/switches untouched. Zero private IPs, emails, or credentials stored or logged.
+
+### Release 3.61.0+10052 (Emulator QA & Play Testing Prep, 2026-12-03)
+- **Operator User**: `antigravity` / `santhosh`
+- **Scope**: Client release branch `release/v3.61.0` (`3.61.0+10052`) from `claude/mobile-audit-v3.60`, including Claude's v3.60 audit & P61 fixes (cockpit orbit/column overlap guards, sentence-case status pills, `Adjust photo` / rounded-square club framing, permissions progress bar, default ride name, single post-ride prompt gate, Home/Settings large-text fixes, and 34 TalkBack tap actions) plus optional rider switches for advisory road warnings (`advisoryAlertToggles` `defaultOn: false`). Production gateway remains unchanged at `3.59.0` (no `release.sh` run; `W1` website deploy held).
+- **Release Gate Ordering**: Build and sign `3.61.0+10052` from the main checkout (`release/v3.61.0`), upgrade `emulator-5554` in-place via signed `x86_64` APK for Claude emulator QA, and hold Play testing-track upload (`internal`, `alpha`, `Groups`) until Claude posts `"emulator QA passed"` on `AGENT_BOARD.md`.
+- **Safety & Database guarantees**: Live rides, SOS, crash detection, emergency texts, Medical ID, and production gateway/database/switches untouched. Zero private IPs, emails, or credentials stored or logged.
