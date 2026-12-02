@@ -181,6 +181,7 @@ class _LoginScreenState extends State<LoginScreen> {
     } else if (await _handleRideLock(res)) {
       return;
     } else {
+      if (!mounted) return;
       setState(() {
         _errorMessage = res['error']?.toString() ?? 'Invalid credentials.';
       });
@@ -371,6 +372,7 @@ class _LoginScreenState extends State<LoginScreen> {
     } else if (await _handleRideLock(res)) {
       return;
     } else {
+      if (!mounted) return;
       setState(() {
         _errorMessage = res['error']?.toString();
       });

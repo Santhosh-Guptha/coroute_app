@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/theme/app_theme.dart';
+import '../../../core/ui/more_text.dart';
 import '../../../data/services/road_data_service.dart';
 import '../../../data/services/settings_service.dart';
 import 'road_ahead_chips.dart';
@@ -15,9 +16,14 @@ class RoadAheadSettingsCard extends StatelessWidget {
   const RoadAheadSettingsCard({super.key});
 
   static const String title = 'Bends and speed limits';
-  static const String alwaysOnLine = 'Always on. You are warned when about 10 % over the limit (at least 5 km/h; right at the limit near schools and hospitals).';
+  // v3.60.0 review: names what is always on (speed limits); bend warnings can get a rider switch (AdvisoryAlerts).
+  static const String alwaysOnLine = 'Speed limit warnings are always on. You hear one when about 10 % over the limit.';
+
+  // v3.60.0 review (owner: fewer words): one line shown, the rest behind "Learn more" ([estimatedHelp]).
+  static const String estimatedShort = 'Signs with "~" are estimates. Always follow the signs on the road.';
 
   static const String estimatedHelp =
+      'The margin is at least 5 km/h, and none near schools and hospitals. '
       'Where the map has a speed limit for the road, CoRoute shows it as a round sign. Where it has none, CoRoute shows '
       'an estimate with "~" and "est.": a careful guess from the kind of road and whether the area is built-up, never '
       'above 60 km/h for a motorcycle (80 on expressways and divided 4-lane highways). An estimate never speaks; it '
@@ -38,7 +44,7 @@ class RoadAheadSettingsCard extends StatelessWidget {
       children: [
         Text(alwaysOnLine, key: const ValueKey('road_ahead_always_on'), style: head),
         const SizedBox(height: 6),
-        Text(estimatedHelp, key: const ValueKey('road_ahead_estimated_help'), style: sub),
+        DsMoreText(estimatedShort, more: estimatedHelp, key: const ValueKey('road_ahead_estimated_help'), style: sub),
         const SizedBox(height: 8),
         if (roads != null)
           ListenableBuilder(

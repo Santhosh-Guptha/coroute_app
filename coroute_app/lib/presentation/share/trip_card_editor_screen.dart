@@ -8,6 +8,7 @@ import '../../data/services/share_kit_service.dart';
 import '../../domain/share/share_kit_models.dart';
 import '../report/ride_share_card.dart';
 import 'share_card_renderers.dart';
+import 'trip_photo_adjust_sheet.dart';
 import 'share_kit_sheet.dart';
 
 /// Customizer for post-ride share cards matching `docs/design/share_kit/Main.dc.html`.
@@ -84,6 +85,8 @@ class _TripCardEditorScreenState extends State<TripCardEditorScreen> {
               : _config.layout,
         );
       });
+      // v3.60.0 review (owner: "options to adjust the image"): straight into move / zoom for the new photo.
+      await _adjustPhoto();
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.maybeOf(context)?.showSnackBar(
@@ -91,6 +94,13 @@ class _TripCardEditorScreenState extends State<TripCardEditorScreen> {
         );
       }
     }
+  }
+
+  Future<void> _adjustPhoto() async {
+    if (!mounted || _config.photoPath == null) return;
+    final f = await TripPhotoAdjustSheet.show(context, data: widget.data, config: _config);
+    if (!mounted || f == null) return;
+    setState(() => _config = _config.copyWith(framing: f));
   }
 
   Future<void> _openShareSheet() async {
@@ -202,6 +212,15 @@ class _TripCardEditorScreenState extends State<TripCardEditorScreen> {
                                 icon: const Icon(Icons.camera_alt_outlined, size: 18),
                                 label: const Text('Camera'),
                               ),
+                              if (_config.photoPath != null) ...[
+                                const SizedBox(height: 4),
+                                TextButton.icon(
+                                  key: const Key('trip_card_adjust_photo'),
+                                  onPressed: _adjustPhoto,
+                                  icon: const Icon(Icons.crop_rounded, size: 18),
+                                  label: const Text(TripPhotoAdjustSheet.title),
+                                ),
+                              ],
                               const SizedBox(height: 4),
                               TextButton(
                                 onPressed: () => setState(() {

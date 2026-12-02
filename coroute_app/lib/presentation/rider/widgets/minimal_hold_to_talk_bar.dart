@@ -94,20 +94,21 @@ class _MinimalHoldToTalkBarState extends State<MinimalHoldToTalkBar>
     final IconData icon;
     if (tx) {
       label = private
-          ? 'PRIVATE TALKING'
-          : (leadChannel ? 'LEAD TALKING' : 'VOICE MIC ON - TALKING');
+          ? 'Private talk on'
+          : (leadChannel ? 'Lead talk on' : 'Mic on · talking');
       icon = Icons.mic_rounded;
     } else if (rx) {
+      // v3.60.0 review (D-3): sentence case for what a rider reads while riding.
       final who = ic.activeRxChannel != TalkChannel.ride
-          ? (ic.activeSpeakerName ?? 'RIDER').toUpperCase()
-          : (ic.activeSpeakerName?.split(' ').first.toUpperCase() ?? 'RIDER');
-      label = ic.activeRxChannel != TalkChannel.ride ? who : '$who SPEAKING';
+          ? (ic.activeSpeakerName ?? 'Rider')
+          : (ic.activeSpeakerName?.split(' ').first ?? 'Rider');
+      label = ic.activeRxChannel != TalkChannel.ride ? who : '$who speaking';
       icon = Icons.volume_up_rounded;
     } else if (micOn) {
-      label = leadChannel ? 'LEAD MIC ON - TAP TO TURN OFF' : 'VOICE MIC ON - TAP TO TURN OFF';
+      label = leadChannel ? 'Lead mic on · tap to turn off' : 'Mic on · tap to turn off';
       icon = leadChannel ? Icons.shield_rounded : Icons.mic_rounded;
     } else {
-      label = leadChannel ? 'LEAD MIC OFF - TAP TO TURN ON' : 'VOICE MIC OFF - TAP TO TURN ON';
+      label = leadChannel ? 'Lead mic off · tap to turn on' : 'Mic off · tap to turn on';
       icon = Icons.mic_off_rounded;
     }
 

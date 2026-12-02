@@ -16,8 +16,7 @@ class PrivacyZonesScreen extends StatefulWidget {
   static const String title = 'Privacy zones';
   static const String rowSubtitle = 'Hide where you start and end';
   static const String explain =
-      'Save up to 3 places such as home or work. Near them nobody can see where you are: not your group, '
-      'your guardians, ride pages or live links. Your route there is not recorded either. The places stay on this phone.';
+      'Up to 3 places, like home or work. Near them nobody sees where you are, and your route is not recorded. They stay on this phone.';
   static const String emergencyNote = 'In an emergency your exact location is always shared.';
 
   static Future<void> open(BuildContext context) =>
@@ -150,8 +149,7 @@ class _PrivacyZonesScreenState extends State<PrivacyZonesScreen> {
           else
             Text('You have ${PrivatePlaces.maxPlaces} places. Remove one to add another.', style: AppText.caption),
           const SizedBox(height: Space.s16),
-          Text('During a ride near a saved place your group sees "Location hidden near a saved place" instead of your position. '
-              'Group alerts such as "falling behind" ignore you there.',
+          Text('Near a saved place your group only sees that your location is hidden, and gets no falling-behind alert.',
               style: AppText.caption),
         ],
       ),

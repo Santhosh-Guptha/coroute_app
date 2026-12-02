@@ -144,7 +144,7 @@ void main() {
         nowMs: now,
       );
       expect(stateFresh, GpsState.accurate);
-      expect(stateFresh.label, 'Accurate');
+      expect(stateFresh.label, 'GPS good');
 
       // 10 seconds into tunnel: still within 15s grace window
       final state10s = RideFacts.gpsState(
@@ -163,7 +163,7 @@ void main() {
         nowMs: now,
       );
       expect(stateUpdating, GpsState.updating);
-      expect(stateUpdating.label, 'Updating');
+      expect(stateUpdating.label, 'GPS updating');
 
       // Low accuracy GPS fix in canyon (e.g. accuracy 80m > threshold 50m)
       final stateLowAcc = RideFacts.gpsState(
@@ -174,7 +174,7 @@ void main() {
         nowMs: now,
       );
       expect(stateLowAcc, GpsState.lowAccuracy);
-      expect(stateLowAcc.label, 'Low accuracy');
+      expect(stateLowAcc.label, 'GPS weak');
 
       // Sensor completely off / permission revoked: Unavailable
       final stateUnavailable = RideFacts.gpsState(
@@ -184,7 +184,7 @@ void main() {
         nowMs: now,
       );
       expect(stateUnavailable, GpsState.unavailable);
-      expect(stateUnavailable.label, 'Unavailable');
+      expect(stateUnavailable.label, 'No GPS');
     });
 
     test('Stale snapshot caching: convoy ladder & eta calculate safely during cellular blackout', () {

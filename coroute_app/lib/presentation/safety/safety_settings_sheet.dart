@@ -51,8 +51,8 @@ class SafetyTexts {
 
   static const String batterySaverTitle = 'Battery saver';
   static const String batterySaverExplain =
-      'On for every ride. Without it, it turns on by itself at ${BatterySaverPolicy.defaultEnterPercent}% battery: gentler GPS, '
-      'a lighter map, slower position updates and the dark map. SOS, crash detection and alerts are never reduced.';
+      'Saves battery on every ride. Off, it still turns on by itself at ${BatterySaverPolicy.defaultEnterPercent}%. '
+      'SOS, crash detection and alerts are never reduced.';
   static String get languageTitle => L10n.t('settings.language');
   static String get languageExplain => L10n.t('settings.language.hint');
 

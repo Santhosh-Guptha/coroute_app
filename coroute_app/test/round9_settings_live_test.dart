@@ -7,6 +7,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:coroute_app/core/ui/ui.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -299,8 +300,13 @@ void main() {
       ));
       expect(find.byType(Switch), findsNothing);
       expect(find.byType(DropdownButton<int>), findsNothing);
-      expect(find.text(RoadAheadSettingsCard.estimatedHelp), findsOneWidget);
       expect(find.text(RoadAheadSettingsCard.alwaysOnLine), findsOneWidget);
+      // v3.60.0 review (owner: fewer words): one short line, the details behind "Learn more".
+      expect(find.text(RoadAheadSettingsCard.estimatedShort), findsOneWidget);
+      expect(find.text(RoadAheadSettingsCard.estimatedHelp), findsNothing);
+      await tester.tap(find.text(DsMoreText.moreLabel));
+      await tester.pumpAndSettle();
+      expect(find.text(RoadAheadSettingsCard.estimatedHelp), findsOneWidget);
     });
 
     test('rough road, twisty and nudges can be muted for one ride from their card; hazards never', () {

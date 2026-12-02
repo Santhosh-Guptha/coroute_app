@@ -218,6 +218,11 @@ class ExploreRanking {
     return '~$s km';
   }
 
+  /// v3.60.0 review (device QA: "Nearest: Horsley Hills · ~18,130 km" with the phone abroad): beyond
+  /// [farKm] a distance is not useful on a "near you" card, so it reads "far from you".
+  static const double farKm = 300;
+  static String nearKmLabel(double? km) => km != null && km > farKm ? 'far from you' : kmLabel(km);
+
   /// "45 min", "1.5 h", "8 h", or "" without a time.
   static String timeLabel(Duration? d) {
     if (d == null) return '';

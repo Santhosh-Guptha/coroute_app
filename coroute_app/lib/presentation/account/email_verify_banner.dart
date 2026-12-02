@@ -93,8 +93,7 @@ class EmailVerifyPrompt {
             key: const Key('email_verify_dialog'),
             title: const Text('Confirm your e-mail'),
             content: Text(note ??
-                'To start or join a new ride, confirm your e-mail address. We will send a link to your inbox. '
-                    'Your SOS, Medical ID and any ride in progress keep working.'),
+                'Confirm your e-mail to start or join new rides. We will send you a link. SOS, Medical ID and your current ride keep working.'),
             actions: [
               TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close')),
               FilledButton(

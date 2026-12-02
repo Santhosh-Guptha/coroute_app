@@ -716,7 +716,7 @@ class RideLifecycleBar extends StatelessWidget {
                   onPressed: onEndRide,
                   icon: const Icon(Icons.flag_rounded, size: 20),
                   label: const Text(
-                    'End Ride',
+                    'End ride',
                     style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
                   ),
                 ),
@@ -736,7 +736,7 @@ class RideLifecycleBar extends StatelessWidget {
                 onPressed: onLeaveRide,
                 icon: const Icon(Icons.logout_rounded, size: 20),
                 label: const Text(
-                  'Leave Ride',
+                  'Leave ride',
                   style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
                 ),
               ),

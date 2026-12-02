@@ -24,25 +24,25 @@ class BiometricPulseHudPill extends StatelessWidget {
 
     final (label, icon, color, bg) = switch (snapshot.traumaLevel) {
       BiometricTraumaLevel.criticalTraumaLevel1 => (
-          snapshot.currentBpm == 0 ? 'CRITICAL · 0 BPM' : 'TRAUMA L1 · ${snapshot.currentBpm} BPM',
+          snapshot.currentBpm == 0 ? 'Critical · 0 bpm' : 'Pulse alarm · ${snapshot.currentBpm} bpm',
           snapshot.currentBpm == 0 ? Icons.heart_broken_rounded : Icons.warning_amber_rounded,
           AppTheme.laserRed,
           AppTheme.card,
         ),
       BiometricTraumaLevel.elevatedTrauma => (
-          'STRESS · ${snapshot.currentBpm} BPM',
+          'High pulse · ${snapshot.currentBpm} bpm',
           Icons.favorite_rounded,
           AppTheme.hyperAmber,
           AppTheme.card,
         ),
       BiometricTraumaLevel.stableTrauma => (
-          'PULSE · ${snapshot.currentBpm} BPM',
+          'Pulse · ${snapshot.currentBpm} bpm',
           Icons.favorite_rounded,
           AppTheme.neonCyan,
           AppTheme.card,
         ),
       BiometricTraumaLevel.unverified => (
-          snapshot.isConnected ? 'WATCH LINKED' : 'WATCH OFFLINE',
+          snapshot.isConnected ? 'Watch linked' : 'Watch offline',
           Icons.watch_rounded,
           AppTheme.textMuted,
           AppTheme.card,

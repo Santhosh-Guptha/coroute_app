@@ -62,6 +62,8 @@ class CoRouteNavBar extends StatelessWidget {
                   button: true,
                   label: 'Ride: start a ride, join with a code, plan a trip, emergency',
                   excludeSemantics: true,
+                  // v3.60.0 review (a11y): the tap action TalkBack uses (excludeSemantics hides the child's).
+                  onTap: onPlus,
                   child: Tooltip(
                     message: 'Quick actions · Long-press anytime',
                     child: Pressable(
@@ -120,6 +122,11 @@ class _NavItem extends StatelessWidget {
       button: true,
       label: badge > 0 && badgeLabel != null ? '${item.$3}, $badgeLabel' : item.$3,
       excludeSemantics: true,
+      // v3.60.0 review (a11y): the tap action TalkBack uses (excludeSemantics hides the InkWell's).
+      onTap: () {
+        AppHaptics.selection();
+        onTap();
+      },
       child: InkWell(
         onTap: () {
           AppHaptics.selection();

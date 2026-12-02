@@ -508,7 +508,7 @@ class _PreRideChecklistSheetState extends State<PreRideChecklistSheet> with Widg
                     padding: EdgeInsets.symmetric(horizontal: 14),
                     child: Center(
                       child: Text(
-                        'Fix Permission',
+                        'Fix it',
                         style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600),
                       ),
                     ),

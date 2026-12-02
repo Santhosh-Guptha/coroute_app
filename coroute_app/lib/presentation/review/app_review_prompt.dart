@@ -10,6 +10,7 @@ import '../../data/services/safety_service.dart';
 import '../../data/services/trip_storage_service.dart';
 import '../../domain/engagement/engagement_config.dart';
 import '../../domain/engagement/rating_ask_scheduler.dart';
+import '../../domain/engagement/ride_end_prompt_gate.dart';
 
 /// 3.55 "Rate CoRoute" asked by the app itself (docs/features_355/ratings_reviews.md).
 ///
@@ -75,6 +76,8 @@ class AppReviewPrompt {
       if (verdict != RatingAskVerdict.ask || !context.mounted) return;
       // Not over another sheet or screen the rider opened meanwhile.
       if (!(ModalRoute.of(context)?.isCurrent ?? true)) return;
+      // v3.60.0 review: not right after another ride-end prompt (asked on a later moment instead).
+      if (!RideEndPromptGate.tryClaim('storeReview')) return;
       // Counted as asked before it opens: it never comes back sooner, whatever happens next.
       if (!await svc.markAsked(nowMs: now)) return;
       await EngagementService.launchInAppReview();

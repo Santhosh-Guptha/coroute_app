@@ -168,6 +168,8 @@ class _LockedChipState extends State<LockedChip> {
       button: true,
       label: LockScreenCockpitPolicy.chipText,
       excludeSemantics: true,
+      // v3.60.0 review (a11y): the tap action TalkBack uses (excludeSemantics hides the child's).
+      onTap: () => setState(() => _open = true),
       child: InkWell(
         borderRadius: BorderRadius.circular(20),
         onTap: () => setState(() => _open = true),
@@ -213,6 +215,8 @@ class _LockedChipState extends State<LockedChip> {
                 button: true,
                 label: 'Close',
                 excludeSemantics: true,
+                // v3.60.0 review (a11y): the tap action TalkBack uses (excludeSemantics hides the child's).
+                onTap: () => setState(() => _open = false),
                 child: Material(
                   type: MaterialType.transparency,
                   child: InkResponse(

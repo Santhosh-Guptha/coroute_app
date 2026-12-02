@@ -41,29 +41,29 @@ class SmartAirbagHudPill extends StatelessWidget {
       AirbagConnectionState.connected => (
           isArmed
               ? (batteryPercent != null
-                  ? '🦺 Airbag Vest Connected · Armed · $batteryPercent%'
-                  : '🦺 Airbag Vest Connected · Armed')
+                  ? '🦺 Airbag vest connected · Armed · $batteryPercent%'
+                  : '🦺 Airbag vest connected · Armed')
               : (batteryPercent != null
-                  ? '🦺 Airbag Vest Connected · Disarmed · $batteryPercent%'
-                  : '🦺 Airbag Vest Connected · Disarmed'),
+                  ? '🦺 Airbag vest connected · Disarmed · $batteryPercent%'
+                  : '🦺 Airbag vest connected · Disarmed'),
           isArmed ? Icons.shield_rounded : Icons.shield_outlined,
           isArmed ? AppTheme.neonCyan : AppTheme.hyperAmber,
           AppTheme.card,
         ),
       AirbagConnectionState.connecting => (
-          'CONNECTING AIRBAG...',
+          'Connecting airbag…',
           Icons.bluetooth_searching_rounded,
           AppTheme.textSecondary,
           AppTheme.card,
         ),
       AirbagConnectionState.scanning => (
-          'SCANNING FOR VEST...',
+          'Looking for the vest…',
           Icons.bluetooth_searching_rounded,
           AppTheme.textSecondary,
           AppTheme.card,
         ),
       AirbagConnectionState.disconnected => (
-          'AIRBAG DISCONNECTED',
+          'Airbag disconnected',
           Icons.bluetooth_disabled_rounded,
           AppTheme.textMuted,
           AppTheme.card,

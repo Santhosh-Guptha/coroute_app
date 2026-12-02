@@ -232,16 +232,16 @@ void main() {
     );
 
     expect(find.text('Pause ride'), findsOneWidget);
-    expect(find.text('End Ride'), findsOneWidget);
-    expect(find.text('Leave Ride'), findsOneWidget);
+    expect(find.text('End ride'), findsOneWidget);
+    expect(find.text('Leave ride'), findsOneWidget);
 
     await tester.tap(find.text('Pause ride'));
     expect(pauseToggled, isTrue);
 
-    await tester.tap(find.text('End Ride'));
+    await tester.tap(find.text('End ride'));
     expect(endTapped, isTrue);
 
-    await tester.tap(find.text('Leave Ride'));
+    await tester.tap(find.text('Leave ride'));
     expect(leaveTapped, isTrue);
   });
 

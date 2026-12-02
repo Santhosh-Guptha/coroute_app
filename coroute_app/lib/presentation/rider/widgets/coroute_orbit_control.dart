@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -42,6 +43,11 @@ class CorouteOrbitControl extends StatefulWidget {
   /// Extra room kept free between the sheet's top edge and the button.
   final double sheetClearance;
 
+  /// v3.60.0 review (P1, device QA): where the cockpit's full-width top cards (top bar, alerts, banners)
+  /// end, in screen pixels. The button stays below them; with no room between them and the sheet it
+  /// fades out until there is (Intercom, Group, Fuel and Route are also in the ride sheet).
+  final ValueListenable<double>? topCardsBottom;
+
   /// Space taken on the left by a side panel (landscape ride sheet): the
   /// button snaps to the right of it instead of over it.
   final double leftInset;
@@ -59,6 +65,7 @@ class CorouteOrbitControl extends StatefulWidget {
     this.sheetHeight,
     this.sheetExpansion,
     this.sheetClearance = 0,
+    this.topCardsBottom,
     this.leftInset = 0,
   });
 
@@ -338,7 +345,7 @@ class _CorouteOrbitControlState extends State<CorouteOrbitControl> {
           )
         else
           ListenableBuilder(
-            listenable: Listenable.merge(<Listenable?>[widget.sheetHeight, widget.sheetExpansion]),
+            listenable: Listenable.merge(<Listenable?>[widget.sheetHeight, widget.sheetExpansion, widget.topCardsBottom]),
             builder: (context, _) => _sheetAwareFab(size, padding, orbitFab),
           ),
       ],
@@ -359,11 +366,21 @@ class _CorouteOrbitControlState extends State<CorouteOrbitControl> {
     var top = _position!.dy;
     final maxTop = _sheetMaxTop(size);
     if (top > maxTop) top = maxTop;
-    final minTop = padding.top + 72;
+    // v3.60.0 review (P1): never over the top cards. The button fades out only when the cards reach
+    // so low that it would sit on the SOS area just above the sheet.
+    final cards = widget.topCardsBottom?.value ?? 0;
+    final minTop = math.max(padding.top + 72, cards > 0 ? cards + Space.s8 : 0.0);
     if (top < minTop) top = minTop;
+    final sheet = widget.sheetHeight?.value ?? 0;
+    final hardMax = sheet > 0 ? size.height - sheet - 120 - _fabSize : size.height - 220;
+    final noRoom = minTop > hardMax;
     _shownTop = top;
     final t = widget.sheetExpansion?.value ?? 0;
-    final opacity = (_isOpen || _isDragging) ? 1.0 : (1.0 - (t - 0.12) / 0.18).clamp(0.0, 1.0).toDouble();
+    final opacity = _isOpen || _isDragging
+        ? 1.0
+        : noRoom
+            ? 0.0
+            : (1.0 - (t - 0.12) / 0.18).clamp(0.0, 1.0).toDouble();
     return Positioned(
       left: _position!.dx,
       top: top,

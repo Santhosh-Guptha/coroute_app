@@ -10,7 +10,8 @@ import '../timeline/timeline_text.dart';
 import '../tracking/geo_math.dart';
 import 'bike_markers.dart';
 
-/// The rider's own GPS in plain words (shown in the ride top bar).
+/// The rider's own GPS in plain words (shown in the ride top bar). v3.60.0 review: each label names GPS
+/// (device QA: a bare "Unavailable" pill did not say what was unavailable).
 enum GpsState {
   accurate,
   updating,
@@ -20,13 +21,13 @@ enum GpsState {
   String get label {
     switch (this) {
       case GpsState.accurate:
-        return 'Accurate';
+        return 'GPS good';
       case GpsState.updating:
-        return 'Updating';
+        return 'GPS updating';
       case GpsState.lowAccuracy:
-        return 'Low accuracy';
+        return 'GPS weak';
       case GpsState.unavailable:
-        return 'Unavailable';
+        return 'No GPS';
     }
   }
 }

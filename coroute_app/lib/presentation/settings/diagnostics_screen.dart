@@ -19,8 +19,7 @@ class DiagnosticsScreen extends StatefulWidget {
 
   static const String title = 'Diagnostics';
   static const String privacyNote =
-      'The log has no messages, names, phone numbers or exact places. Places are rounded to about 100 m and kept only during rides. '
-      'It stays on this phone unless you send or share it.';
+      'No messages, names, phone numbers or exact places. It stays on this phone unless you share it.';
 
   @override
   State<DiagnosticsScreen> createState() => _DiagnosticsScreenState();

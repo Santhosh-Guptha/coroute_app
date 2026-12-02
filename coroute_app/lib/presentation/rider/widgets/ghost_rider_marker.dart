@@ -201,13 +201,14 @@ class GhostRiderMarker extends StatelessWidget {
                         ),
                         const SizedBox(height: 1),
                         Text(
-                          'LAST SEEN FIX',
+                          // v3.60.0 review (D-3): plain words, sentence case.
+                          'Last seen',
                           textScaler: TextScaler.noScaling,
                           style: TextStyle(
                             color: AppTheme.hyperAmber,
-                            fontSize: 8.5,
+                            fontSize: 9.5,
                             fontWeight: FontWeight.w800,
-                            letterSpacing: 0.6,
+                            letterSpacing: 0.2,
                             fontFamily: AppTheme.fontFamily,
                           ),
                         ),

@@ -89,6 +89,9 @@ class TripCardConfig {
   final Set<TripCardFact> facts;
   final bool includeTimeOfDay;
 
+  /// v3.60.0 review (owner: "options to adjust the image"): how the photo sits in the card.
+  final PhotoFraming framing;
+
   const TripCardConfig({
     this.layout = TripCardLayout.photoFull,
     this.theme = TripCardThemeMode.dark,
@@ -99,6 +102,7 @@ class TripCardConfig {
     this.caption = '',
     this.facts = const {TripCardFact.distance, TripCardFact.time, TripCardFact.riders},
     this.includeTimeOfDay = false,
+    this.framing = PhotoFraming.centred,
   });
 
   /// Mandatory CoRoute watermark width fraction (always >= 6% of card width, never removable).
@@ -117,11 +121,14 @@ class TripCardConfig {
     String? caption,
     Set<TripCardFact>? facts,
     bool? includeTimeOfDay,
+    PhotoFraming? framing,
   }) {
     final nextTitle = clampText(title ?? this.title, maxTitleChars, fallback: 'My Ride');
     final nextCaption = clampText(caption ?? this.caption, maxCaptionChars, fallback: '');
     final nextFacts = enforceNonEmptyFacts(facts ?? this.facts);
     final nextPhoto = identical(photoPath, _keep) ? this.photoPath : photoPath as String?;
+    // A new (or no) photo starts centred again.
+    final nextFraming = nextPhoto != this.photoPath ? (framing ?? PhotoFraming.centred) : (framing ?? this.framing);
     return TripCardConfig(
       layout: layout ?? this.layout,
       theme: theme ?? this.theme,
@@ -132,6 +139,7 @@ class TripCardConfig {
       caption: nextCaption,
       facts: nextFacts,
       includeTimeOfDay: includeTimeOfDay ?? this.includeTimeOfDay,
+      framing: nextFraming.clamped(),
     );
   }
 
@@ -160,6 +168,50 @@ class TripCardConfig {
 }
 
 const Object _keep = Object();
+
+/// v3.60.0 review (owner, 2 Dec 2026: "sharing trip having the image upload, give options to adjust the
+/// image"): zoom and position of the photo inside a share card. The card is captured from the screen, so
+/// the photo file itself is never changed. Pure numbers, tested without a device.
+///
+///  * [zoom] 1..[maxZoom]; 1 = the photo just covers its frame.
+///  * [ax], [ay] -1..1: which part stays in view (as Flutter's `Alignment`: -1 = left / top edge).
+@immutable
+class PhotoFraming {
+  static const double maxZoom = 4;
+  static const PhotoFraming centred = PhotoFraming();
+
+  final double zoom;
+  final double ax;
+  final double ay;
+  const PhotoFraming({this.zoom = 1, this.ax = 0, this.ay = 0});
+
+  bool get isCentred => this == centred;
+
+  static double _fit(double v, double lo, double hi, double fallback) => v.isFinite ? v.clamp(lo, hi).toDouble() : fallback;
+
+  /// Every number inside its limits (non-finite numbers fall back to centred).
+  PhotoFraming clamped() => PhotoFraming(zoom: _fit(zoom, 1, maxZoom, 1), ax: _fit(ax, -1, 1, 0), ay: _fit(ay, -1, 1, 0));
+
+  /// Drag by ([dx], [dy]) on a frame [viewW] x [viewH]: the photo follows the finger, so the part in
+  /// view moves the other way. Zoomed in, the same drag moves less of the photo.
+  PhotoFraming pan(double dx, double dy, double viewW, double viewH) {
+    if (!(viewW > 0) || !(viewH > 0)) return clamped();
+    final z = clamped().zoom;
+    return PhotoFraming(zoom: z, ax: ax - 2 * dx / (viewW * z), ay: ay - 2 * dy / (viewH * z)).clamped();
+  }
+
+  PhotoFraming zoomTo(double z) => PhotoFraming(zoom: z, ax: ax, ay: ay).clamped();
+
+  @override
+  bool operator ==(Object other) =>
+      other is PhotoFraming && (other.zoom - zoom).abs() < 1e-9 && (other.ax - ax).abs() < 1e-9 && (other.ay - ay).abs() < 1e-9;
+
+  @override
+  int get hashCode => Object.hash((zoom * 1e4).round(), (ax * 1e4).round(), (ay * 1e4).round());
+
+  @override
+  String toString() => 'PhotoFraming(zoom: $zoom, ax: $ax, ay: $ay)';
+}
 
 /// Privacy trimmer for customizable trip cards: hides 500 m from start & end + private zones.
 class TripCardPrivacy {

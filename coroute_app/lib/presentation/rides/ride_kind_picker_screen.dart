@@ -45,7 +45,7 @@ class RideKindPickerScreen extends StatelessWidget {
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 8, 4),
-            child: DsScreenHeader(title: 'New ride', subtitle: 'What kind of ride is it?', onBack: () => Navigator.of(context).maybePop()),
+            child: DsScreenHeader(title: 'New ride', subtitle: 'Alone or with friends: pick a kind', onBack: () => Navigator.of(context).maybePop()),
           ),
           Expanded(
             child: ListView.separated(
@@ -82,7 +82,7 @@ class RideKindPickerScreen extends StatelessWidget {
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 18),
-            child: Center(child: Text('SOS, crash detection and emergency texts are on in every kind of ride.', style: AppText.caption, textAlign: TextAlign.center)),
+            child: Center(child: Text('SOS, crash detection and emergency texts are on in every ride.', style: AppText.caption, textAlign: TextAlign.center)),
           ),
         ]),
       ),

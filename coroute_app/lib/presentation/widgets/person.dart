@@ -87,6 +87,8 @@ class PersonAvatar extends StatelessWidget {
       button: true,
       label: person.semantics,
       excludeSemantics: true,
+      // v3.60.0 review (a11y): the tap action TalkBack uses (excludeSemantics hides the child's).
+      onTap: () => openPersonProfile(context, person, groupId: groupId, tripId: tripId, crewId: crewId, overLiveRide: overLiveRide),
       child: InkResponse(
         radius: (size < 44 ? 44 : size) / 2 + 4,
         onTap: () => openPersonProfile(context, person, groupId: groupId, tripId: tripId, crewId: crewId, overLiveRide: overLiveRide),
@@ -189,6 +191,8 @@ class PersonChip extends StatelessWidget {
       button: true,
       label: person.semantics,
       excludeSemantics: true,
+      // v3.60.0 review (a11y): the tap action TalkBack uses (excludeSemantics hides the child's).
+      onTap: () => openPersonProfile(context, person, groupId: groupId, tripId: tripId, crewId: crewId, overLiveRide: overLiveRide),
       child: InkWell(
         borderRadius: BorderRadius.circular(22),
         onTap: () => openPersonProfile(context, person, groupId: groupId, tripId: tripId, crewId: crewId, overLiveRide: overLiveRide),

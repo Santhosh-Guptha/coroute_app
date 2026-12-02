@@ -61,6 +61,12 @@ class TripPlannerScreen extends StatefulWidget {
   /// v3.64 route editing: a saved plan to edit (prefilled; "Save route" sends PATCH /trips/:id). Null = a new trip.
   final TripDetail? editPlan;
 
+  /// v3.60.0 review: the name a "Start right away" ride gets when the rider typed none, e.g. "Ride, 2 Dec".
+  static String defaultRideName(DateTime now) {
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    return 'Ride, ${now.day} ${months[now.month - 1]}';
+  }
+
   /// v3.57.7 the kind of ride picked on the New ride screen (a saved plan keeps its own kind).
   final RideKind rideKind;
 
@@ -79,6 +85,9 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
 
   final _name = TextEditingController();
   final _nameFocus = FocusNode();
+
+  /// v3.60.0 review (device QA): scrolls the name field (and its error) into view.
+  final _nameFieldKey = GlobalKey();
   late final GeoService _geo = GeoService(context.read<ApiClient>());
   final MapController _map = MapController();
   PickedPlace? _start;
@@ -245,6 +254,7 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
         _cachedDisplayLine = const [];
         _routing = false;
       });
+      _fit(); // v3.60.0 review: one point (the start) still moves the map there.
       return;
     }
     setState(() => _routing = true);
@@ -284,7 +294,14 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
       }
     }
     final wp = _waypoints;
-    if (wp.length < 2) return;
+    if (wp.isEmpty) return;
+    // v3.60.0 review (device QA): with only a start point the map stayed on all of India; zoom to it.
+    if (wp.length == 1) {
+      try {
+        _map.move(LatLng(wp.first.$1, wp.first.$2), 12);
+      } catch (_) {}
+      return;
+    }
     try {
       final pts = [for (final (lat, lng) in wp) LatLng(lat, lng)];
       _map.fitCamera(CameraFit.bounds(bounds: LatLngBounds.fromPoints(pts), padding: const EdgeInsets.all(36)));
@@ -396,10 +413,15 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
 
   Future<void> _review() async {
     if (_isReviewing || _launching) return;
+    // v3.60.0 review (owner: "enhance trip creation"): "Start right away" needs no typing; an empty name
+    // becomes "Ride, 2 Dec" (the rider can still rename the trip later).
+    if (_startNow && _name.text.trim().isEmpty) _name.text = TripPlannerScreen.defaultRideName(DateTime.now());
     final name = _name.text.trim();
     if (name.length < 2) {
       setState(() => _nameError = 'Give the trip a name.');
       _nameFocus.requestFocus();
+      final ctx = _nameFieldKey.currentContext;
+      if (ctx != null) unawaited(Scrollable.ensureVisible(ctx, duration: const Duration(milliseconds: 250), alignment: 0.1));
       return;
     }
     if (_kind == RideKind.destination && _destination == null) {
@@ -943,6 +965,7 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       children: [
         TextField(
+          key: _nameFieldKey,
           controller: _name,
           focusNode: _nameFocus,
           style: AppText.body,
@@ -1077,8 +1100,7 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  'No start point needed. Everyone starts from wherever they are when they tap Start, and each rider gets their own route. '
-                  'No fallen-behind alerts in this kind of ride.',
+                  'No start point needed: everyone starts where they are, with their own route. No fallen-behind alerts.',
                   style: AppText.label.copyWith(color: AppTheme.text),
                 ),
               ),

@@ -23,6 +23,7 @@ import '../ride/fuel_sheet.dart';
 import '../ride/messages_sheet.dart' show QuickActionOrderView, showQuickActionOrderSheet;
 import '../safety/safety_settings_sheet.dart';
 import '../widgets/feature_switch.dart';
+import '../../domain/safety/advisory_alerts.dart';
 import 'features_guide_screen.dart';
 import 'map_around_me_sheet.dart';
 import 'notification_settings_screen.dart';
@@ -80,8 +81,9 @@ class SettingsScreen extends StatefulWidget {
   static const String speedTitle = 'Speed warning';
   static const String emergencyTitle = 'Emergency contact & Medical ID';
   // Round 4 app lock.
-  static const String appLockTitle = 'Lock CoRoute with fingerprint or screen lock';
-  static const String appLockSubtitle = 'Never during a ride or SOS. SOS, Call 112 and Medical ID work while locked.';
+  // v3.60.0 review (device QA: cut short at text x1.3): short title; how it unlocks is in the subtitle.
+  static const String appLockTitle = 'App lock';
+  static const String appLockSubtitle = 'Fingerprint or screen lock. Never during a ride or SOS; SOS, Call 112 and Medical ID work while locked.';
   static String appLockDelayLabel(int minutes) => minutes <= 0 ? 'Every time I leave the app' : 'After $minutes min in the background';
   static const String moreTitle = 'Advanced';
   static const String quickControlsNote = 'Mute voice or turn battery saver on from the ride screen\'s quick settings.';
@@ -140,6 +142,20 @@ class SettingsScreen extends StatefulWidget {
     (Icons.volume_down_rounded, 'Music lowered when speeding'),
   ];
 
+  /// v3.60.0 review: the always-on list while the admin switch `advisoryAlertToggles` is on: the
+  /// advisory warnings have their own switches in Road safety, so they are not listed as always on.
+  static List<(IconData, String)> alwaysOnWith({required bool advisoryToggles}) {
+    if (!advisoryToggles) return alwaysOn;
+    const switchable = {'Bend warnings', 'Long ride and night nudges', 'Music lowered when speeding'};
+    return [
+      for (final e in alwaysOn)
+        if (e.$2 == 'Hazard, rough road and twisty road warnings')
+          (e.$1, 'Hazard warnings on your route')
+        else if (!switchable.contains(e.$2))
+          e,
+    ];
+  }
+
   @override
   State<SettingsScreen> createState() => _SettingsScreenState();
 }
@@ -178,6 +194,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   void _showAlwaysOn() {
+    final advisory = context.featureOnNow(AdvisoryAlerts.flagId); // v3.60.0 review
     showAppSheet<void>(
       context,
       isScrollControlled: true,
@@ -190,7 +207,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             padding: const EdgeInsets.only(bottom: 6),
             child: Text(SettingsScreen.quickControlsNote, key: const ValueKey('settings_quick_controls_note'), style: AppText.caption),
           ),
-          for (final (icon, label) in SettingsScreen.alwaysOn)
+          for (final (icon, label) in SettingsScreen.alwaysOnWith(advisoryToggles: advisory))
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 10),
               child: Row(
@@ -673,6 +690,47 @@ class _LanguageRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // v3.60.0 review (device QA: "System lang…" at text x1.3): with large text the choice goes under the
+    // title, full width, so the language name is never cut.
+    final big = MediaQuery.textScalerOf(context).scale(16) > 16 * 1.15;
+    final dropdown = DropdownButtonHideUnderline(
+      child: DropdownButton<AppLanguage>(
+        key: const ValueKey('language'),
+        value: settings.language,
+        isExpanded: true,
+        isDense: true,
+        dropdownColor: AppTheme.card,
+        borderRadius: Radii.mdAll,
+        style: AppText.body.copyWith(color: AppTheme.muted),
+        alignment: big ? AlignmentDirectional.centerStart : AlignmentDirectional.centerEnd,
+        items: [
+          for (final l in AppLanguage.values)
+            DropdownMenuItem(
+              value: l,
+              child: Text(l.label, maxLines: big ? 2 : 1, overflow: TextOverflow.ellipsis),
+            ),
+        ],
+        onChanged: (l) {
+          if (l != null) settings.setLanguage(l);
+        },
+      ),
+    );
+    if (big) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Icon(Icons.translate_rounded, size: 22, color: AppTheme.accentText),
+          const SizedBox(width: Space.s16),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Text(SafetyTexts.languageTitle, style: AppText.body.copyWith(fontWeight: FontWeight.w600)),
+              const SizedBox(height: Space.s4),
+              dropdown,
+            ]),
+          ),
+        ]),
+      );
+    }
     return Container(
       constraints: const BoxConstraints(minHeight: 56),
       padding: const EdgeInsets.symmetric(vertical: 8),
@@ -689,30 +747,7 @@ class _LanguageRow extends StatelessWidget {
             ),
           ),
           const SizedBox(width: Space.s8),
-          Flexible(
-            child: DropdownButtonHideUnderline(
-              child: DropdownButton<AppLanguage>(
-                key: const ValueKey('language'),
-                value: settings.language,
-                isExpanded: true,
-                isDense: true,
-                dropdownColor: AppTheme.card,
-                borderRadius: Radii.mdAll,
-                style: AppText.body.copyWith(color: AppTheme.muted),
-                alignment: AlignmentDirectional.centerEnd,
-                items: [
-                  for (final l in AppLanguage.values)
-                    DropdownMenuItem(
-                      value: l,
-                      child: Text(l.label, maxLines: 1, overflow: TextOverflow.ellipsis),
-                    ),
-                ],
-                onChanged: (l) {
-                  if (l != null) settings.setLanguage(l);
-                },
-              ),
-            ),
-          ),
+          Flexible(child: dropdown),
         ],
       ),
     );

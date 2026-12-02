@@ -207,6 +207,8 @@ class _HomeScreenState extends State<HomeScreen> {
                     button: true,
                     label: 'Find anything: settings, features, trips, crews',
                     excludeSemantics: true,
+                    // v3.60.0 review (a11y): the tap action TalkBack uses (excludeSemantics hides the child's).
+                    onTap: () => FindAnythingScreen.open(context),
                     child: Material(
                       key: const Key('home_find_anything_bar'),
                       color: AppTheme.card,
@@ -345,6 +347,8 @@ class _HomeHeader extends StatelessWidget {
               button: true,
               label: 'Profile and settings',
               excludeSemantics: true,
+              // v3.60.0 review (a11y): the tap action TalkBack uses (excludeSemantics hides the child's).
+              onTap: () => RiderHomeScreen.selectTab(context, HomeTab.profile),
               child: Pressable(
                 key: const Key('home_avatar'),
                 onTap: () => RiderHomeScreen.selectTab(context, HomeTab.profile),
@@ -453,7 +457,7 @@ class _HeroCarouselState extends State<_HeroCarousel> {
         final n = widget.nearest;
         final line = n == null
             ? 'Breakfast runs, ghats and weekend trips near you'
-            : 'Nearest: ${n.destination.name}${n.roadKm == null ? '' : ' · ${ExploreRanking.kmLabel(n.roadKm)}'}';
+            : 'Nearest: ${n.destination.name}${n.roadKm == null ? '' : ' · ${ExploreRanking.nearKmLabel(n.roadKm)}'}';
         return _HeroTile(
           key: const Key('hero_rides_near_you'),
           seed: n?.destination.name ?? 'rides',
@@ -522,10 +526,21 @@ class _HeroTile extends StatelessWidget {
       label: '$title. $line',
       child: ClipRRect(
         borderRadius: Radii.xlAll,
-        child: Stack(
+        // v3.60.0 review: the whole hero card opens its action, not only the pill button
+        // (device QA: a tap on the card body did nothing). The pill keeps its own ripple.
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            onTap: () {
+              AppHaptics.light();
+              onTap();
+            },
+            child: Stack(
           fit: StackFit.expand,
           children: [
-            PlaceArt(seed: seed, night: night, scrim: true, borderRadius: Radii.xlAll),
+            // v3.60.0 review (device QA): the sun / moon sat under the text; drop it at large text, and darken
+            // the top a little so the title always reads.
+            PlaceArt(seed: seed, night: night, scrim: true, topScrim: true, orb: MediaQuery.textScalerOf(context).scale(14) <= 14 * 1.15, borderRadius: Radii.xlAll),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
               child: Column(
@@ -572,6 +587,8 @@ class _HeroTile extends StatelessWidget {
             ),
           ],
         ),
+          ),
+        ),
       ),
     );
   }
@@ -614,6 +631,11 @@ class _SafetyStrip extends StatelessWidget {
                         button: true,
                         label: 'Emergency: call your contact or 112, share your location',
                         excludeSemantics: true,
+                        // v3.60.0 review (a11y): the tap action TalkBack uses (excludeSemantics hides the child's).
+                        onTap: () {
+                              AppHaptics.medium();
+                              onEmergency();
+                            },
                         child: Material(
                           key: const Key('home_emergency'),
                           color: AppTheme.sos,

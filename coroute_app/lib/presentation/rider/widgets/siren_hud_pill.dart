@@ -100,7 +100,7 @@ class _SirenHudPillState extends State<SirenHudPill> with SingleTickerProviderSt
                       children: [
                         Text(
                           // 3.55 naming: one phone mic cannot tell behind from ahead, never say "behind".
-                          'EMERGENCY VEHICLE SIREN',
+                          'Emergency vehicle siren',
                           style: TextStyle(
                             color: AppTheme.sos,
                             fontSize: 13,
@@ -120,7 +120,7 @@ class _SirenHudPillState extends State<SirenHudPill> with SingleTickerProviderSt
                                 borderRadius: BorderRadius.circular(4),
                               ),
                               child: const Text(
-                                'GIVE WAY',
+                                'Give way',
                                 style: TextStyle(
                                   color: Colors.white,
                                   fontSize: 10,

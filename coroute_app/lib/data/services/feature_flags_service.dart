@@ -55,6 +55,8 @@ class FeatureFlagsService extends ChangeNotifier {
     'findAnything',
     'homeNextSteps',
     'settingsSearch',
+    // v3.60.0 review: rider switches for the advisory road warnings (AdvisoryAlerts).
+    'advisoryAlertToggles',
   };
 
   /// The live instance, for code without a BuildContext (services). Null in tests without it.

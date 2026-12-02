@@ -1,3 +1,4 @@
+import 'dart:async';
 import '../../data/services/trip_plans_service.dart'; // v3.64 planned trips
 import '../../domain/trips/trip_plan.dart';
 import '../trips/trip_invitation_screen.dart';
@@ -106,6 +107,11 @@ class RiderHomeScreen extends StatefulWidget {
 
 class _RiderHomeScreenState extends State<RiderHomeScreen> {
   HomeTab _tab = HomeTab.ride;
+
+  /// v3.60.0 review (device QA): Back on Home asks once more before leaving the app.
+  bool _exitArmed = false;
+  Timer? _exitTimer;
+  static const String exitHint = 'Press back again to exit';
 
   /// Tabs are built the first time they are opened, then kept alive.
   final Set<HomeTab> _built = {HomeTab.ride};
@@ -278,6 +284,7 @@ class _RiderHomeScreenState extends State<RiderHomeScreen> {
 
   @override
   void dispose() {
+    _exitTimer?.cancel();
     _auth?.removeListener(_toAdminIfNeeded);
     _convoys?.removeListener(_onConvoyChanged);
     _rideNotif?.pendingUiAction.removeListener(_onRideNotifAction);
@@ -393,13 +400,23 @@ class _RiderHomeScreenState extends State<RiderHomeScreen> {
     // background instead of closing it (the ride, GPS and intercom keep running). Only on the
     // Ride tab with no ride does back leave the app as usual.
     return PopScope(
-      canPop: _tab == HomeTab.ride && groupId == null,
+      canPop: _tab == HomeTab.ride && groupId == null && _exitArmed,
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) return;
         // Locked cockpit (shown over the keyguard): Back never navigates; the ride screen stays.
         if (!LockScreenCockpitPolicy.backNavigates(locked: LockedCockpit.isLocked(context, listen: false))) return;
         if (_tab != HomeTab.ride) {
           _select(HomeTab.ride);
+        } else if (groupId == null) {
+          // First Back on Home: a hint; a second Back within 2 s leaves the app.
+          setState(() => _exitArmed = true);
+          ScaffoldMessenger.maybeOf(context)
+            ?..hideCurrentSnackBar()
+            ..showSnackBar(const SnackBar(content: Text(exitHint), duration: Duration(seconds: 2)));
+          _exitTimer?.cancel();
+          _exitTimer = Timer(const Duration(seconds: 2), () {
+            if (mounted) setState(() => _exitArmed = false);
+          });
         } else {
           BackgroundService.minimizeApp();
         }

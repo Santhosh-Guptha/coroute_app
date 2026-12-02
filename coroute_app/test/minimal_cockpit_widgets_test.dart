@@ -123,7 +123,7 @@ void main() {
       ),
     );
 
-    expect(find.text('VOICE MIC OFF - TAP TO TURN ON'), findsOneWidget);
+    expect(find.text('Mic off · tap to turn on'), findsOneWidget);
     expect(find.byIcon(Icons.mic_off_rounded), findsOneWidget);
 
     // Verify touch target height is at least 48dp (it is 56dp)

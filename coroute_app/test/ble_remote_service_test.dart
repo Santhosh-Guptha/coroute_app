@@ -356,7 +356,7 @@ void main() {
         ),
       );
 
-      expect(find.text('REMOTE PAIRED · 92%'), findsOneWidget);
+      expect(find.text('Remote paired · 92%'), findsOneWidget);
       expect(find.byIcon(Icons.bluetooth_connected), findsOneWidget);
       expect(find.byIcon(Icons.battery_charging_full), findsOneWidget);
     });
@@ -376,11 +376,11 @@ void main() {
         ),
       );
 
-      expect(find.text('REMOTE DISCONNECTED'), findsOneWidget);
+      expect(find.text('Remote disconnected'), findsOneWidget);
       expect(find.byIcon(Icons.bluetooth_disabled), findsOneWidget);
       expect(find.byType(Semantics), findsWidgets);
 
-      await tester.tap(find.text('REMOTE DISCONNECTED'));
+      await tester.tap(find.text('Remote disconnected'));
       expect(tapped, isTrue);
     });
 

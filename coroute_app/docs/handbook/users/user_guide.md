@@ -283,7 +283,7 @@ The trip owner (or the Lead) sets riding roles from a rider's card, or turns on 
 
 ### Ending the ride
 
-Only the trip owner can end the trip for everyone (**End Ride**). Any rider can leave. After the ride CoRoute may ask "How was the ride?" and offer to rate places you stopped at. Both are optional.
+Only the trip owner can end the trip for everyone (**End ride**). Any rider can leave. After the ride CoRoute may ask "How was the ride?" and offer to rate places you stopped at. Both are optional.
 
 ---
 
@@ -474,7 +474,7 @@ and the few rows left are choices only you can make (privacy, consent, language,
 | Ride | **Siren alerts** | "Listens on your phone during rides. Nothing is recorded." On by default. Off releases the microphone at once. |
 | | **Language** | System, English, Hindi or Telugu (safety screens and spoken alerts) |
 | | **Data saver** | Uses less mobile data |
-| App & privacy | **Lock CoRoute with fingerprint or screen lock** | Off by default; **Lock after** appears when it is on |
+| App & privacy | **App lock** (fingerprint or screen lock) | Off by default; **Lock after** appears when it is on |
 | | **Appearance** | Light, dark or automatic |
 | | **Push notifications** | Plus a switch for each kind of message (news, events, safety tips, community, partner perks) |
 | | **Show me on leaderboards** | Your username on public boards |
@@ -505,7 +505,7 @@ lock-screen cockpit choice are unchanged.
 - **Medical info** goes to responders only while your alert is open. Staff never see it.
 - **Diagnostics:** the app keeps a technical log on your phone (7 days at most) with no messages, names, phone numbers or exact places. It is sent only when you choose.
 - **Privacy & terms** (Profile › Help) opens the privacy policy, the terms of use and **Your data**.
-- **Lock CoRoute** (optional): Settings › App & privacy › **Lock CoRoute with fingerprint or screen lock**. CoRoute then asks for your fingerprint or screen lock when it starts and after 5 minutes away (you can change the time). It never locks during a ride or an SOS, and **SOS**, **Call 112** and your **Medical ID** work on the lock screen without unlocking.
+- **Lock CoRoute** (optional): Settings › App & privacy › **App lock**. CoRoute then asks for your fingerprint or screen lock when it starts and after 5 minutes away (you can change the time). It never locks during a ride or an SOS, and **SOS**, **Call 112** and your **Medical ID** work on the lock screen without unlocking.
 - **Delete account:** Profile › Account › **Delete account**. "Your account, profile and ride history will be deleted. This cannot be undone." If you can no longer sign in, use the account deletion page on the CoRoute website.
 
 The *Privacy summary for riders* explains this in more detail.

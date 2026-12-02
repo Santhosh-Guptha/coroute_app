@@ -33,6 +33,8 @@ class RiderUsernameLine extends StatelessWidget {
           button: true,
           label: 'Username $name. Open profile',
           excludeSemantics: true,
+          // v3.60.0 review (a11y): the tap action TalkBack uses (excludeSemantics hides the child's).
+          onTap: () => openPersonProfile(context, PersonRef(userId: userId, username: name), groupId: groupId, overLiveRide: true),
           child: InkWell(
             // v3.64: over the live ride the profile opens as a sheet (the ride is never left).
             onTap: () => openPersonProfile(context, PersonRef(userId: userId, username: name), groupId: groupId, overLiveRide: true),

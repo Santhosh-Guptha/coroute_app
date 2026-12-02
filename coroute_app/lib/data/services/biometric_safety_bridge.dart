@@ -200,11 +200,10 @@ class BiometricSafetyBridge {
     }
     _isActive = true;
     _activeSource = source;
-    snapshotNotifier.value = snapshotNotifier.value.copyWith(
-      source: source,
-      isConnected: true,
-      isWatchOnWrist: true,
-    );
+    // v3.60.0 review (device QA): starting to listen is not a connection. Every ride showed "WATCH LINKED"
+    // and the SOS details said a watch was connected and worn with no watch at all. Connected and on-wrist
+    // now come only from a real reading ([recordSample]).
+    snapshotNotifier.value = snapshotNotifier.value.copyWith(source: source);
   }
 
   /// Stops monitoring and clears connection state.

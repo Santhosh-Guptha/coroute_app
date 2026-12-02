@@ -200,7 +200,7 @@ class _OperatorApplyScreenState extends State<OperatorApplyScreen> {
   List<Widget> _form() {
     InputDecoration deco(String label, String field, {String? hint}) => InputDecoration(labelText: label, hintText: hint, errorText: _fieldErrors[field]);
     return [
-      Text('Run rides for your club, tour company or fleet: a roster, scheduled rides with a lead and sweeper, a live map with SOS, attendance and broadcasts.',
+      Text('Run rides for your club, tour company or fleet: roster, scheduled rides, live map with SOS and attendance.',
           style: AppText.body.copyWith(color: AppTheme.text2)),
       const SizedBox(height: 16),
       DropdownButtonFormField<String>(

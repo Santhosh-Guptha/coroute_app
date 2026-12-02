@@ -491,8 +491,8 @@ void main() {
         ),
       ));
 
-      expect(find.text('EMERGENCY VEHICLE SIREN'), findsOneWidget);
-      expect(find.text('GIVE WAY'), findsOneWidget);
+      expect(find.text('Emergency vehicle siren'), findsOneWidget);
+      expect(find.text('Give way'), findsOneWidget);
       expect(find.textContaining('Wail siren'), findsOneWidget);
       expect(find.byIcon(Icons.close_rounded), findsOneWidget);
 
@@ -516,8 +516,8 @@ void main() {
         ),
       ));
 
-      expect(find.text('EMERGENCY VEHICLE SIREN'), findsOneWidget);
-      expect(find.text('GIVE WAY'), findsOneWidget);
+      expect(find.text('Emergency vehicle siren'), findsOneWidget);
+      expect(find.text('Give way'), findsOneWidget);
       expect(find.textContaining('Yelp siren'), findsOneWidget);
     });
   });

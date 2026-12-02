@@ -131,7 +131,7 @@ class _CockpitActionStackState extends State<CockpitActionStack> {
           icon: Icons.phone_in_talk_rounded,
           iconColor: Colors.white,
           accentColor: AppTheme.brand,
-          title: 'CALL IN PROGRESS',
+          title: 'Call in progress',
           subtitle: 'Intercom mic paused · Safety alerts still play',
           onTap: () {
             HapticFeedback.lightImpact();
@@ -219,7 +219,7 @@ class _CockpitActionStackState extends State<CockpitActionStack> {
               icon: Icons.local_gas_station_rounded,
               iconColor: Colors.white,
               accentColor: AppTheme.warnText,
-              title: '$who DIVERTING FOR FUEL',
+              title: '$who · going for fuel', // v3.60.0 review (D-3): sentence case
               subtitle: rider.statusMessage.isNotEmpty
                   ? '${rider.statusMessage} · Tap to locate'
                   : 'Refuelling$rangeNote · Tap to locate or regroup',
@@ -1109,7 +1109,7 @@ class _SideFuelButton extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      '${isEv ? 'LOW BATTERY' : 'LOW FUEL'} · $rangeText',
+                      '${isEv ? 'Low battery' : 'Low fuel'} · $rangeText',
                       style: AppText.caption.copyWith(
                         color: Colors.white,
                         fontWeight: FontWeight.w600,

@@ -270,6 +270,8 @@ class _ChatRow extends StatelessWidget {
       button: true,
       label: '${c.title}. ${c.unread > 0 ? '${c.unread} unread. ' : ''}$preview',
       excludeSemantics: true,
+      // v3.60.0 review (a11y): the tap action TalkBack uses (excludeSemantics hides the child's).
+      onTap: onTap,
       child: InkWell(
         key: Key('chat_row_${c.chatId}'),
         onTap: onTap,
@@ -324,6 +326,8 @@ class _ArchiveRow extends StatelessWidget {
       button: true,
       label: '$title. $count messages. Last: $preview',
       excludeSemantics: true,
+      // v3.60.0 review (a11y): the tap action TalkBack uses (excludeSemantics hides the child's).
+      onTap: onTap,
       child: InkWell(
         onTap: onTap,
         child: Container(

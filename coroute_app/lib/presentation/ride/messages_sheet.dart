@@ -192,6 +192,8 @@ class _QuickTile extends StatelessWidget {
       button: true,
       label: 'Send ${message.text}',
       excludeSemantics: true,
+      // v3.60.0 review (a11y): the tap action TalkBack uses (excludeSemantics hides the child's).
+      onTap: onTap,
       child: Material(
         color: AppTheme.card,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Radii.md), side: BorderSide(color: AppTheme.border, width: 2)),
@@ -241,6 +243,8 @@ class RideChatButton extends StatelessWidget {
       button: true,
       label: unread > 0 ? 'Chat, $unread unread' : 'Chat',
       excludeSemantics: true,
+      // v3.60.0 review (a11y): the tap action TalkBack uses (excludeSemantics hides the child's).
+      onTap: onTap,
       child: SizedBox(
         width: size,
         height: size,

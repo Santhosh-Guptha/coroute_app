@@ -408,6 +408,8 @@ class BikeTypePicker extends StatelessWidget {
                 selected: selected == t,
                 label: '${t.label}. ${t.hint}',
                 excludeSemantics: true,
+                // v3.60.0 review (a11y): the tap action TalkBack uses (excludeSemantics hides the child's).
+                onTap: () => onChanged(t),
                 child: InkWell(
                   key: ValueKey('bikeType_${t.name}'),
                   borderRadius: BorderRadius.circular(12),

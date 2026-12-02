@@ -391,8 +391,7 @@ class GroupSettingsView extends StatelessWidget {
             group([
               DsSwitchRow(
                 label: 'Automatic roles',
-                subtitle: 'The rider at the front leads and the last rider sweeps. Riders are told when '
-                    'their role changes. Off: the trip owner or the Lead sets roles from each rider\'s card.',
+                subtitle: 'Front rider leads, last rider sweeps. Off: the trip owner or Lead sets roles.',
                 value: convoy.autoRoles,
                 onChanged: roleRights ? (v) => service.setAutoRoles(v) : null,
                 divider: false,

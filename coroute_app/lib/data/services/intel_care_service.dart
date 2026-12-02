@@ -27,6 +27,7 @@ import '../../domain/intel/intel_policies.dart';
 import '../../domain/intel/long_ride_nudges.dart';
 import '../../domain/intel/ride_signal_detector.dart';
 import '../../domain/safety/accel_bucket.dart';
+import '../../domain/safety/advisory_alerts.dart';
 import '../../domain/safety/crash_detector.dart';
 import '../../domain/safety/mount_classifier.dart';
 import '../../domain/safety/road_surface_detector.dart';
@@ -176,6 +177,11 @@ class IntelCareService extends ChangeNotifier {
   bool get consentOn => settings.consentOn;
 
   bool _on(String id) => featureOn?.call(id) ?? true;
+
+  /// v3.60.0 review: whether the rider's advisory switch [key] ([AdvisoryAlerts]) lets that warning
+  /// play (SettingsService.advisoryOn). Null (tests, early start) = on.
+  bool Function(String key)? advisory;
+  bool _advisoryOn(String key) => advisory?.call(key) ?? true;
 
   // ---------------------------------------------------------------- storage
   static const String keySettings = 'intel_settings_v1';
@@ -385,15 +391,18 @@ class IntelCareService extends ChangeNotifier {
         final w = hazards.onFix(lat: p.lat, lng: p.lng, headingDeg: _heading, speedKmh: p.speedKmh, emergency: em, describe: AheadMonitor.hazard);
         if (w != null) _warn('HAZARD:${w.cell.id}', w.title, w.speech, rank: 4, hazard: true, seconds: 25);
       }
-      if (settings.roughRoadWarnings && _on('roughRoadAhead')) {
+      if (settings.roughRoadWarnings && _on('roughRoadAhead') && _advisoryOn(AdvisoryAlerts.keyRoughRoad)) {
         final w = rough.onFix(lat: p.lat, lng: p.lng, headingDeg: _heading, speedKmh: p.speedKmh, emergency: em, describe: AheadMonitor.rough);
         if (w != null) _warn('ROUGH:${w.cell.id}', w.title, w.speech, rank: 1, seconds: 15);
       }
-      if (settings.twistyWarnings && _on('twistyAhead')) _checkTwisty(p, em);
+      if (settings.twistyWarnings && _on('twistyAhead') && _advisoryOn(AdvisoryAlerts.keyTwisty)) _checkTwisty(p, em);
     }
     if (settings.longRideNudges && _on('longRideNudges')) {
       final n = nudges.update(nowMs: p.ts, stretchStartMs: stretchStartMs, local: DateTime.fromMillisecondsSinceEpoch(p.ts), moving: p.speedKmh >= 10, emergency: em);
-      if (n != null) _warn('NUDGE:${n.kind.name}:${p.ts ~/ 60000}', n.title, n.speech, rank: n.kind == NudgeKind.strongBreak ? 3 : 1, seconds: 60);
+      // v3.60.0 review: the rider's "Long ride and night nudges" switch quiets the 4 h and night nudges
+      // only; the 2 h break reminder and the group prompt below always play.
+      final longOn = _advisoryOn(AdvisoryAlerts.keyLongRideNudges);
+      if (n != null && AdvisoryAlerts.nudgeAllowed(n.kind, longRideNudgesOn: longOn)) _warn('NUDGE:${n.kind.name}:${p.ts ~/ 60000}', n.title, n.speech, rank: n.kind == NudgeKind.strongBreak ? 3 : 1, seconds: 60);
       if (isLead?.call() ?? false) {
         final g = nudges.groupUpdate(nowMs: p.ts, stretchStartMs: stretchStartMs, emergency: em, regroupName: regroupName?.call());
         if (g != null) _warn('NUDGE:group:${p.ts ~/ 60000}', g.title, g.speech, rank: 2, seconds: 60);

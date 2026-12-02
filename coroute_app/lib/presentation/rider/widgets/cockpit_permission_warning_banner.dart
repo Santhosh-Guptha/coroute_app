@@ -63,11 +63,12 @@ class CockpitPermissionWarningBanner extends StatelessWidget {
             : AppTheme.hyperAmber.withValues(alpha: 0.18);
         final badgeTextColor = isEssential ? AppTheme.sos : AppTheme.hyperAmber;
 
+        // v3.60.0 review: plain words a rider can act on (was 'GPS REVOKED', 'OPTIONAL PERMISSION').
         final badgeText = isEssential
             ? (perm == TripPermission.locationService
-                ? 'CRITICAL · GPS TURNED OFF'
-                : 'CRITICAL · GPS REVOKED')
-            : 'FEATURE LIMITED · OPTIONAL PERMISSION';
+                ? 'Location is off · turn it on'
+                : 'No location access · allow it')
+            : 'Some features off · allow access';
 
         final iconData = _getPermissionIcon(perm);
 
@@ -207,7 +208,7 @@ class CockpitPermissionWarningBanner extends StatelessWidget {
                             },
                             icon: const Icon(Icons.settings_rounded, size: 18),
                             label: const Text(
-                              'Fix Permission',
+                              'Fix it',
                               style: TextStyle(
                                 fontSize: 13,
                                 fontWeight: FontWeight.bold,

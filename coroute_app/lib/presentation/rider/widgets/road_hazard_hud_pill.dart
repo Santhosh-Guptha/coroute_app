@@ -146,6 +146,8 @@ class RoadHazardHudPill extends StatelessWidget {
                     button: true,
                     label: 'Report this spot as fixed',
                     excludeSemantics: true,
+                    onTap: onFixed, // v3.60.0 review (a11y): the action TalkBack uses
+
                     child: TextButton(
                       key: const ValueKey('roadHazardFixed'),
                       onPressed: onFixed,

@@ -29,8 +29,7 @@ class MapAroundMeSheet extends StatelessWidget {
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Text(title, style: Theme.of(context).textTheme.titleLarge),
           const SizedBox(height: 4),
-          Text('About 25 km around you, saved in the background on Wi-Fi so the map works where there is no signal. '
-              'Refreshed about once a month, never during a ride.', style: Theme.of(context).textTheme.bodyMedium),
+          Text('About 25 km around you, saved on Wi-Fi so the map works with no signal. Updated monthly.', style: Theme.of(context).textTheme.bodyMedium),
           const SizedBox(height: 8),
           SwitchListTile(
             key: const ValueKey('map_around_me'),

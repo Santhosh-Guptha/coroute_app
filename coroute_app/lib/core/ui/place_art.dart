@@ -18,7 +18,13 @@ class PlaceArt extends StatelessWidget {
   /// Darkens the lower part so text drawn over it stays readable.
   final bool scrim;
 
-  const PlaceArt({super.key, required this.seed, this.night = false, this.width, this.height, this.borderRadius = Radii.lgAll, this.scrim = false});
+  /// v3.60.0 review: darkens the top too (text drawn at the top of a card).
+  final bool topScrim;
+
+  /// v3.60.0 review: false leaves out the sun / moon (it can sit under large text).
+  final bool orb;
+
+  const PlaceArt({super.key, required this.seed, this.night = false, this.width, this.height, this.borderRadius = Radii.lgAll, this.scrim = false, this.topScrim = false, this.orb = true});
 
   @override
   Widget build(BuildContext context) {
@@ -36,6 +42,8 @@ class PlaceArt extends StatelessWidget {
             road: Colors.white.withValues(alpha: 0.55),
             orb: night ? const Color(0xFFE9E4D8) : AppTheme.accent,
             scrim: scrim,
+            topScrim: topScrim,
+            showOrb: orb,
           ),
         ),
       ),
@@ -47,7 +55,9 @@ class PlaceArtPainter extends CustomPainter {
   final int seed;
   final Color sky, hillFar, hillNear, road, orb;
   final bool scrim;
-  PlaceArtPainter({required this.seed, required this.sky, required this.hillFar, required this.hillNear, required this.road, required this.orb, this.scrim = false});
+  final bool topScrim;
+  final bool showOrb;
+  PlaceArtPainter({required this.seed, required this.sky, required this.hillFar, required this.hillNear, required this.road, required this.orb, this.scrim = false, this.topScrim = false, this.showOrb = true});
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -57,7 +67,7 @@ class PlaceArtPainter extends CustomPainter {
     canvas.drawRect(Offset.zero & size, Paint()..color = sky);
     // Sun / moon.
     final orbX = w * (0.62 + rnd.nextDouble() * 0.25), orbY = h * (0.22 + rnd.nextDouble() * 0.1);
-    canvas.drawCircle(Offset(orbX, orbY), math.min(w, h) * 0.09, Paint()..color = orb.withValues(alpha: 0.9));
+    if (showOrb) canvas.drawCircle(Offset(orbX, orbY), math.min(w, h) * 0.09, Paint()..color = orb.withValues(alpha: 0.9));
     Path hills(double base, double amp, double phase) {
       final p = Path()..moveTo(0, h);
       p.lineTo(0, h * base);
@@ -97,10 +107,23 @@ class PlaceArtPainter extends CustomPainter {
           ).createShader(Offset.zero & size),
       );
     }
+    if (topScrim) {
+      canvas.drawRect(
+        Offset.zero & size,
+        Paint()
+          ..shader = LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Colors.black.withValues(alpha: 0.28), Colors.black.withValues(alpha: 0)],
+            stops: const [0, 0.5],
+          ).createShader(Offset.zero & size),
+      );
+    }
   }
 
   @override
-  bool shouldRepaint(PlaceArtPainter old) => old.seed != seed || old.sky != sky || old.scrim != scrim || old.orb != orb;
+  bool shouldRepaint(PlaceArtPainter old) =>
+      old.seed != seed || old.sky != sky || old.scrim != scrim || old.orb != orb || old.topScrim != topScrim || old.showOrb != showOrb;
 }
 
 /// Page dots under a carousel: the current one is a short pill. Decorative (the carousel has its own labels).

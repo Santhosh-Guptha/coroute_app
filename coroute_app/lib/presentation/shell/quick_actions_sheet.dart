@@ -78,7 +78,7 @@ class QuickActionsSheet extends StatelessWidget {
           onTap: () => pick('emergency'),
         ),
         const SizedBox(height: Space.s12),
-        _ActionRow(key: Key(rowKeys[1]), icon: Icons.two_wheeler_rounded, title: 'Start or plan a ride', subtitle: 'Alone or with friends. Start now or later; share the code any time', onTap: () => pick('group')),
+        _ActionRow(key: Key(rowKeys[1]), icon: Icons.two_wheeler_rounded, title: 'Start or plan a ride', subtitle: 'Ride alone or with friends, now or later', onTap: () => pick('group')),
         _ActionRow(key: Key(rowKeys[2]), icon: Icons.key_rounded, title: 'Join with a code', subtitle: 'From the rider who started the ride', onTap: () => pick('join')),
         _ActionRow(key: Key(rowKeys[3]), icon: Icons.event_note_rounded, title: 'My trips', subtitle: tripsSubtitle(invites, olderPlan: olderPlan), badge: invites + (olderPlan ? 1 : 0), onTap: () => pick('trips')),
         _ActionRow(key: Key(rowKeys[4]), icon: Icons.add_location_alt_outlined, title: 'Suggest a place or ride', subtitle: 'Tell us a destination riders should know', onTap: () => pick('suggest'), divider: false),
@@ -129,6 +129,8 @@ class _ActionRow extends StatelessWidget {
         button: true,
         label: '$title. $subtitle',
         excludeSemantics: true,
+        // v3.60.0 review (a11y): the tap action TalkBack uses (excludeSemantics hides the child's).
+        onTap: onTap,
         child: Material(
           color: AppTheme.sos,
           borderRadius: Radii.lgAll,
@@ -141,6 +143,8 @@ class _ActionRow extends StatelessWidget {
       button: true,
       label: '$title. $subtitle',
       excludeSemantics: true,
+      // v3.60.0 review (a11y): the tap action TalkBack uses (excludeSemantics hides the child's).
+      onTap: onTap,
       child: InkWell(
         onTap: onTap,
         child: Container(

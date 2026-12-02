@@ -853,7 +853,9 @@ class SafetyService extends ChangeNotifier {
     ..onHardBrakeSpots = _roadAhead.setHardBrakeSpots
     ..onRouteLine = ((line) => roadData.prefetchRoute(line).ignore())
     ..onBrainScale = _detector.setBrainImpactScale
-    ..mount = (() => MountKind.fromWire(sensorSafety.summary.mount));
+    ..mount = (() => MountKind.fromWire(sensorSafety.summary.mount))
+    // v3.60.0 review: the rider's advisory warning switches (count only while the admin switch is on).
+    ..advisory = _settings.advisoryOn;
 
   void _intel(void Function() f) {
     try {

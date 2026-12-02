@@ -12,9 +12,11 @@ class PrivatePlacesCard extends StatefulWidget {
   const PrivatePlacesCard({super.key});
 
   static const String title = 'Private places';
-  static const String explain =
-      'Mark up to 3 places such as home or work. Near them your location is hidden from your group, guardians, ride pages and live links, and your route is not recorded '
-      '(trip reports, shared trip links and the anonymous road data). They stay on this phone only. In an emergency your exact location is always shared.';
+  // v3.60.0 review (owner: fewer words): short line first, the details behind "Learn more".
+  static const String explain = 'Up to 3 places, like home or work. Near them your location is hidden. In an emergency it is always shared.';
+  static const String explainMore =
+      'Hidden from your group, guardians, ride pages and live links. Your route there is not recorded in trip reports, shared trip links '
+      'or the anonymous road data. The places stay on this phone only.';
 
   @override
   State<PrivatePlacesCard> createState() => _PrivatePlacesCardState();
@@ -59,7 +61,7 @@ class _PrivatePlacesCardState extends State<PrivatePlacesCard> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(PrivatePlacesCard.explain, style: AppText.caption.copyWith(color: AppTheme.text2)),
+          const DsMoreText(PrivatePlacesCard.explain, more: PrivatePlacesCard.explainMore),
           for (var i = 0; i < places.length; i++)
             ListTile(
               key: ValueKey('private_place_$i'),

@@ -9,6 +9,8 @@ import '../../core/l10n/l10n.dart';
 import '../../domain/audio/voice_clarity.dart';
 import '../../domain/tracking/screen_awake_policy.dart';
 import '../../domain/safety/settings_round9.dart';
+import '../../domain/safety/advisory_alerts.dart';
+import 'feature_flags_service.dart';
 import 'rider_score_service.dart';
 
 /// Rider settings kept on the phone: only the choices a rider really makes.
@@ -277,8 +279,40 @@ class SettingsService extends ChangeNotifier {
   /// My own speed warning in km/h (0 = use the group limit, off if none).
   int get speedLimitWarningKmh => _speedLimitWarningKmh;
 
-  /// Round 7: "Sharp bend ahead" voice + chip (advisory). Always on since round 9.
-  bool get curveWarnings => true;
+  /// Round 7: "Sharp bend ahead" voice + chip (advisory). Always on since round 9; v3.60.0 review: the
+  /// rider can turn it off once the admin switch `advisoryAlertToggles` is on ([AdvisoryAlerts]).
+  bool get curveWarnings => advisoryOn(AdvisoryAlerts.keyBends);
+
+  // ---- v3.60.0 review: rider switches for the advisory road warnings ([AdvisoryAlerts]). The rider's
+  // choice counts only while the admin switch is on; otherwise every warning stays on (round 9).
+
+  /// Whether the admin switch is on (replaced in tests).
+  @visibleForTesting
+  static bool Function() advisoryTogglesOn = () => FeatureFlagsService.on(AdvisoryAlerts.flagId);
+
+  final Map<String, bool> _advisory = {};
+
+  /// Whether the advisory switches are shown (the admin switch is on).
+  bool get advisoryTogglesShown => advisoryTogglesOn();
+
+  /// The rider's stored choice for [key] (one of [AdvisoryAlerts.keys]); on when never chosen.
+  bool advisoryChoice(String key) => _advisory[key] ?? true;
+
+  /// Whether the advisory warning [key] plays now.
+  bool advisoryOn(String key) => AdvisoryAlerts.effective(riderChoice: advisoryChoice(key), togglesOn: advisoryTogglesOn());
+
+  /// Saves the rider's choice for an advisory warning. Unknown keys are ignored (nothing else can be
+  /// switched off through here).
+  Future<void> setAdvisory(String key, bool on) async {
+    if (!AdvisoryAlerts.keys.contains(key)) return;
+    _advisory[key] = on;
+    notifyListeners();
+    try {
+      await (await _p()).setBool(key, on);
+    } catch (e) {
+      debugPrint('settings save note: $e');
+    }
+  }
 
   /// Round 7: the road's speed limit sign in the cockpit (from the map, or estimated "~"). Always on since round 9.
   bool get roadLimitDisplay => true;
@@ -409,6 +443,11 @@ class SettingsService extends ChangeNotifier {
       _voiceLanguageCode = prefs.getString(keyVoiceLanguageCode) ?? 'en-IN';
       _hearRoadReports = prefs.getBool(keyHearRoadReports) ?? true;
       _hearVoiceNotes = prefs.getBool(keyHearVoiceNotes) ?? true;
+      // v3.60.0 review: the rider's advisory warning choices (a wrong type is ignored: on).
+      for (final k in AdvisoryAlerts.keys) {
+        final v = prefs.get(k);
+        if (v is bool) _advisory[k] = v;
+      }
       await _migrateSafetyDefaults(prefs);
     } catch (e) {
       debugPrint('settings load note: $e');
@@ -709,8 +748,8 @@ class SettingsService extends ChangeNotifier {
 
   /// "Lower music when speeding": other apps' music is lowered step by step (then paused) while I ride
   /// well over the speed limit, and restored after. Always on since round 9 (the admin switch
-  /// `speedAudio` still applies).
-  bool get lowerMusicWhenSpeeding => true;
+  /// `speedAudio` still applies); v3.60.0 review: a rider switch once `advisoryAlertToggles` is on.
+  bool get lowerMusicWhenSpeeding => advisoryOn(AdvisoryAlerts.keyLowerMusic);
 
   /// Kept for callers (round 9): always on, nothing is stored.
   Future<void> setLowerMusicWhenSpeeding(bool value) async {}

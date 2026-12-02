@@ -27,7 +27,7 @@ void main() {
 
       // Verify text and emoji components
       expect(find.text('🗺️'), findsOneWidget);
-      expect(find.text('OFFLINE · PACK ACTIVE'), findsOneWidget);
+      expect(find.text('Offline · nearby link on'), findsOneWidget);
       expect(find.text('|'), findsOneWidget);
       expect(find.text('📶'), findsOneWidget);
       expect(find.text('4 nearby'), findsOneWidget);
@@ -42,7 +42,7 @@ void main() {
       expect(border.top.width, 2.0);
     });
 
-    testWidgets('renders [ ⚠️ OFFLINE · TERRAIN UNCACHED ] with amber warning outline when uncached', (tester) async {
+    testWidgets('renders [ ⚠️ OFFLINE · MAP NOT SAVED HERE ] with amber warning outline when uncached', (tester) async {
       bool prefetchTriggered = false;
 
       await tester.pumpWidget(
@@ -63,7 +63,7 @@ void main() {
 
       // Verify warning text and emoji components
       expect(find.text('⚠️'), findsOneWidget);
-      expect(find.text('OFFLINE · TERRAIN UNCACHED'), findsOneWidget);
+      expect(find.text('Offline · map not saved here'), findsOneWidget);
       expect(find.text('CACHE'), findsOneWidget);
 
       // Verify hyper amber border
@@ -95,7 +95,7 @@ void main() {
         ),
       );
 
-      expect(find.text('OFFLINE · PACK ACTIVE'), findsNothing);
+      expect(find.text('Offline · nearby link on'), findsNothing);
       expect(find.byType(SizedBox), findsOneWidget);
     });
   });
@@ -215,7 +215,7 @@ void main() {
 
       // Verify time-elapsed badge pill
       expect(find.text('Kiran · 3m ago'), findsOneWidget);
-      expect(find.text('LAST SEEN FIX'), findsOneWidget);
+      expect(find.text('Last seen'), findsOneWidget);
 
       // Verify radar halo CustomPaint
       expect(find.byType(CustomPaint), findsWidgets);

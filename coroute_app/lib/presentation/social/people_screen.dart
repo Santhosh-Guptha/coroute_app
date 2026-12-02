@@ -641,6 +641,8 @@ class _SegmentBar extends StatelessWidget {
                 button: true,
                 label: _count(s) > 0 ? '${_label(s)}, ${_count(s)} new' : _label(s),
                 excludeSemantics: true,
+                // v3.60.0 review (a11y): the tap action TalkBack uses (excludeSemantics hides the child's).
+                onTap: () => onChanged(s),
                 child: Material(
                   key: Key('people_segment_${s.name}'),
                   color: s == selected ? AppTheme.primary : Colors.transparent,

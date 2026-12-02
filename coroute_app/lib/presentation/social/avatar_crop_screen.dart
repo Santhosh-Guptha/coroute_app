@@ -38,10 +38,13 @@ class AvatarCropScreen extends StatefulWidget {
   /// A line under the title, e.g. that an older picture is adjusted from its current version.
   final String? note;
 
+  /// v3.60.0 review: false shows a rounded-square mask (club pictures) instead of the circle (riders).
+  final bool roundMask;
+
   /// Uploads the result; returns null on success or the message to show (the screen stays open).
   final Future<String?> Function(AvatarCropResult result) onSave;
 
-  const AvatarCropScreen({super.key, required this.bytes, required this.onSave, this.initialCrop, this.keepOriginal = true, this.note});
+  const AvatarCropScreen({super.key, required this.bytes, required this.onSave, this.initialCrop, this.keepOriginal = true, this.note, this.roundMask = true});
 
   /// True when the picture was saved.
   static Future<bool> open(
@@ -51,11 +54,12 @@ class AvatarCropScreen extends StatefulWidget {
     AvatarCrop? initialCrop,
     bool keepOriginal = true,
     String? note,
+    bool roundMask = true,
   }) async {
     final ok = await Navigator.push<bool>(
       context,
       MaterialPageRoute(
-        builder: (_) => AvatarCropScreen(bytes: bytes, onSave: onSave, initialCrop: initialCrop, keepOriginal: keepOriginal, note: note),
+        builder: (_) => AvatarCropScreen(bytes: bytes, onSave: onSave, initialCrop: initialCrop, keepOriginal: keepOriginal, note: note, roundMask: roundMask),
       ),
     );
     return ok == true;
@@ -157,7 +161,7 @@ class _AvatarCropScreenState extends State<AvatarCropScreen> {
                   DsScreenHeader(title: 'Adjust picture', onBack: _saving ? () {} : () => Navigator.maybePop(context)),
                   const SizedBox(height: 8),
                   Text(
-                    widget.note ?? 'Drag to move. Pinch or use the slider to zoom. Other riders see the part inside the circle.',
+                    widget.note ?? 'Drag to move. Pinch or slide to zoom. Riders see the part inside the circle.',
                     style: AppText.caption,
                   ),
                   const SizedBox(height: 12),
@@ -192,7 +196,7 @@ class _AvatarCropScreenState extends State<AvatarCropScreen> {
                                   child: RepaintBoundary(
                                     child: CustomPaint(
                                       painter: _CropPainter(img, _crop),
-                                      foregroundPainter: _MaskPainter(ring: AppTheme.accentText),
+                                      foregroundPainter: _MaskPainter(ring: AppTheme.accentText, round: widget.roundMask),
                                     ),
                                   ),
                                 ),
@@ -312,19 +316,19 @@ class _CropPainter extends CustomPainter {
 /// Dims everything outside the circle and draws its ring.
 class _MaskPainter extends CustomPainter {
   final Color ring;
-  _MaskPainter({required this.ring});
+  final bool round;
+  _MaskPainter({required this.ring, this.round = true});
 
   @override
   void paint(Canvas canvas, Size size) {
     final rect = Offset.zero & size;
-    final circle = Rect.fromCircle(center: rect.center, radius: size.shortestSide / 2 - 2);
-    final outside = Path()
-      ..fillType = PathFillType.evenOdd
-      ..addRect(rect)
-      ..addOval(circle);
+    final box = Rect.fromCircle(center: rect.center, radius: size.shortestSide / 2 - 2);
+    // Round for riders; a rounded square (as CommunityAvatar draws it, corner 28 %) for clubs.
+    final shape = round ? (Path()..addOval(box)) : (Path()..addRRect(RRect.fromRectAndRadius(box, Radius.circular(box.width * 0.28))));
+    final outside = Path.combine(PathOperation.difference, Path()..addRect(rect), shape);
     canvas.drawPath(outside, Paint()..color = AppScrims.cropOverlay);
-    canvas.drawOval(
-      circle,
+    canvas.drawPath(
+      shape,
       Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = 3
@@ -333,5 +337,5 @@ class _MaskPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_MaskPainter old) => old.ring != ring;
+  bool shouldRepaint(_MaskPainter old) => old.ring != ring || old.round != round;
 }

@@ -6,6 +6,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/ui/ui.dart';
 import '../../data/services/intel_care_service.dart';
 import '../../data/services/safety_service.dart';
+import '../../domain/engagement/ride_end_prompt_gate.dart';
 import '../../domain/intel/intel_policies.dart';
 
 /// Round 4 road & safety intelligence prompts, never during a ride or an SOS / crash alarm:
@@ -64,7 +65,8 @@ class _IntelPromptHostState extends State<IntelPromptHost> {
       if (!mounted || _showing || _busy) return;
       if (i.feedbackAsk != null) {
         _askFeedback(i);
-      } else if (i.shouldPromptConsent(riding: false)) {
+      } else if (i.shouldPromptConsent(riding: false) && RideEndPromptGate.tryClaim('roadData')) {
+        // v3.60.0 review: only when no other prompt opened at this ride end (else asked next time).
         _askConsent(i);
       }
     });

@@ -127,10 +127,8 @@ class RideStartView extends StatelessWidget {
         builder: (ctx) => AlertDialog(
           title: const Text('No internet. Ride with phone safety only?'),
           content: Text(
-            'Crash detection runs on this phone once you ride (from about 12 km/h). If it senses a crash '
-            'and you do not answer within 30 seconds, your phone texts your emergency contact an SOS with '
-            'your location by itself (if emergency texts are not allowed, your messages app opens with the '
-            'text), and you can call them or 112.'
+            'Crash detection still works on this phone. If you do not answer a crash alarm within 30 seconds, '
+            'your phone texts your emergency contact your location. You can also call them or 112.'
             '${hasContact ? '' : '\n\nAdd an emergency contact in your profile first, so there is someone to text.'}',
           ),
           actions: [

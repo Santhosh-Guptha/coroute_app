@@ -848,6 +848,8 @@ class _PeriodSelector extends StatelessWidget {
               selected: d == value,
               label: 'Last $d days',
               excludeSemantics: true,
+              // v3.60.0 review (a11y): the tap action TalkBack uses (excludeSemantics hides the child's).
+              onTap: () => onChanged(d),
               child: Material(
                 color: d == value ? p.surface : Colors.transparent,
                 borderRadius: BorderRadius.circular(9),
@@ -947,6 +949,8 @@ class _AttentionRow extends StatelessWidget {
       button: true,
       label: '${item.title}. ${item.action}',
       excludeSemantics: true,
+      // v3.60.0 review (a11y): the tap action TalkBack uses (excludeSemantics hides the child's).
+      onTap: item.onTap,
       child: InkWell(
         borderRadius: BorderRadius.circular(12),
         onTap: item.onTap,

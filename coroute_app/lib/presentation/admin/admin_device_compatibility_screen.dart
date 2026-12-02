@@ -10,6 +10,10 @@ import '../../core/theme/app_theme.dart';
 import '../../core/ui/skeleton.dart';
 import 'admin_ui.dart';
 
+/// v3.60.0 review: the gateway's own message for an [ApiException], never the
+/// raw exception text (`ApiException(500): ...`, socket errors).
+String _errorText(Object e) => e is ApiException ? e.message : 'Something went wrong. Check the connection and try again.';
+
 /// Admin Device Compatibility Dashboard (FEAT-DIAG-03).
 ///
 /// Private console for platform master admins to inspect aggregated fleet device
@@ -68,6 +72,7 @@ class _AdminDeviceCompatibilityScreenState extends State<AdminDeviceCompatibilit
 
       final uri = Uri(path: '/admin/diagnostics', queryParameters: qParams);
       final res = await client.get(uri.toString());
+      if (!mounted) return;
 
       if (res is Map && res['ok'] == true) {
         setState(() {
@@ -87,7 +92,7 @@ class _AdminDeviceCompatibilityScreenState extends State<AdminDeviceCompatibilit
       }
     } catch (e) {
       setState(() {
-        _error = 'Network error: $e';
+        _error = _errorText(e);
         _loading = false;
       });
     }
@@ -693,6 +698,7 @@ class _ReportDetailSheetState extends State<_ReportDetailSheet> {
     try {
       final client = context.read<ApiClient>();
       final res = await client.get('/admin/diagnostics/${widget.diagnosticId}');
+      if (!mounted) return;
       if (res is Map && res['ok'] == true && res['report'] is Map) {
         final r = Map<String, dynamic>.from(res['report'] as Map);
         setState(() {
@@ -1080,6 +1086,7 @@ class _DeviceCompatRulesSheetState extends State<_DeviceCompatRulesSheet> {
     });
     try {
       final res = await widget.client.get('/admin/device-compat');
+      if (!mounted) return;
       if (res is Map && res['ok'] == true) {
         final cfg = DeviceCompatConfig.fromJson(Map<String, dynamic>.from(res));
         setState(() {
@@ -1099,7 +1106,7 @@ class _DeviceCompatRulesSheetState extends State<_DeviceCompatRulesSheet> {
       if (mounted) {
         setState(() {
           _loading = false;
-          _error = e.toString();
+          _error = _errorText(e);
         });
       }
     }
@@ -1123,7 +1130,7 @@ class _DeviceCompatRulesSheetState extends State<_DeviceCompatRulesSheet> {
       });
       await _load();
     } catch (e) {
-      if (mounted) setState(() => _error = e.toString());
+      if (mounted) setState(() => _error = _errorText(e));
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -1155,7 +1162,7 @@ class _DeviceCompatRulesSheetState extends State<_DeviceCompatRulesSheet> {
       _selectedQuirks.clear();
       await _load();
     } catch (e) {
-      if (mounted) setState(() => _error = e.toString());
+      if (mounted) setState(() => _error = _errorText(e));
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -1181,7 +1188,7 @@ class _DeviceCompatRulesSheetState extends State<_DeviceCompatRulesSheet> {
         });
       }
     } catch (e) {
-      if (mounted) setState(() => _error = e.toString());
+      if (mounted) setState(() => _error = _errorText(e));
     }
   }
 
@@ -1191,7 +1198,7 @@ class _DeviceCompatRulesSheetState extends State<_DeviceCompatRulesSheet> {
       await widget.client.delete('/admin/device-compat/rules/$id');
       await _load();
     } catch (e) {
-      if (mounted) setState(() => _error = e.toString());
+      if (mounted) setState(() => _error = _errorText(e));
     } finally {
       if (mounted) setState(() => _saving = false);
     }

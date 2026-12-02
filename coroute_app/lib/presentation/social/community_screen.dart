@@ -133,6 +133,8 @@ class _CommunityScreenState extends State<CommunityScreen> {
                     button: true,
                     label: 'Search riders by username',
                     excludeSemantics: true,
+                    // v3.60.0 review (a11y): the tap action TalkBack uses (excludeSemantics hides the child's).
+                    onTap: () => _openPeople(segment: PeopleSegment.friends, search: true),
                     child: Material(
                       color: AppTheme.card,
                       shape: RoundedRectangleBorder(borderRadius: Radii.mdAll, side: BorderSide(color: AppTheme.border)),
@@ -244,6 +246,8 @@ class _CommunityScreenState extends State<CommunityScreen> {
                             button: true,
                             label: 'Open $name',
                             excludeSemantics: true,
+                            // v3.60.0 review (a11y): the tap action TalkBack uses (excludeSemantics hides the child's).
+                            onTap: () => RiderProfileScreen.open(context, f.username),
                             child: Pressable(
                               onTap: () => RiderProfileScreen.open(context, f.username),
                               child: SizedBox(

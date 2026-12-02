@@ -41,12 +41,14 @@ extension RideKindInfo on RideKind {
         RideKind.long => 'Long trip',
       };
 
+  // v3.60.0 review (owner: fewer words, "different types of trips"): one short line each; a solo ride is a
+  // "Ride together" with nobody invited.
   String get subtitle => switch (this) {
-        RideKind.together => 'Everyone starts from one place and rides as a group',
-        RideKind.meetup => 'Each comes from their own place to a meeting point, then rides together',
-        RideKind.destination => 'Movie, dinner, party: everyone goes from wherever they are',
-        RideKind.commute => 'Save Office or Home once, start with one tap',
-        RideKind.long => 'Highways and ghats, fuel, stays, one day or many',
+        RideKind.together => 'One start, ride as a group. Or ride alone',
+        RideKind.meetup => 'Meet at one point, then ride together',
+        RideKind.destination => 'Movie, dinner, party: everyone goes there',
+        RideKind.commute => 'Home or office, one tap to start',
+        RideKind.long => 'Highways, fuel and stays, one day or many',
       };
 
   /// The planner asks for a start point (destination rides and commutes start wherever the rider is).

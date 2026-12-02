@@ -458,7 +458,7 @@ void main() {
       );
 
       expect(find.byType(CockpitPermissionWarningBanner), findsOneWidget);
-      expect(find.text('CRITICAL · GPS REVOKED'), findsOneWidget);
+      expect(find.text('No location access · allow it'), findsOneWidget);
       expect(find.text('Live Convoy Tracking & Speedometer'), findsOneWidget);
       expect(find.textContaining('Location permission is required'), findsOneWidget);
       expect(find.textContaining('Trip remains active'), findsOneWidget);
@@ -480,7 +480,7 @@ void main() {
         ),
       );
 
-      expect(find.text('FEATURE LIMITED · OPTIONAL PERMISSION'), findsOneWidget);
+      expect(find.text('Some features off · allow access'), findsOneWidget);
       expect(find.text('Helmet Intercom Voice Transmission'), findsOneWidget);
       expect(find.textContaining('Microphone permission is required'), findsOneWidget);
       // Optional warnings provide a dismiss button
@@ -530,7 +530,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(service.hasActiveWarning, isFalse);
-      expect(find.text('CRITICAL · GPS REVOKED'), findsNothing);
+      expect(find.text('No location access · allow it'), findsNothing);
     });
 
     testWidgets('Optional warning banner can be dismissed, essential cannot', (tester) async {

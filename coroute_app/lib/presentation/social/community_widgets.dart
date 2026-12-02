@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
@@ -5,10 +7,9 @@ import 'package:provider/provider.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/ui/ui.dart';
 import '../../data/services/api_client.dart';
-import '../../data/services/avatar_image_codec.dart';
 import '../../data/services/communities_service.dart';
 import '../../data/services/crews_service.dart';
-import '../../domain/media/avatar_crop.dart';
+import 'avatar_crop_screen.dart';
 import 'crew_detail_screen.dart';
 import 'rider_profile_screen.dart';
 import 'user_avatar.dart';
@@ -52,22 +53,30 @@ class VisibilityChip extends StatelessWidget {
       );
 }
 
-/// Picks a picture, cuts the centre square on the phone (no metadata) and uploads it. Returns an error or null.
+/// Picks a picture, lets the admin move / zoom / turn it (v3.60.0 review, owner: "clubs and their icon ...
+/// give options to adjust the image"), cuts that square on the phone (no metadata) and uploads it.
+/// Returns an error or null (also null when the admin backs out).
 Future<String?> pickCommunityPhoto(BuildContext context, String crewId) async {
   final svc = communitiesOf(context);
+  final Uint8List bytes;
   try {
     final f = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 2048, maxHeight: 2048, imageQuality: 90, requestFullMetadata: false);
     if (f == null) return null;
-    final image = await AvatarImageCodec.decode(await f.readAsBytes());
-    try {
-      final pic = await AvatarImageCodec.renderCrop(image, AvatarCrop.initial);
-      return await svc.setPhoto(crewId, pic.bytes, pic.mime);
-    } finally {
-      image.dispose();
-    }
+    bytes = await f.readAsBytes();
   } catch (_) {
     return 'Could not open your photos.';
   }
+  if (!context.mounted) return null;
+  // The cropper uploads and shows any upload problem itself (it stays open to try again).
+  await AvatarCropScreen.open(
+    context,
+    bytes: bytes,
+    keepOriginal: false,
+    roundMask: false,
+    note: 'Drag to move. Pinch or slide to zoom. This is the club picture everyone sees.',
+    onSave: (r) => svc.setPhoto(crewId, r.cropped.bytes, r.cropped.mime),
+  );
+  return null;
 }
 
 // ---------------------------------------------------------------- hosted rides
@@ -314,7 +323,7 @@ class _PlanRideFormState extends State<_PlanRideForm> {
     final d = await showDatePicker(context: context, initialDate: _at, firstDate: DateTime.now(), lastDate: DateTime.now().add(const Duration(days: 180)));
     if (d == null || !mounted) return;
     final t = await showTimePicker(context: context, initialTime: TimeOfDay.fromDateTime(_at));
-    if (t == null) return;
+    if (t == null || !mounted) return;
     setState(() => _at = DateTime(d.year, d.month, d.day, t.hour, t.minute));
   }
 

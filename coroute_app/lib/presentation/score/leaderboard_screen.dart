@@ -152,8 +152,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
           ),
         const SizedBox(height: Space.s16),
         Text(
-          'Only usernames and rounded totals are shown. Turn the leaderboard off in your profile to leave it. '
-          'Score ranks safe riding; speed never earns points.',
+          'Only usernames and rounded totals. Safe riding scores; speed never does. Leave it from your profile.',
           textAlign: TextAlign.center,
           style: AppText.caption,
         ),

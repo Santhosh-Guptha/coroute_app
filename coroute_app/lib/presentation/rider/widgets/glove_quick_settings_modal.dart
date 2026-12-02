@@ -444,6 +444,8 @@ class _GloveSettingTile extends StatelessWidget {
       label: label,
       value: state,
       excludeSemantics: true,
+      // v3.60.0 review (a11y): the tap action TalkBack uses (excludeSemantics hides the child's).
+      onTap: onToggle,
       child: Material(
         color: isActive ? AppTheme.tint : AppTheme.soft,
         shape: RoundedRectangleBorder(

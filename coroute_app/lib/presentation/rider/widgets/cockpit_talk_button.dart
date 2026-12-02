@@ -82,6 +82,15 @@ class _CockpitTalkButtonState extends State<CockpitTalkButton> {
       button: true,
       label: st.hint,
       excludeSemantics: true,
+      // v3.60.0 review (a11y): the tap action TalkBack uses (excludeSemantics hides the child's).
+      onTap: () async {
+          HapticFeedback.lightImpact();
+          final wantOn = !ic.isVoiceOn;
+          final ok = await ic.toggleMic();
+          if (wantOn && !ok) {
+            _note('Cannot turn mic on: check microphone permission and connection.');
+          }
+        },
       child: InkWell(
         key: const Key('cockpit_talk_mic'),
         onTap: () async {
@@ -134,6 +143,8 @@ class _CockpitTalkButtonState extends State<CockpitTalkButton> {
       button: true,
       label: 'Voice mic options: mic on or off, private talk, button side',
       excludeSemantics: true,
+      // v3.60.0 review (a11y): the tap action TalkBack uses (excludeSemantics hides the child's).
+      onTap: () => showTalkOptionsSheet(context, convoy: widget.convoy, me: widget.me),
       child: InkWell(
         key: const Key('cockpit_talk_options'),
         onTap: () => showTalkOptionsSheet(context, convoy: widget.convoy, me: widget.me),

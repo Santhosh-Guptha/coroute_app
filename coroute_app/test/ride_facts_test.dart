@@ -199,7 +199,7 @@ void main() {
           reason: 'stopped: a quiet GPS is normal');
       expect(RideFacts.gpsState(active: true, lastFixMs: 0, moving: false, nowMs: now), GpsState.updating);
       expect(RideFacts.gpsState(active: true, lastFixMs: now - 1000, accuracyM: 12, moving: true, nowMs: now), GpsState.accurate);
-      expect(GpsState.values.map((g) => g.label).toList(), ['Accurate', 'Updating', 'Low accuracy', 'Unavailable']);
+      expect(GpsState.values.map((g) => g.label).toList(), ['GPS good', 'GPS updating', 'GPS weak', 'No GPS']);
     });
   });
 }

@@ -9,6 +9,8 @@ import '../../core/ui/ui.dart';
 import '../../data/services/intel_care_service.dart';
 import '../../data/services/safety_service.dart';
 import '../../data/services/settings_service.dart';
+import '../../domain/safety/advisory_alerts.dart';
+import '../widgets/feature_switch.dart';
 import 'package:provider/provider.dart';
 import '../rider/widgets/road_ahead_settings_card.dart'; // round 7: curve warnings and road speed limits
 import 'private_places_card.dart';
@@ -27,12 +29,29 @@ class RoadSafetyScreen extends StatefulWidget {
   static const String title = 'Road safety';
   static const String rowSubtitle = 'Help make roads safer, private places';
   static const String warningsAlwaysOn =
-      'Always on: hazard, rough road and twisty road warnings, bend warnings, road speed limits, long ride and night nudges. '
-      'Each speaks at most once in a while. To quiet rough road, twisty road or nudges for one ride, tap "Mute this ride" on its card.';
+      'Always on, and each speaks only now and then: hazards, rough and twisty roads, bends, speed limits, long ride and night nudges. '
+      'To quiet one for a ride, tap "Mute this ride" on its card.';
+  /// v3.60.0 review: shown above the rider switches when the admin switch `advisoryAlertToggles` is on.
+  static const String advisoryNote =
+      'Turn off heads-ups you do not need. SOS, crash detection, check-ins, hazards, speed limits and the 2 h break reminder always stay on.';
+
+  /// v3.60.0 review: the advisory switches (key, title, subtitle), in screen order.
+  static const List<(String, String, String)> advisoryRows = [
+    (AdvisoryAlerts.keyRoughRoad, 'Rough road ahead', 'Before potholes and rough stretches other riders felt.'),
+    (AdvisoryAlerts.keyTwisty, 'Twisty road ahead', 'Before ghats and twisty sections on your route.'),
+    (AdvisoryAlerts.keyBends, 'Sharp bend ahead', 'A short voice line and sign before sharp bends.'),
+    (AdvisoryAlerts.keyLongRideNudges, 'Long ride and night nudges', 'After 4 hours of riding, and when riding late at night.'),
+    (AdvisoryAlerts.keyLowerMusic, 'Lower music when speeding', "Turns other apps' music down while you are over the limit."),
+  ];
+
   static const String consentTitle = 'Help make roads safer';
-  static const String consentSubtitle = 'Share anonymous road and safety signals from your rides. Off by default.';
+  static const String consentSubtitle = 'Share anonymous road signals from your rides. Off by default.';
+  // v3.60.0 review (owner: fewer words): the privacy promise in one line, details behind "Learn more".
+  static const String consentShort = 'Never your route, name, phone number or medical details. Everyone gets the warnings either way.';
+  static const String consentMore =
+      'The first and last 300 m of every ride are left out. A spot is shown only once 5 different riders passed. Raw signals are deleted after 90 days.';
   static const String deleteNote =
-      'Deleting removes everything from the last 90 days, including its share of the totals. Older contributions exist only inside anonymous totals that cannot be traced to you, so they cannot be split out.';
+      'This removes everything from the last 90 days. Older data lives only in anonymous totals that cannot be traced to you.';
 
   @override
   State<RoadSafetyScreen> createState() => _RoadSafetyScreenState();
@@ -138,10 +157,7 @@ class _RoadSafetyScreenState extends State<RoadSafetyScreen> {
                     padding: const EdgeInsets.symmetric(horizontal: Space.s16, vertical: Space.s8),
                     child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                       sw('road_safety_consent', RoadSafetyScreen.consentTitle, RoadSafetyScreen.consentSubtitle, s.consentOn, _busy ? (_) {} : _consent),
-                      Text(
-                        'Never your route, name, phone number or medical details. The first and last 300 m of every ride are left out. A spot is shown only once 5 different riders passed. Raw signals are deleted after 90 days. Everyone gets the warnings either way.',
-                        style: AppText.caption.copyWith(color: AppTheme.text2),
-                      ),
+                      const DsMoreText(RoadSafetyScreen.consentShort, more: RoadSafetyScreen.consentMore),
                       const SizedBox(height: Space.s8),
                       Wrap(spacing: 8, children: [
                         TextButton(key: const ValueKey('road_safety_export'), onPressed: _export, child: const Text('Download my contributions')),
@@ -168,7 +184,11 @@ class _RoadSafetyScreenState extends State<RoadSafetyScreen> {
                   DsCard(
                     padding: const EdgeInsets.symmetric(horizontal: Space.s16, vertical: Space.s12),
                     child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                      Text(RoadSafetyScreen.warningsAlwaysOn, key: const ValueKey('road_safety_always_on'), style: AppText.caption.copyWith(color: AppTheme.text2)),
+                      // v3.60.0 review: rider switches for the advisory warnings once the admin switch is on.
+                      if (context.featureOn(AdvisoryAlerts.flagId))
+                        const RoadAdvisorySwitches()
+                      else
+                        Text(RoadSafetyScreen.warningsAlwaysOn, key: const ValueKey('road_safety_always_on'), style: AppText.caption.copyWith(color: AppTheme.text2)),
                       if (kDebugMode)
                         ListTile(
                           key: const ValueKey('road_safety_debug_interval'),
@@ -216,8 +236,8 @@ class _SoloTimerChoice extends StatelessWidget {
     if (s == null) return const SizedBox.shrink();
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Text(
-        'On a solo ride with no destination you are offered a check-in timer. If you miss a check-in, your emergency '
-        'contact gets your last location by text. Riding along counts as a check-in.',
+        'For solo rides with no destination. Miss a check-in and your emergency contact gets your last location by text. '
+        'Riding along counts as a check-in.',
         style: AppText.caption.copyWith(color: AppTheme.text2),
       ),
       const SizedBox(height: Space.s8),
@@ -230,6 +250,32 @@ class _SoloTimerChoice extends StatelessWidget {
             onSelected: (_) => s.setSoloTimerCheckInMin(m),
           ),
       ]),
+    ]);
+  }
+}
+
+/// v3.60.0 review: on/off for the advisory road warnings ([AdvisoryAlerts]). Shown only while the admin
+/// switch `advisoryAlertToggles` is on; safety alerts have no switch here.
+class RoadAdvisorySwitches extends StatelessWidget {
+  const RoadAdvisorySwitches({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<SettingsService?>();
+    if (s == null) return const SizedBox.shrink();
+    final rows = RoadSafetyScreen.advisoryRows;
+    return Column(key: const ValueKey('road_safety_advisory'), crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Text(RoadSafetyScreen.advisoryNote, style: AppText.caption.copyWith(color: AppTheme.text2)),
+      const SizedBox(height: Space.s4),
+      for (var n = 0; n < rows.length; n++)
+        DsSwitchRow(
+          key: ValueKey('advisory_${rows[n].$1}'),
+          label: rows[n].$2,
+          subtitle: rows[n].$3,
+          value: s.advisoryChoice(rows[n].$1),
+          divider: n < rows.length - 1,
+          onChanged: (v) => s.setAdvisory(rows[n].$1, v),
+        ),
     ]);
   }
 }

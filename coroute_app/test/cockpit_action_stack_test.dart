@@ -86,7 +86,7 @@ void main() {
 
       // Ensure the unsolicited "NEXT FUEL in 150 m" pill is NOT displayed
       expect(find.textContaining('NEXT FUEL'), findsNothing);
-      expect(find.textContaining('LOW FUEL'), findsNothing);
+      expect(find.textContaining('Low fuel'), findsNothing);
 
       // Verify the dedicated right-side fuel button shows 600 km
       expect(find.textContaining('600 km'), findsOneWidget);
@@ -152,7 +152,7 @@ void main() {
       await tester.pump();
 
       // Verify single unified red popup displays LOW FUEL with range and nearest bunk
-      expect(find.textContaining('LOW FUEL · 42 km'), findsOneWidget);
+      expect(find.textContaining('Low fuel · 42 km'), findsOneWidget);
       expect(find.textContaining('IndianOil'), findsOneWidget);
     });
 
@@ -310,10 +310,10 @@ void main() {
       await tester.pump();
 
       // Reserve teammate (0 km) triggers teammate fuel capsule
-      expect(find.textContaining('Aman DIVERTING FOR FUEL'), findsOneWidget);
+      expect(find.textContaining('Aman · going for fuel'), findsOneWidget);
 
       // 1-tap on the side fuel pill must NOT auto-route immediately; it opens selection sheet
-      await tester.tap(find.textContaining('LOW FUEL · 40 km'));
+      await tester.tap(find.textContaining('Low fuel · 40 km'));
       await tester.pumpAndSettle();
       expect(personalRouted, isNull);
       expect(groupRouted, isNull);
@@ -396,7 +396,7 @@ void main() {
       );
       await tester.pump();
 
-      expect(find.textContaining('LOW BATTERY · 25 km'), findsOneWidget);
+      expect(find.textContaining('Low battery · 25 km'), findsOneWidget);
       expect(find.textContaining('Zeon Fast Charger'), findsOneWidget);
     });
   });

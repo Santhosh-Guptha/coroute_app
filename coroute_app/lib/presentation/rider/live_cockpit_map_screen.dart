@@ -317,6 +317,9 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
   /// Only the floating controls listen, so dragging the sheet never rebuilds
   /// the whole screen.
   final ValueNotifier<double> _sheetExpansion = ValueNotifier<double>(0);
+
+  /// v3.60.0 review (P1): where the full-width top cards end (screen y), so the Orbit button stays below them.
+  final ValueNotifier<double> _topCardsBottom = ValueNotifier<double>(0);
   late final Listenable _sheetMotion = Listenable.merge(<Listenable>[_sheetTop, _sheetExpansion]);
   final AlertPolicy _policy = AlertPolicy();
   final Set<String> _dismissed = {};
@@ -1300,6 +1303,7 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
     _navCam.dispose();
     _sheetTop.dispose();
     _sheetExpansion.dispose();
+    _topCardsBottom.dispose();
     if (_intercomService?.onMicChunk == _sirenDetector?.processPcmChunk) {
       _intercomService?.onMicChunk = null;
     }
@@ -2354,7 +2358,7 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
       context,
       title: 'End ride?',
       message: 'Live location sharing for the whole group will stop and the ride is saved.',
-      confirmLabel: 'End Ride',
+      confirmLabel: 'End ride',
       destructive: true,
     );
     if (!ok || !mounted) return;
@@ -2390,7 +2394,7 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
       context,
       title: 'Leave ride?',
       message: 'Your live location sharing with this group will stop. Your ride is saved.',
-      confirmLabel: 'Leave Ride',
+      confirmLabel: 'Leave ride',
       destructive: true,
     );
     if (!ok || !mounted) return;
@@ -2557,8 +2561,7 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
       builder: (ctx) => AlertDialog(
         title: const Text('Turn on precise location'),
         content: const Text(
-            'CoRoute only has your approximate location, so you and your group can show up kilometres away '
-            'on the map. Precise location keeps the live map, the group and SOS accurate.'),
+            'With approximate location you can show up kilometres away. Precise location keeps the map, your group and SOS accurate.'),
         actions: [
           TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Not now')),
           FilledButton(onPressed: () => Navigator.of(ctx).pop(true), child: const Text('Use precise location')),
@@ -4786,6 +4789,9 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
                       // safety strip (both at least as large there), so RoadAheadChips is not shown here.
                     ],
                   ),
+                  // v3.60.0 review (P1): marks where the top cards (and the fuel / action stack) end, so the
+                  // Orbit button stays below them.
+                  _EdgeReporter(onEdge: (y) => _topCardsBottom.value = y),
                 ],
               ),
             ),
@@ -4806,10 +4812,24 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
                 );
               },
               child: ListenableBuilder(
-                listenable: _navCam,
-                builder: (context, _) => HudControlColumn(
-                  leading: showChat ? RideChatButton(unread: service.unreadChat(convoy.groupId), onTap: () => _openChat(convoy, me)) : null,
-                  extras: quickToggles,
+                listenable: Listenable.merge(<Listenable>[_navCam, _topCardsBottom, _sheetTop]),
+                builder: (context, _) {
+                  // v3.60.0 review (P2, D-2: the column ran up into the Fuel chip on small phones): the column
+                  // must end below the top cards. Short of room it first leaves out the quick toggles (also in
+                  // quick settings), then puts the chat button beside the column instead of on top.
+                  final colBottom = _clampSafe(side ? bottomInset + Space.s16 : _sheetTop.value + Space.s12, bottomInset + Space.s12, h - zoomH - topInset - Space.s16);
+                  final cards = side ? 0.0 : _topCardsBottom.value;
+                  final room = cards > 0 ? h - colBottom - (cards + Space.s8) : double.infinity;
+                  final fit = CockpitColumnFit.choose(
+                    room: room,
+                    full: zoomH,
+                    withoutExtras: zoomH - (quickToggles.isEmpty ? 0 : HudControlColumn.heightFor(group: groupMap, recenter: false, zoom: false, extras: quickToggles.length) - HudControlColumn.heightFor(group: groupMap, recenter: false, zoom: false)),
+                    chatH: showChat ? RideChatButton.size + 8.0 : 0,
+                  );
+                  final chat = showChat ? RideChatButton(unread: service.unreadChat(convoy.groupId), onTap: () => _openChat(convoy, me)) : null;
+                  final column = HudControlColumn(
+                  leading: fit == CockpitColumnFit.chatBeside ? null : chat,
+                  extras: fit == CockpitColumnFit.full ? quickToggles : const <Widget>[],
                   headingUp: _navCam.courseUp,
                   onToggleOrientation: _navCam.toggleOrientation,
                   following: _autoFollow,
@@ -4847,7 +4867,16 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
                       _mapController.move(_mapController.camera.center, (_mapController.camera.zoom - 1.0).clamp(3.0, 19.0));
                     } catch (_) {}
                   },
-                ),
+                  );
+                  if (fit != CockpitColumnFit.chatBeside || chat == null) return column;
+                  final mirror = controlsLeft && !side;
+                  return Row(
+                    key: const ValueKey('cockpit_chat_beside'),
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: mirror ? [column, const SizedBox(width: Space.s8), chat] : [chat, const SizedBox(width: Space.s8), column],
+                  );
+                },
               ),
             ),
 
@@ -4886,6 +4915,7 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
               sheetExpansion: side ? null : _sheetExpansion,
               // Keeps the Orbit button clear of SOS (left) and the zoom / recenter stack (right).
               sheetClearance: Space.s12 + zoomH + Space.s8,
+              topCardsBottom: side ? null : _topCardsBottom,
               leftInset: side ? panelW : leftInset,
               // A solo ride (Community host) shows no Intercom or Group tiles.
               isSolo: convoy.isSoloRide,
@@ -5720,7 +5750,8 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
               ),
               const SizedBox(height: Space.s12),
               Text(
-                'Offline Group Status',
+                // v3.60.0 review: sentence case and plain words in this sheet (no 'outbox', 'cloud push', 'sync').
+                'Offline group status',
                 style: AppText.title.copyWith(fontSize: 18, fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: Space.s4),
@@ -5729,20 +5760,20 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
                 style: AppText.caption.copyWith(color: AppTheme.text2, height: 1.3),
               ),
               const SizedBox(height: Space.s16),
-              Text('PRESERVED & WORKING OFFLINE', style: AppText.overline.copyWith(color: AppTheme.accentText)),
+              Text('STILL WORKING', style: AppText.overline.copyWith(color: AppTheme.accentText)),
               const SizedBox(height: Space.s8),
               _offlineBullet(Icons.check_circle_rounded, AppTheme.accentText, 'Speed, tunnel mode and offline maps'),
               _offlineBullet(Icons.check_circle_rounded, AppTheme.accentText, 'Last known spots of your group'),
               _offlineBullet(Icons.check_circle_rounded, AppTheme.accentText, 'Crash alerts and handlebar remote'),
-              _offlineBullet(Icons.check_circle_rounded, AppTheme.accentText, 'Outbox queue: Messages and stop reasons queue for safe sync without duplicates'),
+              _offlineBullet(Icons.check_circle_rounded, AppTheme.accentText, 'Messages and stop reasons: sent once when signal returns'),
               _offlineBullet(Icons.check_circle_rounded, AppTheme.accentText, 'SOS: calls and texts work with phone signal'),
               const SizedBox(height: Space.s16),
-              Text('TEMPORARILY UNAVAILABLE', style: AppText.overline.copyWith(color: AppTheme.warnText)),
+              Text('BACK WHEN SIGNAL RETURNS', style: AppText.overline.copyWith(color: AppTheme.warnText)),
               const SizedBox(height: Space.s8),
-              _offlineBullet(Icons.remove_circle_outline_rounded, AppTheme.warnText, 'Live voice intercom streaming (microphone remains OFF by default)'),
+              _offlineBullet(Icons.remove_circle_outline_rounded, AppTheme.warnText, 'Live voice intercom'),
               _offlineBullet(Icons.remove_circle_outline_rounded, AppTheme.warnText, 'Live spots of other riders'),
-              _offlineBullet(Icons.remove_circle_outline_rounded, AppTheme.warnText, 'Instant mid-ride waypoint cloud push (queued for reconnection)'),
-              _offlineBullet(Icons.remove_circle_outline_rounded, AppTheme.warnText, 'Ending group session on server (saved locally; cloud sync queued)'),
+              _offlineBullet(Icons.remove_circle_outline_rounded, AppTheme.warnText, 'New stops for the group (sent when signal returns)'),
+              _offlineBullet(Icons.remove_circle_outline_rounded, AppTheme.warnText, 'Ending the ride for the group (saved on the phone, sent later)'),
               const SizedBox(height: Space.s16),
               DsButton(
                 label: 'Understood',
@@ -6386,4 +6417,53 @@ class _HudBottomClipper extends CustomClipper<Rect> {
 
   @override
   bool shouldReclip(covariant _HudBottomClipper oldClipper) => false;
+}
+
+/// v3.60.0 review (P1): a zero-height marker that reports its screen y after each layout (only when it
+/// moves by a pixel or more), so floating controls can stay clear of the cards above it.
+class _EdgeReporter extends StatefulWidget {
+  const _EdgeReporter({required this.onEdge});
+  final ValueChanged<double> onEdge;
+
+  @override
+  State<_EdgeReporter> createState() => _EdgeReporterState();
+}
+
+class _EdgeReporterState extends State<_EdgeReporter> {
+  double _last = -1;
+
+  void _report() {
+    if (!mounted) return;
+    final box = context.findRenderObject();
+    if (box is! RenderBox || !box.hasSize || !box.attached) return;
+    final y = box.localToGlobal(Offset.zero).dy;
+    if ((y - _last).abs() < 1) return;
+    _last = y;
+    widget.onEdge(y);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    WidgetsBinding.instance.addPostFrameCallback((_) => _report());
+    return const SizedBox(height: 0, width: double.infinity);
+  }
+}
+
+/// v3.60.0 review (P2, D-2): how the right-hand control column fits between the top cards and the sheet.
+enum CockpitColumnFit {
+  /// Everything, chat on top.
+  full,
+
+  /// Without the quick toggles (turn voice, focus mode; both also in quick settings).
+  noExtras,
+
+  /// Without the quick toggles, and the chat button beside the column instead of on top.
+  chatBeside;
+
+  /// Pure choice from heights in logical pixels ([room] may be infinite when nothing is measured yet).
+  static CockpitColumnFit choose({required double room, required double full, required double withoutExtras, required double chatH}) {
+    if (full <= room) return CockpitColumnFit.full;
+    if (withoutExtras <= room || chatH <= 0) return CockpitColumnFit.noExtras;
+    return CockpitColumnFit.chatBeside;
+  }
 }

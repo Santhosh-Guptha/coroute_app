@@ -256,7 +256,7 @@ class _TripChecklistScreenState extends State<TripChecklistScreen> {
                       ]),
                     ),
                     const SizedBox(height: 8),
-                    Text('Items CoRoute can check itself (emergency contact, Medical ID) tick on their own. If a required item is open, you get a reminder an hour before the start.', style: AppText.caption),
+                    Text('Emergency contact and Medical ID tick by themselves. Open required items get a reminder an hour before the start.', style: AppText.caption),
                   ]),
           ),
           Container(

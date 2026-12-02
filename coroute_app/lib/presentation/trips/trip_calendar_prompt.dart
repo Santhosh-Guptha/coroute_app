@@ -33,8 +33,7 @@ class TripCalendarPrompt {
               Text('Add trips you accept to your phone calendar?', style: AppText.title, textAlign: TextAlign.center),
               const SizedBox(height: 8),
               Text(
-                'When you say you are going, the trip goes in your calendar with a reminder. A new time or place updates it; '
-                'a cancelled trip is removed. CoRoute writes only its own trips and never reads your other events.',
+                'Trips you join go in your calendar with a reminder and stay up to date. CoRoute never reads your other events.',
                 style: AppText.label,
                 textAlign: TextAlign.center,
               ),

@@ -9,7 +9,7 @@ import '../../../core/ui/ui_tokens.dart';
 /// - High-contrast typography optimized for harsh direct sunlight.
 /// - Dual offline states:
 ///   1. Cached on disk: `[ 🗺️ OFFLINE · PACK ACTIVE | 📶 X P2P Peers ]` with neon teal outline.
-///   2. Uncached / missing corridor tiles: `[ ⚠️ OFFLINE · TERRAIN UNCACHED ]` with amber warning outline.
+///   2. Uncached / missing corridor tiles: `[ ⚠️ OFFLINE · MAP NOT SAVED HERE ]` with amber warning outline.
 class CockpitDualStateBanner extends StatelessWidget {
   /// Whether the route and 2.5km corridor tiles are cached on disk.
   final bool isPackActive;
@@ -110,7 +110,7 @@ class CockpitDualStateBanner extends StatelessWidget {
               const SizedBox(width: Space.s8),
               Flexible(
                 child: Text(
-                  'OFFLINE · PACK ACTIVE',
+                  'Offline · nearby link on',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   textScaler: TextScaler.noScaling,
@@ -185,7 +185,7 @@ class CockpitDualStateBanner extends StatelessWidget {
         const SizedBox(width: Space.s8),
         Flexible(
           child: Text(
-            'OFFLINE · TERRAIN UNCACHED',
+            'Offline · map not saved here',
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             textScaler: TextScaler.noScaling,

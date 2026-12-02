@@ -48,8 +48,12 @@ void main() {
 
       bridge.start(source: BiometricSensorSource.appleHealthKit);
       expect(bridge.isActive, isTrue);
-      expect(bridge.snapshot.isConnected, isTrue);
+      // v3.60.0 review: listening is not a connection; the first real reading connects.
+      expect(bridge.snapshot.isConnected, isFalse);
+      expect(bridge.snapshot.isWatchOnWrist, isFalse);
       expect(bridge.snapshot.source, equals(BiometricSensorSource.appleHealthKit));
+      bridge.recordSample(72);
+      expect(bridge.snapshot.isConnected, isTrue);
 
       bridge.stop();
       expect(bridge.isActive, isFalse);
@@ -209,9 +213,9 @@ void main() {
         ),
       );
 
-      expect(find.text('PULSE · 76 BPM'), findsOneWidget);
+      expect(find.text('Pulse · 76 bpm'), findsOneWidget);
       expect(find.byIcon(Icons.favorite_rounded), findsOneWidget);
-      expect(find.bySemanticsLabel('Rider Biometric Pulse: PULSE · 76 BPM'), findsOneWidget);
+      expect(find.bySemanticsLabel('Rider Biometric Pulse: Pulse · 76 bpm'), findsOneWidget);
 
       // Critical pulse state
       const critSnap = BiometricSnapshot(
@@ -236,7 +240,7 @@ void main() {
         ),
       );
 
-      expect(find.text('TRAUMA L1 · 172 BPM'), findsOneWidget);
+      expect(find.text('Pulse alarm · 172 bpm'), findsOneWidget);
       expect(find.byIcon(Icons.warning_amber_rounded), findsOneWidget);
 
       handle.dispose();

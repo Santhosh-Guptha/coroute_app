@@ -35,6 +35,8 @@ qa_screenshots/
 !coroute_app/gateway/public/**/*.png
 !coroute_app/android/app/src/main/res/**/*.png
 !coroute_app/docs/brand/**/*.png
+!coroute_app/docs/design/app_shots/**
+!coroute_app/docs/design/app_shots/**/*.png
 !coroute_app/docs/store/**/*.png
 !coroute_app/store/**/*.png
 !coroute_app/assets/**/*.png

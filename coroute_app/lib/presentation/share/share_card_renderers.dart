@@ -296,6 +296,7 @@ class TripCardArtwork extends StatelessWidget {
                 dateLabel: dateLabel,
                 facts: facts,
                 photoPath: config.photoPath,
+                framing: config.framing,
                 corner: config.watermarkCorner,
               ),
             TripCardLayout.photoStats => _PhotoStatsCard(
@@ -306,6 +307,7 @@ class TripCardArtwork extends StatelessWidget {
                 dateLabel: dateLabel,
                 facts: facts,
                 photoPath: config.photoPath,
+                framing: config.framing,
                 points: sanitized.points,
                 breaks: sanitized.breaks,
                 corner: config.watermarkCorner,
@@ -428,17 +430,28 @@ class _LockedWatermarkBar extends StatelessWidget {
 
 class _PhotoBackdrop extends StatelessWidget {
   final String? photoPath;
-  const _PhotoBackdrop({required this.photoPath});
+  final PhotoFraming framing;
+  const _PhotoBackdrop({required this.photoPath, this.framing = PhotoFraming.centred});
 
   @override
   Widget build(BuildContext context) {
     if (photoPath != null && photoPath!.trim().isNotEmpty) {
       final f = File(photoPath!);
       if (f.existsSync()) {
-        return Image.file(
-          f,
-          fit: BoxFit.cover,
-          errorBuilder: (_, _, _) => const _IllustratedGhatPlaceholder(),
+        // v3.60.0 review: the rider's zoom and position (scaled around the kept point, so the frame stays covered).
+        final fr = framing.clamped();
+        final at = Alignment(fr.ax, fr.ay);
+        return ClipRect(
+          child: Transform.scale(
+            scale: fr.zoom,
+            alignment: at,
+            child: Image.file(
+              f,
+              fit: BoxFit.cover,
+              alignment: at,
+              errorBuilder: (_, _, _) => const _IllustratedGhatPlaceholder(),
+            ),
+          ),
         );
       }
     }
@@ -519,6 +532,7 @@ class _PhotoFullCard extends StatelessWidget {
   final String dateLabel;
   final List<({String value, String label})> facts;
   final String? photoPath;
+  final PhotoFraming framing;
   final WatermarkCorner corner;
 
   const _PhotoFullCard({
@@ -528,6 +542,7 @@ class _PhotoFullCard extends StatelessWidget {
     required this.dateLabel,
     required this.facts,
     required this.photoPath,
+    this.framing = PhotoFraming.centred,
     required this.corner,
   });
 
@@ -538,7 +553,7 @@ class _PhotoFullCard extends StatelessWidget {
       child: Stack(
         fit: StackFit.expand,
         children: [
-          _PhotoBackdrop(photoPath: photoPath),
+          _PhotoBackdrop(photoPath: photoPath, framing: framing),
           Positioned(
             left: 0,
             right: 0,
@@ -670,6 +685,7 @@ class _PhotoStatsCard extends StatelessWidget {
   final String dateLabel;
   final List<({String value, String label})> facts;
   final String? photoPath;
+  final PhotoFraming framing;
   final List<LatLng> points;
   final Set<int> breaks;
   final WatermarkCorner corner;
@@ -682,6 +698,7 @@ class _PhotoStatsCard extends StatelessWidget {
     required this.dateLabel,
     required this.facts,
     required this.photoPath,
+    this.framing = PhotoFraming.centred,
     required this.points,
     required this.breaks,
     required this.corner,
@@ -708,7 +725,7 @@ class _PhotoStatsCard extends StatelessWidget {
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  _PhotoBackdrop(photoPath: photoPath),
+                  _PhotoBackdrop(photoPath: photoPath, framing: framing),
                   Positioned(
                     left: 16,
                     top: 16,

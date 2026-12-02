@@ -112,7 +112,7 @@ class SyncStatusSheet extends StatelessWidget {
           Text(
             sync.online
                 ? (waiting.isEmpty ? 'Everything is saved.${when.isEmpty ? '' : ' Last sync $when.'}' : 'Sending your changes now.')
-                : 'You can keep using CoRoute. Screens show what was saved on your phone, and your changes are sent as soon as the internet is back. SOS and crash alerts use their own path (texts, calls) and never wait here.',
+                : 'Keep using CoRoute: you see what was saved, and your changes go out when the internet is back. SOS and crash alerts use texts and calls, so they never wait.',
             style: AppText.label,
           ),
           if (failed.isNotEmpty) ...[

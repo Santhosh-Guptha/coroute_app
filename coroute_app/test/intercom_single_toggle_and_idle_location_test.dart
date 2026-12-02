@@ -210,19 +210,19 @@ void main() {
         ),
       );
 
-      expect(find.text('VOICE MIC OFF - TAP TO TURN ON'), findsOneWidget);
+      expect(find.text('Mic off · tap to turn on'), findsOneWidget);
       expect(find.text('HOLD TO TALK'), findsNothing);
       expect(find.text('HANDS-FREE'), findsNothing);
 
-      await tester.tap(find.text('VOICE MIC OFF - TAP TO TURN ON'));
+      await tester.tap(find.text('Mic off · tap to turn on'));
       await tester.pumpAndSettle();
       expect(ic.isVoiceOn, isTrue);
-      expect(find.text('VOICE MIC ON - TAP TO TURN OFF'), findsOneWidget);
+      expect(find.text('Mic on · tap to turn off'), findsOneWidget);
 
-      await tester.tap(find.text('VOICE MIC ON - TAP TO TURN OFF'));
+      await tester.tap(find.text('Mic on · tap to turn off'));
       await tester.pumpAndSettle();
       expect(ic.isVoiceOn, isFalse);
-      expect(find.text('VOICE MIC OFF - TAP TO TURN ON'), findsOneWidget);
+      expect(find.text('Mic off · tap to turn on'), findsOneWidget);
 
       ic.dispose();
       rt.dispose();

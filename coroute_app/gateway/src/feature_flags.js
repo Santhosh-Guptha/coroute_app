@@ -170,6 +170,8 @@ const CATALOG = Object.freeze([
   f('findAnything', 'Platform', 'Find anything search', 'Global search across settings, features, actions, trips and crews.', { defaultOn: false }),
   f('homeNextSteps', 'Platform', 'Home Next steps', 'Compact unfinished setup reminders shown on Home outside a ride.', { defaultOn: false }),
   f('settingsSearch', 'Platform', 'Grouped & searchable Settings', 'Live Settings search, sticky groups, Changed-by-you badges and safe section resets.', { defaultOn: false }),
+  // v3.60.0 review: riders may turn off advisory road warnings (rough road, twisty, bends, 4 h / night nudges, lower music). SOS, crash, check-ins, hazards and overspeed stay always on.
+  f('advisoryAlertToggles', 'Safety', 'Rider switches for advisory road warnings', 'Lets riders turn off rough road, twisty road, sharp bend, long ride / night nudges and lower-music warnings. SOS, crash detection, check-ins, hazards on the route and overspeed always stay on.', { defaultOn: false }),
 ]);
 const BY_ID = new Map(CATALOG.map((e) => [e.id, e]));
 const ID_RE = /^[A-Za-z][A-Za-z0-9]{1,39}$/;

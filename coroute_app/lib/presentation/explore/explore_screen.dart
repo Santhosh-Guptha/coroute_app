@@ -342,6 +342,8 @@ class _ExploreScreenState extends State<ExploreScreen> {
                       button: true,
                       label: 'Add: plan your own ride or suggest a place',
                       excludeSemantics: true,
+                      // v3.60.0 review (a11y): the tap action TalkBack uses (excludeSemantics hides the child's).
+                      onTap: _add,
                       child: Material(
                         key: const Key('explore_add'),
                         color: AppTheme.primaryFill,
@@ -441,6 +443,8 @@ class _CategoryChip extends StatelessWidget {
       selected: selected,
       label: category.id == 'all' ? 'All places' : category.label,
       excludeSemantics: true,
+      // v3.60.0 review (a11y): the tap action TalkBack uses (excludeSemantics hides the child's).
+      onTap: onTap,
       child: Material(
         color: selected ? AppTheme.primaryFill : AppTheme.card,
         // Square-ish chips with a road edge when selected: our own shape, not the usual pills.
@@ -607,6 +611,8 @@ class _MapStrip extends StatelessWidget {
       button: true,
       label: 'Map of ${places.length} places. Open the full map.',
       excludeSemantics: true,
+      // v3.60.0 review (a11y): the tap action TalkBack uses (excludeSemantics hides the child's).
+      onTap: onTap,
       child: Pressable(
         key: const Key('explore_map_strip'),
         onTap: onTap,
@@ -818,6 +824,8 @@ class DestinationPostcard extends StatelessWidget {
       button: true,
       label: '${d.name}. $meta${routeCount > 0 ? '. $routes' : ''}',
       excludeSemantics: true,
+      // v3.60.0 review (a11y): the tap action TalkBack uses (excludeSemantics hides the child's).
+      onTap: onTap,
       child: Pressable(
         onTap: onTap,
         child: LayoutBuilder(builder: (context, box) {
@@ -921,6 +929,8 @@ class RouteTicket extends StatelessWidget {
       button: true,
       label: '${d.name}. $kind${km.isEmpty ? '' : ', about $km, $time'}${routeCount > 0 ? ', $routeCount rider routes' : ''}',
       excludeSemantics: true,
+      // v3.60.0 review (a11y): the tap action TalkBack uses (excludeSemantics hides the child's).
+      onTap: onTap,
       child: Material(
         color: AppTheme.card,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: BorderSide(color: AppTheme.border)),
@@ -1073,6 +1083,8 @@ class _TypeTile extends StatelessWidget {
         button: true,
         label: '${category.label}, $count places',
         excludeSemantics: true,
+        // v3.60.0 review (a11y): the tap action TalkBack uses (excludeSemantics hides the child's).
+        onTap: onTap,
         child: SizedBox(
           width: 148,
           child: DsCard(

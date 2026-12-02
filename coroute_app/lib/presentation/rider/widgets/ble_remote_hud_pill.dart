@@ -24,19 +24,19 @@ class BleRemoteHudPill extends StatelessWidget {
   Widget build(BuildContext context) {
     final (label, icon, color, bg) = switch (status) {
       BleRemoteStatus.paired => (
-          batteryPercent != null ? 'REMOTE PAIRED · $batteryPercent%' : 'REMOTE PAIRED',
+          batteryPercent != null ? 'Remote paired · $batteryPercent%' : 'Remote paired',
           Icons.bluetooth_connected,
           AppTheme.neonCyan,
           AppTheme.card,
         ),
       BleRemoteStatus.listening => (
-          'REMOTE READY · TAP BAR',
+          'Remote ready · tap the bar',
           Icons.radio_button_checked,
           AppTheme.textSecondary,
           AppTheme.card,
         ),
       BleRemoteStatus.disconnected => (
-          'REMOTE DISCONNECTED',
+          'Remote disconnected',
           Icons.bluetooth_disabled,
           AppTheme.textMuted,
           AppTheme.card,

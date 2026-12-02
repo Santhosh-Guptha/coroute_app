@@ -25,6 +25,29 @@ class PermissionsScreen extends StatefulWidget {
 
   static bool _isEnsuring = false;
 
+  // v3.60.0 review (owner, 2 Dec 2026: "enhance the permissions screen, latest user experience; fewer
+  // words"): short labels, a progress line, what is missing first. The reasons (Play prominent disclosures,
+  // e.g. background location) are NOT shortened and stay fully visible before each system prompt.
+  static const String allSetLine = 'All set. Used only during rides.';
+  static String neededLine(int n) => '$n ${n == 1 ? 'item' : 'items'} needed before you ride';
+  static String progressLine(int ready, int total) => '$ready of $total ready';
+  static String allowAllLabel(int n) => 'Allow all needed ($n)';
+  static const String askingLabel = 'Asking...';
+  static const String neededSection = 'Needed to ride';
+  static const String recommendedSection = 'Recommended';
+  static const String neededChip = 'Needed';
+  static const String recommendedChip = 'Recommended';
+  static const String allowLabel = 'Allow';
+  static const String turnOnLabel = 'Turn on';
+  static const String fixLabel = 'Fix it'; // a restriction to lift (background use blocked)
+  static const String phoneStepsLabel = 'Phone steps';
+  static const String continueBlockedLabel = 'Allow the needed items first';
+
+  /// What is missing comes first; the order inside each group stays as the service gives it.
+  @visibleForTesting
+  static List<PermissionItem> missingFirst(List<PermissionItem> items) =>
+      [...items.where((p) => !p.granted), ...items.where((p) => p.granted)];
+
   /// Shows the screen if mandatory permissions or critical OS settings are missing.
   /// Returns true when the caller may continue.
   static Future<bool> ensure(BuildContext context) async {
@@ -241,8 +264,9 @@ class _PermissionsScreenState extends State<PermissionsScreen> with WidgetsBindi
 
   @override
   Widget build(BuildContext context) {
-    final requiredItems = _items.where((p) => p.required).toList();
-    final optionalItems = _items.where((p) => !p.required).toList();
+    final requiredItems = PermissionsScreen.missingFirst(_items.where((p) => p.required).toList());
+    final optionalItems = PermissionsScreen.missingFirst(_items.where((p) => !p.required).toList());
+    final readyCount = _items.where((p) => p.granted).length;
     final missingRequired = requiredItems.where((p) => !p.granted).toList();
     final requiredOk = missingRequired.isEmpty;
     final showOemShortcut =
@@ -266,19 +290,36 @@ class _PermissionsScreenState extends State<PermissionsScreen> with WidgetsBindi
                 children: [
                   DsScreenHeader(
                     title: 'Permissions',
-                    subtitle: requiredOk
-                        ? 'Used only during a ride • Auto-checking'
-                        : '${missingRequired.length} mandatory ${missingRequired.length == 1 ? 'item' : 'items'} required before riding',
+                    subtitle: requiredOk ? PermissionsScreen.allSetLine : PermissionsScreen.neededLine(missingRequired.length),
                     onBack: widget.gate ? null : () => Navigator.maybePop(context),
                   ),
                   const SizedBox(height: Space.s12),
-                  if (_refreshing) const LinearProgressIndicator(minHeight: 2),
+                  // v3.60.0 review: how far along at a glance (the bar also moves while checking).
+                  if (_items.isNotEmpty)
+                    Semantics(
+                      key: const ValueKey('permissions_progress'),
+                      label: PermissionsScreen.progressLine(readyCount, _items.length),
+                      excludeSemantics: true,
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                        Text(PermissionsScreen.progressLine(readyCount, _items.length), style: AppText.label.copyWith(color: AppTheme.text2)),
+                        const SizedBox(height: Space.s8),
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(Radii.sm),
+                          child: LinearProgressIndicator(
+                            minHeight: 6,
+                            value: _refreshing ? null : readyCount / _items.length,
+                            backgroundColor: AppTheme.soft,
+                            color: requiredOk ? AppTheme.success : AppTheme.primary,
+                          ),
+                        ),
+                      ]),
+                    )
+                  else if (_refreshing)
+                    const LinearProgressIndicator(minHeight: 2),
                   if (missingRequired.isNotEmpty) ...[
                     const SizedBox(height: Space.s12),
                     DsButton(
-                      label: _isGrantingAll
-                          ? 'Checking & requesting...'
-                          : 'Allow all required (${missingRequired.length})',
+                      label: _isGrantingAll ? PermissionsScreen.askingLabel : PermissionsScreen.allowAllLabel(missingRequired.length),
                       icon: Icons.verified_user_rounded,
                       onPressed: _isGrantingAll ? null : _grantAllRequired,
                     ),
@@ -319,23 +360,23 @@ class _PermissionsScreenState extends State<PermissionsScreen> with WidgetsBindi
                   ],
                   if (requiredItems.isNotEmpty) ...[
                     const SizedBox(height: Space.s16),
-                    DsSectionHeader('Mandatory before riding'),
+                    DsSectionHeader(PermissionsScreen.neededSection),
                     const SizedBox(height: Space.s8),
                     for (final p in requiredItems)
-                      _PermissionRow(
+                      PermissionRow(
                         item: p,
                         onAllow: () => _request(p),
                       ),
                   ],
                   if (optionalItems.isNotEmpty) ...[
                     const SizedBox(height: Space.s16),
-                    DsSectionHeader('Recommended safety & audio'),
+                    DsSectionHeader(PermissionsScreen.recommendedSection),
                     const SizedBox(height: Space.s8),
                     for (final p in optionalItems)
-                      _PermissionRow(
+                      PermissionRow(
                         item: p,
                         onAllow: () => _request(p),
-                        secondaryLabel: (p.key == 'battery' && !p.granted && showOemShortcut) ? 'OEM steps' : null,
+                        secondaryLabel: (p.key == 'battery' && !p.granted && showOemShortcut) ? PermissionsScreen.phoneStepsLabel : null,
                         onSecondary: (p.key == 'battery' && !p.granted && showOemShortcut)
                             ? () async {
                                 await OemBatteryGuide.show(context);
@@ -347,7 +388,7 @@ class _PermissionsScreenState extends State<PermissionsScreen> with WidgetsBindi
                   const SizedBox(height: Space.s12),
                   if (widget.gate)
                     DsButton(
-                      label: requiredOk ? 'Continue' : 'Allow mandatory items to continue',
+                      label: requiredOk ? 'Continue' : PermissionsScreen.continueBlockedLabel,
                       onPressed: (requiredOk && !_isContinuing) ? _completeGate : null,
                     ),
                 ],
@@ -360,12 +401,15 @@ class _PermissionsScreenState extends State<PermissionsScreen> with WidgetsBindi
   }
 }
 
-class _PermissionRow extends StatelessWidget {
+/// One permission: icon, name, status chip, the reason (in full) and one action.
+/// v3.60.0 review: public so its layout is tested at large text sizes (the screen lists nothing on a test host).
+class PermissionRow extends StatelessWidget {
   final PermissionItem item;
   final VoidCallback onAllow;
   final String? secondaryLabel;
   final VoidCallback? onSecondary;
-  const _PermissionRow({
+  const PermissionRow({
+    super.key,
     required this.item,
     required this.onAllow,
     this.secondaryLabel,
@@ -390,7 +434,7 @@ class _PermissionRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = item;
-    final statusText = p.granted ? 'Allowed' : (p.required ? 'Mandatory' : 'Recommended');
+    final statusText = p.granted ? 'Allowed' : (p.required ? PermissionsScreen.neededChip : PermissionsScreen.recommendedChip);
     final attention = !p.granted && p.required;
     return Padding(
       padding: const EdgeInsets.only(bottom: Space.s12),
@@ -432,12 +476,17 @@ class _PermissionRow extends StatelessWidget {
                       spacing: Space.s8,
                       runSpacing: Space.s8,
                       children: [
-                        SizedBox(
-                          width: 160,
+                        ConstrainedBox(
+                          constraints: const BoxConstraints(minWidth: 120, maxWidth: 200),
                           child: DsButton(
-                            label: p.key == 'locationService' || p.key == 'bgRestricted' ? 'Fix Setting' : 'Fix Permission',
-                            height: 44,
-                            fontSize: 14,
+                            key: ValueKey('permission_action_${p.key}'),
+                            label: switch (p.key) {
+                              'locationService' => PermissionsScreen.turnOnLabel,
+                              'bgRestricted' => PermissionsScreen.fixLabel,
+                              _ => PermissionsScreen.allowLabel,
+                            },
+                            height: 48,
+                            fontSize: 15,
                             onPressed: onAllow,
                           ),
                         ),

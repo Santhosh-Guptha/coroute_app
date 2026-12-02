@@ -127,6 +127,8 @@ class RoadLimitSign extends StatelessWidget {
             label: '$what km/h$zone$state',
             button: true,
             excludeSemantics: true,
+            // v3.60.0 review (a11y): the tap action TalkBack uses (excludeSemantics hides the child's).
+            onTap: onTap,
             child: Material(
               type: MaterialType.transparency,
               child: InkResponse(

@@ -72,8 +72,17 @@ class CommunityCard extends StatelessWidget {
               width: double.infinity,
               child: OutlinedButton(
                 onPressed: onAction,
-                style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(44), shape: const StadiumBorder(), side: BorderSide(color: AppTheme.border2)),
-                child: Text(action, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: AppTheme.text, fontWeight: FontWeight.w600)),
+                // v3.60.0 review (device QA: "Join with code" was cut short): less side padding, and the label
+                // shrinks a little rather than losing letters.
+                style: OutlinedButton.styleFrom(
+                    minimumSize: const Size.fromHeight(44),
+                    padding: const EdgeInsets.symmetric(horizontal: Space.s12),
+                    shape: const StadiumBorder(),
+                    side: BorderSide(color: AppTheme.border2)),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(action, maxLines: 1, style: TextStyle(color: AppTheme.text, fontWeight: FontWeight.w600)),
+                ),
               ),
             ),
           ],

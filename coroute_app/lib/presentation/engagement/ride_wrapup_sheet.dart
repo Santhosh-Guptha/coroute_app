@@ -16,6 +16,7 @@ import '../../domain/places/place_dwell.dart';
 import '../map_places/place_review_sheet.dart';
 import '../map_places/place_style.dart';
 import '../trip/trip_feedback_sheet.dart';
+import '../../domain/engagement/ride_end_prompt_gate.dart';
 
 /// What happened in one wrap-up.
 class WrapUpResult {
@@ -84,6 +85,8 @@ class RideWrapUpSheet extends StatefulWidget {
       places: wrapPlaces,
     );
     if (items.isEmpty || !context.mounted) return null;
+    // v3.60.0 review: one prompt per ride end (the rating goes first when it has cards).
+    if (!RideEndPromptGate.tryClaim('wrapup')) return null;
     WrapUpResult? out;
     final popped = await showAppSheet<WrapUpResult>(
       context,

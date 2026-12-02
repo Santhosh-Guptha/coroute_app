@@ -93,10 +93,16 @@ void main() {
     expect(tester.widget<CoRouteNavBar>(find.byType(CoRouteNavBar)).selected, NavSlot.home);
   });
 
-  testWidgets('Without a ride, back on the Ride tab may leave the app (PopScope allows the pop)', (tester) async {
+  testWidgets('Without a ride, back on the Ride tab asks once, then may leave the app (v3.60.0 review)', (tester) async {
     await pumpShell(tester);
-    final finder = find.descendant(of: find.byType(RiderHomeScreen), matching: find.byWidgetPredicate((w) => w is PopScope));
-    final scope = tester.widget(finder.first) as PopScope;
-    expect(scope.canPop, isTrue);
+    PopScope scope() => tester.widget(find.descendant(of: find.byType(RiderHomeScreen), matching: find.byWidgetPredicate((w) => w is PopScope)).first) as PopScope;
+    expect(scope().canPop, isFalse, reason: 'the first Back only shows the hint');
+    final handled = await tester.binding.handlePopRoute();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(handled, isTrue);
+    expect(find.text('Press back again to exit'), findsOneWidget);
+    expect(scope().canPop, isTrue, reason: 'a second Back within 2 s leaves the app');
+    await tester.pump(const Duration(seconds: 3));
+    expect(scope().canPop, isFalse, reason: 'the window closes again');
   });
 }

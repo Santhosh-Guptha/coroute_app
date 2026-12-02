@@ -380,7 +380,8 @@ class _IntelCard extends StatelessWidget {
           children: [
             Icon(Icons.info_outline_rounded, color: AppTheme.text2),
             const SizedBox(width: 12),
-            Expanded(child: Text('Not enough rider data on this way yet. Hazard, rough road and twisty warnings still speak up during the ride.', style: AppText.label)),
+            // v3.60.0 review: no promise about rough road / twisty warnings (a rider may turn them off).
+            Expanded(child: Text('Not enough rider data on this way yet. Road warnings still speak up during the ride.', style: AppText.label)),
             IconButton(tooltip: 'Try again', onPressed: onRetry, constraints: const BoxConstraints(minWidth: 48, minHeight: 48), icon: Icon(Icons.refresh_rounded, color: AppTheme.text2)),
           ],
         ),
@@ -494,6 +495,8 @@ class _RouteCard extends StatelessWidget {
       selected: selected,
       label: 'Route by @${route.username}: $facts.${route.note.isEmpty ? '' : ' Tip: ${route.note}'} ${selected ? 'Shown on the map.' : 'Show on the map.'}',
       excludeSemantics: true,
+      // v3.60.0 review (a11y): the tap action TalkBack uses (excludeSemantics hides the child's).
+      onTap: onTap,
       child: Material(
         color: selected ? AppTheme.tint : AppTheme.card,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: BorderSide(color: selected ? AppTheme.primaryFill : AppTheme.border, width: selected ? 1.5 : 1)),

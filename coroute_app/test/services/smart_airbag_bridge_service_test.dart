@@ -451,7 +451,7 @@ void main() {
   });
 
   group('FEAT-06: Cockpit HUD Pill Widget Integration', () {
-    testWidgets('TEST-AB-20: Renders [ 🦺 Airbag Vest Connected ] indicator with battery level and armed status', (tester) async {
+    testWidgets('TEST-AB-20: Renders [ 🦺 Airbag vest connected ] indicator with battery level and armed status', (tester) async {
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(
@@ -473,7 +473,7 @@ void main() {
       );
 
       expect(find.byType(SmartAirbagHudPill), findsOneWidget);
-      expect(find.textContaining('🦺 Airbag Vest Connected'), findsOneWidget);
+      expect(find.textContaining('🦺 Airbag vest connected'), findsOneWidget);
       expect(find.textContaining('Armed'), findsOneWidget);
       expect(find.textContaining('90%'), findsOneWidget);
       expect(find.byIcon(Icons.shield_rounded), findsOneWidget);
@@ -500,7 +500,7 @@ void main() {
         ),
       );
 
-      expect(find.textContaining('🦺 Airbag Vest Connected'), findsOneWidget);
+      expect(find.textContaining('🦺 Airbag vest connected'), findsOneWidget);
       expect(find.textContaining('Disarmed'), findsOneWidget);
       expect(find.textContaining('85%'), findsOneWidget);
       expect(find.byIcon(Icons.shield_outlined), findsOneWidget);
