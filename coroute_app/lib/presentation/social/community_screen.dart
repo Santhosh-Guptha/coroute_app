@@ -15,6 +15,7 @@ import '../share/share_kit_sheet.dart';
 import '../score/leaderboard_screen.dart';
 import '../score/rider_score_card.dart';
 import '../widgets/feature_switch.dart';
+import '../finding/find_anything_screen.dart';
 import 'communities_rail.dart';
 import 'community_widgets.dart';
 import 'people_screen.dart';
@@ -113,6 +114,16 @@ class _CommunityScreenState extends State<CommunityScreen> {
                 Row(
                   children: [
                     Expanded(child: Semantics(header: true, child: Text(CommunityScreen.title, style: AppText.headline.copyWith(fontSize: 28)))),
+                    if (context.featureOn('findAnything')) ...[
+                      DsRoundButton(
+                        key: const Key('community_find_anything'),
+                        icon: Icons.manage_search_rounded,
+                        label: 'Find',
+                        size: 48,
+                        onTap: () => FindAnythingScreen.open(context),
+                      ),
+                      const SizedBox(width: Space.s8),
+                    ],
                     if (friendsOn) DsRoundButton(key: const Key('community_share'), icon: Icons.ios_share_rounded, label: 'Share my invite link', size: 48, onTap: _share),
                   ],
                 ),

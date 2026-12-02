@@ -8,6 +8,7 @@ import '../../core/ui/ui.dart';
 import '../../data/services/api_client.dart';
 import '../../data/services/rider_score_service.dart';
 import '../../domain/score/rider_score.dart';
+import '../rides/ride_kind_picker_screen.dart';
 import '../widgets/feature_switch.dart';
 
 /// 3.55 public leaderboard: top 10 riders by score, km, hours, rides and longest ride, all time,
@@ -135,7 +136,13 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
           ),
         const SizedBox(height: Space.s12),
         if (rows.isEmpty)
-          const EmptyState(icon: Icons.emoji_events_rounded, title: 'No riders here yet', message: 'Riders appear after 3 rides of 10 km or more, with a username and the leaderboard on.')
+          EmptyState(
+            icon: Icons.emoji_events_rounded,
+            title: 'No riders here yet',
+            message: 'Riders appear after 3 rides of 10 km or more, with a username and the leaderboard on.',
+            primaryLabel: 'Start a ride',
+            onPrimary: () => RideKindPickerScreen.open(context),
+          )
         else
           DsCard(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),

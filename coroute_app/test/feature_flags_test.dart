@@ -79,7 +79,11 @@ void main() {
       FeatureFlagsService.instance = null;
       expect(FeatureFlagsService.on('rideRoles'), isTrue);
       expect(FeatureFlagsService.on('declutterMerge'), isFalse);
+      expect(FeatureFlagsService.on('findAnything'), isFalse);
+      expect(FeatureFlagsService.on('homeNextSteps'), isFalse);
+      expect(FeatureFlagsService.on('settingsSearch'), isFalse);
       expect(FeatureFlagsService.isOnIn({'declutterMerge': true}, 'declutterMerge'), isTrue);
+      expect(FeatureFlagsService.isOnIn({'findAnything': true, 'homeNextSteps': true, 'settingsSearch': true}, 'findAnything'), isTrue);
     });
   });
 

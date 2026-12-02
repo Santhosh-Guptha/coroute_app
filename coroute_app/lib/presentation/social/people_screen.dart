@@ -13,6 +13,7 @@ import '../../data/services/feature_flags_service.dart';
 import '../../domain/share/share_kit_models.dart';
 import '../share/share_kit_sheet.dart';
 import '../widgets/feature_switch.dart';
+import '../finding/find_anything_screen.dart';
 import 'crew_create_flow.dart';
 import 'crew_detail_screen.dart';
 import 'ride_invite_screen.dart';
@@ -318,7 +319,22 @@ class _PeopleScreenState extends State<PeopleScreen> {
                   child: DsScreenHeader(
                     title: 'People',
                     onBack: widget.embedded ? null : () => Navigator.maybePop(context),
-                    trailing: friendsOn ? DsRoundButton(icon: Icons.ios_share_rounded, label: 'Share my invite link', size: 48, onTap: _shareInvite) : null,
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (context.featureOn('findAnything')) ...[
+                          DsRoundButton(
+                            key: const Key('people_find_anything'),
+                            icon: Icons.manage_search_rounded,
+                            label: 'Find',
+                            size: 48,
+                            onTap: () => FindAnythingScreen.open(context),
+                          ),
+                          if (friendsOn) const SizedBox(width: Space.s8),
+                        ],
+                        if (friendsOn) DsRoundButton(icon: Icons.ios_share_rounded, label: 'Share my invite link', size: 48, onTap: _shareInvite),
+                      ],
+                    ),
                   ),
                 ),
                 if (!friendsOn && !crewsOn)

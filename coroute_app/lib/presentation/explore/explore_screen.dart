@@ -18,6 +18,7 @@ import '../../data/services/safety_service.dart';
 import '../../domain/explore/destinations.dart';
 import '../../domain/explore/explore_config.dart';
 import '../engagement/rate_and_feedback.dart';
+import '../finding/find_anything_screen.dart';
 import '../home/ride_start_view.dart';
 import '../widgets/feature_switch.dart';
 import 'ride_detail_screen.dart';
@@ -326,6 +327,16 @@ class _ExploreScreenState extends State<ExploreScreen> {
                         ),
                       ),
                     ),
+                    if (context.featureOn('findAnything')) ...[
+                      const SizedBox(width: Space.s8),
+                      DsRoundButton(
+                        key: const Key('explore_find_anything'),
+                        icon: Icons.manage_search_rounded,
+                        label: 'Find',
+                        size: 48,
+                        onTap: () => FindAnythingScreen.open(context),
+                      ),
+                    ],
                     const SizedBox(width: Space.s8),
                     Semantics(
                       button: true,

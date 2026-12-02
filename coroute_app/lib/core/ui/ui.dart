@@ -28,6 +28,7 @@ export 'rider_status.dart';
 export 'route_summary.dart';
 export 'skeleton.dart';
 export 'sos_button.dart';
+export 'sticky_section_header.dart';
 export 'stop_kind.dart';
 export 'ui_format.dart';
 export 'ui_tokens.dart';

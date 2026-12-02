@@ -28,6 +28,7 @@ import 'map_around_me_sheet.dart';
 import 'notification_settings_screen.dart';
 import '../../data/services/notification_prefs_service.dart';
 import 'road_safety_screen.dart';
+import 'settings_search_body.dart';
 import 'voice_settings_screen.dart';
 
 /// The one Settings screen, minimal by design (3.55, docs/SETTINGS_MINIMAL_v3.55.md; round 9,
@@ -52,7 +53,8 @@ import 'voice_settings_screen.dart';
 class SettingsScreen extends StatefulWidget {
   /// Kept for callers and tests; emergency texts no longer have a switch that asks for SMS.
   final Future<bool> Function(String key)? requestPermission;
-  const SettingsScreen({super.key, this.requestPermission});
+  final String? initialHighlightKey;
+  const SettingsScreen({super.key, this.requestPermission, this.initialHighlightKey});
 
   static const String title = 'Settings';
 
@@ -219,6 +221,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final profile = friends?.profile;
     final push = context.watch<PushService?>();
     final appLock = context.watch<AppLockService?>();
+
+    if (context.featureOn('settingsSearch')) {
+      return SettingsSearchBody(
+        initialHighlightKey: widget.initialHighlightKey,
+        onShowAlwaysOn: _showAlwaysOn,
+        onPickLockDelay: _pickLockDelay,
+        onSay: _say,
+      );
+    }
 
     return Scaffold(
       backgroundColor: AppTheme.bg,

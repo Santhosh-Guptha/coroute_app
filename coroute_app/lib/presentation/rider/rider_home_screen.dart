@@ -436,6 +436,7 @@ class _RiderHomeScreenState extends State<RiderHomeScreen> {
                 NavSlot.chat => HomeTab.chat,
               }),
               onPlus: () => QuickActionsSheet.show(context, onExplore: () => _select(HomeTab.explore)),
+              onPlusLongPress: () => QuickActionsSheet.show(context, onExplore: () => _select(HomeTab.explore)),
               badges: {
                 NavSlot.home: ShellBadges.alerts(context),
                 NavSlot.community: ShellBadges.community(context),

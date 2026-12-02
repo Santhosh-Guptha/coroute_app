@@ -53,6 +53,7 @@ class _MyTripsScreenState extends State<MyTripsScreen> {
     final legacy = _tab == _Tab.upcoming ? convoys?.legacyPlannedRoom : null;
     final week = _tab == _Tab.upcoming ? [for (final t in list) if (TripPlanRules.thisWeek(t, now)) t] : list;
     final later = _tab == _Tab.upcoming ? [for (final t in list) if (!TripPlanRules.thisWeek(t, now)) t] : const <TripSummary>[];
+    final textScale = MediaQuery.textScalerOf(context).scale(1);
     return Scaffold(
       backgroundColor: AppTheme.bg,
       body: SafeArea(
@@ -89,15 +90,75 @@ class _MyTripsScreenState extends State<MyTripsScreen> {
                           icon: Icons.event_note_rounded,
                           title: switch (_tab) { _Tab.upcoming => 'No trips planned', _Tab.drafts => 'No drafts', _Tab.past => 'No past trips yet' },
                           message: _tab == _Tab.drafts ? 'Drafts are trips without a date. Add a date when you know it, then invite riders.' : 'Plan a trip for later and invite riders.',
+                          primaryLabel: 'Plan a trip',
+                          onPrimary: () => RideKindPickerScreen.open(context),
                         ),
                     ])
-                  : ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 16), children: [
-                      if (legacy != null && convoys != null) Padding(padding: const EdgeInsets.only(bottom: 10), child: _LegacyPlanCard(convoys: convoys)),
-                      if (_tab == _Tab.upcoming && week.isNotEmpty) ...[const DsSectionHeader('This week'), const SizedBox(height: 8)],
-                      for (final t in week) Padding(padding: const EdgeInsets.only(bottom: 10), child: TripCard(trip: t, onTap: () => _openTrip(t))),
-                      if (later.isNotEmpty) ...[const SizedBox(height: 6), const DsSectionHeader('Later'), const SizedBox(height: 8)],
-                      for (final t in later) Padding(padding: const EdgeInsets.only(bottom: 10), child: TripCard(trip: t, onTap: () => _openTrip(t))),
-                    ]),
+                  : CustomScrollView(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      slivers: [
+                        if (legacy != null && convoys != null)
+                          SliverPadding(
+                            padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
+                            sliver: SliverToBoxAdapter(child: _LegacyPlanCard(convoys: convoys)),
+                          ),
+                        if (_tab == _Tab.upcoming && week.isNotEmpty)
+                          SliverMainAxisGroup(
+                            slivers: [
+                              SliverPadding(
+                                padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                                sliver: SliverPersistentHeader(
+                                  pinned: true,
+                                  delegate: StickySectionDelegate(title: 'This week', textScale: textScale),
+                                ),
+                              ),
+                              SliverPadding(
+                                padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                                sliver: SliverList.builder(
+                                  itemCount: week.length,
+                                  itemBuilder: (_, i) => Padding(
+                                    padding: const EdgeInsets.only(bottom: 10),
+                                    child: TripCard(trip: week[i], onTap: () => _openTrip(week[i])),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          )
+                        else if (week.isNotEmpty)
+                          SliverPadding(
+                            padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                            sliver: SliverList.builder(
+                              itemCount: week.length,
+                              itemBuilder: (_, i) => Padding(
+                                padding: const EdgeInsets.only(bottom: 10),
+                                child: TripCard(trip: week[i], onTap: () => _openTrip(week[i])),
+                              ),
+                            ),
+                          ),
+                        if (later.isNotEmpty)
+                          SliverMainAxisGroup(
+                            slivers: [
+                              SliverPadding(
+                                padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+                                sliver: SliverPersistentHeader(
+                                  pinned: true,
+                                  delegate: StickySectionDelegate(title: 'Later', textScale: textScale),
+                                ),
+                              ),
+                              SliverPadding(
+                                padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                                sliver: SliverList.builder(
+                                  itemCount: later.length,
+                                  itemBuilder: (_, i) => Padding(
+                                    padding: const EdgeInsets.only(bottom: 10),
+                                    child: TripCard(trip: later[i], onTap: () => _openTrip(later[i])),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                      ],
+                    ),
             ),
           ),
           Padding(

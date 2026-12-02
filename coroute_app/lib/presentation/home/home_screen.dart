@@ -29,6 +29,8 @@ import '../../domain/score/rider_score.dart';
 import '../account/edit_profile_screen.dart';
 import '../account/email_verify_banner.dart';
 import '../diagnostics/pre_ride_phone_check_screen.dart';
+import '../finding/find_anything_screen.dart';
+import 'home_next_steps_card.dart';
 import '../rider/rider_home_screen.dart';
 import '../score/leaderboard_screen.dart';
 import '../score/rider_score_screen.dart';
@@ -200,6 +202,42 @@ class _HomeScreenState extends State<HomeScreen> {
               children: [
                 _HomeHeader(key: Key(HomeScreen.sectionKeys[0]), auth: auth),
                 const SizedBox(height: Space.s12),
+                if (context.featureOn('findAnything')) ...[
+                  Semantics(
+                    button: true,
+                    label: 'Find anything: settings, features, trips, crews',
+                    excludeSemantics: true,
+                    child: Material(
+                      key: const Key('home_find_anything_bar'),
+                      color: AppTheme.card,
+                      shape: RoundedRectangleBorder(borderRadius: Radii.mdAll, side: BorderSide(color: AppTheme.border)),
+                      clipBehavior: Clip.antiAlias,
+                      child: InkWell(
+                        onTap: () => FindAnythingScreen.open(context),
+                        child: Container(
+                          height: 48,
+                          padding: const EdgeInsets.symmetric(horizontal: 14),
+                          child: Row(
+                            children: [
+                              Icon(Icons.search_rounded, color: AppTheme.accentText),
+                              const SizedBox(width: Space.s8),
+                              Expanded(
+                                child: Text(
+                                  'Find settings, safety, trips...',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: AppText.body.copyWith(color: AppTheme.textFaint),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: Space.s12),
+                ],
+                const HomeNextStepsCard(),
                 if (alert != null) ...[alert, const SizedBox(height: Space.s12)],
                 const EmailVerifyBanner(), // v3.64: older accounts confirm their e-mail (hidden while riding)
                 const ClosedDuringRideCard(), // v3.64 B9: the phone closed CoRoute mid-ride: battery steps

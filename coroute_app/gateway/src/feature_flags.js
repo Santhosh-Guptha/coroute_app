@@ -166,6 +166,10 @@ const CATALOG = Object.freeze([
   f('brandedEmails', 'Platform', 'Branded e-mail layout', 'Send all platform e-mails in the unified light/dark responsive CoRoute template (off: current layouts).', { defaultOn: false }),
   // v3.60 U3 declutter: merged Replay, Pre-ride checklist, Trip page confirmation and Safety health flow.
   f('declutterMerge', 'Platform', 'Unified declutter flows', 'Uses the single Replay screen, unified Pre-ride checklist, Trip page confirmation banner and compact Safety health flow.', { defaultOn: false }),
+  // v3.60 U2 easy finding: Find anything search, Home Next steps, and grouped/searchable Settings.
+  f('findAnything', 'Platform', 'Find anything search', 'Global search across settings, features, actions, trips and crews.', { defaultOn: false }),
+  f('homeNextSteps', 'Platform', 'Home Next steps', 'Compact unfinished setup reminders shown on Home outside a ride.', { defaultOn: false }),
+  f('settingsSearch', 'Platform', 'Grouped & searchable Settings', 'Live Settings search, sticky groups, Changed-by-you badges and safe section resets.', { defaultOn: false }),
 ]);
 const BY_ID = new Map(CATALOG.map((e) => [e.id, e]));
 const ID_RE = /^[A-Za-z][A-Za-z0-9]{1,39}$/;

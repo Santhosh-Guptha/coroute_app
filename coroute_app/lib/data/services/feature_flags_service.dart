@@ -50,7 +50,12 @@ class FeatureFlagsService extends ChangeNotifier {
   static const Set<String> lockedIds = {'sos', 'crashDetection', 'emergencySms', 'medicalId'};
 
   /// Features whose catalog default is OFF until turned on by the owner/admin.
-  static const Set<String> defaultOffIds = {'declutterMerge'};
+  static const Set<String> defaultOffIds = {
+    'declutterMerge',
+    'findAnything',
+    'homeNextSteps',
+    'settingsSearch',
+  };
 
   /// The live instance, for code without a BuildContext (services). Null in tests without it.
   static FeatureFlagsService? instance;

@@ -104,22 +104,53 @@ class _TripHistoryScreenState extends State<TripHistoryScreen> {
     } else {
       final totals = _totalsOf(trips);
       subtitle = '${formatDistance(totals.km * 1000)} · ${totals.rides} ${totals.rides == 1 ? 'ride' : 'rides'}';
-      content = ListView.builder(
+      final textScale = MediaQuery.textScalerOf(context).scale(1);
+      final monthFmt = DateFormat('MMMM yyyy');
+      final grouped = <String, List<TripHistoryModel>>{};
+      for (final trip in trips) {
+        final label = monthFmt.format(DateTime.fromMillisecondsSinceEpoch(trip.startTimeEpochMs));
+        grouped.putIfAbsent(label, () => <TripHistoryModel>[]).add(trip);
+      }
+      content = CustomScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(20, 4, 20, 28),
-        itemCount: trips.length + 1,
-        itemBuilder: (ctx, index) {
-          if (index == 0) return _TotalsHeader(rides: totals.rides, km: totals.km, ridingMs: totals.ridingMs);
-          final trip = trips[index - 1];
-          return Padding(
-            padding: const EdgeInsets.only(bottom: 10),
-            child: _TripRow(
-              key: ValueKey(trip.tripId),
-              trip: trip,
-              onTap: () => _open(trip),
+        slivers: [
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
+            sliver: SliverToBoxAdapter(
+              child: _TotalsHeader(rides: totals.rides, km: totals.km, ridingMs: totals.ridingMs),
             ),
-          );
-        },
+          ),
+          for (final entry in grouped.entries)
+            SliverMainAxisGroup(
+              slivers: [
+                SliverPadding(
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  sliver: SliverPersistentHeader(
+                    pinned: true,
+                    delegate: StickySectionDelegate(title: entry.key, textScale: textScale),
+                  ),
+                ),
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
+                  sliver: SliverList.builder(
+                    itemCount: entry.value.length,
+                    itemBuilder: (ctx, idx) {
+                      final trip = entry.value[idx];
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 10),
+                        child: _TripRow(
+                          key: ValueKey(trip.tripId),
+                          trip: trip,
+                          onTap: () => _open(trip),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
+          const SliverPadding(padding: EdgeInsets.only(bottom: 20)),
+        ],
       );
     }
 

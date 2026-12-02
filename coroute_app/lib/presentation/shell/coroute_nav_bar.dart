@@ -17,12 +17,13 @@ class CoRouteNavBar extends StatelessWidget {
   final NavSlot? selected;
   final ValueChanged<NavSlot> onSelect;
   final VoidCallback onPlus;
+  final VoidCallback? onPlusLongPress;
   final Map<NavSlot, int> badges;
 
   /// Spoken with a badge, per slot ("2 alerts need attention").
   final Map<NavSlot, String> badgeLabels;
 
-  const CoRouteNavBar({super.key, required this.selected, required this.onSelect, required this.onPlus, this.badges = const {}, this.badgeLabels = const {}});
+  const CoRouteNavBar({super.key, required this.selected, required this.onSelect, required this.onPlus, this.onPlusLongPress, this.badges = const {}, this.badgeLabels = const {}});
 
   static const double barHeight = 68;
   static const double plusSize = 56;
@@ -61,10 +62,13 @@ class CoRouteNavBar extends StatelessWidget {
                   button: true,
                   label: 'Ride: start a ride, join with a code, plan a trip, emergency',
                   excludeSemantics: true,
-                  child: Pressable(
-                    key: const Key('nav_plus'),
-                    haptic: AppHaptic.medium,
-                    onTap: onPlus,
+                  child: Tooltip(
+                    message: 'Quick actions · Long-press anytime',
+                    child: Pressable(
+                      key: const Key('nav_plus'),
+                      haptic: AppHaptic.medium,
+                      onTap: onPlus,
+                      onLongPress: onPlusLongPress ?? onPlus,
                     child: Container(
                       width: plusSize + 8,
                       height: 52,
@@ -81,6 +85,7 @@ class CoRouteNavBar extends StatelessWidget {
                           ),
                         ],
                       ),
+                    ),
                     ),
                   ),
                 ),

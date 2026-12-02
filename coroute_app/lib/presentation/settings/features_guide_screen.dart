@@ -4,6 +4,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/ui/ui.dart';
 import '../account/edit_profile_screen.dart';
 import '../diagnostics/pre_ride_phone_check_screen.dart';
+import '../finding/highlight_pulse.dart';
 import '../garage/garage_screen.dart';
 import '../onboarding/permissions_screen.dart';
 import '../ride/fuel_sheet.dart';
@@ -20,8 +21,9 @@ class FeaturesGuideScreen extends StatefulWidget {
 
   /// Opens the settings for [SettingsTarget]; null uses the app's screens.
   final void Function(BuildContext context, SettingsTarget target)? onOpenSettings;
+  final String? initialFeatureId;
 
-  const FeaturesGuideScreen({super.key, this.catalog = featureCatalog, this.onOpenSettings});
+  const FeaturesGuideScreen({super.key, this.catalog = featureCatalog, this.onOpenSettings, this.initialFeatureId});
 
   static const Key searchKey = Key('features_guide_search');
 
@@ -31,7 +33,23 @@ class FeaturesGuideScreen extends StatefulWidget {
 
 class _FeaturesGuideScreenState extends State<FeaturesGuideScreen> {
   final TextEditingController _search = TextEditingController();
+  final Map<String, GlobalKey> _itemKeys = {};
   String _query = '';
+  FeatureGroup? _selectedGroup;
+
+  @override
+  void initState() {
+    super.initState();
+    final targetId = widget.initialFeatureId;
+    if (targetId != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final ctx = _itemKeys[targetId]?.currentContext;
+        if (ctx != null) {
+          Scrollable.ensureVisible(ctx, duration: const Duration(milliseconds: 250), alignment: 0.25);
+        }
+      });
+    }
+  }
 
   @override
   void dispose() {
@@ -51,38 +69,58 @@ class _FeaturesGuideScreenState extends State<FeaturesGuideScreen> {
   @override
   Widget build(BuildContext context) {
     final q = _query.trim().toLowerCase();
-    final shown = widget.catalog.where((f) => f.matches(q)).toList();
-    final children = <Widget>[];
+    final shown = widget.catalog.where((f) {
+      if (!f.matches(q)) return false;
+      if (_selectedGroup != null && f.group != _selectedGroup) return false;
+      return true;
+    }).toList();
+    final textScale = MediaQuery.textScalerOf(context).scale(1);
+
+    final sections = <Widget>[];
     for (final g in FeatureGroup.values) {
       final items = shown.where((f) => f.group == g).toList();
       if (items.isEmpty) continue;
-      children
-        ..add(const SizedBox(height: Space.s24))
-        ..add(_GroupHeader(group: g, count: items.length))
-        ..add(const SizedBox(height: Space.s8))
-        ..add(DsCard(
-          padding: EdgeInsets.zero,
-          child: Material(
-            type: MaterialType.transparency,
-            child: Column(
-              children: [
-                for (var i = 0; i < items.length; i++)
-                  _FeatureTile(
-                    key: ValueKey('feature_${items[i].id}'),
-                    info: items[i],
-                    divider: i < items.length - 1,
-                    onOpenSettings: _open,
-                  ),
-              ],
+      sections.add(
+        SliverMainAxisGroup(
+          slivers: [
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+              sliver: SliverPersistentHeader(
+                pinned: true,
+                delegate: StickySectionDelegate(title: g.label, textScale: textScale),
+              ),
             ),
-          ),
-        ));
-    }
-    if (children.isEmpty) {
-      children.add(Padding(
-        padding: const EdgeInsets.only(top: Space.s32),
-        child: Text('No features match "${_query.trim()}"', textAlign: TextAlign.center, style: AppText.label),
-      ));
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
+              sliver: SliverToBoxAdapter(
+                child: DsCard(
+                  padding: EdgeInsets.zero,
+                  child: Material(
+                    type: MaterialType.transparency,
+                    child: Column(
+                      children: [
+                        for (var i = 0; i < items.length; i++)
+                          HighlightPulse(
+                            key: _itemKeys.putIfAbsent(items[i].id, () => GlobalKey()),
+                            active: widget.initialFeatureId == items[i].id,
+                            borderRadius: Radii.smAll,
+                            child: _FeatureTile(
+                              key: ValueKey('feature_${items[i].id}'),
+                              info: items[i],
+                              divider: i < items.length - 1,
+                              initiallyExpanded: widget.initialFeatureId == items[i].id,
+                              onOpenSettings: _open,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
     }
 
     return Scaffold(
@@ -92,39 +130,100 @@ class _FeaturesGuideScreenState extends State<FeaturesGuideScreen> {
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 640),
-            child: ListView(
+            child: CustomScrollView(
               keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-              padding: dsScreenPadding,
-              children: [
-                DsScreenHeader(
-                  title: 'Features guide',
-                  subtitle: 'What each feature does',
-                  onBack: () => Navigator.maybePop(context),
-                ),
-                const SizedBox(height: Space.s16),
-                TextField(
-                  key: FeaturesGuideScreen.searchKey,
-                  controller: _search,
-                  style: AppText.body,
-                  textInputAction: TextInputAction.search,
-                  onChanged: (v) => setState(() => _query = v),
-                  decoration: InputDecoration(
-                    hintText: 'Search features',
-                    prefixIcon: const Icon(Icons.search_rounded),
-                    suffixIcon: _query.isEmpty
-                        ? null
-                        : IconButton(
-                            tooltip: 'Clear search',
-                            icon: const Icon(Icons.close_rounded),
-                            onPressed: () {
-                              _search.clear();
-                              setState(() => _query = '');
-                            },
+              slivers: [
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
+                  sliver: SliverToBoxAdapter(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        DsScreenHeader(
+                          title: 'Features guide',
+                          subtitle: 'What each feature does',
+                          onBack: () => Navigator.maybePop(context),
+                        ),
+                        const SizedBox(height: Space.s16),
+                        TextField(
+                          key: FeaturesGuideScreen.searchKey,
+                          controller: _search,
+                          style: AppText.body,
+                          textInputAction: TextInputAction.search,
+                          onChanged: (v) => setState(() => _query = v),
+                          decoration: InputDecoration(
+                            hintText: 'Search features',
+                            prefixIcon: const Icon(Icons.search_rounded),
+                            suffixIcon: _query.isEmpty
+                                ? null
+                                : IconButton(
+                                    tooltip: 'Clear search',
+                                    icon: const Icon(Icons.close_rounded),
+                                    onPressed: () {
+                                      _search.clear();
+                                      setState(() => _query = '');
+                                    },
+                                  ),
                           ),
+                        ),
+                        if (q.isEmpty) ...[
+                          const SizedBox(height: Space.s12),
+                          SizedBox(
+                            height: 44,
+                            child: ListView(
+                              key: const Key('features_guide_section_index'),
+                              scrollDirection: Axis.horizontal,
+                              children: [
+                                Padding(
+                                  padding: const EdgeInsets.only(right: Space.s8),
+                                  child: ChoiceChip(
+                                    label: const Text('All'),
+                                    selected: _selectedGroup == null,
+                                    onSelected: (_) => setState(() => _selectedGroup = null),
+                                  ),
+                                ),
+                                for (final g in FeatureGroup.values)
+                                  Padding(
+                                    padding: const EdgeInsets.only(right: Space.s8),
+                                    child: ChoiceChip(
+                                      key: Key('features_group_chip_${g.name}'),
+                                      label: Text('${g.label} (${widget.catalog.where((f) => f.group == g).length})'),
+                                      selected: _selectedGroup == g,
+                                      onSelected: (_) => setState(() => _selectedGroup = _selectedGroup == g ? null : g),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
                   ),
                 ),
-                ...children,
-                const SizedBox(height: Space.s32),
+                if (sections.isEmpty)
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(20, 24, 20, 48),
+                    sliver: SliverToBoxAdapter(
+                      child: EmptyState(
+                        icon: Icons.search_off_rounded,
+                        title: 'No features match "${_query.trim()}"',
+                        message: 'Try clearing the search or picking All sections.',
+                        primaryLabel: 'Clear search',
+                        onPrimary: () {
+                          _search.clear();
+                          setState(() {
+                            _query = '';
+                            _selectedGroup = null;
+                          });
+                        },
+                      ),
+                    ),
+                  )
+                else
+                  ...sections,
+                SliverPadding(
+                  padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom + Space.s32),
+                ),
               ],
             ),
           ),
@@ -155,33 +254,19 @@ Future<void> openFeatureSettings(BuildContext context, SettingsTarget target) as
   }
 }
 
-class _GroupHeader extends StatelessWidget {
-  final FeatureGroup group;
-  final int count;
-  const _GroupHeader({required this.group, required this.count});
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      header: true,
-      child: Row(
-        children: [
-          Icon(group.icon, size: 20, color: AppTheme.accentText),
-          const SizedBox(width: Space.s8),
-          Expanded(child: Text(group.label, style: AppText.title)),
-          Text('$count', style: AppText.caption),
-        ],
-      ),
-    );
-  }
-}
-
 class _FeatureTile extends StatelessWidget {
   final FeatureInfo info;
   final bool divider;
+  final bool initiallyExpanded;
   final void Function(SettingsTarget target) onOpenSettings;
 
-  const _FeatureTile({super.key, required this.info, required this.divider, required this.onOpenSettings});
+  const _FeatureTile({
+    super.key,
+    required this.info,
+    required this.divider,
+    this.initiallyExpanded = false,
+    required this.onOpenSettings,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -191,6 +276,7 @@ class _FeatureTile extends StatelessWidget {
         // No extra lines from ExpansionTile; the hairline above is enough.
         data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
         child: ExpansionTile(
+          initiallyExpanded: initiallyExpanded,
           leading: Icon(info.icon, color: AppTheme.accentText),
           title: Text(info.name, style: AppText.body.copyWith(fontWeight: FontWeight.w700)),
           subtitle: Text(info.what, style: AppText.caption),

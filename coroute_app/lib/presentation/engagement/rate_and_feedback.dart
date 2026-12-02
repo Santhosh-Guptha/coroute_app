@@ -34,8 +34,8 @@ class RateAndFeedback {
   }
 
   /// The one feedback screen (report a problem, suggest a safety feature, other).
-  static Future<void> openFeedback(BuildContext context, {FeedbackCategory category = FeedbackCategory.problem}) =>
-      Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => SendFeedbackScreen(initial: category)));
+  static Future<void> openFeedback(BuildContext context, {FeedbackCategory category = FeedbackCategory.problem, String? initialMessage}) =>
+      Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => SendFeedbackScreen(initial: category, initialMessage: initialMessage)));
 }
 
 /// What a message is about. One screen replaces the old "Report a problem", "Suggest a safety
@@ -57,7 +57,8 @@ enum FeedbackCategory {
 /// Diagnostics screen itself is reached from here (its one place in the app).
 class SendFeedbackScreen extends StatefulWidget {
   final FeedbackCategory initial;
-  const SendFeedbackScreen({super.key, this.initial = FeedbackCategory.problem});
+  final String? initialMessage;
+  const SendFeedbackScreen({super.key, this.initial = FeedbackCategory.problem, this.initialMessage});
 
   static const String attachTitle = 'Attach diagnostics log';
   static const String attachSubtitle = 'No messages, names or exact places';
@@ -71,7 +72,7 @@ class SendFeedbackScreen extends StatefulWidget {
 }
 
 class _SendFeedbackScreenState extends State<SendFeedbackScreen> {
-  final TextEditingController _text = TextEditingController();
+  late final TextEditingController _text = TextEditingController(text: widget.initialMessage ?? '');
   late FeedbackCategory _category = widget.initial;
   bool _contact = false;
   bool _attachLog = false;
