@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>App lock</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#2B7A8C}a:hover{color:#1F5F6E}
+</style>
+</helmet>
+<div style="width:860px;height:844px;box-sizing:border-box;background:#E9E6E0;font-family:Manrope,system-ui,sans-serif;color:#1F2328;overflow:hidden;display:flex;gap:40px;padding:0 20px">
+<div style="width:390px;height:844px;flex:none;background:#F6F4F0;display:grid;gap:10px;align-content:start;padding:0 16px;box-sizing:border-box;position:relative;overflow:hidden">
+<div style="height:24px;display:flex;justify-content:space-between;align-items:center;font-size:12px;font-weight:700"><span>9:41</span><span>5G · 82%</span></div>
+<div style="height:48px;display:flex;align-items:center;gap:4px;margin:0 -8px"><button aria-label="Back" style="width:48px;height:48px;border:0;background:transparent"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1F2328" stroke-width="2" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg></button><b style="font-size:20px">App lock</b></div>
+<div style="border-radius:20px;padding:16px;background:linear-gradient(125deg,#1F5F6E,#2B7A8C);color:#FFFFFF;display:flex;gap:14px;align-items:center">
+<svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="#E9A55B" stroke-width="1.6" aria-hidden="true" style="flex:none"><path d="M12 11a3 3 0 00-3 3v3M15 14a3 3 0 00-6 0M7 10a5 5 0 0110 0v6M4.5 13a7.5 7.5 0 0115 0"></path></svg>
+<div><b style="font-size:20px">Garage door shut</b><div style="font-size:12px;opacity:.9">Keep your rides and profile private when someone else picks up your phone.</div></div>
+</div>
+<div style="background:#FFFFFF;border:1px solid #E4E9E8;border-radius:16px;overflow:hidden">
+<div style="display:flex;align-items:center;gap:10px;min-height:64px;padding:4px 6px 4px 14px"><span style="flex:1;font-size:12px;color:#4A5A58"><b style="display:block;font-size:15px;color:#1F2328">App lock</b>Fingerprint or screen lock. Never during a ride or SOS; SOS, Call 112 and Medical ID work while locked.</span><button role="switch" aria-checked="true" aria-label="App lock" style="width:52px;height:48px;border:0;background:transparent;padding:0;flex:none"><span style="display:flex;justify-content:flex-end;width:44px;height:26px;border-radius:13px;background:#2B7A8C;padding:3px;box-sizing:border-box"><span style="width:20px;height:20px;border-radius:50%;background:#FFFFFF"></span></span></button></div>
+<a href="#" style="display:flex;align-items:center;gap:10px;min-height:56px;padding:0 14px;border-top:1px solid #EEF2F1;text-decoration:none;color:#1F2328"><span style="flex:1;font-size:12px;color:#4A5A58"><b style="display:block;font-size:14px;color:#1F2328">Lock after</b>After 5 min in the background</span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#4A5A58" stroke-width="2" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg></a>
+</div>
+<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px">
+<div style="background:#FFFFFF;border:1px solid #E4E9E8;border-radius:14px;padding:10px;text-align:center;font-size:12px;font-weight:700"><div style="width:36px;height:36px;margin:0 auto 6px;border-radius:50%;background:#B3261E;color:#FFFFFF;font-size:11px;font-weight:800;display:flex;align-items:center;justify-content:center">SOS</div>SOS</div>
+<div style="background:#FFFFFF;border:1px solid #E4E9E8;border-radius:14px;padding:10px;text-align:center;font-size:12px;font-weight:700"><div style="width:36px;height:36px;margin:0 auto 6px;border-radius:50%;background:#FBEDEC;display:flex;align-items:center;justify-content:center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#B3261E" stroke-width="2" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 005 5L15 13l5 2v4a2 2 0 01-2 2A16 16 0 013 6a2 2 0 012-2"></path></svg></div>Call 112</div>
+<div style="background:#FFFFFF;border:1px solid #E4E9E8;border-radius:14px;padding:10px;text-align:center;font-size:12px;font-weight:700"><div style="width:36px;height:36px;margin:0 auto 6px;border-radius:50%;background:#FBEDEC;display:flex;align-items:center;justify-content:center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#B3261E" stroke-width="2" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"></rect><path d="M12 9v7M8.5 12.5h7"></path></svg></div>Medical ID</div>
+</div>
+<div style="font-size:12px;color:#4A5A58;text-align:center;margin-top:-4px">Work while locked, no unlock needed</div>
+<div style="position:absolute;inset:0;background:rgba(15,20,24,0.55)"></div>
+<div role="dialog" aria-label="Lock after" style="position:absolute;left:0;right:0;bottom:0;background:#FFFFFF;border-radius:24px 24px 0 0;padding:8px 18px 20px;display:grid">
+<div style="width:40px;height:4px;border-radius:2px;background:#CBD5D3;justify-self:center;margin-bottom:12px"></div>
+<b style="font-size:20px;margin-bottom:6px">Lock after</b>
+<button style="display:flex;align-items:center;min-height:52px;border:0;border-bottom:1px solid #EEF2F1;background:transparent;font:500 15px Manrope;color:#1F2328;text-align:left;padding:0">Every time I leave the app</button>
+<button style="display:flex;align-items:center;min-height:52px;border:0;border-bottom:1px solid #EEF2F1;background:transparent;font:500 15px Manrope;color:#1F2328;text-align:left;padding:0">After 1 min in the background</button>
+<button aria-pressed="true" style="display:flex;align-items:center;justify-content:space-between;min-height:52px;border:0;border-bottom:1px solid #EEF2F1;background:transparent;font:700 15px Manrope;color:#1F5F6E;text-align:left;padding:0">After 5 min in the background<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2B7A8C" stroke-width="2.5" aria-hidden="true"><path d="M5 12l5 5L20 7"></path></svg></button>
+<button style="display:flex;align-items:center;min-height:52px;border:0;border-bottom:1px solid #EEF2F1;background:transparent;font:500 15px Manrope;color:#1F2328;text-align:left;padding:0">After 15 min in the background</button>
+<button style="display:flex;align-items:center;min-height:52px;border:0;background:transparent;font:500 15px Manrope;color:#1F2328;text-align:left;padding:0">After 30 min in the background</button>
+</div>
+</div>
+<div style="width:390px;height:844px;flex:none;background:linear-gradient(170deg,#1F5F6E,#15181C 70%);color:#FFFFFF;display:grid;align-content:start;gap:12px;padding:0 24px;box-sizing:border-box;text-align:center;position:relative;overflow:hidden">
+<div style="position:absolute;left:12px;top:0;bottom:0;width:6px;background:repeating-linear-gradient(180deg,transparent 0 24px,rgba(233,165,91,.25) 24px 52px)"></div>
+<div style="height:24px;display:flex;justify-content:space-between;align-items:center;font-size:12px;font-weight:700;text-align:left;margin:0 -8px"><span>9:41</span><span>5G · 82%</span></div>
+<div style="width:96px;height:96px;border-radius:50%;background:rgba(255,255,255,.1);border:2px solid #E9A55B;justify-self:center;display:flex;align-items:center;justify-content:center;margin-top:70px;position:relative"><svg width="46" height="46" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.8" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 018 0v4"></path></svg></div>
+<b role="heading" aria-level="1" style="font-size:24px;position:relative">CoRoute is locked</b>
+<div style="font-size:14px;color:#D8E3E5;position:relative">Use your fingerprint or screen lock. SOS, Call 112 and your Medical ID work without unlocking.</div>
+<button style="height:56px;border-radius:16px;border:0;background:#5FB3C4;color:#0E2A30;font:800 16px Manrope;margin-top:20px;position:relative">Unlock</button>
+<button style="height:64px;border-radius:16px;border:0;background:#B3261E;color:#FFFFFF;font:800 18px Manrope;position:relative">SOS<span style="display:block;font-size:12px;font-weight:600">Press and hold</span></button>
+<div style="display:flex;gap:10px;position:relative"><button style="flex:1;height:52px;border-radius:16px;border:1px solid #AEB4B9;background:transparent;color:#FFFFFF;font:700 15px Manrope">Call 112</button><button style="flex:1;height:52px;border-radius:16px;border:1px solid #AEB4B9;background:transparent;color:#FFFFFF;font:700 15px Manrope">Medical ID</button></div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":860,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,52 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>CoRoute Website v3.62</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;700;800&display=swap">
+<style>
+/* Layout: one column review sheet; a stamp-like header, then a page list with what changed on each. */
+:root{--bg:#F6F4F0;--card:#FFFFFF;--line:#E4E9E8;--fg:#1F2328;--fg2:#4A5A58;--teal:#2B7A8C;--amber:#D9822B;--tint:#E2EFF2;--font:Manrope,system-ui,sans-serif}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#15181C;--card:#1C2026;--line:#2C333B;--fg:#E7E3DC;--fg2:#A9B4B2;--teal:#5FB3C4;--amber:#E39A4E;--tint:#1E3239;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#15181C;--card:#1C2026;--line:#2C333B;--fg:#E7E3DC;--fg2:#A9B4B2;--teal:#5FB3C4;--amber:#E39A4E;--tint:#1E3239;color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font-family:var(--font)}
+.wrap{max-width:760px;margin:0 auto;padding-block:40px 56px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:24px}
+.eyebrow{font-size:12px;font-weight:800;letter-spacing:2px;color:var(--amber)}
+h1{margin:0;font-size:clamp(30px,6vw,44px);line-height:1.08;font-weight:800;text-wrap:balance}
+p{margin:0;line-height:1.55;color:var(--fg2);max-width:62ch}
+.note{background:var(--tint);border-radius:14px;padding:14px 16px;font-size:14px;color:var(--fg)}
+ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+li a{display:flex;gap:14px;align-items:flex-start;padding:16px;border:1px solid var(--line);border-radius:16px;background:var(--card);color:var(--fg);text-decoration:none}
+li a:hover,li a:focus-visible{border-color:var(--teal);outline:none}
+.tag{flex:none;font-size:11px;font-weight:800;letter-spacing:1px;padding:4px 8px;border-radius:8px;background:var(--teal);color:var(--bg)}
+.tag.same{background:var(--line);color:var(--fg2)}
+.t{font-weight:800;font-size:16px}
+.d{font-size:14px;color:var(--fg2);margin-top:4px;line-height:1.45}
+.ask{border-top:1px solid var(--line);padding-top:20px;display:flex;flex-direction:column;gap:10px;color:var(--fg)}
+.dec{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:8px;color:var(--fg2);line-height:1.5}
+.round{border:1px dashed var(--amber);border-radius:14px;padding:14px 16px;font-size:14px;line-height:1.5;color:var(--fg)}
+.foot{font-size:14px}
+</style>
+<div class="wrap">
+  <div class="eyebrow">COROUTE WEBSITE · v3.62 PREVIEW</div>
+  <h1>Stamp your pack on the website too.</h1>
+  <p>The public site, redesigned to match the v3.62 app: Road cred levels, surprise patches, club stamps and join conditions, and rider reviews of stops and stays.</p>
+  <div class="note">Preview only, not deployed. Numbers, rider names, clubs and the leaderboard are sample data, so the pages work offline. Links to pages outside this preview go to a placeholder address.</div>
+  <div class="round"><b>Final pass (3 Dec).</b> Every page checked against the v3.62 contract and the app boards. No speed figure on any picture, no money or prize words in the rewards areas, and get, guide and how-it-works now follow the new sign-up and "Gear up your phone" steps. Checked at 1280, 390 and 360 wide, light and dark: nothing scrolls sideways.</div>
+  <div class="round"><b>Motion pass (3 Dec, later).</b> The site now moves with the scroll. A lane-marked progress bar fills along the top of every page. Phones swing in on a 3D turn and tip away as they leave, and they lean toward the pointer on a desktop. Cards tip up, section titles rise, the level ladders fill as you read down, patches flip in one by one, and the screen tour on Features turns like a cover flow. <b>How it works</b> is now a scroll story on wide screens: each step takes the screen in turn while one phone stays put and flips to that step's screen, with an amber road line filling beside it. Page-to-page changes slide. Everything is plain CSS, so no new scripts. With "reduce motion" on, or in a browser without scroll animations, every page is still and complete, as before. The safety texts are unchanged. Checked at 1280, 390 and 360 wide, light and dark: nothing scrolls sideways.</div>
+  <div class="round"><b>Home scroll story (3 Dec, latest).</b> The seven-step story on Home used to be one pinned screen that swapped its text in place. It is now a real scroll story: the seven chapters scroll past along an amber road line with numbered waypoints, the chapter in focus lights up, and the 3D phone stays pinned beside it and turns to that chapter's screen. On a phone the 3D phone stays pinned at the top and the chapters scroll beneath it. The dots jump to a chapter. It no longer plays by itself, so the phone always matches the text you are reading. Without scripts or with "reduce motion" on, all seven chapters are plain readable text. Also fixed: the "Built for the moment" heading sat flush against the left edge of the screen.</div>
+  <ul>
+    <li><a href="home.html"><span class="tag">CHANGED</span><span><div class="t">Home</div><div class="d">New: the seven-step story is a scroll story with a pinned 3D phone. New in this pass: a Road cred sticker in the hero with a rubber stamp that lands once (still for reduced motion). The phone story map shows "38 min to go" instead of a speed, and the nine app shots in the safety stories no longer show "42 km/h". Earlier: tilted phones, odometer, "Rider talk, decoded", the Road cred block and the "Stops and stays" panel.</div></span></a></li>
+    <li><a href="rewards.html"><span class="tag">NEW</span><span><div class="t">Rewards</div><div class="d">Point rules now match the build: "Make every stop" (no clock, no speed), "Ride as a pack" means reaching the destination together, "Full pack home" goes to the host. Help a rider, invite a rider and kudos are marked Coming soon. "Bragging rights only" no longer mentions money or prizes. Levels, patches and who-sees-what unchanged.</div></span></a></li>
+    <li><a href="clubs.html"><span class="tag">CHANGED</span><span><div class="t">Clubs</div><div class="d">House rules: a club can ask riders to accept them (it is optional per club). Stamp inks: every ink is open to every club, as built. Stamps, levels, join conditions and "Safety stays out of it" as before.</div></span></a></li>
+    <li><a href="leaderboard.html"><span class="tag">CHANGED</span><span><div class="t">Leaderboard</div><div class="d">Road points line lists only what earns points today: finishing rides, riding as a pack, making every stop, reviewing places.</div></span></a></li>
+    <li><a href="features.html"><span class="tag">CHANGED</span><span><div class="t">Features</div><div class="d">New trip chat picture in Talk (the old one showed "48 km/h") and a "Trip chat before you roll" item. The screen tour's "Rescue finder" picture is replaced by the nearest rider being sent to help.</div></span></a></li>
+    <li><a href="how-it-works.html"><span class="tag">CHANGED</span><span><div class="t">How it works</div><div class="d">New: a scroll story on wide screens, one sticky phone that flips through the four steps. Steps in riding voice: Get your rider ID, Round up the pack, Wheels up, Wheels down. Sign-up is Google or e-mail with five short steps. "What Android will ask" now lists all eight permissions in the app's order, Needed or Recommended. Two new answers: Road points and patches, and who sees them.</div></span></a></li>
+    <li><a href="safety.html"><span class="tag">CHANGED</span><span><div class="t">Safety</div><div class="d">The old v3.58 finder picture is replaced by the v3.62 Calm Alerts screen: the group is guided to the rider and the nearest rider is told to go help. The finder text and its honest ranges stay word for word. No jokes here.</div></span></a></li>
+    <li><a href="get.html"><span class="tag">CHANGED</span><span><div class="t">Get the app</div><div class="d">Now in the preview. Emergency texts: the old line said no permission was needed; it now uses the app's own SMS wording, word for word. Account: e-mail or Google, five-step sign-up.</div></span></a></li>
+    <li><a href="guide.html"><span class="tag">CHANGED</span><span><div class="t">Quick start guide</div><div class="d">Now in the preview. The five sign-up steps, the emergency texts permission (it was missing), and the 3.62 Ride key labels (Kick-start a ride, Lone wolf ride, Pack ride) with the 3.61 labels kept for older phones.</div></span></a></li>
+    <li><a href="about.html"><span class="tag same">SAME</span><span><div class="t">About</div><div class="d">Unchanged apart from the new menu.</div></span></a></li>
+  </ul>
+  <div class="ask"><b>For you to decide</b><ol class="dec"><li>The site header shows "Plans" on every page, including Rewards. Keep it, or hide it on the rewards pages?</li><li>Help a rider (+60), invite a rider (+70) and kudos (+5) have no caller in the app yet. Keep them listed as "Coming soon", or take them off until they work?</li><li>The safety page's rescue section now shows the Calm Alerts screen, since no v3.62 board draws the finder itself. Fine, or should a finder board be drawn?</li></ol></div>
+  <p class="foot">Open each page and leave comments here. Nothing goes live until you approve.</p>
+</div>
+
+</body></html>

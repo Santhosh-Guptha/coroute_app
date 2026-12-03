@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Create account</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#2B7A8C}a:hover{color:#1F5F6E}
+</style>
+</helmet>
+<div style="width: 860px; height: 844px; box-sizing: border-box; background: #E8E4DC; font-family: Manrope, system-ui, sans-serif; color: #1F2328; overflow: hidden; display: flex">
+<div style="width: 390px; height: 844px; background: #F6F4F0; display: flex; flex-direction: column; padding: 0 20px 10px; box-sizing: border-box">
+<div style="height: 32px; display: flex; align-items: center; justify-content: space-between; font-size: 13px; font-weight: 700; color: #4A5A58"><span>9:41</span><span>5G</span></div>
+<div style="height: 56px; display: flex; align-items: center; gap: 4px; margin-left: -12px"><button type="button" aria-label="Back" style="width: 48px; height: 48px; border: 0; background: none"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#1F2328" stroke-width="2.2"><path d="M15 5l-7 7 7 7"></path></svg></button><span style="font-size: 15px; font-weight: 700; color: #4A5A58; flex: 1">Step 1 of 5</span><span style="font-size: 12px; font-weight: 800; color: #6B3A0E; background: #FBEBD8; border-radius: 20px; padding: 5px 10px">Rookie patch 0/5</span></div>
+<div aria-hidden="true" style="display: flex; gap: 4px; margin-bottom: 14px"><span style="flex: 1; height: 6px; border-radius: 3px; background: #2B7A8C"></span><span style="flex: 1; height: 6px; border-radius: 3px; background: #CBD5D3"></span><span style="flex: 1; height: 6px; border-radius: 3px; background: #CBD5D3"></span><span style="flex: 1; height: 6px; border-radius: 3px; background: #CBD5D3"></span><span style="flex: 1; height: 6px; border-radius: 3px; background: #CBD5D3"></span></div>
+<h1 style="font-size: 28px; line-height: 34px; font-weight: 800; margin: 0 0 4px">Get your rider ID</h1>
+<p style="font-size: 14px; line-height: 20px; color: #4A5A58; margin: 0 0 14px">Create an account. Takes a minute.</p>
+<button type="button" style="height: 52px; border: 1px solid #CBD5D3; border-radius: 14px; background: #FFFFFF; font: 700 15px Manrope, sans-serif; color: #1F2328; display: flex; align-items: center; justify-content: center; gap: 10px"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1F2328" stroke-width="2.4"><path d="M20 12a8 8 0 1 1-2.4-5.7"></path><path d="M12 12h8"></path></svg>Continue with Google</button>
+<div style="display: flex; align-items: center; gap: 12px; margin: 12px 0; color: #4A5A58; font-size: 13px"><span style="flex: 1; height: 1px; background: #E4E9E8"></span>or with e-mail<span style="flex: 1; height: 1px; background: #E4E9E8"></span></div>
+<label for="su-em" style="font-size: 13px; font-weight: 700; color: #4A5A58; margin-bottom: 6px">Email</label>
+<input id="su-em" value="rider@example.com" style="height: 52px; box-sizing: border-box; border: 1px solid #CBD5D3; border-radius: 14px; background: #FFFFFF; padding: 0 14px; font: 600 16px Manrope, sans-serif; color: #1F2328">
+<label for="su-pw" style="font-size: 13px; font-weight: 700; color: #4A5A58; margin: 10px 0 6px">Password</label>
+<input id="su-pw" type="password" value="xxxxxxxxxx" style="height: 52px; box-sizing: border-box; border: 1px solid #CBD5D3; border-radius: 14px; background: #FFFFFF; padding: 0 14px; font: 600 16px Manrope, sans-serif">
+<div style="display: flex; gap: 4px; margin: 6px 0 0; align-items: center"><span style="width: 40px; height: 4px; border-radius: 2px; background: #2E7D4F"></span><span style="width: 40px; height: 4px; border-radius: 2px; background: #2E7D4F"></span><span style="width: 40px; height: 4px; border-radius: 2px; background: #CBD5D3"></span><span style="font-size: 12px; color: #4A5A58; margin-left: 6px">At least 8 characters</span></div>
+<label for="su-pw2" style="font-size: 13px; font-weight: 700; color: #4A5A58; margin: 10px 0 6px">Confirm password</label>
+<input id="su-pw2" type="password" value="xxxxxxxxxx" style="height: 52px; box-sizing: border-box; border: 1px solid #CBD5D3; border-radius: 14px; background: #FFFFFF; padding: 0 14px; font: 600 16px Manrope, sans-serif">
+<div style="display: flex; align-items: center; gap: 4px; margin-top: 10px; margin-left: -10px"><label style="width: 48px; height: 48px; display: flex; align-items: center; justify-content: center"><input type="checkbox" checked aria-label="I accept the Terms and Privacy Policy" style="width: 22px; height: 22px; accent-color: #2B7A8C"></label><span style="font-size: 14px">I accept the <a href="#" style="display: inline-block; padding: 14px 2px; ">Terms</a> and <a href="#" style="display: inline-block; padding: 14px 2px; ">Privacy Policy</a></span></div>
+<button type="button" style="height: 54px; margin-top: 8px; border: 0; border-radius: 14px; background: #2B7A8C; color: #FFFFFF; font: 800 17px Manrope, sans-serif">Create account</button>
+<div style="text-align: center; font-size: 14px; margin-top: 0; color: #4A5A58">Have an account? <a href="#" style="display: inline-block; padding: 14px 2px; font-weight: 800">Sign in</a></div>
+<div style="flex: 1"></div>
+<a href="#" style="align-self: center; display: flex; align-items: center; min-height: 44px; color: #B3261E; font-weight: 700; font-size: 14px; text-decoration: none">Emergency? Call 112</a>
+</div>
+
+<div style="flex: 1; padding: 20px 24px; display: flex; flex-direction: column; gap: 10px">
+<div style="font-size: 13px; font-weight: 800; color: #4A5A58; letter-spacing: 0.5px">THE FIRST-DAY ROUTE</div>
+<div style="background: #FFFFFF; border: 1px solid #E4E9E8; border-radius: 16px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; font-size: 13px; font-weight: 700">
+<div style="display: flex; gap: 10px; align-items: center"><span style="width: 26px; height: 26px; border-radius: 13px; background: #2B7A8C; color: #FFFFFF; display: flex; align-items: center; justify-content: center">1</span><span style="flex: 1">Rider ID (this screen)</span><span style="color: #4A5A58; font-weight: 600">no points</span></div>
+<div style="display: flex; gap: 10px; align-items: center"><span style="width: 26px; height: 26px; border-radius: 13px; background: #E2EFF2; color: #1F5F6E; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#1F5F6E" stroke-width="3"><path d="M5 12l5 5 9-10"></path></svg></span><span style="flex: 1">Check your inbox (e-mail link)</span><span style="color: #6B3A0E">+10 RP</span></div>
+<div style="display: flex; gap: 10px; align-items: center"><span style="width: 26px; height: 26px; border-radius: 13px; background: #E2EFF2; color: #1F5F6E; display: flex; align-items: center; justify-content: center">2</span><span style="flex: 1">Who's riding?</span><span style="color: #6B3A0E">+10 RP</span></div>
+<div style="display: flex; gap: 10px; align-items: center"><span style="width: 26px; height: 26px; border-radius: 13px; background: #E2EFF2; color: #1F5F6E; display: flex; align-items: center; justify-content: center">3</span><span style="flex: 1">Your iron horse</span><span style="color: #6B3A0E">+10 RP</span></div>
+<div style="display: flex; gap: 10px; align-items: center"><span style="width: 26px; height: 26px; border-radius: 13px; background: #E2EFF2; color: #1F5F6E; display: flex; align-items: center; justify-content: center">4</span><span style="flex: 1">Emergency contact</span><span style="color: #6B3A0E">+20 RP</span></div>
+<div style="display: flex; gap: 10px; align-items: center"><span style="width: 26px; height: 26px; border-radius: 13px; background: #E2EFF2; color: #1F5F6E; display: flex; align-items: center; justify-content: center">5</span><span style="flex: 1">Make it yours</span><span style="color: #6B3A0E">+5 RP</span></div>
+</div>
+<div style="font-size: 12px; color: #4A5A58; line-height: 17px">Accepting the Terms never earns points. Google sign-up skips the password and the inbox step, then shows "One more step: who to call in an emergency."</div>
+<div style="font-size: 13px; font-weight: 800; color: #4A5A58; letter-spacing: 0.5px; margin-top: 6px">ERRORS (word for word)</div>
+<div style="background: #FBE3E1; border: 1px solid #F0B9B4; border-radius: 14px; padding: 10px 14px; font-size: 14px; font-weight: 700; color: #8A1C16">Please provide a valid email address.</div>
+<div style="background: #FBE3E1; border: 1px solid #F0B9B4; border-radius: 14px; padding: 10px 14px; font-size: 14px; font-weight: 700; color: #8A1C16">Password must be at least 8 characters long.</div>
+<div style="background: #FBE3E1; border: 1px solid #F0B9B4; border-radius: 14px; padding: 10px 14px; font-size: 14px; font-weight: 700; color: #8A1C16">Passwords do not match. Please re-enter.</div>
+<div style="background: #FBE3E1; border: 1px solid #F0B9B4; border-radius: 14px; padding: 10px 14px; font-size: 14px; font-weight: 700; color: #8A1C16">Please accept the Terms of Use and Privacy Policy to register.</div>
+<div style="background: #FBE3E1; border: 1px solid #F0B9B4; border-radius: 14px; padding: 10px 14px; font-size: 14px; font-weight: 700; color: #8A1C16">Registration failed.</div>
+<button type="button" disabled style="height: 50px; border: 0; border-radius: 14px; background: #8FBAC4; color: #FFFFFF; font: 800 16px Manrope, sans-serif">Creating account…</button>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":860,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

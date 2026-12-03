@@ -11,6 +11,9 @@ import '../../../data/services/settings_service.dart';
 import '../../ride/fuel_sheet.dart';
 import '../../ride/guardian_sheet.dart';
 import 'cockpit_quick_toggles.dart' show toggleFocusMode;
+// v3.62 wave 7 (board Ride_Layout): the cockpit layout sheet with `redesignV362` on.
+import '../../ride_v362/ride_sheets_v362.dart';
+import '../../ride_v362/ride_v362_kit.dart';
 
 /// The cockpit's quick settings: three big in-ride toggles, sized for gloves
 /// (tiles >= 96 dp tall; the whole tile toggles). Everything else is in Settings.
@@ -327,6 +330,18 @@ class _GloveQuickSettingsModalState extends State<GloveQuickSettingsModal> {
                   widget.onSettingToggled?.call(v.first ? 'Controls on the left' : 'Controls on the right', true);
                 },
               ),
+              // v3.62 wave 7: a preview of the same choice (the setting above), opened from here, never from the map.
+              if (rideV362On(context))
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: TextButton.icon(
+                    key: const Key('ride_v362_layout_open'),
+                    style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+                    onPressed: () => showCockpitLayoutV362(context),
+                    icon: const Icon(Icons.dashboard_customize_rounded),
+                    label: Text(rideT('v362.ride.layout.open')),
+                  ),
+                ),
             ],
             const SizedBox(height: 18),
             // Minimal in-flight quick actions: Fuel and Ride Guardian (strictly gated)

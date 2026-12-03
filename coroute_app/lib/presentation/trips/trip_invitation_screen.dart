@@ -4,10 +4,15 @@ import 'package:provider/provider.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/ui/ui.dart';
 import '../../data/services/trip_plans_service.dart';
+import '../../domain/ride/ride_kind.dart'; // v3.62 wave 4
 import '../../domain/trips/trip_plan.dart';
+import '../../domain/trips/trips_v362.dart'; // v3.62 wave 3
+import '../home_trips_v362/ht_widgets_v362.dart';
 import '../widgets/person.dart';
 import 'trip_page_screen.dart';
 import 'trip_widgets.dart';
+
+part 'trip_invitation_v362.dart';
 
 /// v3.64 design screen 7: an invitation to a planned trip, from a push, a link (/join/<code>) or a join code.
 /// I'm going / Maybe / Can't go. Saying yes never shares location: that starts only with Join ride.
@@ -69,6 +74,8 @@ class _TripInvitationScreenState extends State<TripInvitationScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // v3.62 wave 3: the Trips_RSVP layout with `redesignV362` on (same load, same answer).
+    if (htV362On(context)) return buildV362(context);
     final d = _d;
     return Scaffold(
       backgroundColor: AppTheme.bg,

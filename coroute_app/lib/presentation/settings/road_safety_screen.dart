@@ -14,6 +14,12 @@ import '../widgets/feature_switch.dart';
 import 'package:provider/provider.dart';
 import '../rider/widgets/road_ahead_settings_card.dart'; // round 7: curve warnings and road speed limits
 import 'private_places_card.dart';
+import '../onboarding_settings_v362/os_widgets_v362.dart';
+import '../road_cred/road_cred_widgets.dart' show rcSafetyLine;
+import 'settings_screen.dart';
+
+// v3.62 wave 6: the Set_RideSafety layout shares this State (same switches and calls).
+part 'road_safety_v362.dart';
 
 /// Round 4 Settings > "Road safety" (docs/intelligence/ROAD_AND_SAFETY_INTELLIGENCE.md):
 ///  * "Help make roads safer" (opt-in, off by default, stored on the server with the time);
@@ -137,6 +143,8 @@ class _RoadSafetyScreenState extends State<RoadSafetyScreen> {
           value: v,
           onChanged: on,
         );
+    // v3.62 wave 6 (board Set_RideSafety): the new look while redesignV362 is on; the v3.61 body below is unchanged.
+    if (osV362On(context)) return _buildV362(context, i, s, sw);
     return Scaffold(
       backgroundColor: AppTheme.bg,
       body: SafeArea(

@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../../core/ui/ui.dart';
+import '../../data/services/feature_flags_service.dart';
 import '../../domain/ride/ride_kind.dart';
 import '../commute/commute_screen.dart';
 import '../trip_planner/trip_planner_screen.dart';
+import '../widgets/feature_switch.dart';
 
 /// v3.57.7 "New ride: what kind of ride is it?" (design board 1). Each kind has its own planner, alerts and routing
 /// (domain/ride/ride_kind.dart). SOS, crash detection and emergency texts are on in every kind.
@@ -13,9 +15,16 @@ class RideKindPickerScreen extends StatelessWidget {
   final String? sharedText;
   const RideKindPickerScreen({super.key, this.sharedText});
 
-  static Future<void> open(BuildContext context, {String? sharedText}) => Navigator.of(context).push(
-        MaterialPageRoute<void>(settings: const RouteSettings(name: '/ride/new'), builder: (_) => RideKindPickerScreen(sharedText: sharedText)),
-      );
+  /// v3.62 wave 3: with `redesignV362` on, the one-page planner (Trip_OnePage) opens instead: the kinds are chips on
+  /// that page. [loneWolfNow] opens it as "Lone wolf, right now" (Trip_RideAloneNow). Off, nothing changes.
+  static Future<void> open(BuildContext context, {String? sharedText, bool loneWolfNow = false}) => context.featureOnNow(FeatureFlagsService.redesignV362Flag)
+      ? Navigator.of(context).push(MaterialPageRoute<void>(
+          settings: const RouteSettings(name: 'map/planner'),
+          builder: (_) => TripPlannerScreen(sharedText: sharedText, loneWolfNow: loneWolfNow),
+        ))
+      : Navigator.of(context).push(
+          MaterialPageRoute<void>(settings: const RouteSettings(name: '/ride/new'), builder: (_) => RideKindPickerScreen(sharedText: sharedText)),
+        );
 
   static IconData iconOf(RideKind k) => switch (k) {
         RideKind.together => Icons.groups_rounded,

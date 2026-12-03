@@ -7,10 +7,16 @@ import '../../data/services/convoy_service.dart';
 import '../../data/services/trip_plans_service.dart';
 import '../../domain/trips/legacy_plan.dart';
 import '../../domain/trips/trip_plan.dart';
+import '../../domain/ride/ride_kind.dart';
+import '../../domain/trips/trips_v362.dart'; // v3.62 wave 3
+import '../home_trips_v362/ht_widgets_v362.dart';
+import '../home_trips_v362/trips_v362_screens.dart';
 import '../rides/ride_kind_picker_screen.dart';
 import 'trip_invitation_screen.dart';
 import 'trip_page_screen.dart';
 import 'trip_widgets.dart';
+
+part 'my_trips_v362.dart';
 
 enum _Tab { upcoming, drafts, past }
 
@@ -28,6 +34,9 @@ class MyTripsScreen extends StatefulWidget {
 class _MyTripsScreenState extends State<MyTripsScreen> {
   _Tab _tab = _Tab.upcoming;
 
+  /// v3.62 wave 3 (Trips_List, `redesignV362` on): the kind / my-part filter.
+  TripsFilter _filter = TripsFilter.none;
+
   @override
   void initState() {
     super.initState();
@@ -44,6 +53,8 @@ class _MyTripsScreenState extends State<MyTripsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // v3.62 wave 3: the Trips_List layout with `redesignV362` on (same lists and actions).
+    if (htV362On(context)) return buildV362(context);
     final svc = context.watch<TripPlansService>();
     final now = DateTime.now();
     final up = svc.upcoming, dr = svc.drafts, pa = svc.past;

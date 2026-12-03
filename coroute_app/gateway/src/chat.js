@@ -217,6 +217,39 @@ async function forgetChatUser(soda, userId) {
   }
 }
 
+// ------------------------------------------------------------------ v3.62 pinned club chat message (redesignV362)
+/**
+ * One pinned message per community chat, stored on the chat doc as `pinned: { messageId, by, at }`. A pin whose
+ * message was deleted or has expired (90 days) reads as null and is cleared on the way.
+ */
+async function pinMessage(soda, crewId, messageId, byId, now = Date.now()) {
+  if (!MSG_RE.test(String(messageId || ''))) return null;
+  const chat = await ensureCrewChat(soda, crewId, now);
+  const m = withKey(await soda.findOne(C.messages, { messageId }));
+  if (!m || m.chatId !== chat.chatId || m.expiresAt < now) return null;
+  const fresh = await getChat(soda, chat.chatId);
+  const { key, ...v } = fresh;
+  await soda.replace(C.chats, key, { ...v, pinned: { messageId, by: byId, at: now } });
+  return { message: m, pinned: { messageId, by: byId, at: now } };
+}
+
+async function unpinMessage(soda, crewId) {
+  const chat = await getChat(soda, crewChatIdOf(crewId));
+  if (!chat || !chat.pinned) return false;
+  const { key, pinned, ...v } = chat; // eslint-disable-line no-unused-vars
+  await soda.replace(C.chats, key, v);
+  return true;
+}
+
+/** { message, pinned } of a community chat, or null (none, deleted or expired: a stale pin is cleared). */
+async function pinnedOf(soda, crewId, now = Date.now()) {
+  const chat = await getChat(soda, crewChatIdOf(crewId));
+  if (!chat || !chat.pinned) return null;
+  const m = withKey(await soda.findOne(C.messages, { messageId: chat.pinned.messageId }));
+  if (!m || m.chatId !== chat.chatId || m.expiresAt < now) { await unpinMessage(soda, crewId).catch(() => {}); return null; }
+  return { message: m, pinned: chat.pinned };
+}
+
 async function deleteCrewChat(soda, crewId) {
   await ensureChatStore(soda);
   const chatId = crewChatIdOf(crewId);
@@ -341,6 +374,12 @@ function registerChatRoutes({ r, repo, hub = null, wrap, flagsOf = () => null, t
     mine: m.senderId === uid, from: users.get(m.senderId) ? cardOf(users.get(m.senderId)) : { username: '', displayName: 'Former rider', avatarUrl: null },
     ...(m.announcement ? { announcement: true } : {}),
   });
+
+  /** v3.62 the pinned message as members see it (usernames only). */
+  const pinView = async (p, uid) => {
+    const users = await usersByIds([p.message.senderId, p.pinned.by]);
+    return { ...messageView(p.message, users, uid), pinnedAt: p.pinned.at, pinnedBy: users.get(p.pinned.by) ? users.get(p.pinned.by).username || null : null };
+  };
 
   const riding = async (userId) => {
     const t = await repo.getActiveTrip(userId).catch(() => null);
@@ -478,7 +517,15 @@ function registerChatRoutes({ r, repo, hub = null, wrap, flagsOf = () => null, t
     if (a.kind === 'trip') {
       Object.assign(meta, { tripId: a.plan.tripId, title: a.plan.name, tripStatus: a.plan.status, canModerate: a.manager,
         memberCount: (a.members || []).filter((m) => m.rsvp === 'going' || m.rsvp === 'maybe').length });
-    } else if (a.kind === 'crew') Object.assign(meta, { crewId: a.crew.crewId, title: a.crew.name, memberCount: a.crew.memberCount || 0, chatMembersMax: a.max || null });
+    } else if (a.kind === 'crew') {
+      Object.assign(meta, { crewId: a.crew.crewId, title: a.crew.name, memberCount: a.crew.memberCount || 0, chatMembersMax: a.max || null });
+      // v3.62 pinned message (redesignV362; strict check: off = the field is not sent).
+      const fl = flagsOf();
+      if (fl && fl.isOn('redesignV362')) {
+        const p = await pinnedOf(soda, a.crew.crewId).catch(() => null);
+        meta.pinned = p && !(await hiddenSenders(uid, [p.message.senderId])).size ? await pinView(p, uid) : null;
+      }
+    }
     else {
       const ou = (await usersByIds(a.others)).get(a.others[0]);
       Object.assign(meta, { title: ou ? ou.username : 'Rider', username: ou ? ou.username : '' });
@@ -553,6 +600,8 @@ function registerChatRoutes({ r, repo, hub = null, wrap, flagsOf = () => null, t
     if (!may && a.kind === 'trip') may = !!a.manager;
     if (!may) return res.status(403).json({ error: 'You can delete your own messages.', code: 'NOT_ALLOWED' });
     await soda.remove(C.messages, m.key);
+    // v3.62: a deleted message is no longer pinned.
+    if (a.kind === 'crew' && a.chat.pinned && a.chat.pinned.messageId === id) await unpinMessage(soda, a.crew.crewId).catch(() => {});
     for (const other of a.others) { try { if (hub) hub.sendToUser(other, { type: 'CHAT_DELETED', chatId: a.chat.chatId, messageId: id }); } catch { /* best effort */ } }
     res.json({ ok: true, deleted: true });
   }));
@@ -587,6 +636,7 @@ function registerChatRoutes({ r, repo, hub = null, wrap, flagsOf = () => null, t
 module.exports = {
   COLLECTIONS: C, LIMITS, ChatError, ensureChatStore, dmIdOf, crewChatIdOf, tripChatIdOf, tripIdOfChat, cleanMessage, cleanTripMessage, previewOf, ensureDm, ensureCrewChat,
   ensureTripChat, insertMessage, postTripAnnouncement,
+  pinMessage, unpinMessage, pinnedOf, MSG_RE,
   dmsOf, messagesOf, markRead, unreadIn, sweepExpired, forgetChatUser, deleteCrewChat, registerChatRoutes,
   _resetForTests: () => { migrated = new WeakSet(); },
 };

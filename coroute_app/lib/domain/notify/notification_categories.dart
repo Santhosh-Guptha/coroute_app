@@ -49,6 +49,9 @@ class NotificationCategories {
     if (t == 'GROUP_SOS' || t == 'GROUP_SOS_RESOLVED' || t == 'SOS_CHECK_ASK' || t == 'SOS_CLEAR') return 'safety';
     if (t.startsWith('RIDE_') || t.startsWith('TRIP_')) return 'rides';
     if (t == 'CHAT_MESSAGE') return 'messages';
+    // v3.62 (gateway push_catalogue.js): Road cred pushes are "Reviews and points"; a club you now qualify for is social.
+    if (t == 'PATCH_EARNED' || t == 'LEVEL_UP' || t == 'AWARD_WON') return 'reviews';
+    if (t == 'CLUB_ELIGIBLE') return 'social';
     if (t.startsWith('FRIEND_') || t == 'CREW_INVITE' || t == 'CREW_JOIN_REQUEST' || t == 'CREW_JOIN_APPROVED' ||
         t == 'CREW_ROLE_CHANGED' || t == 'CREW_REMOVED' || t == 'CREW_DELETED') {
       return 'social';

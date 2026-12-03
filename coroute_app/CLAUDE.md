@@ -150,9 +150,8 @@ Native channels include `CalendarChannel` and `SafetyChannel`.
   - New push types go into `push_catalogue.js` and `TripPush.types` / the native allow lists.
   - New env variables go into `deploy/.env.example`.
   - New routes go into `route_split.md`.
-- **Design first for UI work:** the owner approves a Design canvas artifact (`.dc.html` artboards) before implementation.
-  - "CoRoute Ride Journey" `https://claude.ai/artifact/XzA1xPqTFpNpmtPHhRvHGQ`
-  - "CoRoute Ride Types" `https://claude.ai/artifact/MtdmPnTJwtGuxXAdnVh9KP`
+- **Design first for UI work:** the owner approves a design canvas (`.dc.html` artboards plus `canvas.json`) before implementation. Canvases and website previews live in the repo (`docs/design/<name>/`, `docs/website_preview_v362/`) and are edited there, not as claude.ai artifacts (owner, 3 Dec 2026).
+  - Older canvases "CoRoute Ride Journey" and "CoRoute Ride Types" are no longer found on claude.ai (3 Dec 2026); the repo copy is `docs/design/CoRoute Ride Journey.html`.
 
 ## 6. Open items (owner)
 

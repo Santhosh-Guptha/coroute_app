@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Ride expenses split</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#2B7A8C}a:hover{color:#1F5F6E}
+</style>
+</helmet>
+<div style="width: 860px; height: 844px; box-sizing: border-box; background: #F6F4F0; font-family: Manrope, system-ui, sans-serif; color: #1F2328; overflow: hidden; display: flex; gap: 40px; padding-right: 20px">
+<div style="width: 390px; flex: none; display: flex; flex-direction: column">
+<div style="height: 56px; display: flex; align-items: center; padding: 0 8px">
+<button aria-label="Back" style="width: 48px; height: 48px; border: 0; background: none; color: #1F2328"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></button>
+<div style="font-weight: 800; font-size: 18px">Expenses · Srisailam weekend run</div>
+</div>
+<div style="padding: 0 20px">
+<div style="background: #1F5F6E; color: #FFFFFF; border-radius: 18px; padding: 14px; position: relative; overflow: hidden">
+<div aria-hidden="true" style="position: absolute; left: 0; right: 0; bottom: 8px; height: 3px; background: repeating-linear-gradient(90deg,#E9A55B 0 20px,transparent 20px 36px); opacity: .6"></div>
+<div style="font-size: 12px; font-weight: 800; letter-spacing: 1.2px; opacity: .85">FUEL, CHAI AND TOLLS</div>
+<div style="display: grid; grid-template-columns: repeat(3,1fr); gap: 6px; margin: 6px 0 10px">
+<div><div style="font-size: 22px; font-weight: 800">4,860</div><div style="font-size: 12px; opacity: .85">Spent on this ride</div></div>
+<div><div style="font-size: 22px; font-weight: 800">810</div><div style="font-size: 12px; opacity: .85">Your share</div></div>
+<div><div style="font-size: 22px; font-weight: 800">1,230</div><div style="font-size: 12px; opacity: .85">You paid</div></div>
+</div>
+</div>
+<div style="font-size: 13px; font-weight: 800; color: #4A5A58; margin: 14px 0 6px">Square up</div>
+<div style="background: #FFFFFF; border: 1px solid #E4E9E8; border-radius: 16px">
+<div style="display: flex; align-items: center; gap: 10px; padding: 6px 12px; border-bottom: 1px solid #EEF2F1"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2B7A8C" stroke-width="2" aria-hidden="true"><path d="M4 8h14l-3-3M20 16H6l3 3"></path></svg><span style="flex: 1; font-size: 14px"><b>Rohan</b> pays <b>Vikram</b></span><b>420</b><button style="height: 44px; border: 0; background: none; color: #2B7A8C; font: 800 13px Manrope, sans-serif">Mark settled</button></div>
+<div style="display: flex; align-items: center; gap: 10px; padding: 6px 12px; min-height: 44px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2B7A8C" stroke-width="2" aria-hidden="true"><path d="M4 8h14l-3-3M20 16H6l3 3"></path></svg><span style="flex: 1; font-size: 14px"><b>Meera</b> pays <b>Arjun</b></span><b>390</b></div>
+</div>
+<div style="font-size: 13px; font-weight: 800; color: #4A5A58; margin: 14px 0 6px">Everyone</div>
+<div style="background: #FFFFFF; border: 1px solid #E4E9E8; border-radius: 16px; font-size: 14px">
+<div style="display: flex; padding: 10px 12px; border-bottom: 1px solid #EEF2F1"><span style="flex: 1">Vikram (you)</span><span style="color: #2E7D4F; font-weight: 700">gets back 420</span></div>
+<div style="display: flex; padding: 10px 12px; border-bottom: 1px solid #EEF2F1"><span style="flex: 1">Arjun</span><span style="color: #2E7D4F; font-weight: 700">gets back 390</span></div>
+<div style="display: flex; padding: 10px 12px; border-bottom: 1px solid #EEF2F1"><span style="flex: 1">Rohan</span><span style="color: #6B3A0E; font-weight: 700">owes 420</span></div>
+<div style="display: flex; padding: 10px 12px"><span style="flex: 1">Kavya</span><span style="color: #4A5A58">square</span></div>
+</div>
+<div style="font-size: 13px; font-weight: 800; color: #4A5A58; margin: 14px 0 6px">Expenses</div>
+<div style="background: #FFFFFF; border: 1px solid #E4E9E8; border-radius: 16px; font-size: 14px">
+<div style="display: flex; align-items: center; gap: 10px; padding: 4px 4px 4px 12px; border-bottom: 1px solid #EEF2F1"><div style="flex: 1"><b>Fuel</b><div style="font-size: 12px; color: #4A5A58">Paid by you · shared by 6</div></div><b>1,230</b><button aria-label="Delete" style="width: 48px; height: 48px; border: 0; background: none; color: #7C8A88"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"></path></svg></button></div>
+<div style="display: flex; align-items: center; gap: 10px; padding: 0 12px; min-height: 52px"><div style="flex: 1"><b>Breakfast at the ghat</b><div style="font-size: 12px; color: #4A5A58">Paid by Arjun · shared by 6</div></div><b>2,340</b></div>
+</div>
+<div style="font-size: 12px; color: #4A5A58; margin-top: 10px">A record for the group only. CoRoute does not send or collect money.</div>
+</div>
+<div style="margin-top: auto; padding: 10px 20px 22px">
+<button style="width: 100%; height: 52px; border: 0; border-radius: 16px; background: #2B7A8C; color: #FFFFFF; font: 800 15px Manrope, sans-serif">+ Add expense</button>
+</div>
+</div>
+<div style="flex: 1; background: rgba(15,20,24,0.55); display: flex; flex-direction: column; justify-content: flex-end">
+<div style="color: #FFFFFF; font-size: 13px; padding: 18px; margin-bottom: auto"><b>Add an expense</b> sheet. Amounts are only what riders type. No currency sign, as today. After 30 days the list reads: "This ride ended more than 30 days ago: the list can be read, not changed."</div>
+<div style="background: #FFFFFF; border-radius: 24px 24px 0 0; padding: 10px 20px 22px">
+<div aria-hidden="true" style="width: 40px; height: 4px; border-radius: 2px; background: #CBD5D3; margin: 0 auto 10px"></div>
+<h2 style="margin: 0 0 10px; font-size: 22px; font-weight: 800">Add an expense</h2>
+<div role="group" aria-label="Quick picks" style="display: flex; flex-wrap: wrap; gap: 8px">
+<button aria-pressed="true" style="height: 40px; padding: 0 14px; border-radius: 20px; border: 2px solid #2B7A8C; background: #E2EFF2; color: #1F5F6E; font: 800 13px Manrope, sans-serif">Fuel</button>
+<button style="height: 40px; padding: 0 14px; border-radius: 20px; border: 1px solid #CBD5D3; background: #FFFFFF; font: 700 13px Manrope, sans-serif">Food</button>
+<button style="height: 40px; padding: 0 14px; border-radius: 20px; border: 1px solid #CBD5D3; background: #FFFFFF; font: 700 13px Manrope, sans-serif">Toll</button>
+<button style="height: 40px; padding: 0 14px; border-radius: 20px; border: 1px solid #CBD5D3; background: #FFFFFF; font: 700 13px Manrope, sans-serif">Stay</button>
+<button style="height: 40px; padding: 0 14px; border-radius: 20px; border: 1px solid #CBD5D3; background: #FFFFFF; font: 700 13px Manrope, sans-serif">Parking</button>
+<button style="height: 40px; padding: 0 14px; border-radius: 20px; border: 1px solid #CBD5D3; background: #FFFFFF; font: 700 13px Manrope, sans-serif">Repair</button>
+</div>
+<div style="display: flex; gap: 10px; margin-top: 12px">
+<div style="flex: 2"><label for="exWhat" style="font-size: 12px; color: #4A5A58">What for</label><input id="exWhat" value="Fuel" style="width: 100%; box-sizing: border-box; height: 48px; border: 1px solid #CBD5D3; border-radius: 12px; padding: 0 12px; font: 600 15px Manrope, sans-serif"></div>
+<div style="flex: 1"><label for="exAmt" style="font-size: 12px; color: #4A5A58">Amount</label><input id="exAmt" value="1230" inputmode="decimal" style="width: 100%; box-sizing: border-box; height: 48px; border: 1px solid #CBD5D3; border-radius: 12px; padding: 0 12px; font: 700 15px Manrope, sans-serif"></div>
+</div>
+<label for="exPaid" style="display: block; font-size: 12px; color: #4A5A58; margin-top: 10px">Paid by</label>
+<select id="exPaid" style="width: 100%; height: 48px; border: 1px solid #CBD5D3; border-radius: 12px; padding: 0 10px; font: 600 15px Manrope, sans-serif; background: #FFFFFF"><option>You</option><option>Arjun</option><option>Kavya</option></select>
+<div role="radiogroup" aria-label="Split" style="display: flex; margin-top: 12px; border: 1px solid #CBD5D3; border-radius: 22px; overflow: hidden">
+<button role="radio" aria-checked="true" style="flex: 1; height: 44px; border: 0; background: #E2EFF2; color: #1F5F6E; font: 800 14px Manrope, sans-serif">Equally</button>
+<button role="radio" aria-checked="false" style="flex: 1; height: 44px; border: 0; background: #FFFFFF; font: 700 14px Manrope, sans-serif">Amounts</button>
+</div>
+<div style="margin-top: 8px; font-size: 14px">
+<div style="display: flex; align-items: center; border-bottom: 1px solid #EEF2F1"><span style="flex: 1">You</span><button aria-label="One share less for you" style="width: 44px; height: 44px; border: 0; background: none; font-size: 20px; color: #2B7A8C">&#8722;</button><b style="width: 20px; text-align: center">1</b><button aria-label="One share more for you" style="width: 44px; height: 44px; border: 0; background: none; font-size: 20px; color: #2B7A8C">+</button></div>
+<div style="display: flex; align-items: center; border-bottom: 1px solid #EEF2F1"><span style="flex: 1">Rohan (rode with a pillion)</span><button aria-label="One share less for Rohan" style="width: 44px; height: 44px; border: 0; background: none; font-size: 20px; color: #2B7A8C">&#8722;</button><b style="width: 20px; text-align: center">2</b><button aria-label="One share more for Rohan" style="width: 44px; height: 44px; border: 0; background: none; font-size: 20px; color: #2B7A8C">+</button></div>
+<div style="display: flex; align-items: center"><span style="flex: 1">Arjun, Kavya, Meera</span><b style="padding-right: 32px">1 each</b></div>
+</div>
+<button style="width: 100%; height: 52px; margin-top: 12px; border: 0; border-radius: 16px; background: #2B7A8C; color: #FFFFFF; font: 800 15px Manrope, sans-serif">Add</button>
+<div style="font-size: 12px; color: #4A5A58; text-align: center; margin-top: 6px">Then: "Expense added". Delete shows Undo instead of a confirm.</div>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":860,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

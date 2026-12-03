@@ -7,6 +7,7 @@ import '../../core/theme/theme_controller.dart';
 import '../../core/ui/ui.dart';
 import '../../data/services/app_lock_service.dart';
 import '../../data/services/auth_service.dart';
+import '../../data/services/feature_flags_service.dart';
 import '../../data/services/friends_service.dart';
 import '../../data/services/garage_service.dart';
 import '../../data/services/meta_service.dart';
@@ -27,6 +28,7 @@ import '../garage/garage_screen.dart';
 import '../onboarding/permissions_screen.dart';
 import '../ride/fuel_sheet.dart';
 import '../ride/messages_sheet.dart' show showQuickActionOrderSheet;
+import '../road_cred/set_rewards_screen.dart';
 import '../subscription/membership_dashboard_screen.dart';
 import '../widgets/feature_switch.dart';
 import 'diagnostics_screen.dart';
@@ -36,6 +38,9 @@ import 'notification_settings_screen.dart';
 import 'road_safety_screen.dart';
 import 'settings_screen.dart';
 import 'voice_settings_screen.dart';
+import '../home_trips_v362/ht_widgets_v362.dart' show HtLevelChip;
+import '../onboarding_settings_v362/os_widgets_v362.dart';
+import '../onboarding_settings_v362/settings_v362_screens.dart';
 
 class _SettingEntry {
   final String id;
@@ -109,7 +114,13 @@ class SettingsSearchBody extends StatefulWidget {
     required this.onShowAlwaysOn,
     required this.onPickLockDelay,
     required this.onSay,
+    this.v362 = false,
   });
+
+  /// v3.62 wave 6 (boards Set_Home, Set_Search, switch `redesignV362`): the hero, the rider strip, the "always on"
+  /// line under an empty search, and the App lock, Appearance and Offline maps rows open the v3.62 screens. The
+  /// entries, their keys, keywords and switches are the same.
+  final bool v362;
 
   /// Canonical section order specified for U2 Settings.
   static const List<String> sectionOrder = [
@@ -269,6 +280,19 @@ class _SettingsSearchBodyState extends State<SettingsSearchBody> {
                 child: CustomScrollView(
                   keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
                   slivers: [
+                    if (widget.v362 && _query.trim().isEmpty)
+                      SliverPadding(
+                        padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+                        sliver: SliverToBoxAdapter(child: _v362Top(auth, profile?.name)),
+                      ),
+                    // v3.62 Set_Search: under an empty search, the line that SOS and crash detection have no switch.
+                    if (filtered.isEmpty && widget.v362)
+                      SliverPadding(
+                        padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+                        sliver: SliverToBoxAdapter(
+                          child: Text(osT('v362.set.search.noSwitch'), key: const Key('settings_v362_no_switch'), textAlign: TextAlign.center, style: AppText.caption),
+                        ),
+                      ),
                     if (filtered.isEmpty)
                       SliverPadding(
                         padding: const EdgeInsets.fromLTRB(20, 24, 20, 48),
@@ -562,7 +586,7 @@ class _SettingsSearchBodyState extends State<SettingsSearchBody> {
               valueLine: s.mapAroundMe ? (s.mapAroundMeMobile ? 'Auto-save (Wi-Fi + mobile)' : 'Auto-save on Wi-Fi') : 'Manual downloads only',
               changedByYou: offlineCustomized,
               keywords: const ['no signal', 'dead zone', 'map pack', 'tiles', 'corridor'],
-              onTap: () => MapAroundMeSheet.show(context),
+              onTap: () => widget.v362 ? SetOfflineMapsV362Screen.open(context) : MapAroundMeSheet.show(context),
             ),
             _SettingEntry(
               id: 'data_saver',
@@ -623,13 +647,17 @@ class _SettingsSearchBodyState extends State<SettingsSearchBody> {
               valueLine: appLock.enabled ? SettingsScreen.appLockDelayLabel(appLock.delayMinutes) : 'Off',
               changedByYou: appLock.enabled,
               keywords: const ['pin', 'fingerprint', 'biometric', 'lock'],
-              switchValue: appLock.enabled,
-              onSwitchChanged: (on) async {
-                final err = await appLock.setEnabled(on);
-                if (err != null) widget.onSay(err);
-              },
+              // v3.62 wave 6: the row opens Set_AppLock (the same switch and timing there).
+              onTap: widget.v362 ? () => SetAppLockV362Screen.open(context) : null,
+              switchValue: widget.v362 ? null : appLock.enabled,
+              onSwitchChanged: widget.v362
+                  ? null
+                  : (on) async {
+                      final err = await appLock.setEnabled(on);
+                      if (err != null) widget.onSay(err);
+                    },
             ),
-          if (appLock != null && appLock.enabled)
+          if (appLock != null && appLock.enabled && !widget.v362)
             _SettingEntry(
               id: 'app_lock_delay',
               rowKey: 'settings_app_lock_delay',
@@ -648,7 +676,7 @@ class _SettingsSearchBodyState extends State<SettingsSearchBody> {
               valueLine: AppearanceSheet.summary(theme),
               changedByYou: theme.preference != ThemePreference.system,
               keywords: const ['dark mode', 'light mode', 'theme', 'night'],
-              onTap: () => AppearanceSheet.show(context),
+              onTap: () => widget.v362 ? SetLanguageV362Screen.open(context) : AppearanceSheet.show(context),
             ),
           if (s != null)
             _SettingEntry(
@@ -684,6 +712,17 @@ class _SettingsSearchBodyState extends State<SettingsSearchBody> {
                   ),
                 ),
               ),
+            ),
+          // v3.62 Rewards and patches (board Set_Rewards): only while the admin switch `roadCred` is on.
+          if (context.featureOn(FeatureFlagsService.roadCredFlag))
+            _SettingEntry(
+              id: 'rewards',
+              rowKey: 'settings_rewards',
+              icon: Icons.military_tech_rounded,
+              title: SetRewardsScreen.rowTitle,
+              valueLine: SetRewardsScreen.rowSubtitle,
+              keywords: const ['road cred', 'road points', 'patches', 'badges', 'level', 'who sees my riding'],
+              onTap: () => SetRewardsScreen.open(context),
             ),
           if (friends != null && publicLeaderboard != null)
             _SettingEntry(
@@ -766,6 +805,30 @@ class _SettingsSearchBodyState extends State<SettingsSearchBody> {
         ],
       ),
     ];
+  }
+
+  /// v3.62 Set_Home top: "Tune the machine" and who is signed in, with the level chip while `roadCred` is on.
+  Widget _v362Top(AuthService? auth, String? profileName) {
+    final name = (profileName ?? '').trim().isNotEmpty ? profileName!.trim() : (auth?.currentUserName ?? '').trim();
+    return Column(key: const Key('settings_v362_top'), crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      OsHero(kicker: osT('v362.set.home.kicker'), title: osT('v362.set.home.title'), sub: osT('v362.set.home.sub'), icon: Icons.tune_rounded),
+      if (name.isNotEmpty) ...[
+        const SizedBox(height: Space.s12),
+        DsCard(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          child: Row(children: [
+            DsAvatar(name.characters.first.toUpperCase(), size: 40, filled: true),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.title),
+                const HtLevelChip(),
+              ]),
+            ),
+          ]),
+        ),
+      ],
+    ]);
   }
 }
 

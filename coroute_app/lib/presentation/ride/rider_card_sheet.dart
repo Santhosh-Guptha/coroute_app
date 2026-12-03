@@ -26,6 +26,8 @@ import 'seat_change_sheets.dart';
 import '../social/rider_username_line.dart'; // 3.55 usernames
 import '../widgets/person.dart'; // v3.64 profiles everywhere
 import '../security/locked_cockpit_gate.dart';
+// v3.62 wave 7 (board Ride_RiderMenu): the kicker and caps role tag with `redesignV362` on; off, unchanged.
+import '../ride_v362/ride_v362_kit.dart';
 
 bool _isRiderCardShowing = false;
 
@@ -200,10 +202,12 @@ class RiderCard extends StatelessWidget {
                 ? AppTheme.warnText
                 : (colors[r.userId] ?? AppTheme.accentText);
 
+    final v362 = rideV362On(context); // v3.62 wave 7: look only; every action below is unchanged.
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (v362) ...[RideKickerV362(rideT('v362.ride.rider.kicker'), key: const Key('ride_v362_rider_kicker')), const SizedBox(height: 8)],
         Row(
           children: [
             // v3.64 profiles everywhere: the rider's picture (status ring kept); a tap opens their profile over the ride.
@@ -222,7 +226,7 @@ class RiderCard extends StatelessWidget {
                           child: Text(isMe ? '${r.name} (You)' : r.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppText.headline.copyWith(fontSize: 20)),
                         ),
                       ),
-                      if (riderIsLead) ...[const SizedBox(width: 8), const DsChip('Lead')],
+                      if (riderIsLead) ...[const SizedBox(width: 8), v362 ? const RideRoleTagV362('LEAD') : const DsChip('Lead')],
                     ],
                   ),
                   Text(

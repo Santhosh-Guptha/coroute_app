@@ -1,0 +1,415 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script src="preview-stub.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Features: safety, group riding, intercom and trip reports | CoRoute</title>
+<meta name="description" content="Every CoRoute feature: crash detection with a 30-second check, SOS without signal, a rescue finder, curve warnings, live intercom with noise reduction, live group map with lead and sweeper, crews and polls, leaderboards, trip reports, and tools for clubs and operators.">
+<link rel="canonical" href="https://coroute.example/features">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="CoRoute">
+<meta property="og:title" content="Features: safety, group riding, intercom and trip reports | CoRoute">
+<meta property="og:description" content="Crash detection, SOS without signal, siren alerts, live intercom, group riding roles, crews and polls, trip reports. Solo riding and every safety feature are free.">
+<meta property="og:url" content="https://coroute.example/features">
+<meta property="og:image" content="https://coroute.example/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="CoRoute: Ride together. Stay safe. Four riders on a mountain road">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Features: safety, group riding, intercom and trip reports | CoRoute">
+<meta name="twitter:description" content="Crash detection, SOS without signal, siren alerts, live intercom, group riding roles, crews and polls, trip reports.">
+<meta name="twitter:image" content="https://coroute.example/og-image.png">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#F6F4F0">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#15181C">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="site.webmanifest">
+<link rel="preload" href="fonts/manrope-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="assets/site.css">
+<link rel="stylesheet" href="assets/pages.css">
+<link rel="stylesheet" href="assets/cred.css">
+<script src="assets/theme-init.js"></script>
+<script src="assets/site.js" defer></script>
+</head>
+<body data-page="features">
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="site-header" data-header>
+  <div class="site-header__inner container">
+    <a class="brand" href="home.html" aria-label="CoRoute home">
+      <svg class="brand__mark" viewBox="0 0 100 100" aria-hidden="true" focusable="false"><rect width="100" height="100" rx="22.5" fill="#2B7A8C"/><g transform="translate(12.66 15.85) scale(0.7322)"><path d="M10 64C10 36 30 14 56 14c22 0 36 16 36 36v18c0 8-6 14-14 14H24c-8 0-14-6-14-14z" fill="#F6F4F0"/><path d="M28 58c18 0 30-12 64-16v16c-20 2-32 10-48 12z" fill="#15181C"/><circle cx="76" cy="30" r="7" fill="#D9822B"/></g></svg>
+      <svg class="brand__word" aria-hidden="true" focusable="false" viewBox="0 0 8560 1540"><g transform="translate(0 1500) scale(1 -1)" fill="currentColor"><path transform="translate(0.0 0)" d="M758 -30Q542 -30 385.5 64.0Q229 158 144.5 327.0Q60 496 60 720Q60 944 144.5 1113.0Q229 1282 385.5 1376.0Q542 1470 758 1470Q1006 1470 1174.5 1347.0Q1343 1224 1412 1014L1138 938Q1098 1069 1003.0 1141.5Q908 1214 758 1214Q621 1214 529.5 1153.0Q438 1092 392.0 981.0Q346 870 346 720Q346 570 392.0 459.0Q438 348 529.5 287.0Q621 226 758 226Q908 226 1003.0 299.0Q1098 372 1138 502L1412 426Q1343 216 1174.5 93.0Q1006 -30 758 -30Z"/><path transform="translate(2814.4 0)" d="M140 0V1440H748Q769 1440 804.5 1438.5Q840 1437 868 1432Q997 1412 1079.5 1347.0Q1162 1282 1201.0 1183.5Q1240 1085 1240 964Q1240 783 1150.0 654.5Q1060 526 868 496L748 488H412V0ZM952 0 668 586 948 640 1260 0ZM412 742H736Q757 742 782.0 744.0Q807 746 828 752Q883 767 913.0 802.5Q943 838 954.5 881.5Q966 925 966 964Q966 1003 954.5 1046.5Q943 1090 913.0 1125.5Q883 1161 828 1176Q807 1182 782.0 1184.0Q757 1186 736 1186H412Z"/><path transform="translate(4098.4 0)" d="M626 -30Q463 -30 340.0 43.0Q217 116 148.5 244.5Q80 373 80 540Q80 709 150.0 837.5Q220 966 343.0 1038.0Q466 1110 626 1110Q789 1110 912.5 1037.0Q1036 964 1105.0 835.5Q1174 707 1174 540Q1174 372 1104.5 243.5Q1035 115 911.5 42.5Q788 -30 626 -30ZM626 224Q757 224 821.5 312.5Q886 401 886 540Q886 684 820.5 770.0Q755 856 626 856Q537 856 480.0 816.0Q423 776 395.5 705.0Q368 634 368 540Q368 395 433.5 309.5Q499 224 626 224Z"/><path transform="translate(5296.4 0)" d="M542 -32Q415 -32 335.0 11.0Q255 54 210.5 120.0Q166 186 147.0 257.5Q128 329 124.0 388.0Q120 447 120 474V1080H396V570Q396 533 400.0 475.5Q404 418 425.0 360.0Q446 302 493.5 263.0Q541 224 628 224Q663 224 703.0 235.0Q743 246 778.0 277.5Q813 309 835.5 370.5Q858 432 858 532L1014 458Q1014 330 962.0 218.0Q910 106 805.5 37.0Q701 -32 542 -32ZM892 0V358H858V1080H1132V0Z"/><path transform="translate(6512.4 0)" d="M788 0Q676 -21 568.5 -18.5Q461 -16 376.5 19.5Q292 55 248 134Q208 208 206.0 284.5Q204 361 204 458V1380H476V474Q476 411 477.5 360.5Q479 310 498 280Q534 223 613.0 218.0Q692 213 788 226ZM20 870V1080H788V870Z"/><path transform="translate(7344.4 0)" d="M642 -30Q476 -30 349.5 41.5Q223 113 151.5 238.5Q80 364 80 526Q80 703 150.0 834.0Q220 965 343.0 1037.5Q466 1110 626 1110Q796 1110 915.0 1030.0Q1034 950 1091.0 805.0Q1148 660 1131 464H862V564Q862 729 809.5 801.5Q757 874 638 874Q499 874 433.5 789.5Q368 705 368 540Q368 389 433.5 306.5Q499 224 626 224Q706 224 763.0 259.0Q820 294 850 360L1122 282Q1061 134 929.5 52.0Q798 -30 642 -30ZM284 464V666H1000V464Z"/></g><g transform="translate(1310.8 167.6) scale(16.51)"><path d="M10 64C10 36 30 14 56 14c22 0 36 16 36 36v18c0 8-6 14-14 14H24c-8 0-14-6-14-14z" fill="currentColor"/><path d="M28 58c18 0 30-12 64-16v16c-20 2-32 10-48 12z" fill="#5FB3C4"/><circle cx="76" cy="30" r="7" fill="#D9822B"/></g></svg>
+    </a>
+    <nav class="site-nav" aria-label="Main">
+      <ul class="site-nav__list">
+        <li><a class="site-nav__link" href="features.html" data-nav="features" aria-current="page">Features</a></li>
+        <li><a class="site-nav__link" href="safety.html" data-nav="safety">Safety</a></li>
+        <li><a class="site-nav__link" href="how-it-works.html" data-nav="how-it-works">How it works</a></li>
+        <li><a class="site-nav__link" href="leaderboard.html" data-nav="leaderboard">Leaderboard</a></li>
+        <li><a class="site-nav__link" href="rewards.html" data-nav="rewards">Rewards</a></li>
+        <li><a class="site-nav__link" href="https://coroute.example/plans" data-nav="plans">Plans</a></li>
+        <li><a class="site-nav__link" href="https://coroute.example/privacy-and-security" data-nav="privacy-and-security">Your data</a></li>
+      </ul>
+    </nav>
+    <div class="site-header__actions">
+      <button class="theme-toggle-btn" id="theme-toggle" type="button" data-mode="system" aria-label="Theme: system. Change theme" title="Theme: system">
+        <svg class="icon i-system" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-system"/></svg>
+        <svg class="icon i-sun" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-sun"/></svg>
+        <svg class="icon i-moon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-moon"/></svg>
+      </button>
+      <a class="site-header__account" href="https://coroute.example/account" data-nav="account">Account</a>
+      <a class="btn btn--primary site-header__cta" href="get.html" data-nav="get">Get the app</a>
+      <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-menu">
+        <span class="nav-toggle__label sr-only">Menu</span>
+        <svg class="icon i-menu" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-menu"/></svg>
+        <svg class="icon i-close" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-close"/></svg>
+      </button>
+    </div>
+  </div>
+  <div class="mobile-menu" id="site-menu" hidden>
+    <nav aria-label="Main menu">
+      <ul class="mobile-menu__list">
+        <li><a class="mobile-menu__link" href="features.html" data-nav="features" aria-current="page">Features<svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-arrow-right"/></svg></a></li>
+        <li><a class="mobile-menu__link" href="safety.html" data-nav="safety">Safety<svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-arrow-right"/></svg></a></li>
+        <li><a class="mobile-menu__link" href="how-it-works.html" data-nav="how-it-works">How it works<svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-arrow-right"/></svg></a></li>
+        <li><a class="mobile-menu__link" href="leaderboard.html" data-nav="leaderboard">Leaderboard<svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-arrow-right"/></svg></a></li>
+        <li><a class="mobile-menu__link" href="rewards.html" data-nav="rewards">Rewards and road cred<svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-arrow-right"/></svg></a></li>
+        <li><a class="mobile-menu__link" href="https://coroute.example/plans" data-nav="plans">Plans<svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-arrow-right"/></svg></a></li>
+        <li><a class="mobile-menu__link" href="https://coroute.example/privacy-and-security" data-nav="privacy-and-security">Your data is protected<svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-arrow-right"/></svg></a></li>
+        <li><a class="mobile-menu__link" href="https://coroute.example/account" data-nav="account">Account and sign in<svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-arrow-right"/></svg></a></li>
+        <li><a class="mobile-menu__link" href="home.html#reviews">Reviews<svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-arrow-right"/></svg></a></li>
+        <li><a class="mobile-menu__link" href="get.html" data-nav="get">Get the app<svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-arrow-right"/></svg></a></li>
+      </ul>
+      <ul class="mobile-menu__minor">
+        <li><a href="about.html" data-nav="about">About</a></li>
+        <li><a href="https://coroute.example/privacy" data-nav="privacy">Privacy</a></li>
+        <li><a href="home.html#feedback">Contact</a></li>
+      </ul>
+    </nav>
+    <div class="mobile-menu__foot">
+      <a class="btn btn--primary btn--lg btn--block" href="https://coroute.example/download">Download for Android</a>
+      
+      <button class="btn btn--soon btn--lg btn--block" type="button" aria-disabled="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-apple"/></svg>iOS app<span class="soon-more">: building now</span> <span class="soon-pill">Coming soon</span></button>
+      <p class="t-xs t-muted t-center">Android 7.0 or newer, iOS coming soon. Free to start. No ads.</p>
+    </div>
+  </div>
+</header>
+
+<main id="main" class="site-main" tabindex="-1">
+
+  <section class="hm-hero hm-hero--page topo" aria-labelledby="hero-title">
+    <div class="container">
+      <div class="hm-hero__inner">
+        <p class="eyebrow">Features</p>
+        <h1 id="hero-title">Everything a ride needs, <span class="hm-hero__accent">safety first.</span></h1>
+        <p class="t-lead">Safety, group riding, a live intercom, your riding community and a report of every trip, in one app. Up to 12 riders can join one group. Solo riding and every safety feature are free.</p>
+        <nav class="pg-jump" aria-label="On this page">
+          <a href="#safety"><span class="pg-jump__n">1</span>Safety</a>
+          <a href="#ride-screen"><span class="pg-jump__n">2</span>Ride screen</a>
+          <a href="#group"><span class="pg-jump__n">3</span>Group riding</a>
+          <a href="#talk"><span class="pg-jump__n">4</span>Talk</a>
+          <a href="#community"><span class="pg-jump__n">5</span>Community</a>
+          <a href="#reviews"><span class="pg-jump__n">6</span>Rider reviews</a>
+          <a href="#trips"><span class="pg-jump__n">7</span>Trips and reports</a>
+          <a href="#clubs"><span class="pg-jump__n">8</span>Clubs and operators</a>
+          <a href="#screens-tour"><span class="pg-jump__n">9</span>Screen by screen</a>
+        </nav>
+      </div>
+    </div>
+    <div class="route-motif" aria-hidden="true" data-anim>
+        <svg viewBox="0 0 1440 220" preserveAspectRatio="xMidYMax slice" focusable="false">
+          <path class="rm-hill rm-hill--far" d="M0 128 L140 92 L260 116 L420 64 L560 110 L700 80 L860 44 L1000 100 L1140 70 L1300 106 L1440 76 V220 H0Z"/>
+          <path class="rm-hill rm-hill--near" d="M0 178 L180 132 L340 168 L520 136 L700 180 L880 146 L1060 176 L1240 136 L1440 168 V220 H0Z"/>
+          <path class="rm-road" d="M-20 200 C 260 200 380 130 640 138 S 1040 210 1460 120"/>
+          <path class="rm-centre" d="M-20 200 C 260 200 380 130 640 138 S 1040 210 1460 120"/>
+          <path class="rm-route" d="M-20 200 C 260 200 380 130 640 138 S 1040 210 1460 120"/>
+          <g class="rm-rider rm-rider--1"><circle r="9"/></g>
+          <g class="rm-rider rm-rider--2"><circle r="8"/></g>
+          <g class="rm-rider rm-rider--3"><circle r="8"/></g>
+          <g class="rm-rider rm-rider--4"><circle r="8"/></g>
+          <g class="rm-rider rm-rider--5"><circle r="8"/></g>
+        </svg>
+      </div>
+
+  </section>
+
+  <section class="section ft section--surface" id="safety" aria-labelledby="safety-title">
+    <div class="container ft__grid">
+      <div class="ft__main">
+        <p class="eyebrow eyebrow--safety"><svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-shield"/></svg>Safety</p>
+        <h2 id="safety-title">Help that reaches your people, even off the grid.</h2>
+        <p class="ft__lead">Every safety feature is free for every rider, solo or in a group.</p>
+        <ul class="ft-list" role="list">
+          <li class="ft-item ft-item--sos"><span class="ft-item__icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-crash"/></svg></span><div><h3>Crash detection</h3><p>A hard fall starts a 30-second check. No answer, and help is asked for.</p></div></li>
+          <li class="ft-item ft-item--sos"><span class="ft-item__icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-sos"/></svg></span><div><h3>Hold-to-send SOS</h3><p>Hold for three seconds. Your group, emergency contacts and guardians are told.</p></div></li>
+          <li class="ft-item ft-item--sos"><span class="ft-item__icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-sms"/></svg></span><div><h3>SOS without signal</h3><p>SMS from your phone, then the group's phones pass it along until one gets through, then server SMS to your contacts.</p></div></li>
+          <li class="ft-item ft-item--sos"><span class="ft-item__icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-siren"/></svg></span><div><h3>Rescue beacon and finder</h3><p>After an unanswered crash a siren gets louder and the phone sends a locator signal. "Find" helps riders find you in the last stretch.</p></div></li>
+          <li class="ft-item ft-item--amber"><span class="ft-item__icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-siren"/></svg></span><div><h3>Siren alerts</h3><p>Ambulance, police and fire sirens announced in your earbuds, with a cue to give way.</p></div></li>
+          <li class="ft-item"><span class="ft-item__icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-shield"/></svg></span><div><h3>Guardians at home</h3><p>Family follow a private link in any browser and get a message when you arrive.</p></div></li>
+          <li class="ft-item"><span class="ft-item__icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="assets/pages/icons.svg#p-medical"/></svg></span><div><h3>Medical ID</h3><p>Blood group, allergies and a contact, shown only while an emergency is open.</p></div></li>
+          <li class="ft-item"><span class="ft-item__icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-alert"/></svg></span><div><h3>Rider-down and missing-rider checks</h3><p>A fallen bike or a rider gone quiet gets an "Are you OK?" before anyone worries.</p></div></li>
+          <li class="ft-item ft-item--amber"><span class="ft-item__icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-hazard"/></svg></span><div><h3>Curves, limits and hazards</h3><p>Curve warnings with a comfortable speed, the road's limit (estimates marked est.) and hazards ahead.</p></div></li>
+          <li class="ft-item"><span class="ft-item__icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="assets/pages/icons.svg#p-wifi-off"/></svg></span><div><h3>Offline maps and fuel range</h3><p>Save the route map on Wi-Fi, and know your range for the bike you ride.</p></div></li>
+        </ul>
+      </div>
+      <figure class="ft__shot"><div class="dev"><picture class="dev__shot"><source type="image/avif" srcset="assets/screens/crash-320.avif 320w, assets/screens/crash-480.avif 480w, assets/screens/crash-636.avif 636w" sizes="(min-width: 1024px) 280px, (min-width: 600px) 260px, 66vw"><source type="image/webp" srcset="assets/screens/crash-320.webp 320w, assets/screens/crash-480.webp 480w, assets/screens/crash-636.webp 636w" sizes="(min-width: 1024px) 280px, (min-width: 600px) 260px, 66vw"><img src="assets/screens/crash-480.png" width="636" height="1386" alt="CoRoute crash check: Possible fall. Are you OK? Sending SOS to your group in 24 seconds, with I'm OK, cancel and Get help now" loading="lazy" decoding="async"></picture></div></figure>
+    </div>
+  </section>
+  <!-- Round 12: the redesigned ride screen (docs/design/RIDE_HUD_v3.58.md). -->
+  <section class="section ft ft--rev" id="ride-screen" aria-labelledby="ride-screen-title">
+    <div class="container ft__grid">
+      <div class="ft__main">
+        <p class="eyebrow"><svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-map"/></svg>Ride screen</p>
+        <h2 id="ride-screen-title">Big, calm and glove sized.</h2>
+        <p class="ft__lead">One look tells you the next turn, the limit and the bend ahead. SOS keeps its place on every screen.</p>
+        <ul class="ft-list" role="list">
+          <li class="ft-item"><span class="ft-item__icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-route"/></svg></span><div><h3>Big turn card</h3><p>Distance to the next turn, the road name and a "then" line when two turns come close.</p></div></li>
+          <li class="ft-item ft-item--amber"><span class="ft-item__icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-hazard"/></svg></span><div><h3>One advisory at a time</h3><p>Hazard, curve, limit or a rider falling behind, in that order, with the comfortable speed for bends.</p></div></li>
+          <li class="ft-item"><span class="ft-item__icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-speed"/></svg></span><div><h3>Speed against your limit</h3><p>The speed dial turns amber over the limit. Swipe up for ride so far, distance by speed and time over the limit.</p></div></li>
+          <li class="ft-item"><span class="ft-item__icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="assets/pages/icons.svg#p-wifi-off"/></svg></span><div><h3>Offline link</h3><p>No signal? The group's phones pass messages along, a few hundred metres per hop. It works best when the group rides close.</p></div></li>
+          <li class="ft-item"><span class="ft-item__icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-flag"/></svg></span><div><h3>Hold to end</h3><p>No one-tap stop by accident. Every ride control is at least 56 dp for gloves, in light and dark, portrait and landscape.</p></div></li>
+        </ul>
+      </div>
+      <figure class="ft__shot"><div class="dev"><picture class="dev__shot"><source type="image/avif" srcset="assets/screens/curve-320.avif 320w, assets/screens/curve-480.avif 480w, assets/screens/curve-636.avif 636w" sizes="(min-width: 1024px) 280px, (min-width: 600px) 260px, 66vw"><source type="image/webp" srcset="assets/screens/curve-320.webp 320w, assets/screens/curve-480.webp 480w, assets/screens/curve-636.webp 636w" sizes="(min-width: 1024px) 280px, (min-width: 600px) 260px, 66vw"><img src="assets/screens/curve-480.png" width="636" height="1386" alt="CoRoute hazard ahead: a pothole 220 m on, reported by 3 riders, keep left; a speed breaker and a ghat on the road ahead" loading="lazy" decoding="async"></picture></div></figure>
+    </div>
+  </section>
+  <section class="section ft section--surface" id="group" aria-labelledby="group-title">
+    <div class="container ft__grid">
+      <div class="ft__main">
+        <p class="eyebrow"><svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-users"/></svg>Group riding</p>
+        <h2 id="group-title">Nobody quietly dropped, from the first morning to the last.</h2>
+        <p class="ft__lead">One live map for the whole group, with roles that keep the formation together.</p>
+        <ul class="ft-list" role="list">
+          <li class="ft-item"><span class="ft-item__icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-map"/></svg></span><div><h3>Live group map</h3><p>Every rider in road order, with a 3D marker for each bike and a group list with the gap to each rider.</p></div></li>
+          <li class="ft-item ft-item--amber"><span class="ft-item__icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-flag"/></svg></span><div><h3>Lead, middle and sweeper</h3><p>The lead and sweeper hear when someone falls behind or the group stretches.</p></div></li>
+          <li class="ft-item"><span class="ft-item__icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-meeting"/></svg></span><div><h3>Regroup points</h3><p>One tap calls a short stop; smart regroup points hold the plan without signal.</p></div></li>
+          <li class="ft-item"><span class="ft-item__icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-route"/></svg></span><div><h3>Routes and stops, planned once</h3><p>Spoken route guide with re-routing back to the group's plan.</p></div></li>
+          <li class="ft-item"><span class="ft-item__icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-users"/></svg></span><div><h3>Pillion and bike swaps</h3><p>Seat a pillion on your bike, or swap bikes mid-trip, and the map follows.</p></div></li>
+          <li class="ft-item"><span class="ft-item__icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-wave"/></svg></span><div><h3>Public ride, if you want it</h3><p>Riders nearby see a rough spot and group size, never names. Off unless the host turns it on.</p></div></li>
+        </ul>
+      </div>
+      <figure class="ft__shot"><div class="dev"><picture class="dev__shot"><source type="image/avif" srcset="assets/screens/group-320.avif 320w, assets/screens/group-480.avif 480w, assets/screens/group-636.avif 636w" sizes="(min-width: 1024px) 280px, (min-width: 600px) 260px, 66vw"><source type="image/webp" srcset="assets/screens/group-320.webp 320w, assets/screens/group-480.webp 480w, assets/screens/group-636.webp 636w" sizes="(min-width: 1024px) 280px, (min-width: 600px) 260px, 66vw"><img src="assets/screens/group-480.png" width="636" height="1386" alt="CoRoute pit stop: Fuel, chai, repeat. Pick why you stop and the pack sees it on the map, with fuel stations near you" loading="lazy" decoding="async"></picture></div></figure>
+    </div>
+  </section>
+  <section class="section ft ft--rev" id="talk" aria-labelledby="talk-title">
+    <div class="container ft__grid">
+      <div class="ft__main">
+        <p class="eyebrow"><svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-headset"/></svg>Talk</p>
+        <h2 id="talk-title">A live intercom in every helmet, no extra hardware.</h2>
+        <p class="ft__lead">Talk while you ride, through the headset you already have or the phone.</p>
+        <ul class="ft-list" role="list">
+          <li class="ft-item ft-item--talk"><span class="ft-item__icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-mic"/></svg></span><div><h3>Push-to-talk</h3><p>Hold to talk to everyone, or to one rider.</p></div></li>
+          <li class="ft-item ft-item--talk"><span class="ft-item__icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-headset"/></svg></span><div><h3>Hands-free</h3><p>Just speak; a clear on-air sign shows when you are heard.</p></div></li>
+          <li class="ft-item ft-item--talk"><span class="ft-item__icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-voice-ai"/></svg></span><div><h3>Noise reduction</h3><p>Wind, engine rumble and breath are cleaned out before your group hears you, with a wind-noise mode on by default.</p></div></li>
+          <li class="ft-item"><span class="ft-item__icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="assets/pages/icons.svg#p-bluetooth"/></svg></span><div><h3>Helmet sets and earbuds</h3><p>Works with your Bluetooth helmet set; alerts lower your music, then bring it back.</p></div></li>
+          <li class="ft-item"><span class="ft-item__icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="assets/pages/icons.svg#p-bell"/></svg></span><div><h3>Talk from the lock screen</h3><p>Talk and Mute buttons on the ride notification, without unlocking.</p></div></li>
+          <li class="ft-item"><span class="ft-item__icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-lock"/></svg></span><div><h3>Never recorded</h3><p>Voice is relayed live to your group only. Nothing is stored.</p></div></li>
+          <li class="ft-item"><span class="ft-item__icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-mic"/></svg></span><div><h3>Trip chat before you roll</h3><p>Ride invites with one-tap answers, a stop pin shared once (never live), voice notes and kudos for the rider who sweeps.</p></div></li>
+        </ul>
+      </div>
+      <figure class="ft__shot"><div class="dev"><picture class="dev__shot"><source type="image/avif" srcset="assets/screens/intercom-320.avif 320w, assets/screens/intercom-480.avif 480w, assets/screens/intercom-636.avif 636w" sizes="(min-width: 1024px) 280px, (min-width: 600px) 260px, 66vw"><source type="image/webp" srcset="assets/screens/intercom-320.webp 320w, assets/screens/intercom-480.webp 480w, assets/screens/intercom-636.webp 636w" sizes="(min-width: 1024px) 280px, (min-width: 600px) 260px, 66vw"><img src="assets/screens/intercom-480.png" width="636" height="1386" alt="CoRoute trip chat: a ride invite with I'm in, a fuel stop pin shared once, a voice note and kudos for the sweeper" loading="lazy" decoding="async"></picture></div></figure>
+    </div>
+  </section>
+  <section class="section ft section--surface" id="community" aria-labelledby="community-title">
+    <div class="container ft__grid">
+      <div class="ft__main">
+        <p class="eyebrow"><svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-heart"/></svg>Community</p>
+        <h2 id="community-title">Your crew, your friends, your next ride.</h2>
+        <p class="ft__lead">Crews, polls and friends keep the group going between rides.</p>
+        <ul class="ft-list" role="list">
+          <li class="ft-item"><span class="ft-item__icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-users"/></svg></span><div><h3>Friends</h3><p>Add riders by their unique CoRoute username.</p></div></li>
+          <li class="ft-item"><span class="ft-item__icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-meeting"/></svg></span><div><h3>Crews</h3><p>Your regular riding group, with members and the next ride in one place.</p></div></li>
+          <li class="ft-item"><span class="ft-item__icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-poll"/></svg></span><div><h3>Polls</h3><p>Vote on where to ride next, right inside the crew.</p></div></li>
+          <li class="ft-item"><span class="ft-item__icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="assets/pages/icons.svg#p-bell"/></svg></span><div><h3>Crew ride invites</h3><p>Invite the whole crew to a ride with one push notification.</p></div></li>
+          <li class="ft-item ft-item--amber"><span class="ft-item__icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-trophy"/></svg></span><div><h3>Leaderboards</h3><p>Top riders by score, distance and hours, by username. Hide yours any time.</p></div></li>
+          <li class="ft-item ft-item--amber"><span class="ft-item__icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-flag"/></svg></span><div><h3>Road cred</h3><p>Road points, levels from Rookie to Legend, surprise patches and club stamps. Earned by riding, never bought. <a class="link" href="rewards.html">How it works</a></p></div></li>
+          <li class="ft-item"><span class="ft-item__icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-message"/></svg></span><div><h3>Rider stories</h3><p>Rate the trip and share the story. Approved stories appear on this site.</p></div></li>
+        </ul>
+      </div>
+      <figure class="ft__shot"><div class="dev"><picture class="dev__shot"><source type="image/avif" srcset="assets/screens/community-320.avif 320w, assets/screens/community-480.avif 480w, assets/screens/community-636.avif 636w" sizes="(min-width: 1024px) 280px, (min-width: 600px) 260px, 66vw"><source type="image/webp" srcset="assets/screens/community-320.webp 320w, assets/screens/community-480.webp 480w, assets/screens/community-636.webp 636w" sizes="(min-width: 1024px) 280px, (min-width: 600px) 260px, 66vw"><img src="assets/screens/community-480.png" width="636" height="1386" alt="CoRoute Community: Round up the pack with your club stamps, a club invite, find your tribe and who is riding now" loading="lazy" decoding="async"></picture></div></figure>
+    </div>
+  </section>
+  <!-- v3.62 rider reviews of stops and stays (reviewsV2, docs/design/v3.62_redesign/Rev_PlaceCard). The card is an
+       illustration with made-up names, labelled as such; no prices in reviews. -->
+  <section class="section ft" id="reviews" aria-labelledby="reviews-title">
+    <div class="container ft__grid">
+      <div class="ft__main">
+        <p class="eyebrow"><svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-food"/></svg>Rider reviews</p>
+        <h2 id="reviews-title">Fuel, chai, repeat.</h2>
+        <p class="ft__lead">Rate the stops, stays and dhabas on your route, so the next pack knows where to pull over.</p>
+        <ul class="ft-list" role="list">
+          <li class="ft-item"><span class="ft-item__icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-check"/></svg></span><div><h3>Rider chips</h3><p>One tap for what riders care about: safe parking, bike parking, rider friendly, hot water, gear drying, open late, good for the pack.</p></div></li>
+          <li class="ft-item"><span class="ft-item__icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-heart"/></svg></span><div><h3>Helpful votes</h3><p>Riders mark the reviews that helped them, so the useful ones rise to the top.</p></div></li>
+          <li class="ft-item ft-item--amber"><span class="ft-item__icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-fuel"/></svg></span><div><h3>No prices in reviews</h3><p>Reviews are about the road, the parking and the welcome. "Worth the stop" says it without a bill.</p></div></li>
+          <li class="ft-item"><span class="ft-item__icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-eye-off"/></svg></span><div><h3>Your author line, your choice</h3><p>Show your name, level and club stamp, or appear as "Hidden by rider". Your stars and chips still help either way.</p></div></li>
+          <li class="ft-item"><span class="ft-item__icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-rest"/></svg></span><div><h3>Stays and stops on the trip page</h3><p>Planned stops show their rating and top chip, and a fresh "Rode here recently" note when riders stopped in the last two weeks.</p></div></li>
+        </ul>
+        <div class="cluster cluster--16 ft__cta">
+          <a class="link-arrow" href="rewards.html#points"><span>Reviews earn Road points</span><svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-arrow-right"/></svg></a>
+        </div>
+      </div>
+      <figure class="ft__shot ft__shot--card">
+        <div class="rc-place">
+          <div class="rc-place__hero" aria-hidden="true"><svg viewBox="0 0 390 112" preserveAspectRatio="xMidYMax slice" focusable="false"><circle cx="300" cy="36" r="16" fill="#FFF3DC"/><path d="M0 84L70 48L120 72L190 28L262 78L320 56L390 80V112H0z" fill="#1F5F6E" opacity=".7"/><path d="M150 112C190 92 222 86 262 112" stroke="#F2C14E" stroke-width="3" stroke-dasharray="10 8" fill="none"/></svg></div>
+          <div class="rc-place__body">
+            <div class="rc-place__name">
+              <div><h3>Sri Sai Dhaba</h3><span class="rc-place__meta">Dhaba · on the route, Chevella</span></div>
+              <div class="rc-score"><b>4.4</b><span class="rc-stars" role="img" aria-label="4 out of 5 stars"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.3 6.8 19.1l1-5.8L3.5 9.2l5.9-.8z"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.3 6.8 19.1l1-5.8L3.5 9.2l5.9-.8z"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.3 6.8 19.1l1-5.8L3.5 9.2l5.9-.8z"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.3 6.8 19.1l1-5.8L3.5 9.2l5.9-.8z"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path class="rc-star--off" d="M12 3l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.3 6.8 19.1l1-5.8L3.5 9.2l5.9-.8z"/></svg></span></div>
+            </div>
+            <ul class="rc-chips" role="list">
+              <li class="rc-chip rc-chip--teal">Safe parking · 23 riders</li>
+              <li class="rc-chip">Rider friendly · 19</li>
+              <li class="rc-chip rc-chip--amber">Worth the stop · 17</li>
+            </ul>
+            <div class="rc-review">
+              <div class="rc-review__who">
+                <span class="rc-stamp rc-stamp--sm" aria-hidden="true"><svg viewBox="0 0 64 64" focusable="false"><defs><path id="ft-st-a" d="M32 32m-23 0a23 23 0 1 1 46 0a23 23 0 1 1-46 0"/></defs><circle class="st-bg" cx="32" cy="32" r="31"/><circle class="st-ring" cx="32" cy="32" r="29.5"/><circle class="st-inner" cx="32" cy="32" r="17"/><text class="st-text"><textPath href="#ft-st-a">DECCAN RIDERS · HYDERABAD ·</textPath></text><rect class="st-pic" x="21" y="21" width="22" height="22" rx="6"/><text class="st-init" x="32" y="35.5" text-anchor="middle">DR</text></svg></span>
+                <div><span class="rc-review__name">Ravi</span><span class="rc-review__lvl">Road captain</span><span class="rc-place__meta" style="display:block">5 of 5 · stayed 40 min</span></div>
+              </div>
+              <p>Six bikes fit in the shaded yard. The owner waved us in at first light, and the chai hit the spot.</p>
+              <div class="rc-review__foot"><span class="rc-helpful"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 11v9H4v-9zM7 11l4-7a2 2 0 0 1 3 2l-1 4h6a2 2 0 0 1 2 2l-2 7a2 2 0 0 1-2 1H7"/></svg>Helpful · 12</span><span>Rode here recently</span></div>
+            </div>
+            <div class="rc-review">
+              <div class="rc-review__who"><span class="rc-hidden"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Hidden by rider</span><span class="rc-place__meta">4 of 5 · last week</span></div>
+              <p>Toilets were clean. Busy after nine on Sundays, so roll in early with a big group.</p>
+            </div>
+          </div>
+        </div>
+        <figcaption class="rc-demo" style="margin-top:10px;text-align:center">Illustration: demo data and made-up names.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="section ft ft--rev section--surface" id="trips" aria-labelledby="trips-title">
+    <div class="container ft__grid">
+      <div class="ft__main">
+        <p class="eyebrow"><svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-history"/></svg>Trips and reports</p>
+        <h2 id="trips-title">Every ride becomes a story you keep.</h2>
+        <p class="ft__lead">A full report for the group the moment the ride ends.</p>
+        <ul class="ft-list" role="list">
+          <li class="ft-item"><span class="ft-item__icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-history"/></svg></span><div><h3>Trip report</h3><p>Distance, moving time, stops and every rider's route on one map.</p></div></li>
+          <li class="ft-item"><span class="ft-item__icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="assets/pages/icons.svg#p-replay"/></svg></span><div><h3>Route replay</h3><p>Watch the group's ride play back, rider by rider.</p></div></li>
+          <li class="ft-item ft-item--amber"><span class="ft-item__icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-trophy"/></svg></span><div><h3>Rider score</h3><p>A score for smooth braking and steady speed, to ride better each time.</p></div></li>
+          <li class="ft-item"><span class="ft-item__icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="assets/pages/icons.svg#p-share"/></svg></span><div><h3>Share card and GPX</h3><p>One image for the group chat, and the route as a GPX file.</p></div></li>
+          <li class="ft-item"><span class="ft-item__icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-shield"/></svg></span><div><h3>Private safety report</h3><p>Hard braking, alerts and regroups from your ride, for you only.</p></div></li>
+          <li class="ft-item"><span class="ft-item__icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-speed"/></svg></span><div><h3>Your ride analytics</h3><p>Kilometres, hours and averages over time, private to you.</p></div></li>
+        </ul>
+      </div>
+      <figure class="ft__shot"><div class="dev"><picture class="dev__shot"><source type="image/avif" srcset="assets/screens/trip-320.avif 320w, assets/screens/trip-480.avif 480w, assets/screens/trip-636.avif 636w" sizes="(min-width: 1024px) 280px, (min-width: 600px) 260px, 66vw"><source type="image/webp" srcset="assets/screens/trip-320.webp 320w, assets/screens/trip-480.webp 480w, assets/screens/trip-636.webp 636w" sizes="(min-width: 1024px) 280px, (min-width: 600px) 260px, 66vw"><img src="assets/screens/trip-480.png" width="636" height="1386" alt="CoRoute ride story: a weekend run of 214 km, 5:40 riding, highlights of the day, badges earned and the story" loading="lazy" decoding="async"></picture></div></figure>
+    </div>
+  </section>
+
+  <!-- Clubs and operators: organised rides. The application page is run by the operator console (3.57). -->
+  <section class="section ft ft--clubs" id="clubs" aria-labelledby="clubs-title">
+    <div class="container ft__grid">
+      <div class="ft__main">
+        <p class="eyebrow"><svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-building"/></svg>Clubs and operators</p>
+        <h2 id="clubs-title">Running rides for a club or a tour company?</h2>
+        <p class="ft__lead">Riding clubs and tour operators can apply for tools built for organised rides with many riders.</p>
+        <ul class="ft-list" role="list">
+          <li class="ft-item"><span class="ft-item__icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-users"/></svg></span><div><h3>Big groups on one map</h3><p>Every rider on the same map, intercom and safety net, with your ride captains as lead and sweeper.</p></div></li>
+          <li class="ft-item"><span class="ft-item__icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-shield"/></svg></span><div><h3>Safety your riders can see</h3><p>Crash detection, SOS and guardian links for every rider who joins your ride.</p></div></li>
+          <li class="ft-item"><span class="ft-item__icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-message"/></svg></span><div><h3>Talk to us first</h3><p>Tell us about your club or company and the rides you run. We reply by e-mail.</p></div></li>
+        </ul>
+        <div class="cluster cluster--16 ft__cta">
+          <a class="btn btn--primary btn--lg" href="https://coroute.example/operators/apply"><svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-building"/></svg>Apply as a club or operator</a>
+        </div>
+      </div>
+      <figure class="ft__shot"><div class="dev"><picture class="dev__shot"><source type="image/avif" srcset="assets/screens/home-320.avif 320w, assets/screens/home-480.avif 480w, assets/screens/home-636.avif 636w" sizes="(min-width: 1024px) 280px, (min-width: 600px) 260px, 66vw"><source type="image/webp" srcset="assets/screens/home-320.webp 320w, assets/screens/home-480.webp 480w, assets/screens/home-636.webp 636w" sizes="(min-width: 1024px) 280px, (min-width: 600px) 260px, 66vw"><img src="assets/screens/home-480.png" width="636" height="1386" alt="CoRoute home: Kick-start a ride, Join with a code, Plan a trip, a pit stop checklist before you roll and rides near you" loading="lazy" decoding="async"></picture></div></figure>
+    </div>
+  </section>
+
+  <!-- Round 12: the new app screens, side by side (v3.62 design boards rendered by tool/store_assets/render_v362.js; only finder is still the v3.58 render). -->
+  <section class="section section--tight" id="screens-tour" aria-labelledby="screens-tour-title">
+    <div class="container">
+      <div class="hm-head">
+        <p class="eyebrow">Screen by screen</p>
+        <h2 id="screens-tour-title">The app, in light and dark.</h2>
+        <p class="t-lead">Scroll sideways for more. Demo data and made-up names.</p>
+      </div>
+      <div class="shots" role="region" aria-label="CoRoute app screens" tabindex="0"><ul class="shots__list" role="list"><li><figure class="shots__item"><div class="dev"><picture class="dev__shot"><source type="image/avif" srcset="assets/screens/home-320.avif 320w, assets/screens/home-480.avif 480w, assets/screens/home-636.avif 636w" sizes="(min-width: 1024px) 220px, 56vw"><source type="image/webp" srcset="assets/screens/home-320.webp 320w, assets/screens/home-480.webp 480w, assets/screens/home-636.webp 636w" sizes="(min-width: 1024px) 220px, 56vw"><img src="assets/screens/home-480.png" width="636" height="1386" alt="CoRoute home: Kick-start a ride, Join with a code, Plan a trip, a pit stop checklist before you roll and rides near you" loading="lazy" decoding="async"></picture></div><figcaption>Home</figcaption></figure></li><li><figure class="shots__item"><div class="dev"><picture class="dev__shot"><source type="image/avif" srcset="assets/screens/explore-320.avif 320w, assets/screens/explore-480.avif 480w, assets/screens/explore-636.avif 636w" sizes="(min-width: 1024px) 220px, 56vw"><source type="image/webp" srcset="assets/screens/explore-320.webp 320w, assets/screens/explore-480.webp 480w, assets/screens/explore-636.webp 636w" sizes="(min-width: 1024px) 220px, 56vw"><img src="assets/screens/explore-480.png" width="636" height="1386" alt="CoRoute Explore: Where to next? A route challenge, a breakfast ride to Ananthagiri Hills and rides near you by distance" loading="lazy" decoding="async"></picture></div><figcaption>Explore rides near you</figcaption></figure></li><li><figure class="shots__item"><div class="dev"><picture class="dev__shot"><source type="image/avif" srcset="assets/screens/ride-320.avif 320w, assets/screens/ride-480.avif 480w, assets/screens/ride-636.avif 636w" sizes="(min-width: 1024px) 220px, 56vw"><source type="image/webp" srcset="assets/screens/ride-320.webp 320w, assets/screens/ride-480.webp 480w, assets/screens/ride-636.webp 636w" sizes="(min-width: 1024px) 220px, 56vw"><img src="assets/screens/ride-480.png" width="636" height="1386" alt="CoRoute ride cockpit at night: next turn in 400 m, a pack of 6 on the map, the intercom mic, SOS and End ride" loading="lazy" decoding="async"></picture></div><figcaption>On the ride</figcaption></figure></li><li><figure class="shots__item"><div class="dev"><picture class="dev__shot"><source type="image/avif" srcset="assets/screens/stats-320.avif 320w, assets/screens/stats-480.avif 480w, assets/screens/stats-636.avif 636w" sizes="(min-width: 1024px) 220px, 56vw"><source type="image/webp" srcset="assets/screens/stats-320.webp 320w, assets/screens/stats-480.webp 480w, assets/screens/stats-636.webp 636w" sizes="(min-width: 1024px) 220px, 56vw"><img src="assets/screens/stats-480.png" width="636" height="1386" alt="CoRoute ride report: everyone arrived safely, 214 km, a private safety summary, split expenses and Play the ride" loading="lazy" decoding="async"></picture></div><figcaption>Ride report</figcaption></figure></li><li><figure class="shots__item"><div class="dev"><picture class="dev__shot"><source type="image/avif" srcset="assets/screens/offline-320.avif 320w, assets/screens/offline-480.avif 480w, assets/screens/offline-636.avif 636w" sizes="(min-width: 1024px) 220px, 56vw"><source type="image/webp" srcset="assets/screens/offline-320.webp 320w, assets/screens/offline-480.webp 480w, assets/screens/offline-636.webp 636w" sizes="(min-width: 1024px) 220px, 56vw"><img src="assets/screens/offline-480.png" width="636" height="1386" alt="CoRoute with no signal: Offline nearby link, 3 riders in range, messages sent when signal returns, and SOS" loading="lazy" decoding="async"></picture></div><figcaption>Offline link</figcaption></figure></li><li><figure class="shots__item"><div class="dev"><picture class="dev__shot"><source type="image/avif" srcset="assets/screens/sos-320.avif 320w, assets/screens/sos-480.avif 480w, assets/screens/sos-636.avif 636w" sizes="(min-width: 1024px) 220px, 56vw"><source type="image/webp" srcset="assets/screens/sos-320.webp 320w, assets/screens/sos-480.webp 480w, assets/screens/sos-636.webp 636w" sizes="(min-width: 1024px) 220px, 56vw"><img src="assets/screens/sos-480.png" width="636" height="1386" alt="CoRoute SOS sent to your group: alarm reached 4 of 6 riders, a nearby rider is responding, Share live link and Dial 112" loading="lazy" decoding="async"></picture></div><figcaption>SOS sent</figcaption></figure></li><li><figure class="shots__item"><div class="dev"><picture class="dev__shot"><source type="image/avif" srcset="assets/screens/finder-320.avif 320w, assets/screens/finder-480.avif 480w, assets/screens/finder-636.avif 636w" sizes="(min-width: 1024px) 220px, 56vw"><source type="image/webp" srcset="assets/screens/finder-320.webp 320w, assets/screens/finder-480.webp 480w, assets/screens/finder-636.webp 636w" sizes="(min-width: 1024px) 220px, 56vw"><img src="assets/screens/finder-480.png" width="636" height="1386" alt="CoRoute after an unanswered crash alarm: Ravi needs help 1.2 km away, and the nearest rider is told to go help" loading="lazy" decoding="async"></picture></div><figcaption>Nearest rider, sent to help</figcaption></figure></li><li><figure class="shots__item"><div class="dev"><picture class="dev__shot"><source type="image/avif" srcset="assets/screens/trip-320.avif 320w, assets/screens/trip-480.avif 480w, assets/screens/trip-636.avif 636w" sizes="(min-width: 1024px) 220px, 56vw"><source type="image/webp" srcset="assets/screens/trip-320.webp 320w, assets/screens/trip-480.webp 480w, assets/screens/trip-636.webp 636w" sizes="(min-width: 1024px) 220px, 56vw"><img src="assets/screens/trip-480.png" width="636" height="1386" alt="CoRoute ride story: a weekend run of 214 km, 5:40 riding, highlights of the day, badges earned and the story" loading="lazy" decoding="async"></picture></div><figcaption>Ride story</figcaption></figure></li><li><figure class="shots__item"><div class="dev"><picture class="dev__shot"><source type="image/avif" srcset="assets/screens/community-320.avif 320w, assets/screens/community-480.avif 480w, assets/screens/community-636.avif 636w" sizes="(min-width: 1024px) 220px, 56vw"><source type="image/webp" srcset="assets/screens/community-320.webp 320w, assets/screens/community-480.webp 480w, assets/screens/community-636.webp 636w" sizes="(min-width: 1024px) 220px, 56vw"><img src="assets/screens/community-480.png" width="636" height="1386" alt="CoRoute Community: Round up the pack with your club stamps, a club invite, find your tribe and who is riding now" loading="lazy" decoding="async"></picture></div><figcaption>Community</figcaption></figure></li><li><figure class="shots__item"><div class="dev"><picture class="dev__shot"><source type="image/avif" srcset="assets/screens/profile-320.avif 320w, assets/screens/profile-480.avif 480w, assets/screens/profile-636.avif 636w" sizes="(min-width: 1024px) 220px, 56vw"><source type="image/webp" srcset="assets/screens/profile-320.webp 320w, assets/screens/profile-480.webp 480w, assets/screens/profile-636.webp 636w" sizes="(min-width: 1024px) 220px, 56vw"><img src="assets/screens/profile-480.png" width="636" height="1386" alt="CoRoute rider card: Level 3 Pack rider, Road cred, pinned patches, miles in the bank and the packs you ride with" loading="lazy" decoding="async"></picture></div><figcaption>Rider card</figcaption></figure></li><li><figure class="shots__item"><div class="dev"><picture class="dev__shot"><source type="image/avif" srcset="assets/screens/plan-320.avif 320w, assets/screens/plan-480.avif 480w, assets/screens/plan-636.avif 636w" sizes="(min-width: 1024px) 220px, 56vw"><source type="image/webp" srcset="assets/screens/plan-320.webp 320w, assets/screens/plan-480.webp 480w, assets/screens/plan-636.webp 636w" sizes="(min-width: 1024px) 220px, 56vw"><img src="assets/screens/plan-480.png" width="636" height="1386" alt="CoRoute trip planner: Kick-start a ride, pick the plan, where are we chasing the horizon, stops and a round trip" loading="lazy" decoding="async"></picture></div><figcaption>Plan a trip</figcaption></figure></li><li><figure class="shots__item"><div class="dev"><picture class="dev__shot"><source type="image/avif" srcset="assets/screens/wrapup-320.avif 320w, assets/screens/wrapup-480.avif 480w, assets/screens/wrapup-636.avif 636w" sizes="(min-width: 1024px) 220px, 56vw"><source type="image/webp" srcset="assets/screens/wrapup-320.webp 320w, assets/screens/wrapup-480.webp 480w, assets/screens/wrapup-636.webp 636w" sizes="(min-width: 1024px) 220px, 56vw"><img src="assets/screens/wrapup-480.png" width="636" height="1386" alt="CoRoute ride done: Wheels down! 214 km with 6 riders, everyone home, a club ride stamped, fresh patches and Rate the ride" loading="lazy" decoding="async"></picture></div><figcaption>Wheels down</figcaption></figure></li><li><figure class="shots__item"><div class="dev"><picture class="dev__shot"><source type="image/avif" srcset="assets/screens/points-320.avif 320w, assets/screens/points-480.avif 480w, assets/screens/points-636.avif 636w" sizes="(min-width: 1024px) 220px, 56vw"><source type="image/webp" srcset="assets/screens/points-320.webp 320w, assets/screens/points-480.webp 480w, assets/screens/points-636.webp 636w" sizes="(min-width: 1024px) 220px, 56vw"><img src="assets/screens/points-480.png" width="636" height="1386" alt="CoRoute Miles in the bank: level up to Road captain, the Road points one ride earned, a weekend streak and new unlocks" loading="lazy" decoding="async"></picture></div><figcaption>Miles in the bank</figcaption></figure></li><li><figure class="shots__item"><div class="dev"><picture class="dev__shot"><source type="image/avif" srcset="assets/screens/cred-320.avif 320w, assets/screens/cred-480.avif 480w, assets/screens/cred-636.avif 636w" sizes="(min-width: 1024px) 220px, 56vw"><source type="image/webp" srcset="assets/screens/cred-320.webp 320w, assets/screens/cred-480.webp 480w, assets/screens/cred-636.webp 636w" sizes="(min-width: 1024px) 220px, 56vw"><img src="assets/screens/cred-480.png" width="636" height="1386" alt="CoRoute Road cred hub: 3,660 verified km, Level 3 Pack rider, the next mystery patch and what is up next on the road" loading="lazy" decoding="async"></picture></div><figcaption>Road cred</figcaption></figure></li><li><figure class="shots__item"><div class="dev"><picture class="dev__shot"><source type="image/avif" srcset="assets/screens/reveal-320.avif 320w, assets/screens/reveal-480.avif 480w, assets/screens/reveal-636.avif 636w" sizes="(min-width: 1024px) 220px, 56vw"><source type="image/webp" srcset="assets/screens/reveal-320.webp 320w, assets/screens/reveal-480.webp 480w, assets/screens/reveal-636.webp 636w" sizes="(min-width: 1024px) 220px, 56vw"><img src="assets/screens/reveal-480.png" width="636" height="1386" alt="CoRoute patch reveal: the legendary Long road gold patch for 15,000 verified km. Can't be bought. Only ridden." loading="lazy" decoding="async"></picture></div><figcaption>Patch reveal</figcaption></figure></li><li><figure class="shots__item"><div class="dev"><picture class="dev__shot"><source type="image/avif" srcset="assets/screens/club-320.avif 320w, assets/screens/club-480.avif 480w, assets/screens/club-636.avif 636w" sizes="(min-width: 1024px) 220px, 56vw"><source type="image/webp" srcset="assets/screens/club-320.webp 320w, assets/screens/club-480.webp 480w, assets/screens/club-636.webp 636w" sizes="(min-width: 1024px) 220px, 56vw"><img src="assets/screens/club-480.png" width="636" height="1386" alt="CoRoute club page: the Deccan Riders Club stamp, 248 riders, the Highway crew level, Join the pack and the next ride" loading="lazy" decoding="async"></picture></div><figcaption>Your club</figcaption></figure></li><li><figure class="shots__item"><div class="dev"><picture class="dev__shot"><source type="image/avif" srcset="assets/screens/place-320.avif 320w, assets/screens/place-480.avif 480w, assets/screens/place-636.avif 636w" sizes="(min-width: 1024px) 220px, 56vw"><source type="image/webp" srcset="assets/screens/place-320.webp 320w, assets/screens/place-480.webp 480w, assets/screens/place-636.webp 636w" sizes="(min-width: 1024px) 220px, 56vw"><img src="assets/screens/place-480.png" width="636" height="1386" alt="CoRoute place card: Sri Sai Dhaba, 4.4 from riders, safe bike parking, rider friendly, and a review from the road" loading="lazy" decoding="async"></picture></div><figcaption>Stop reviews</figcaption></figure></li><li><figure class="shots__item"><div class="dev"><picture class="dev__shot"><source type="image/avif" srcset="assets/screens/nudge-320.avif 320w, assets/screens/nudge-480.avif 480w, assets/screens/nudge-636.avif 636w" sizes="(min-width: 1024px) 220px, 56vw"><source type="image/webp" srcset="assets/screens/nudge-320.webp 320w, assets/screens/nudge-480.webp 480w, assets/screens/nudge-636.webp 636w" sizes="(min-width: 1024px) 220px, 56vw"><img src="assets/screens/nudge-480.png" width="636" height="1386" alt="CoRoute stop nudge once the bike is still: Spill the chai, how was this stop? One tap faces, Later or Tap a face to rate" loading="lazy" decoding="async"></picture></div><figcaption>Spill the chai</figcaption></figure></li></ul></div>
+    </div>
+  </section>
+
+  <!-- CTA -->
+  <section class="section section--tight">
+    <div class="container">
+      <div class="hm-cta">
+        <div><h2>Solo riding and every safety feature are free.</h2><p>Joining a ride you are invited to is free too. Set it up before your next ride: ten minutes at home.</p></div>
+        <div class="cluster cluster--16">
+          <a class="btn btn--primary btn--lg" href="get.html">Get the app</a>
+          <a class="link-arrow" href="https://coroute.example/privacy-and-security"><span>How we protect your data</span><svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-arrow-right"/></svg></a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</main>
+<footer class="site-footer">
+  <div class="container">
+    <div class="site-footer__top">
+      <div class="site-footer__brand">
+        <a class="brand" href="home.html" aria-label="CoRoute home">
+          <svg class="brand__mark" viewBox="0 0 100 100" aria-hidden="true" focusable="false"><rect width="100" height="100" rx="22.5" fill="#2B7A8C"/><g transform="translate(12.66 15.85) scale(0.7322)"><path d="M10 64C10 36 30 14 56 14c22 0 36 16 36 36v18c0 8-6 14-14 14H24c-8 0-14-6-14-14z" fill="#F6F4F0"/><path d="M28 58c18 0 30-12 64-16v16c-20 2-32 10-48 12z" fill="#15181C"/><circle cx="76" cy="30" r="7" fill="#D9822B"/></g></svg>
+          <svg class="brand__word" aria-hidden="true" focusable="false" viewBox="0 0 8560 1540"><g transform="translate(0 1500) scale(1 -1)" fill="currentColor"><path transform="translate(0.0 0)" d="M758 -30Q542 -30 385.5 64.0Q229 158 144.5 327.0Q60 496 60 720Q60 944 144.5 1113.0Q229 1282 385.5 1376.0Q542 1470 758 1470Q1006 1470 1174.5 1347.0Q1343 1224 1412 1014L1138 938Q1098 1069 1003.0 1141.5Q908 1214 758 1214Q621 1214 529.5 1153.0Q438 1092 392.0 981.0Q346 870 346 720Q346 570 392.0 459.0Q438 348 529.5 287.0Q621 226 758 226Q908 226 1003.0 299.0Q1098 372 1138 502L1412 426Q1343 216 1174.5 93.0Q1006 -30 758 -30Z"/><path transform="translate(2814.4 0)" d="M140 0V1440H748Q769 1440 804.5 1438.5Q840 1437 868 1432Q997 1412 1079.5 1347.0Q1162 1282 1201.0 1183.5Q1240 1085 1240 964Q1240 783 1150.0 654.5Q1060 526 868 496L748 488H412V0ZM952 0 668 586 948 640 1260 0ZM412 742H736Q757 742 782.0 744.0Q807 746 828 752Q883 767 913.0 802.5Q943 838 954.5 881.5Q966 925 966 964Q966 1003 954.5 1046.5Q943 1090 913.0 1125.5Q883 1161 828 1176Q807 1182 782.0 1184.0Q757 1186 736 1186H412Z"/><path transform="translate(4098.4 0)" d="M626 -30Q463 -30 340.0 43.0Q217 116 148.5 244.5Q80 373 80 540Q80 709 150.0 837.5Q220 966 343.0 1038.0Q466 1110 626 1110Q789 1110 912.5 1037.0Q1036 964 1105.0 835.5Q1174 707 1174 540Q1174 372 1104.5 243.5Q1035 115 911.5 42.5Q788 -30 626 -30ZM626 224Q757 224 821.5 312.5Q886 401 886 540Q886 684 820.5 770.0Q755 856 626 856Q537 856 480.0 816.0Q423 776 395.5 705.0Q368 634 368 540Q368 395 433.5 309.5Q499 224 626 224Z"/><path transform="translate(5296.4 0)" d="M542 -32Q415 -32 335.0 11.0Q255 54 210.5 120.0Q166 186 147.0 257.5Q128 329 124.0 388.0Q120 447 120 474V1080H396V570Q396 533 400.0 475.5Q404 418 425.0 360.0Q446 302 493.5 263.0Q541 224 628 224Q663 224 703.0 235.0Q743 246 778.0 277.5Q813 309 835.5 370.5Q858 432 858 532L1014 458Q1014 330 962.0 218.0Q910 106 805.5 37.0Q701 -32 542 -32ZM892 0V358H858V1080H1132V0Z"/><path transform="translate(6512.4 0)" d="M788 0Q676 -21 568.5 -18.5Q461 -16 376.5 19.5Q292 55 248 134Q208 208 206.0 284.5Q204 361 204 458V1380H476V474Q476 411 477.5 360.5Q479 310 498 280Q534 223 613.0 218.0Q692 213 788 226ZM20 870V1080H788V870Z"/><path transform="translate(7344.4 0)" d="M642 -30Q476 -30 349.5 41.5Q223 113 151.5 238.5Q80 364 80 526Q80 703 150.0 834.0Q220 965 343.0 1037.5Q466 1110 626 1110Q796 1110 915.0 1030.0Q1034 950 1091.0 805.0Q1148 660 1131 464H862V564Q862 729 809.5 801.5Q757 874 638 874Q499 874 433.5 789.5Q368 705 368 540Q368 389 433.5 306.5Q499 224 626 224Q706 224 763.0 259.0Q820 294 850 360L1122 282Q1061 134 929.5 52.0Q798 -30 642 -30ZM284 464V666H1000V464Z"/></g><g transform="translate(1310.8 167.6) scale(16.51)"><path d="M10 64C10 36 30 14 56 14c22 0 36 16 36 36v18c0 8-6 14-14 14H24c-8 0-14-6-14-14z" fill="currentColor"/><path d="M28 58c18 0 30-12 64-16v16c-20 2-32 10-48 12z" fill="#5FB3C4"/><circle cx="76" cy="30" r="7" fill="#D9822B"/></g></svg>
+        </a>
+        <p>The safety-first app for group and solo motorcycle riders: crash detection, SOS without signal, siren alerts, a live intercom and guardians who can follow along. Your location is shared only with your group, only during the ride.</p>
+        <p class="site-footer__motto">Ride Together. Stay Safe.</p>
+        <div class="theme-switch" role="group" aria-label="Theme">
+          <button type="button" data-theme-set="system" aria-pressed="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-system"/></svg>System</button>
+          <button type="button" data-theme-set="light" aria-pressed="false"><svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-sun"/></svg>Light</button>
+          <button type="button" data-theme-set="dark" aria-pressed="false"><svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-moon"/></svg>Dark</button>
+        </div>
+      </div>
+      <nav class="site-footer__nav" aria-label="Footer">
+        <div>
+          <h2 class="site-footer__heading">Product</h2>
+          <ul class="site-footer__list">
+            <li><a href="features.html">Features</a></li>
+            <li><a href="safety.html">Safety</a></li>
+            <li><a href="how-it-works.html">How it works</a></li>
+            <li><a href="https://coroute.example/plans">Plans and pricing</a></li>
+            <li><a href="https://coroute.example/account">Your account</a></li>
+            <li><a href="get.html">Get the app</a></li>
+            <li><a href="guide.html" data-nav="guide">Quick start guide</a></li>
+            <li><span class="site-footer__soon">iOS app <span class="soon-pill">Coming soon</span></span></li>
+          </ul>
+        </div>
+        <div>
+          <h2 class="site-footer__heading">Riders</h2>
+          <ul class="site-footer__list">
+            <li><a href="home.html#impact">All-time numbers</a></li>
+            <li><a href="https://coroute.example/updates">Latest from CoRoute</a></li>
+            <li><a href="leaderboard.html">Leaderboards</a></li>
+            <li><a href="rewards.html">Rewards and levels</a></li>
+            <li><a href="clubs.html">Your clubs</a></li>
+            <li><a href="home.html#reviews">Rider reviews</a></li>
+            <li><a href="features.html#reviews">Stop and stay reviews</a></li>
+            <li><a href="about.html" data-nav="about">About</a></li>
+            <li><a href="home.html#feedback">Contact and feedback</a></li>
+          </ul>
+        </div>
+        <div>
+          <h2 class="site-footer__heading">Trust</h2>
+          <ul class="site-footer__list">
+            <li><a href="https://coroute.example/privacy-and-security">Your data is protected</a></li>
+            <li><a href="https://coroute.example/privacy" data-nav="privacy">Privacy</a></li>
+            <li><a href="https://coroute.example/delete-account">Delete your account</a></li>
+            <li><a href="https://coroute.example/terms">Terms</a></li>
+            <li><a href="https://coroute.example/refunds">Refunds and cancellation</a></li>
+            <li><a href="https://coroute.example/security">Report a security issue</a></li>
+          </ul>
+        </div>
+      </nav>
+    </div>
+    <div class="site-footer__bottom">
+      <p>&copy; 2026 CoRoute. A project by DevMonks. In an emergency in India, call 112.</p>
+      <p>Map data &copy; <a href="https://www.openstreetmap.org/copyright" rel="noopener">OpenStreetMap contributors</a> (ODbL). Routes by OSRM or Valhalla. This site sets no cookies.</p>
+    </div>
+  </div>
+</footer>
+
+</body>
+</html>

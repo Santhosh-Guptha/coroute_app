@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Share card editor</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#2B7A8C}a:hover{color:#1F5F6E}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #F6F4F0; font-family: Manrope, system-ui, sans-serif; color: #1F2328; overflow: hidden; display: flex; flex-direction: column">
+  <div style="display: flex; align-items: center; gap: 8px; padding: 10px 8px 6px">
+    <button aria-label="Back" style="width: 44px; height: 44px; border: 0; background: transparent; display: flex; align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1F2328" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></button>
+    <div style="flex: 1">
+      <div style="font-weight: 800; font-size: 18px">Share card</div>
+      <div style="font-size: 12px; color: #4A5A58">Ride recap · Hyderabad → Ananthagiri</div>
+    </div>
+    <button aria-label="Undo" style="width: 44px; height: 44px; border: 0; background: transparent; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#4A5A58" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 14L4 9l5-5"></path><path d="M4 9h11a5 5 0 010 10h-3"></path></svg></button>
+    <button aria-label="Save as my style" style="width: 44px; height: 44px; border: 0; background: transparent; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#4A5A58" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z"></path></svg></button>
+  </div>
+
+  <div style="display: flex; justify-content: center; padding: 4px 0 10px">
+    <div style="width: 220px; height: 391px; border-radius: 14px; overflow: hidden; position: relative; box-shadow: 0 10px 28px rgba(31,35,40,.22); background: linear-gradient(180deg,#F2B272 0%,#E58A4B 35%,#8C5A7A 62%,#2E3E5C 100%)">
+      <svg width="220" height="391" viewBox="0 0 220 391" style="position: absolute; inset: 0" aria-hidden="true">
+        <circle cx="160" cy="120" r="26" fill="#FBE3B0" opacity=".9"></circle>
+        <path d="M0 210 L40 160 L80 195 L120 140 L170 190 L220 150 L220 391 L0 391Z" fill="#4E4466"></path>
+        <path d="M0 240 L50 205 L100 235 L150 200 L220 235 L220 391 L0 391Z" fill="#2F3350"></path>
+        <path d="M95 391 L108 250 L114 250 L150 391Z" fill="#1E2236"></path>
+        <path d="M110 260 L112 391" stroke="#F2B272" stroke-width="2" stroke-dasharray="8 8"></path>
+      </svg>
+      <div style="position: absolute; left: 0; right: 0; bottom: 0; height: 190px; background: linear-gradient(180deg,rgba(14,20,34,0),rgba(14,20,34,.88))"></div>
+      <div style="position: absolute; left: 14px; top: 16px; right: 14px">
+        <div style="font-size: 10px; letter-spacing: .08em; color: #FFF3E2; font-weight: 700">SUN 1 DEC · DECCAN RIDERS CLUB</div>
+      </div>
+      <svg width="78" height="78" viewBox="0 0 100 100" style="position: absolute; right: 8px; top: 34px" aria-label="Deccan Riders Club stamp" role="img">
+        <defs><filter id="ink"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" result="n"></feTurbulence><feColorMatrix in="n" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -3 2.2" result="m"></feColorMatrix><feComposite in="SourceGraphic" in2="m" operator="in"></feComposite></filter><path id="ring" d="M50 50 m-36 0 a36 36 0 1 1 72 0 a36 36 0 1 1 -72 0"></path></defs>
+        <g transform="rotate(-14 50 50)" filter="url(#ink)">
+          <circle cx="50" cy="50" r="47" fill="rgba(255,243,226,.18)" stroke="#FFF3E2" stroke-width="4"></circle>
+          <circle cx="50" cy="50" r="27" fill="#2B7A8C" stroke="#FFF3E2" stroke-width="2.5"></circle>
+          <path d="M28 62L40 46L48 55L57 42L72 62Z" fill="#FFF3E2"></path>
+          <text font-family="Manrope" font-size="9.5" font-weight="800" fill="#FFF3E2" letter-spacing="1.6"><textPath href="#ring">DECCAN RIDERS CLUB · EST 2019 ·</textPath></text>
+        </g>
+      </svg>
+      <div style="position: absolute; left: 14px; right: 14px; bottom: 40px; color: #fff">
+        <div style="font-size: 10px; font-weight: 800; color: #F2B272; letter-spacing: .06em">WHEELS UP 5:30 AM</div>
+        <div style="font-weight: 800; font-size: 24px; line-height: 1.05; margin-top: 2px">Miles conquered</div>
+        <div style="font-size: 11px; opacity: .85; margin-top: 4px">Pack of 6 rolled out · Hyderabad → Ananthagiri</div>
+        <div style="display: grid; grid-template-columns: repeat(3,1fr); gap: 6px; margin-top: 12px">
+          <div><div style="font-weight: 800; font-size: 16px">84 km</div><div style="font-size: 9px; opacity: .8">Tarmac eaten</div></div>
+          <div><div style="font-weight: 800; font-size: 16px">2 h 10</div><div style="font-size: 9px; opacity: .8">In the saddle</div></div>
+          <div><div style="font-weight: 800; font-size: 16px">3</div><div style="font-size: 9px; opacity: .8">Chai stops</div></div>
+        </div>
+      </div>
+      <div style="position: absolute; right: 12px; bottom: 12px; display: flex; align-items: center; gap: 4px; color: #fff; font-size: 10px; font-weight: 800"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#7FC4D2" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M6 21c0-7 12-5 12-12 0-3-3-6-8-6"></path></svg>CoRoute</div>
+    </div>
+  </div>
+
+  <div style="display: flex; gap: 8px; padding: 0 16px 10px; overflow: hidden">
+    <button style="flex: none; min-height: 44px; padding: 0 12px; border-radius: 999px; border: 2px solid #2B7A8C; background: #E2EFF2; color: #1F5F6E; font: 700 13px Manrope">Classic photo</button>
+    <button style="flex: none; min-height: 44px; padding: 0 12px; border-radius: 999px; border: 1px solid #CBD5D3; background: #fff; color: #1F2328; font: 600 13px Manrope">Boarding pass</button>
+    <button style="flex: none; min-height: 44px; padding: 0 12px; border-radius: 999px; border: 1px solid #CBD5D3; background: #fff; color: #1F2328; font: 600 13px Manrope">Odometer</button>
+    <button style="flex: none; min-height: 44px; padding: 0 12px; border-radius: 999px; border: 1px solid #CBD5D3; background: #fff; color: #1F2328; font: 600 13px Manrope">Route poster</button>
+  </div>
+
+  <div style="flex: 1; background: #fff; border-top: 1px solid #E4E9E8; border-radius: 20px 20px 0 0; display: flex; flex-direction: column">
+    <div role="tablist" aria-label="Edit tools" style="display: grid; grid-template-columns: repeat(7,1fr); border-bottom: 1px solid #E4E9E8">
+      <button role="tab" aria-selected="true" style="min-height: 56px; border: 0; background: transparent; border-bottom: 3px solid #2B7A8C; color: #1F5F6E; font: 700 11px Manrope; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1.5"></rect><rect x="14" y="3" width="7" height="5" rx="1.5"></rect><rect x="14" y="12" width="7" height="9" rx="1.5"></rect><rect x="3" y="16" width="7" height="5" rx="1.5"></rect></svg>Template</button>
+      <button role="tab" aria-selected="false" style="min-height: 56px; border: 0; background: transparent; color: #4A5A58; font: 600 11px Manrope; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"></rect><path d="M3 16l5-5 4 4 3-3 6 6"></path></svg>Photo</button>
+      <button role="tab" aria-selected="false" style="min-height: 56px; border: 0; background: transparent; color: #4A5A58; font: 600 11px Manrope; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 6V4h14v2"></path><path d="M12 4v16"></path><path d="M9 20h6"></path></svg>Text</button>
+      <button role="tab" aria-selected="false" style="min-height: 56px; border: 0; background: transparent; color: #4A5A58; font: 600 11px Manrope; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 20V10"></path><path d="M12 20V4"></path><path d="M19 20v-7"></path></svg>Stats</button>
+      <button role="tab" aria-selected="false" style="min-height: 56px; border: 0; background: transparent; color: #4A5A58; font: 600 11px Manrope; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 3a9 9 0 000 18z" fill="currentColor"></path></svg>Colours</button>
+      <button role="tab" aria-selected="false" style="min-height: 56px; border: 0; background: transparent; color: #4A5A58; font: 600 11px Manrope; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="12" r="5" stroke-dasharray="2 2"></circle></svg>Stickers</button>
+      <button role="tab" aria-selected="false" style="min-height: 56px; border: 0; background: transparent; color: #4A5A58; font: 600 11px Manrope; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="7" y="3" width="10" height="18" rx="2"></rect></svg>Size</button>
+    </div>
+    <div style="padding: 12px 16px; display: flex; flex-direction: column; gap: 10px; flex: 1">
+      <div style="display: flex; justify-content: space-between; align-items: center">
+        <div style="font-weight: 700; font-size: 14px">Templates for ride recaps</div>
+        <a href="#" style="font-size: 13px; font-weight: 700">See all 14</a>
+      </div>
+      <div style="display: flex; gap: 10px">
+        <div style="width: 52px; height: 92px; border-radius: 8px; border: 3px solid #2B7A8C; background: linear-gradient(180deg,#F2B272,#8C5A7A 60%,#2E3E5C)"></div>
+        <div style="width: 52px; height: 92px; border-radius: 8px; border: 1px solid #E4E9E8; background: #EEF3F2; background-image: linear-gradient(#DDE6E4 1px,transparent 1px),linear-gradient(90deg,#DDE6E4 1px,transparent 1px); background-size: 10px 10px"></div>
+        <div style="width: 52px; height: 92px; border-radius: 8px; border: 1px solid #E4E9E8; background: linear-gradient(180deg,#6FA3B0 0 70%,#1F2328 70%)"></div>
+        <div style="width: 52px; height: 92px; border-radius: 8px; border: 1px solid #E4E9E8; background: #D9822B"></div>
+        <div style="width: 52px; height: 92px; border-radius: 8px; border: 1px solid #E4E9E8; background: #fff"></div>
+      </div>
+      <div style="font-size: 12px; color: #4A5A58">Your photo, words and stats stay when you switch template.</div>
+    </div>
+    <div style="display: flex; gap: 8px; padding: 10px 16px 16px; border-top: 1px solid #E4E9E8">
+      <button style="min-height: 48px; padding: 0 16px; border-radius: 12px; border: 1px solid #CBD5D3; background: #fff; color: #1F2328; font: 700 14px Manrope; display: flex; align-items: center; gap: 6px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 4v11"></path><path d="M7 10l5 5 5-5"></path><path d="M5 20h14"></path></svg>Save</button>
+      <button style="flex: 1; min-height: 48px; border-radius: 12px; border: 0; background: #2B7A8C; color: #fff; font: 800 15px Manrope; display: flex; align-items: center; justify-content: center; gap: 8px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="18" cy="5" r="2.5"></circle><circle cx="6" cy="12" r="2.5"></circle><circle cx="18" cy="19" r="2.5"></circle><path d="M8.2 10.8l7.6-4.4M8.2 13.2l7.6 4.4"></path></svg>Share to…</button>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

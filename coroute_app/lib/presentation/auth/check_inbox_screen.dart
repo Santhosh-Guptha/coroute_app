@@ -7,6 +7,7 @@ import '../../core/constants/safety_constants.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/ui/ui.dart';
 import '../../domain/auth/account_flows.dart';
+import '../onboarding_settings_v362/os_widgets_v362.dart';
 
 /// Round 4: after "Create account" the gateway e-mails a confirmation link (single use, 24 hours); the account works
 /// once it is opened. This screen says so, offers "Send a new link" (rate limited, with a countdown) and goes back to
@@ -66,6 +67,50 @@ class _CheckInboxScreenState extends State<CheckInboxScreen> {
     super.dispose();
   }
 
+  /// v3.62 Start_Verify: hero, the same two lines, the note, "Back to sign in" and the rate-limited resend.
+  Widget _buildV362(BuildContext context, DateTime now) {
+    return Scaffold(
+      key: const Key('check_inbox_v362'),
+      backgroundColor: AppTheme.bg,
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(Space.s24),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 440),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                OsHero(kicker: osT('v362.start.verify.kicker'), title: CheckInboxScreen.title, icon: Icons.mark_email_unread_outlined),
+                const SizedBox(height: Space.s16),
+                DsCard(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    Text('Check your e-mail to finish creating your account. We sent a link to ${widget.email}. It works once, for 24 hours.', style: AppText.body),
+                    const SizedBox(height: Space.s8),
+                    Text('Open it on this phone or any computer, then sign in here with your e-mail and password.', style: AppText.label),
+                  ]),
+                ),
+                if (_note != null) ...[
+                  const SizedBox(height: Space.s16),
+                  RideAlert(tier: AlertTier.normal, title: _note!),
+                ],
+                const SizedBox(height: Space.s24),
+                DsButton(key: const Key('check_inbox_signin'), label: 'Back to sign in', onPressed: () => Navigator.of(context).pop()),
+                const SizedBox(height: Space.s12),
+                DsButton(
+                  key: const Key('check_inbox_resend'),
+                  label: _busy ? 'Sending…' : _resendLabel(now),
+                  tone: DsButtonTone.outline,
+                  onPressed: _busy || !_canResend ? null : _resend,
+                ),
+                const SizedBox(height: Space.s16),
+                const OsCall112(),
+              ]),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Future<void> _resend() async {
     setState(() => _busy = true);
     final err = await widget.resend();
@@ -80,6 +125,8 @@ class _CheckInboxScreenState extends State<CheckInboxScreen> {
   @override
   Widget build(BuildContext context) {
     final now = DateTime.now();
+    // v3.62 wave 6 (board Start_Verify): the same texts, buttons and calls in the new look while redesignV362 is on.
+    if (osV362On(context)) return _buildV362(context, now);
     return Scaffold(
       backgroundColor: AppTheme.bg,
       body: SafeArea(

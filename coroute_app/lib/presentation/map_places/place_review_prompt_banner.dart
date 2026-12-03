@@ -6,6 +6,8 @@ import '../../data/services/place_review_service.dart';
 import '../../domain/places/place_dwell.dart';
 import 'stop_reason_sheet.dart';
 import 'place_style.dart';
+import '../reviews_after_v362/rev_kit_v362.dart';
+import '../reviews_after_v362/rev_stop_nudge_v362.dart';
 
 /// 3.55: the polite cockpit question after a while at a place (shown only when stopped):
 /// "How was Sri Sai Dhaba?" / "You spent 25 min there. A quick rating helps the riders coming
@@ -25,6 +27,8 @@ class PlaceReviewPromptBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // v3.62 wave 5 (board Rev_StopNudge): the new card while redesignV362 is on; this body is unchanged.
+    if (context.revRedesign) return StopNudgeCardV362(prompt: prompt, service: service);
     final p = prompt.place;
     return Semantics(
       container: true,

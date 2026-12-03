@@ -205,6 +205,12 @@ async function createApp({ soda = createSoda(), intelSoda = null, logger = conso
   convoys.riderScore = riderScore;
   if (migrate) await riderScore.init().catch((e) => logger.warn(`[rider-score] collection setup failed: ${e.message}`));
   const leaderboard = new (require('./leaderboard').Leaderboard)({ soda, repo, riderScore, flagsOf: () => featureFlags });
+  // v3.62 road cred (src/road_cred.js): ride facts are recorded from the same finished-report hook
+  // (TimelineEngine.finishTrip -> convoys.roadCred); points, patches and awards only while `roadCred` is on.
+  const roadCred = new (require('./road_cred').RoadCred)({ soda, repo, flagsOf: () => featureFlags, logger });
+  convoys.roadCred = roadCred;
+  require('./road_cred').attachErase(repo, roadCred);
+  if (migrate) await roadCred.init().catch((e) => logger.warn(`[road-cred] collection setup failed: ${e.message}`));
   network.publicRides = publicRides;
   // Round 4 road & safety intelligence (src/intel/, docs/intelligence/): created here so it hears telemetry from the start;
   // its routes are attached below (before the main router).

@@ -32,6 +32,10 @@ import '../account/account_screen.dart';
 import '../social/profile_screen.dart';
 import '../../data/services/engagement_service.dart';
 import '../social/friends_screen.dart';
+import '../../data/services/feature_flags_service.dart';
+import '../../data/services/road_cred_service.dart';
+import '../road_cred/rew_hub_screen.dart';
+import 'feature_switch.dart';
 
 /// 3.55 push notifications: opens the right screen for a tapped push, and shows a push that
 /// arrives while the app is in front as a snackbar (with "View"). Placed once in
@@ -184,6 +188,12 @@ class _PushRouterHostState extends State<PushRouterHost> {
         await Navigator.of(navContext).push(MaterialPageRoute<void>(builder: (_) => const AccountScreen()));
       case PushDestination.profile:
         await MyProfileScreen.open(navContext);
+      // v3.62 Road cred pushes: the hub while `roadCred` is on; with it off nothing happens, as for any type the app
+      // did not know before (the gateway sends these only while its own Road cred switch is on).
+      case PushDestination.roadCred:
+        if (navContext.featureOnNow(FeatureFlagsService.roadCredFlag) && navContext.read<RoadCredService?>() != null) {
+          await RewHubScreen.open(navContext);
+        }
       case PushDestination.appUpdate:
         await EngagementService.openStoreListing();
       case PushDestination.none:
@@ -238,6 +248,9 @@ class _PushRouterHostState extends State<PushRouterHost> {
       // v3.64 a ride update by push means this phone's live link was down: reconnect (the re-join brings the state).
       case PushDestination.liveRide:
         context.read<RealtimeService?>()?.retryNow();
+      // v3.62 a new patch, level or award while the app is open: reload my Road cred (nothing while `roadCred` is off).
+      case PushDestination.roadCred:
+        context.read<RoadCredService?>()?.refresh().ignore();
       case PushDestination.rideInvite:
       case PushDestination.home:
       case PushDestination.rideHistory:

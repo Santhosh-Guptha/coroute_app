@@ -337,6 +337,8 @@ async function deleteCrew(soda, crewId) {
   await ensureCrewStore(soda);
   const doc = await soda.findOne(C.crews, { crewId });
   if (doc && doc.value.photoId) await require('./avatars').deleteAvatarDoc(soda, doc.value.photoId).catch(() => {});
+  // v3.62 club cover photo (same avatars store).
+  if (doc && doc.value.cover && doc.value.cover.coverId) await require('./avatars').deleteAvatarDoc(soda, doc.value.cover.coverId).catch(() => {});
   await require('./chat').deleteCrewChat(soda, crewId).catch(() => {});
   await soda.removeWhere(C.rsvps, { crewId });
   await soda.removeWhere(C.rides, { crewId });
@@ -671,7 +673,7 @@ async function requestOf(soda, crewId, userId) {
 }
 
 /** A join request to a private community. Returns { status: REQUESTED | ALREADY_REQUESTED | ALREADY_MEMBER }. */
-async function requestJoin(soda, crew, userId, now = Date.now()) {
+async function requestJoin(soda, crew, userId, now = Date.now(), extra = {}) {
   await ensureCrewStore(soda);
   if (await memberOf(soda, crew.crewId, userId)) return { status: 'ALREADY_MEMBER' };
   if (await F.blockedEither(soda, userId, crew.adminId)) throw new CrewError('You cannot join this community.', 'JOIN_REFUSED', 403);
@@ -680,7 +682,8 @@ async function requestJoin(soda, crew, userId, now = Date.now()) {
   if (pending.length >= LIMITS.REQUESTS_PENDING_MAX) throw new CrewError('This community has too many waiting requests. Try again later.', 'REQUESTS_FULL', 409);
   if ((await membershipsOf(soda, userId)).length >= LIMITS.MAX_JOINED) throw new CrewError(`You can be in up to ${LIMITS.MAX_JOINED} communities. Leave one first.`, 'TOO_MANY_CREWS', 409);
   try {
-    await soda.insert(C.requests, { requestKey: `${crew.crewId}|${userId}`, crewId: crew.crewId, userId, createdAt: now });
+    // v3.62: extra = { rulesAcceptedAt } when the rider accepted the house rules while asking.
+    await soda.insert(C.requests, { requestKey: `${crew.crewId}|${userId}`, crewId: crew.crewId, userId, createdAt: now, ...extra });
   } catch (e) { if (!isConflict(e)) throw e; return { status: 'ALREADY_REQUESTED' }; }
   return { status: 'REQUESTED' };
 }
@@ -701,13 +704,17 @@ async function requestsBy(soda, userId) {
 }
 
 /** Public and private communities whose name matches `q` (empty: the biggest), excluding clubs' private details. */
-async function discover(soda, { q = '', limit = 30 } = {}) {
+async function discover(soda, { q = '', limit = 30, city = '' } = {}) {
   await ensureCrewStore(soda);
   const k = cleanText(q).toLowerCase();
+  // v3.62 "City or town" filter: the club's stored city; an operator club without one matches on its description
+  // ("Touring club in <city>.").
+  const ct = cleanText(city).toLowerCase();
+  const inCity = (c) => !ct || (c.city ? c.city.toLowerCase().includes(ct) : !!c.club && (c.description || '').toLowerCase().includes(ct));
   const rows = (await soda.query(C.crews, {}, { limit: 2000 })).map(withKey);
-  return rows.filter((c) => !k || c.name.toLowerCase().includes(k) || (c.description || '').toLowerCase().includes(k))
+  return rows.filter((c) => (!k || c.name.toLowerCase().includes(k) || (c.description || '').toLowerCase().includes(k)) && inCity(c))
     .sort((a, b) => (visibilityOf(b) === 'public') - (visibilityOf(a) === 'public') || (b.memberCount || 0) - (a.memberCount || 0) || a.name.localeCompare(b.name))
-    .slice(0, Math.max(1, Math.min(50, limit)));
+    .slice(0, Math.max(1, Math.min(200, limit)));
 }
 
 /** Clean fields of a hosted community ride. */
@@ -805,7 +812,192 @@ async function forgetMemberActivity(soda, crewId, userId) {
   for (const r of mine) await soda.remove(C.rsvps, r.key);
 }
 
+// ------------------------------------------------------------------ v3.62 club join conditions
+/**
+ * Join conditions use verified riding only: level, verified km, finished rides, earned Common / Rare patches, and
+ * "min level to lead" (shown, not a join condition). Safety (SOS, crashes, alerts, missing-rider checks), medical
+ * data, speed and the rider score can never be conditions: any key outside JOIN_RULE_KEYS is refused, and keys that
+ * name such data get their own error so the admin console can explain why.
+ */
+const JOIN_RULE_KEYS = Object.freeze(['minLevel', 'minKm', 'minRides', 'badgeIds', 'leadMinLevel', 'allowApprovalOverride']);
+const FORBIDDEN_CONDITION_RE = /sos|crash|incident|alert|missing|safety|medical|blood|allerg|health|speed|kmh|score|overspeed|fall|emergency/i;
+const JOIN_BADGES_MAX = 5;
+
+/** Clean join rules or throws CrewError 400 (BAD_JOIN_RULE / FORBIDDEN_CONDITION). `allowedBadgeIds`: Common + Rare. */
+function validateJoinRules(body, { allowedBadgeIds = [] } = {}) {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) throw new CrewError('Send the join conditions.', 'BAD_JOIN_RULE', 400);
+  for (const k of Object.keys(body)) {
+    if (JOIN_RULE_KEYS.includes(k)) continue;
+    if (FORBIDDEN_CONDITION_RE.test(k)) {
+      throw Object.assign(new CrewError('Safety, medical details and speed can never be join conditions. Use level, km, rides or patches.', 'FORBIDDEN_CONDITION', 400), { key: String(k).slice(0, 40) });
+    }
+    throw Object.assign(new CrewError(`Unknown join condition: ${String(k).slice(0, 40)}.`, 'BAD_JOIN_RULE', 400), { key: String(k).slice(0, 40) });
+  }
+  const int = (k, lo, hi) => {
+    const v = body[k];
+    if (v === undefined || v === null || v === 0 || v === '') return null;
+    if (!Number.isInteger(v) || v < lo || v > hi) throw Object.assign(new CrewError(`${k} must be a whole number from ${lo} to ${hi}.`, 'BAD_JOIN_RULE', 400), { key: k });
+    return v;
+  };
+  const out = {};
+  const minLevel = int('minLevel', 1, 6); if (minLevel > 1) out.minLevel = minLevel;
+  const minKm = int('minKm', 1, 500000); if (minKm) out.minKm = minKm;
+  const minRides = int('minRides', 1, 5000); if (minRides) out.minRides = minRides;
+  const leadMinLevel = int('leadMinLevel', 1, 6); if (leadMinLevel > 1) out.leadMinLevel = leadMinLevel;
+  if (body.badgeIds !== undefined && body.badgeIds !== null) {
+    if (!Array.isArray(body.badgeIds) || body.badgeIds.length > JOIN_BADGES_MAX) throw Object.assign(new CrewError(`Pick up to ${JOIN_BADGES_MAX} patches.`, 'BAD_JOIN_RULE', 400), { key: 'badgeIds' });
+    const ids = [...new Set(body.badgeIds.map((x) => String(x)))];
+    const badId = ids.find((x) => !allowedBadgeIds.includes(x));
+    if (badId) throw Object.assign(new CrewError('Only Common and Rare patches can be required (Epic and Legendary stay a surprise).', 'BAD_JOIN_RULE', 400), { key: 'badgeIds' });
+    if (ids.length) out.badgeIds = ids;
+  }
+  if (body.allowApprovalOverride !== undefined && typeof body.allowApprovalOverride !== 'boolean') {
+    throw Object.assign(new CrewError('allowApprovalOverride must be on or off.', 'BAD_JOIN_RULE', 400), { key: 'allowApprovalOverride' });
+  }
+  out.allowApprovalOverride = body.allowApprovalOverride !== false;
+  return out;
+}
+
+/** Stores the club's join rules (null clears them). Members already in stay in. */
+async function setJoinRules(soda, crew, rules, byId = null, now = Date.now()) {
+  const next = { ...stripKey(crew), updatedAt: now };
+  if (rules) next.joinRules = { ...rules, updatedAt: now, updatedBy: byId };
+  else delete next.joinRules;
+  await soda.replace(C.crews, crew.key, next);
+  return { ...next, key: crew.key };
+}
+
+// ------------------------------------------------------------------ v3.62 club look, city, house rules, cover
+/**
+ * v3.62 redesign (switch redesignV362; the routes check it). Every value is from a fixed list or passes the public
+ * text filter (public_ride.cleanText: no phone numbers, e-mails, links, @handles or bad words), because the stamp,
+ * the city and the house rules show to riders who are not in the club.
+ *   look       { stampInk: teal|rust|gold, ringText: <= 28 chars, accent: sunrise|monsoon|night }  (null = default)
+ *   city       <= 40 chars, used by the "City or town" filter of /communities/discover
+ *   houseRules { rules: [<= 10 x <= 140 chars], requireAccept, updatedAt, updatedBy }
+ *   cover      { coverId (avatars collection, kind crew_cover), crop: { zoom 1..8, x 0..1, y 0..1 }, updatedAt }
+ * Stamp inks are the road_cred UNLOCKS stampInk ids (a test keeps them equal); accents are the board's names.
+ */
+const STAMP_INKS = Object.freeze(['teal', 'rust', 'gold']);
+const ACCENTS = Object.freeze(['sunrise', 'monsoon', 'night']);
+const CLUB_LIMITS = Object.freeze({ RING_TEXT_MAX: 28, CITY_MAX: 40, HOUSE_RULES_MAX: 10, HOUSE_RULE_MAX: 140, COVER_ZOOM_MAX: 8 });
+const CLUB_FIELDS = Object.freeze(['look', 'city', 'houseRules', 'requireRulesAccept']);
+
+/** public_ride.cleanText with a CrewError (400) carrying `reason` (TOO_LONG | LINK | NUMBER | LANGUAGE | TEXT). */
+function publicText(raw, max, code, label) {
+  const { cleanText: clean } = require('./public_ride');
+  if (raw !== undefined && raw !== null && typeof raw !== 'string') throw Object.assign(new CrewError(`${label} must be text.`, code, 400), { reason: 'TEXT' });
+  const c = clean(raw === null || raw === undefined ? '' : String(raw).normalize('NFC'), max);
+  if (c.ok) return c.text;
+  const why = { TOO_LONG: `${label} has up to ${max} characters.`, LINK: `${label} cannot have links, e-mail addresses or @handles.`, NUMBER: `${label} cannot have phone numbers.`, LANGUAGE: 'Please change the wording.' }[c.reason] || `${label} is not valid.`;
+  throw Object.assign(new CrewError(why, code, 400), { reason: c.reason });
+}
+
+/** The look after applying `patch` to `current`. Unknown keys and values are refused (400 BAD_LOOK / RING_TEXT). */
+function validateLook(patch, current = null) {
+  if (patch === null) return null;
+  if (!patch || typeof patch !== 'object' || Array.isArray(patch)) throw new CrewError('Send the club look.', 'BAD_LOOK', 400);
+  const out = { stampInk: null, ringText: null, accent: null, ...(current || {}) };
+  for (const k of Object.keys(patch)) if (!['stampInk', 'ringText', 'accent'].includes(k)) throw Object.assign(new CrewError(`Unknown look item: ${String(k).slice(0, 30)}.`, 'BAD_LOOK', 400), { key: String(k).slice(0, 30) });
+  if (patch.stampInk !== undefined) {
+    if (patch.stampInk !== null && !STAMP_INKS.includes(patch.stampInk)) throw Object.assign(new CrewError(`Pick a stamp ink: ${STAMP_INKS.join(', ')}.`, 'BAD_LOOK', 400), { key: 'stampInk' });
+    out.stampInk = patch.stampInk;
+  }
+  if (patch.accent !== undefined) {
+    if (patch.accent !== null && !ACCENTS.includes(patch.accent)) throw Object.assign(new CrewError(`Pick an accent: ${ACCENTS.join(', ')}.`, 'BAD_LOOK', 400), { key: 'accent' });
+    out.accent = patch.accent;
+  }
+  if (patch.ringText !== undefined) {
+    if (patch.ringText !== null && typeof patch.ringText === 'string' && charLen(patch.ringText.trim()) > CLUB_LIMITS.RING_TEXT_MAX) {
+      throw Object.assign(new CrewError(`Ring text has up to ${CLUB_LIMITS.RING_TEXT_MAX} characters.`, 'RING_TEXT', 400), { key: 'ringText', reason: 'TOO_LONG' });
+    }
+    const v = patch.ringText === null ? '' : publicText(patch.ringText, CLUB_LIMITS.RING_TEXT_MAX, 'RING_TEXT', 'Ring text');
+    out.ringText = v || null;
+  }
+  return out;
+}
+
+function validateCity(raw) {
+  if (raw === null) return null;
+  return publicText(raw, CLUB_LIMITS.CITY_MAX, 'BAD_CITY', 'The city') || null;
+}
+
+/** Ordered house rules: 0..10 non-empty texts of up to 140 characters each (public text rules). */
+function validateHouseRules(list) {
+  if (list === null) return [];
+  if (!Array.isArray(list)) throw new CrewError('Send the house rules as a list.', 'BAD_RULE', 400);
+  if (list.length > CLUB_LIMITS.HOUSE_RULES_MAX) throw new CrewError(`A club has up to ${CLUB_LIMITS.HOUSE_RULES_MAX} house rules.`, 'TOO_MANY_RULES', 400);
+  return list.map((raw, i) => {
+    const text = typeof raw === 'string' ? raw : (raw && typeof raw === 'object' && typeof raw.text === 'string' ? raw.text : null);
+    if (text === null) throw Object.assign(new CrewError(`Rule ${i + 1} must be text.`, 'BAD_RULE', 400), { index: i });
+    let v;
+    try { v = publicText(text, CLUB_LIMITS.HOUSE_RULE_MAX, 'BAD_RULE', `Rule ${i + 1}`); } catch (e) { throw Object.assign(e, { index: i }); }
+    if (!v) throw Object.assign(new CrewError(`Rule ${i + 1} is empty.`, 'BAD_RULE', 400), { index: i, reason: 'EMPTY' });
+    return v;
+  });
+}
+
+/** Cover framing { zoom 1..8, x 0..1, y 0..1 } (x, y = centre of the frame, 0..1 of the picture). 400 BAD_CROP. */
+function validateCoverCrop(raw) {
+  const c = raw && typeof raw === 'object' ? raw : {};
+  const num = (v, lo, hi, dflt) => {
+    if (v === undefined || v === null || v === '') return dflt;
+    const n = Number(v);
+    if (!Number.isFinite(n) || n < lo || n > hi) throw new CrewError('The framing of this cover is not valid.', 'BAD_CROP', 400);
+    return Math.round(n * 10000) / 10000;
+  };
+  return { zoom: num(c.zoom, 1, CLUB_LIMITS.COVER_ZOOM_MAX, 1), x: num(c.x, 0, 1, 0.5), y: num(c.y, 0, 1, 0.5) };
+}
+
+/**
+ * The stored fields a v3.62 club edit changes (`look`, `city`, `houseRules`), computed against the fresh crew so the
+ * caller can write them together with the older fields in ONE replace. `houseRules.updatedAt` moves only when the
+ * text of the rules changes (a member's acceptance stays valid when only requireAccept changes).
+ */
+function clubPatchOf(crew, body, byId = null, now = Date.now()) {
+  const out = {};
+  if (body.look !== undefined) out.look = validateLook(body.look, crew.look || null);
+  if (body.city !== undefined) out.city = validateCity(body.city);
+  if (body.houseRules !== undefined || body.requireRulesAccept !== undefined) {
+    const cur = crew.houseRules || { rules: [], requireAccept: false, updatedAt: 0, updatedBy: null };
+    const next = { ...cur };
+    if (body.houseRules !== undefined) {
+      const rules = validateHouseRules(body.houseRules);
+      if (JSON.stringify(rules) !== JSON.stringify(cur.rules || [])) Object.assign(next, { rules, updatedAt: now, updatedBy: byId });
+    }
+    if (body.requireRulesAccept !== undefined) {
+      if (typeof body.requireRulesAccept !== 'boolean') throw new CrewError('requireRulesAccept must be on or off.', 'BAD_RULE', 400);
+      next.requireAccept = body.requireRulesAccept;
+    }
+    out.houseRules = next;
+  }
+  return out;
+}
+
+/** True when the club asks riders to accept its house rules before joining (and has rules). */
+const rulesRequired = (crew) => !!(crew && crew.houseRules && crew.houseRules.requireAccept && (crew.houseRules.rules || []).length);
+
+/** Stores when `userId` accepted the house rules (member doc). Returns the member or null. */
+async function setRulesAccepted(soda, crewId, userId, at = Date.now()) {
+  const m = await memberOf(soda, crewId, userId);
+  if (!m) return null;
+  const next = { ...stripKey(m), rulesAcceptedAt: at };
+  await soda.replace(C.members, m.key, next);
+  return { ...next, key: m.key };
+}
+
+/** Writes `fields` onto the fresh crew doc (one replace). */
+async function patchCrewDoc(soda, crewId, fields, now = Date.now()) {
+  const fresh = await getCrew(soda, crewId);
+  if (!fresh) return null;
+  const next = { ...stripKey(fresh), ...fields, updatedAt: now };
+  await soda.replace(C.crews, fresh.key, next);
+  return { ...next, key: fresh.key };
+}
+
 module.exports = {
+  STAMP_INKS, ACCENTS, CLUB_LIMITS, CLUB_FIELDS, validateLook, validateCity, validateHouseRules, validateCoverCrop, clubPatchOf,
+  rulesRequired, setRulesAccepted, patchCrewDoc,
   COLLECTIONS: C, LIMITS, ROLES, POLL_TEMPLATES, CrewError, ensureCrewStore,
   isCrewId, isInviteId, isPollId, canManage, canCreatePoll, canModeratePoll,
   cleanText, validateCrewName, validateDescription, validatePoll, validateVote, pollOpen, tally,
@@ -815,5 +1007,6 @@ module.exports = {
   setRole, syncCount, capOf, CLUB_MAX_MEMBERS,
   VISIBILITY, RSVP, visibilityOf, isRideId, addMember, requestOf, requestJoin, cancelRequest, requestsOf, requestsBy, discover,
   validateRide, getRide, ridesOf, createRide, updateRide, cancelRide, rsvpsOf, answerRide, forgetMemberActivity,
+  JOIN_RULE_KEYS, FORBIDDEN_CONDITION_RE, validateJoinRules, setJoinRules,
   _resetForTests: () => { migrated = new WeakSet(); },
 };

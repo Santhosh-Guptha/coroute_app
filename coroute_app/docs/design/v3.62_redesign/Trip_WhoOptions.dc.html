@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Who options</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#2B7A8C}a:hover{color:#1F5F6E}
+</style>
+</helmet>
+<div style="width:860px;height:844px;box-sizing:border-box;background:#E4E9E8;font-family:Manrope,system-ui,sans-serif;color:#1F2328;overflow:hidden;display:flex;gap:40px;padding:0 20px">
+<div style="width:390px;height:844px;background:#F6F4F0;position:relative;overflow:hidden;flex:none">
+<header style="background:#1F5F6E;color:#fff;padding:4px 8px 20px;position:relative">
+<div style="display:flex;align-items:center;height:56px"><button aria-label="Back" style="width:48px;height:48px;border:0;background:none;color:#fff;display:flex;align-items:center;justify-content:center"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M15 18l-6-6 6-6"></path></svg></button><span style="font-size:13px;font-weight:700;opacity:.85">Step 4 of 4 · Who</span></div>
+<h1 style="margin:0 12px;font-size:28px;font-weight:800">Who's in the pack?</h1>
+<div style="position:absolute;left:0;right:0;bottom:6px;height:4px;background:repeating-linear-gradient(90deg,#D9822B 0 22px,transparent 22px 40px)"></div>
+</header>
+<div style="padding:14px 16px;display:flex;flex-direction:column;gap:12px">
+<div role="radiogroup" aria-label="Who" style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+<button role="radio" aria-checked="false" style="height:56px;border:1px solid #CBD5D3;border-radius:14px;background:#fff;font-family:Manrope"><b style="font-size:15px">Lone wolf</b><div style="font-size:11px;color:#4A5A58">Just me</div></button>
+<button role="radio" aria-checked="true" style="height:56px;border:2px solid #2B7A8C;border-radius:14px;background:#E2EFF2;color:#1F5F6E;font-family:Manrope"><b style="font-size:15px">Pack ride</b><div style="font-size:11px">With friends</div></button>
+</div>
+<div><b style="font-size:15px">Stamp it with a club</b><div style="font-size:12px;color:#4A5A58">Tap a club or crew to make it their ride. Members get the invite.</div></div>
+<div style="display:flex;gap:6px;align-items:center;justify-content:space-between">
+<button aria-pressed="true" aria-label="Deccan Throttle, selected" style="width:84px;height:84px;border:0;background:none;padding:0;position:relative"><svg aria-hidden="true" width="84" height="84" viewBox="0 0 64 64" style="transform:rotate(-10deg)"><defs><path id="a1" d="M32 32m-22 0a22 22 0 1 1 44 0a22 22 0 1 1-44 0"></path></defs><circle cx="32" cy="32" r="30" fill="none" stroke="#1F5F6E" stroke-width="2.5" stroke-dasharray="40 2 18 1"></circle><circle cx="32" cy="32" r="16" fill="#E2EFF2" stroke="#1F5F6E" stroke-width="1.5"></circle><text font-size="7.5" font-weight="800" fill="#1F5F6E" letter-spacing="1"><textPath href="#a1">DECCAN THROTTLE · HYD ·</textPath></text><path d="M22 38l6-10 4 6 3-4 7 8z" fill="#1F5F6E"></path></svg><span style="position:absolute;right:4px;bottom:6px;width:22px;height:22px;border-radius:11px;background:#2B7A8C;display:flex;align-items:center;justify-content:center"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3"><path d="M5 12l5 5 9-10"></path></svg></span></button>
+<button aria-pressed="false" aria-label="Ghat Road Riders" style="width:72px;height:72px;border:0;background:none;padding:0;opacity:.5"><svg aria-hidden="true" width="72" height="72" viewBox="0 0 64 64" style="transform:rotate(7deg)"><defs><path id="a2" d="M32 32m-22 0a22 22 0 1 1 44 0a22 22 0 1 1-44 0"></path></defs><circle cx="32" cy="32" r="30" fill="none" stroke="#6B3A0E" stroke-width="2"></circle><text font-size="7.5" font-weight="800" fill="#6B3A0E"><textPath href="#a2">GHAT ROAD RIDERS ·</textPath></text><circle cx="32" cy="32" r="8" fill="none" stroke="#6B3A0E" stroke-width="3"></circle></svg></button>
+<button aria-pressed="false" aria-label="Old City Bullets" style="width:72px;height:72px;border:0;background:none;padding:0;opacity:.5"><svg aria-hidden="true" width="72" height="72" viewBox="0 0 64 64" style="transform:rotate(-4deg)"><defs><path id="a3" d="M32 32m-22 0a22 22 0 1 1 44 0a22 22 0 1 1-44 0"></path></defs><circle cx="32" cy="32" r="30" fill="none" stroke="#4A5A58" stroke-width="2"></circle><text font-size="7.5" font-weight="800" fill="#4A5A58"><textPath href="#a3">OLD CITY BULLETS ·</textPath></text><path d="M24 36h16M28 28h8l4 8" stroke="#4A5A58" stroke-width="3" fill="none"></path></svg></button>
+<button aria-label="See all clubs and crews" style="width:56px;height:56px;border-radius:28px;border:1px dashed #CBD5D3;background:#fff;color:#2B7A8C;font:800 13px Manrope">All</button>
+</div>
+<div style="background:#fff;border:1px solid #E4E9E8;border-radius:16px;padding:4px 14px">
+<div style="font-size:12px;font-weight:800;color:#4A5A58;padding-top:8px">Recent riders</div>
+<label style="min-height:52px;display:flex;align-items:center;gap:10px;border-bottom:1px solid #EEF2F1"><span style="width:36px;height:36px;border-radius:18px;background:#D9822B;color:#fff;font-weight:800;display:flex;align-items:center;justify-content:center">A</span><span style="flex:1"><b style="font-size:15px">Arjun</b><div style="font-size:12px;color:#4A5A58">Rode with you to Srisailam</div></span><input type="checkbox" checked style="width:22px;height:22px;accent-color:#2B7A8C"></label>
+<label style="min-height:52px;display:flex;align-items:center;gap:10px;border-bottom:1px solid #EEF2F1"><span style="width:36px;height:36px;border-radius:18px;background:#2B7A8C;color:#fff;font-weight:800;display:flex;align-items:center;justify-content:center">M</span><span style="flex:1"><b style="font-size:15px">Meera</b><div style="font-size:12px;color:#4A5A58">Deccan Throttle</div></span><input type="checkbox" checked style="width:22px;height:22px;accent-color:#2B7A8C"></label>
+<label style="min-height:52px;display:flex;align-items:center;gap:10px"><span style="width:36px;height:36px;border-radius:18px;background:#4A5A58;color:#fff;font-weight:800;display:flex;align-items:center;justify-content:center">K</span><span style="flex:1"><b style="font-size:15px">Kiran</b><div style="font-size:12px;color:#4A5A58">Rode with you last week</div></span><input type="checkbox" style="width:22px;height:22px;accent-color:#2B7A8C"></label>
+</div>
+<button style="min-height:52px;display:flex;align-items:center;background:#fff;border:1px solid #E4E9E8;border-radius:16px;padding:0 14px;font-family:Manrope"><span style="flex:1;text-align:left"><b style="font-size:15px">Who can join</b></span><b style="font-size:14px;color:#2B7A8C">Invite only</b></button>
+<div style="min-height:56px;display:flex;align-items:center;gap:8px;background:#fff;border:1px solid #E4E9E8;border-radius:16px;padding:0 6px 0 14px"><span style="flex:1"><b style="font-size:15px">Max riders</b><div style="font-size:12px;color:#4A5A58">You plus 11</div></span><button aria-label="Fewer riders" style="width:44px;height:44px;border-radius:22px;border:1px solid #CBD5D3;background:#fff;font:800 18px Manrope">-</button><b style="width:36px;text-align:center;font-size:22px;color:#D9822B">12</b><button aria-label="More riders" style="width:44px;height:44px;border-radius:22px;border:1px solid #CBD5D3;background:#fff;font:800 18px Manrope">+</button></div>
+</div>
+</div>
+
+<div style="width:390px;height:844px;position:relative;overflow:hidden;flex:none;background:#F6F4F0">
+<div style="position:absolute;inset:0;background:rgba(15,20,24,0.55)"></div>
+<div role="dialog" aria-label="Who can join" style="position:absolute;left:0;right:0;bottom:0;background:#fff;border-radius:24px 24px 0 0;padding:10px 16px 20px;display:flex;flex-direction:column;gap:10px">
+<span style="align-self:center;width:40px;height:4px;border-radius:2px;background:#CBD5D3"></span>
+<b style="font-size:20px">Who can join</b>
+<div role="radiogroup" aria-label="Who can join" style="display:flex;flex-direction:column;gap:8px">
+<button role="radio" aria-checked="true" style="min-height:68px;display:flex;align-items:center;gap:12px;border:2px solid #2B7A8C;border-radius:14px;background:#E2EFF2;padding:0 14px;font-family:Manrope;text-align:left"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1F5F6E" stroke-width="2"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V8a4 4 0 018 0v3"></path></svg><span style="flex:1"><b style="font-size:15px;color:#1F5F6E">Invite only</b><div style="font-size:12px;color:#4A5A58">Only riders you invite can join.</div></span></button>
+<button role="radio" aria-checked="false" style="min-height:68px;display:flex;align-items:center;gap:12px;border:1px solid #CBD5D3;border-radius:14px;background:#fff;padding:0 14px;font-family:Manrope;text-align:left"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1F2328" stroke-width="2"><path d="M10 14a4 4 0 006 0l3-3a4 4 0 00-6-6l-1 1M14 10a4 4 0 00-6 0l-3 3a4 4 0 006 6l1-1"></path></svg><span style="flex:1"><b style="font-size:15px">Anyone with the link</b><div style="font-size:12px;color:#4A5A58">Anyone with the link or code can join, up to max riders.</div></span></button>
+<button role="radio" aria-checked="false" style="min-height:68px;display:flex;align-items:center;gap:12px;border:1px solid #CBD5D3;border-radius:14px;background:#fff;padding:0 14px;font-family:Manrope;text-align:left"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1F2328" stroke-width="2"><circle cx="9" cy="8" r="3.5"></circle><path d="M2 20c0-4 3-6 7-6s7 2 7 6M16 11l2 2 4-4"></path></svg><span style="flex:1"><b style="font-size:15px">Ask me first</b><div style="font-size:12px;color:#4A5A58">Riders with the link ask to join. You approve each one.</div></span></button>
+</div>
+<p style="margin:0;font-size:12px;color:#4A5A58">You can change this until the ride starts.</p>
+<button style="height:52px;border:0;border-radius:16px;background:#2B7A8C;color:#fff;font:800 16px Manrope">Done</button>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":860,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Club members</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#2B7A8C}a:hover{color:#1F5F6E}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #F6F4F0; font-family: Manrope, system-ui, sans-serif; color: #1F2328; display: flex; flex-direction: column; overflow: hidden; position: relative">
+<div style="height:72px;flex-shrink:0;position:relative;background:linear-gradient(170deg,#F7C98B 0%,#F3A86A 40%,#2B7A8C 100%)">
+<button aria-label="Back" style="position:absolute;top:8px;left:8px;width:44px;height:44px;border-radius:22px;border:0;background:rgba(0,0,0,.35);color:#fff;display:grid;place-items:center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"></path></svg></button>
+</div>
+<div style="display:flex;align-items:center;gap:10px;padding:0 16px;margin-top:-28px;position:relative">
+<svg width="64" height="64" viewBox="0 0 64 64" role="img" aria-label="Deccan Riders Club stamp" style="flex:none;transform:rotate(-8deg)"><defs><path id="mtR" d="M32 32m-23 0a23 23 0 1 1 46 0a23 23 0 1 1-46 0"></path></defs><circle cx="32" cy="32" r="31" fill="#F6F4F0"></circle><circle cx="32" cy="32" r="29.5" fill="none" stroke="#1F5F6E" stroke-width="2.5" stroke-dasharray="40 2 18 1"></circle><text font-family="Manrope" font-size="6" font-weight="800" letter-spacing=".9" fill="#1F5F6E"><textPath href="#mtR">DECCAN RIDERS · HYDERABAD ·</textPath></text><rect x="21" y="21" width="22" height="22" rx="6" fill="#2B7A8C"></rect><text x="32" y="35.5" text-anchor="middle" font-family="Manrope" font-size="9" font-weight="800" fill="#fff">DR</text></svg>
+<div style="padding-top:24px"><div style="font-size:18px;font-weight:800">Deccan Riders Club</div><div style="font-size:13px;color:#4A5A58">248 riders</div></div>
+</div>
+<div role="tablist" aria-label="Club" style="display:flex;padding:0 8px;border-bottom:1px solid #E4E9E8">
+<button role="tab" aria-selected="false" style="flex:1;height:48px;border:0;background:none;font:600 15px Manrope,sans-serif;color:#4A5A58">About</button>
+<button role="tab" aria-selected="false" style="flex:1;height:48px;border:0;background:none;font:600 15px Manrope,sans-serif;color:#4A5A58">Rides</button>
+<button role="tab" aria-selected="true" style="flex:1;height:48px;border:0;background:none;font:800 15px Manrope,sans-serif;color:#2B7A8C;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px">Members<span aria-hidden="true" style="display:flex;gap:3px"><i style="width:9px;height:3px;background:#D9822B;border-radius:2px"></i><i style="width:9px;height:3px;background:#D9822B;border-radius:2px"></i></span></button>
+<button role="tab" aria-selected="false" style="flex:1;height:48px;border:0;background:none;font:600 15px Manrope,sans-serif;color:#4A5A58">Chat</button>
+</div>
+<div style="padding:10px 16px;display:flex;flex-direction:column;gap:9px">
+<section aria-label="Join requests" style="background:#FBEBD8;border-radius:16px;padding:10px 12px;display:flex;flex-direction:column;gap:6px">
+<div style="font-size:14px;font-weight:800;color:#6B3A0E">Knock knock: 2 riders asked to join</div>
+<div style="display:flex;align-items:center;gap:8px">
+<div style="width:40px;height:40px;border-radius:20px;background:#C9D7DB;display:grid;place-items:center;font-weight:800;color:#1F5F6E">AK</div>
+<div style="flex:1;min-width:0"><div style="font-size:15px;font-weight:800">Arjun K</div><div style="font-size:12px;color:#6B3A0E">Meets 4 of 4 · accepted the rules</div></div>
+<button aria-label="Decline Arjun K" style="width:44px;height:44px;border-radius:14px;border:1px solid #D7B48D;background:#fff;color:#6B3A0E;display:grid;place-items:center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+<button style="height:44px;padding:0 14px;border-radius:14px;border:0;background:#2B7A8C;color:#fff;font:800 14px Manrope,sans-serif">Approve</button>
+</div>
+<a href="#" style="font-size:14px;font-weight:700;color:#6B3A0E;min-height:44px;display:flex;align-items:center">See 1 more · meets 3 of 4, asked anyway</a>
+</section>
+<section aria-label="Awards this month" style="display:flex;gap:8px">
+<div style="flex:1;background:#fff;border:1px solid #E4E9E8;border-radius:14px;padding:8px 10px;display:flex;gap:8px;align-items:center"><svg width="30" height="30" viewBox="0 0 40 40" aria-hidden="true" style="flex:none"><path d="M20 3l14 6v10c0 9-6 15-14 18C12 34 6 28 6 19V9z" fill="#FBEBD8" stroke="#D9822B" stroke-width="2" stroke-dasharray="3 2"></path><path d="M13 21l5 5 9-10" stroke="#6B3A0E" stroke-width="2.6" fill="none" stroke-linecap="round"></path></svg><div style="font-size:12px;line-height:1.3"><b>Sweeper of the month</b><br>Meera P</div></div>
+<div style="flex:1;background:#fff;border:1px solid #E4E9E8;border-radius:14px;padding:8px 10px;display:flex;gap:8px;align-items:center"><svg width="30" height="30" viewBox="0 0 40 40" aria-hidden="true" style="flex:none"><path d="M20 3l14 6v10c0 9-6 15-14 18C12 34 6 28 6 19V9z" fill="#E2EFF2" stroke="#2B7A8C" stroke-width="2" stroke-dasharray="3 2"></path><circle cx="20" cy="19" r="6" fill="none" stroke="#1F5F6E" stroke-width="2.4"></circle></svg><div style="font-size:12px;line-height:1.3"><b>Steady lead</b><br>Sai R</div></div>
+</section>
+<div style="display:flex;align-items:center;gap:8px">
+<label for="msearch" style="position:absolute;left:-9999px">Search members</label>
+<input id="msearch" placeholder="Search the pack" style="flex:1;min-width:0;height:44px;box-sizing:border-box;border:1px solid #CBD5D3;border-radius:14px;padding:0 12px;font:500 15px Manrope,sans-serif;background:#fff">
+<button aria-label="Sort members: by Road points" style="height:44px;padding:0 12px;border-radius:14px;border:2px solid #2B7A8C;background:#E2EFF2;color:#1F5F6E;font:800 13px Manrope,sans-serif;display:flex;align-items:center;gap:6px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M7 4v16M3 16l4 4 4-4M14 6h7M14 12h5M14 18h3"></path></svg>Road points</button>
+</div>
+<section aria-label="Road cred board" style="background:#fff;border:1px solid #E4E9E8;border-radius:16px">
+<div style="padding:8px 12px 4px;font-size:12px;color:#4A5A58"><b style="color:#1F2328;font-size:14px">Road cred board · December · all 248</b><br>Level from verified riding. Points for safe riding, sweeping, helping. Never speed.</div>
+<div style="display:flex;align-items:center;gap:10px;padding:8px 12px;border-bottom:1px solid #EEF2F1">
+<span style="width:18px;font-size:15px;font-weight:800;color:#D9822B">1</span>
+<div style="width:40px;height:40px;border-radius:20px;background:#D7C6E6;color:#4B2E6B;display:grid;place-items:center;font-weight:800">MP</div>
+<div style="flex:1;min-width:0"><div style="font-size:15px;font-weight:800">Meera P <span style="font-size:11px;font-weight:800;padding:2px 8px;border-radius:10px;background:#EEF2F1;color:#3A4644">Co-admin</span></div><div style="font-size:12px;color:#4A5A58">L4 Road captain · 9 patches</div></div>
+<b style="font-size:16px;color:#D9822B">640 RP</b>
+</div>
+<div style="display:flex;align-items:center;gap:10px;padding:8px 12px;border-bottom:1px solid #EEF2F1">
+<span style="width:18px;font-size:15px;font-weight:800;color:#4A5A58">–</span>
+<div style="width:40px;height:40px;border-radius:20px;background:#2B7A8C;color:#fff;display:grid;place-items:center;font-weight:800">SR</div>
+<div style="flex:1;min-width:0"><div style="font-size:15px;font-weight:800">Sai R <span style="font-size:11px;font-weight:800;padding:2px 8px;border-radius:10px;background:#E2EFF2;color:#1F5F6E">Admin</span></div><div style="font-size:12px;color:#4A5A58">L5 Tour master · 12 patches</div></div>
+<span style="display:flex;align-items:center;gap:4px;font-size:11px;font-weight:700;color:#4A5A58;background:#EEF2F1;padding:4px 8px;border-radius:10px"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"></rect><path d="M8 11V8a4 4 0 0 1 8 0v3"></path></svg>Hidden by rider</span>
+</div>
+<div style="display:flex;align-items:center;gap:10px;padding:4px 2px 4px 12px">
+<span style="width:18px;font-size:15px;font-weight:800;color:#D9822B">2</span>
+<div style="width:40px;height:40px;border-radius:20px;background:#F1D9C0;color:#6B3A0E;display:grid;place-items:center;font-weight:800">VN</div>
+<div style="flex:1;min-width:0"><div style="font-size:15px;font-weight:800">Vikram N</div><div style="font-size:12px;color:#4A5A58">L1 Rookie · joined 2 Dec</div></div>
+<b style="font-size:16px;color:#D9822B">120 RP</b>
+<button aria-label="Options for Vikram N" style="width:44px;height:44px;border:0;background:none;color:#4A5A58;display:grid;place-items:center"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="2"></circle><circle cx="12" cy="12" r="2"></circle><circle cx="12" cy="19" r="2"></circle></svg></button>
+</div>
+<div style="display:flex;align-items:center;gap:10px;padding:8px 12px;border-top:1px solid #EEF2F1">
+<span style="width:18px;font-size:15px;font-weight:800;color:#4A5A58">3</span>
+<div style="width:40px;height:40px;border-radius:20px;background:#E8F3EC;color:#2E7D4F;display:grid;place-items:center;font-weight:800">PS</div>
+<div style="flex:1;min-width:0"><div style="font-size:15px;font-weight:800">Priya S</div><div style="font-size:12px;color:#4A5A58">L2 Road rider · <svg style="vertical-align:-1px" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"></rect><path d="M8 11V8a4 4 0 0 1 8 0v3"></path></svg> patches hidden</div></div>
+<b style="font-size:16px;color:#D9822B">95 RP</b>
+</div>
+<a href="#" style="display:flex;align-items:center;justify-content:center;min-height:48px;border-top:1px solid #EEF2F1;font-size:14px;font-weight:700">See all 248 riders</a>
+</section>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

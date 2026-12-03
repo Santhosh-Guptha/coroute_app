@@ -9,6 +9,8 @@ import '../../data/services/engagement_service.dart';
 import '../../data/services/meta_service.dart';
 import '../../domain/engagement/engagement_config.dart';
 import '../settings/diagnostics_screen.dart';
+import '../reviews_after_v362/rev_app_feedback_v362.dart';
+import '../reviews_after_v362/rev_kit_v362.dart';
 
 /// 3.55 "Rate CoRoute" and "Send feedback" (docs/features_355/ratings_reviews.md): the permanent
 /// rows in Profile › Help (only there since Nov 11). Two separate rows, never one question that
@@ -35,7 +37,11 @@ class RateAndFeedback {
 
   /// The one feedback screen (report a problem, suggest a safety feature, other).
   static Future<void> openFeedback(BuildContext context, {FeedbackCategory category = FeedbackCategory.problem, String? initialMessage}) =>
-      Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => SendFeedbackScreen(initial: category, initialMessage: initialMessage)));
+      Navigator.of(context).push(MaterialPageRoute<void>(
+          // v3.62 wave 5 (board Rev_AppFeedback): the four-kind screen while redesignV362 is on.
+          builder: (_) => context.revRedesignNow
+              ? SendFeedbackV362Screen(initial: SendFeedbackV362Screen.kindFor(category), initialMessage: initialMessage)
+              : SendFeedbackScreen(initial: category, initialMessage: initialMessage)));
 }
 
 /// What a message is about. One screen replaces the old "Report a problem", "Suggest a safety

@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Emergency help</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#2B7A8C}a:hover{color:#1F5F6E}
+</style>
+</helmet>
+<div style="width: 390px; height: 1120px; box-sizing: border-box; background: #F6F4F0; font-family: Manrope, system-ui, sans-serif; color: #1F2328; overflow: hidden; position: relative">
+<div style="padding: 40px 20px; display: flex; flex-direction: column; gap: 12px"><div style="height: 28px; width: 180px; border-radius: 8px; background: #E4E9E8"></div><div style="height: 120px; border-radius: 16px; background: #FFFFFF"></div><div style="height: 90px; border-radius: 16px; background: #FFFFFF"></div></div>
+<div style="position: absolute; inset: 0; background: rgba(15,20,24,0.55)"></div>
+<div role="dialog" aria-label="Emergency help" style="position: absolute; left: 0; right: 0; bottom: 0; top: 96px; background: #FFFFFF; border-radius: 24px 24px 0 0; padding: 10px 16px 20px; display: flex; flex-direction: column; gap: 10px">
+<div style="width: 40px; height: 5px; border-radius: 3px; background: #CBD5D3; align-self: center; margin-bottom: 4px"></div>
+
+<div style="border: 2px solid #B3261E; border-radius: 16px; padding: 14px; display: flex; gap: 12px; align-items: center">
+<div style="width: 44px; height: 44px; border-radius: 22px; background: #B3261E; display: flex; align-items: center; justify-content: center; flex: none"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l10 18H2z"></path><path d="M12 10v4M12 17v.5"></path></svg></div>
+<div><div style="font-size: 19px; font-weight: 800; color: #B3261E">Emergency help</div><div style="font-size: 14px; color: #4A5A58; margin-top: 2px; line-height: 1.35">Call or text your emergency contact, or dial 112.</div></div>
+</div>
+
+<button style="min-height: 64px; border: 0; border-radius: 16px; background: #B3261E; color: #FFFFFF; font: 800 17px Manrope, sans-serif; display: flex; align-items: center; justify-content: center; gap: 10px"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"></path></svg>Send SOS to Asha</button>
+<div style="font-size: 13.5px; color: #4A5A58; line-height: 1.4">Texts your location from this phone in 10 seconds. Tap False alarm below to stop it.</div>
+
+<div style="display: flex; align-items: center; gap: 10px; background: #F6F4F0; border-radius: 14px; padding: 8px 8px 8px 14px">
+<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1F5F6E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6-7-11a7 7 0 0 1 14 0c0 5-7 11-7 11z"></path><circle cx="12" cy="10" r="2.5"></circle></svg>
+<div style="flex: 1; font-size: 13px; font-weight: 700; color: #4A5A58">Position: 17.44012, 78.34891</div>
+<button style="min-height: 44px; padding: 0 14px; border: 1.5px solid #2B7A8C; border-radius: 12px; background: #FFFFFF; color: #1F5F6E; font: 800 13px Manrope, sans-serif">Copy link</button>
+</div>
+
+<button style="min-height: 60px; border: 0; border-radius: 16px; background: #2B7A8C; color: #FFFFFF; font: 800 15px Manrope, sans-serif; display: flex; align-items: center; justify-content: center; gap: 10px; padding: 0 12px"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h4l2 5-3 2a11 11 0 0 0 5 5l2-3 5 2v4a2 2 0 0 1-2 2A17 17 0 0 1 3 6a2 2 0 0 1 2-2"></path></svg>Call Asha (+91 9XXXX XXX80)</button>
+<button style="min-height: 56px; border: 2px solid #2B7A8C; border-radius: 16px; background: #FFFFFF; color: #1F5F6E; font: 800 14px Manrope, sans-serif; display: flex; align-items: center; justify-content: center; gap: 10px"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1F5F6E" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"></path></svg>Text my location to +91 9XXXX XXX80</button>
+
+<button style="min-height: 64px; border: 2px solid #B3261E; border-radius: 16px; background: #FFFFFF; color: #B3261E; font: 800 17px Manrope, sans-serif; display: flex; align-items: center; justify-content: center; gap: 10px"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#B3261E" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h4l2 5-3 2a11 11 0 0 0 5 5l2-3 5 2v4a2 2 0 0 1-2 2A17 17 0 0 1 3 6a2 2 0 0 1 2-2"></path></svg>Dial 112 (emergency services)</button>
+<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px">
+<button style="min-height: 56px; border: 2px solid #B3261E; border-radius: 16px; background: #FFFFFF; color: #B3261E; font: 800 14px Manrope, sans-serif">Dial 108 (Ambulance)</button>
+<button style="min-height: 56px; border: 2px solid #1F5F6E; border-radius: 16px; background: #FFFFFF; color: #1F5F6E; font: 800 14px Manrope, sans-serif">Dial 100 (Police)</button>
+</div>
+<button style="min-height: 56px; border: 2px solid #D9822B; border-radius: 16px; background: #FFFFFF; color: #6B3A0E; font: 800 14px Manrope, sans-serif">Dial 1033 (NHAI Highway Helpline)</button>
+
+<div style="height: 1px; background: #EEF2F1; margin: 4px 0"></div>
+<button style="min-height: 56px; border: 0; border-radius: 16px; background: #2E7D4F; color: #FFFFFF; font: 800 15px Manrope, sans-serif">Help reached me</button>
+<button style="min-height: 56px; border: 2px solid #CBD5D3; border-radius: 16px; background: #FFFFFF; color: #1F2328; font: 800 15px Manrope, sans-serif">False alarm</button>
+<button style="min-height: 48px; border: 0; background: transparent; color: #1F5F6E; font: 800 14px Manrope, sans-serif">Keep it on</button>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1120}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

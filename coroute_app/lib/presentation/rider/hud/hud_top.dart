@@ -4,6 +4,9 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/ui/ui.dart';
 import '../../../domain/route/next_turn.dart' as nt;
 import 'hud_logic.dart';
+// v3.62 wave 7: the board look (Ride_Cockpit, Ride_Pills) with `redesignV362` on; off, unchanged.
+import '../../ride_v362/ride_v362_kit.dart';
+import '../../../domain/ride/ride_v362.dart';
 
 /// Round 11 ride HUD: the top of the ride screen.
 ///
@@ -193,6 +196,8 @@ class HudStatusChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // v3.62 wave 7 (Ride_Pills): the mood pill, same icon, words, tap and at least the same 36 dp height.
+    if (rideV362On(context)) return RidePillV362(icon: icon, label: label, mood: rideMoodOf(warn: warn), onTap: onTap);
     final fg = warn ? AppTheme.accentStrong : AppTheme.primary;
     return Material(
       color: warn ? AppTheme.accentSoft : AppTheme.card,
@@ -451,6 +456,9 @@ class HudCombinedBar extends StatelessWidget {
     final then = m.thenLine;
     final status = routeStatus;
     final back = onBack;
+    // v3.62 wave 7 (Ride_Cockpit top card): a bigger turn tile and distance, the road on its own line. Same data,
+    // keys, taps and TalkBack label.
+    final v362 = rideV362On(context);
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -484,11 +492,11 @@ class HudCombinedBar extends StatelessWidget {
                         else
                           const SizedBox(width: Space.s4),
                         Container(
-                          width: 48,
-                          height: 48,
+                          width: v362 ? 52 : 48,
+                          height: v362 ? 52 : 48,
                           decoration: BoxDecoration(
                             color: m.free ? AppTheme.surfaceAlt : (emergencyRoute ? AppTheme.sos : AppTheme.primaryFill),
-                            borderRadius: Radii.mdAll,
+                            borderRadius: v362 ? Radii.lgAll : Radii.mdAll,
                           ),
                           child: Icon(m.free ? Icons.edit_road_rounded : hudTurnIcon(m.direction), size: 32, color: m.free ? AppTheme.primary : Colors.white),
                         ),
@@ -509,6 +517,16 @@ class HudCombinedBar extends StatelessWidget {
                                   mainAxisAlignment: MainAxisAlignment.center,
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
+                                    if (v362) ...[
+                                      Text(headline,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: m.free
+                                              ? AppText.title.copyWith(fontSize: 18, height: 1.2, fontWeight: FontWeight.w800)
+                                              : AppText.metric.copyWith(fontSize: 26, height: 1.1, fontWeight: FontWeight.w800, fontFeatures: const [FontFeature.tabularFigures()])),
+                                      if (body.isNotEmpty)
+                                        Text(body, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.label.copyWith(color: AppTheme.text2, height: 1.25)),
+                                    ] else
                                     Row(
                                       crossAxisAlignment: CrossAxisAlignment.baseline,
                                       textBaseline: TextBaseline.alphabetic,
@@ -527,7 +545,8 @@ class HudCombinedBar extends StatelessWidget {
                                       ],
                                     ),
                                     Row(children: [
-                                      Icon(emergencyRoute ? Icons.emergency_rounded : Icons.flag_outlined, size: 14, color: emergencyRoute ? AppTheme.sos : AppTheme.textMuted),
+                                      Icon(emergencyRoute ? Icons.emergency_rounded : Icons.flag_outlined, size: 14,
+                                          color: emergencyRoute ? AppTheme.sos : (v362 ? AppTheme.accent : AppTheme.textMuted)),
                                       const SizedBox(width: Space.s4),
                                       Flexible(
                                         child: Text(dest,

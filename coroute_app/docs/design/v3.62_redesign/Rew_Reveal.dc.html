@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Patch reveal</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#2B7A8C}a:hover{color:#1F5F6E}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: radial-gradient(circle at 50% 38%,#4A3A1C 0%,#1C2026 48%,#15181C 100%); font-family: Manrope, system-ui, sans-serif; color: #E7E3DC; overflow: hidden; position: relative; display: flex; flex-direction: column; align-items: center; padding: 0 20px 20px">
+<div style="align-self: stretch; display: flex; align-items: center; height: 56px; margin-top: 8px">
+<button aria-label="Close" style="width: 48px; height: 48px; border: 0; background: transparent; margin-left: -12px"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#E7E3DC" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+<span style="flex: 1; text-align: center; font-size: 13px; font-weight: 700; color: #AEB4B9; margin-right: 36px">A surprise from the road</span>
+</div>
+
+<ol aria-label="Reveal steps" style="list-style: none; margin: 0; padding: 0; display: flex; gap: 10px; align-self: stretch; justify-content: center">
+<li style="display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11px; font-weight: 700; color: #AEB4B9; width: 84px">
+<svg width="44" height="48" viewBox="0 0 56 62" aria-hidden="true"><path d="M28 2l7 9 11-2-2 11 9 7-9 7 2 11-11-2-7 9-7-9-11 2 2-11-9-7 9-7-2-11 11 2z" fill="#2C323A" stroke="#C9A227" stroke-width="2" stroke-dasharray="3 2"></path><text x="28" y="35" text-anchor="middle" font-family="Manrope" font-size="14" font-weight="800" fill="#F2C14E">???</text></svg>1 · Wrapped</li>
+<li style="display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11px; font-weight: 700; color: #AEB4B9; width: 84px">
+<svg width="44" height="48" viewBox="0 0 56 62" aria-hidden="true"><g transform="translate(28 0) scale(.35 1) translate(-28 0)"><path d="M28 2l7 9 11-2-2 11 9 7-9 7 2 11-11-2-7 9-7-9-11 2 2-11-9-7 9-7-2-11 11 2z" fill="#C9A227" stroke="#FFF3DC" stroke-width="2"></path></g><path d="M8 20c-4 6-4 16 0 22M48 20c4 6 4 16 0 22" stroke="#F2C14E" stroke-width="2" fill="none" stroke-linecap="round"></path></svg>2 · Flip</li>
+<li aria-current="step" style="display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11px; font-weight: 800; color: #F2C14E; width: 84px">
+<svg width="44" height="48" viewBox="0 0 56 62" aria-hidden="true"><path d="M28 2l7 9 11-2-2 11 9 7-9 7 2 11-11-2-7 9-7-9-11 2 2-11-9-7 9-7-2-11 11 2z" fill="#1F5F6E" stroke="#F2C14E" stroke-width="2.5"></path><path d="M16 38h24M28 20v12" stroke="#F2C14E" stroke-width="2.5" stroke-linecap="round"></path></svg>3 · Revealed</li>
+</ol>
+
+<div style="position: relative; margin-top: 18px; width: 240px; height: 250px; display: grid; place-items: center">
+<svg width="240" height="250" viewBox="0 0 240 250" role="img" aria-label="Legendary patch Long road gold, gold thread embroidery with a shine">
+<defs>
+<linearGradient id="rvGold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFF3DC"></stop><stop offset=".35" stop-color="#F2C14E"></stop><stop offset=".7" stop-color="#C9A227"></stop><stop offset="1" stop-color="#8A6A12"></stop></linearGradient>
+<linearGradient id="rvShine" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#FFFFFF" stop-opacity="0"></stop><stop offset=".5" stop-color="#FFFFFF" stop-opacity=".55"></stop><stop offset="1" stop-color="#FFFFFF" stop-opacity="0"></stop></linearGradient>
+<clipPath id="rvClip"><path d="M120 14l28 36 45-8-8 45 36 28-36 28 8 45-45-8-28 36-28-36-45 8 8-45-36-28 36-28-8-45 45 8z"></path></clipPath>
+</defs>
+<path d="M120 14l28 36 45-8-8 45 36 28-36 28 8 45-45-8-28 36-28-36-45 8 8-45-36-28 36-28-8-45 45 8z" fill="url(#rvGold)"></path>
+<path d="M120 30l23 30 37-7-7 37 30 23-30 23 7 37-37-7-23 30-23-30-37 7 7-37-30-23 30-23-7-37 37 7z" fill="#1F5F6E" stroke="#FFF3DC" stroke-width="2" stroke-dasharray="5 3"></path>
+<circle cx="120" cy="123" r="52" fill="none" stroke="#F2C14E" stroke-width="1.5" stroke-dasharray="2 3"></circle>
+<path d="M78 150l22-34 14 18 12-16 36 32z" fill="url(#rvGold)"></path>
+<path d="M84 160c20-10 50 6 72-6" stroke="#FFF3DC" stroke-width="3" stroke-dasharray="7 5" fill="none" stroke-linecap="round"></path>
+<text x="120" y="106" text-anchor="middle" font-family="Manrope" font-size="22" font-weight="800" fill="#FFF3DC">15K</text>
+<g clip-path="url(#rvClip)"><rect x="40" y="-20" width="44" height="300" fill="url(#rvShine)" transform="rotate(24 120 125)"></rect></g>
+<path d="M206 30l4 9 9 4-9 4-4 9-4-9-9-4 9-4zM30 200l3 6 6 3-6 3-3 6-3-6-6-3 6-3zM214 196l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" fill="#FFF3DC"></path>
+</svg>
+</div>
+
+<span style="margin-top: 6px; font-size: 12px; font-weight: 800; color: #1F2328; background: linear-gradient(90deg,#F2C14E,#FFF3DC,#F2C14E); padding: 5px 12px; border-radius: 999px; transform: rotate(-3deg); box-shadow: 0 2px 0 #8A6A12">Legendary patch</span>
+<h1 style="margin: 10px 0 0; font-size: 30px; font-weight: 800; color: #FFFFFF; text-align: center">Long road gold</h1>
+<div style="font-size: 14px; color: #E7E3DC; text-align: center; margin-top: 4px">15,000 verified km, every one of them ridden.</div>
+<div style="font-size: 12px; color: #AEB4B9; text-align: center; margin-top: 4px">Gold thread embroidery · a shine when it catches the light</div>
+<div style="margin-top: 12px; font-size: 15px; font-weight: 800; color: #F2C14E; letter-spacing: .3px">Can't be bought. Only ridden.</div>
+
+<div style="flex: 1"></div>
+<div style="align-self: stretch; display: flex; flex-direction: column; gap: 8px">
+<button style="height: 56px; border: 0; border-radius: 16px; background: #5FB3C4; color: #0E2A30; font: 800 16px Manrope, sans-serif">Stitch it on my rider card</button>
+<div style="display: flex; gap: 8px">
+<button style="flex: 1; height: 48px; border-radius: 14px; border: 1px solid #5FB3C4; background: transparent; color: #5FB3C4; font: 700 14px Manrope, sans-serif">Share the news</button>
+<button style="flex: 1; height: 48px; border-radius: 14px; border: 1px solid #2C323A; background: transparent; color: #E7E3DC; font: 700 14px Manrope, sans-serif">Later</button>
+</div>
+<a href="#" style="min-height: 44px; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; color: #AEB4B9">Club members can see it · Change who sees it</a>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

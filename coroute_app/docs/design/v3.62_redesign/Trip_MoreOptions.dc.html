@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>More trip options</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#2B7A8C}a:hover{color:#1F5F6E}
+</style>
+</helmet>
+<div style="width:860px;height:844px;box-sizing:border-box;background:#E4E9E8;font-family:Manrope,system-ui,sans-serif;color:#1F2328;overflow:hidden;display:flex;gap:40px;padding:0 20px">
+<div style="width:390px;height:844px;background:#F6F4F0;overflow:hidden;flex:none">
+<header style="background:#1F5F6E;color:#fff;padding:4px 8px 20px;position:relative">
+<div style="display:flex;align-items:center;height:56px"><button aria-label="Close more options" style="width:48px;height:48px;border:0;background:none;color:#fff;display:flex;align-items:center;justify-content:center"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M15 18l-6-6 6-6"></path></svg></button><span style="font-size:13px;font-weight:700;opacity:.85">More options · all optional</span></div>
+<h1 style="margin:0 12px;font-size:24px;font-weight:800;line-height:1.15">Dial in the details</h1>
+<div style="position:absolute;left:0;right:0;bottom:6px;height:4px;background:repeating-linear-gradient(90deg,#D9822B 0 22px,transparent 22px 40px)"></div>
+</header>
+<div style="padding:12px 16px 0;display:flex;flex-direction:column;gap:12px">
+<section style="background:#fff;border:1px solid #E4E9E8;border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:8px">
+<div><b style="font-size:17px">Pack your saddlebag</b><div style="font-size:12px;color:#4A5A58">Pre-ride checklist · riders tick it before the start</div></div>
+<div style="display:flex;gap:6px;flex-wrap:wrap">
+<button style="height:40px;padding:0 12px;border-radius:20px;border:2px solid #2B7A8C;background:#E2EFF2;color:#1F5F6E;font:800 13px Manrope">Day ride</button>
+<button style="height:40px;padding:0 12px;border-radius:20px;border:1px solid #CBD5D3;background:#fff;font:600 13px Manrope">Long trip</button>
+<button style="height:40px;padding:0 12px;border-radius:20px;border:1px solid #CBD5D3;background:#fff;font:600 13px Manrope">Rain</button>
+<button style="height:40px;padding:0 12px;border-radius:20px;border:1px solid #CBD5D3;background:#fff;font:600 13px Manrope">Night</button>
+<button style="height:40px;padding:0 12px;border-radius:20px;border:1px solid #CBD5D3;background:#fff;font:600 13px Manrope">None</button>
+</div>
+<div style="display:flex;flex-direction:column">
+<div style="min-height:40px;display:flex;align-items:center;gap:8px;border-bottom:1px solid #EEF2F1;font-size:14px"><span style="flex:1">Helmet and riding gear</span><span style="font-size:11px;font-weight:800;color:#6B3A0E;background:#FBEBD8;border-radius:8px;padding:2px 8px">Required</span></div>
+<div style="min-height:40px;display:flex;align-items:center;gap:8px;border-bottom:1px solid #EEF2F1;font-size:14px"><span style="flex:1">Licence, RC and insurance</span><span style="font-size:11px;font-weight:800;color:#6B3A0E;background:#FBEBD8;border-radius:8px;padding:2px 8px">Required</span></div>
+<div style="min-height:40px;display:flex;align-items:center;gap:8px;border-bottom:1px solid #EEF2F1;font-size:14px"><span style="flex:1">Emergency contact set in CoRoute</span><span style="font-size:11px;font-weight:800;color:#6B3A0E;background:#FBEBD8;border-radius:8px;padding:2px 8px">Required</span></div>
+<div style="min-height:40px;display:flex;align-items:center;gap:8px;border-bottom:1px solid #EEF2F1;font-size:14px"><span style="flex:1">Tyres and brakes checked</span><button style="height:40px;border:1px solid #CBD5D3;border-radius:10px;background:#fff;font:700 11px Manrope;color:#4A5A58">Make required</button></div>
+<div style="min-height:40px;display:flex;align-items:center;gap:8px;border-bottom:1px solid #EEF2F1;font-size:14px"><span style="flex:1">Full tank before the meeting point</span></div>
+<div style="min-height:40px;display:flex;align-items:center;gap:8px;font-size:14px"><span style="flex:1">Phone charged, power bank</span></div>
+</div>
+<label style="display:flex;gap:8px;align-items:center"><span style="position:absolute;left:-9999px">New checklist item</span><input placeholder="Add an item, like rain covers" style="flex:1;height:44px;border:1px solid #CBD5D3;border-radius:12px;padding:0 12px;font:500 14px Manrope"><button aria-label="Add item" style="width:44px;height:44px;border:0;border-radius:12px;background:#2B7A8C;color:#fff;font:800 20px Manrope">+</button></label>
+</section>
+<section style="background:#fff;border:1px solid #E4E9E8;border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:8px">
+<div><b style="font-size:17px">How fast do we roll?</b><div style="font-size:12px;color:#4A5A58">Group speed limit</div></div>
+<div role="radiogroup" aria-label="Group speed limit" style="display:flex;gap:6px;flex-wrap:wrap">
+<button role="radio" aria-checked="false" style="height:40px;padding:0 12px;border-radius:20px;border:1px solid #CBD5D3;background:#fff;font:600 13px Manrope">No limit</button>
+<button role="radio" aria-checked="false" style="height:40px;padding:0 12px;border-radius:20px;border:1px solid #CBD5D3;background:#fff;font:600 13px Manrope">60 km/h</button>
+<button role="radio" aria-checked="true" style="height:40px;padding:0 12px;border-radius:20px;border:2px solid #2B7A8C;background:#E2EFF2;color:#1F5F6E;font:800 13px Manrope">80 km/h</button>
+<button role="radio" aria-checked="false" style="height:40px;padding:0 12px;border-radius:20px;border:1px solid #CBD5D3;background:#fff;font:600 13px Manrope">100 km/h</button>
+</div>
+<div style="font-size:12px;color:#4A5A58">Riders see "Up to 80 km/h" on the trip page.</div>
+</section>
+</div>
+</div>
+
+<div style="width:390px;height:844px;background:#F6F4F0;overflow:hidden;flex:none;padding-top:12px;box-sizing:border-box">
+<div style="padding:0 16px;display:flex;flex-direction:column;gap:12px">
+<section style="background:#fff;border:1px solid #E4E9E8;border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:8px">
+<div><b style="font-size:17px">Who leads, who sweeps</b><div style="font-size:12px;color:#4A5A58">Ride roles · you can change them on the ride</div></div>
+<div style="min-height:56px;display:flex;align-items:center;gap:10px;border-bottom:1px solid #EEF2F1"><span style="width:40px;height:40px;border-radius:12px;background:#2B7A8C;color:#fff;font:800 13px Manrope;display:flex;align-items:center;justify-content:center">L</span><span style="flex:1"><b style="font-size:15px">Lead</b><div style="font-size:12px;color:#4A5A58">Sets the line and the pace</div></span><button style="height:44px;padding:0 12px;border:1px solid #CBD5D3;border-radius:12px;background:#fff;font:700 14px Manrope">You</button></div>
+<div style="min-height:56px;display:flex;align-items:center;gap:10px;border-bottom:1px solid #EEF2F1"><span style="width:40px;height:40px;border-radius:12px;background:#E2EFF2;color:#1F5F6E;font:800 13px Manrope;display:flex;align-items:center;justify-content:center">M</span><span style="flex:1"><b style="font-size:15px">Middle</b><div style="font-size:12px;color:#4A5A58">Everyone else</div></span><span style="font-size:13px;color:#4A5A58;padding-right:8px">Auto</span></div>
+<div style="min-height:56px;display:flex;align-items:center;gap:10px"><span style="width:40px;height:40px;border-radius:12px;background:#D9822B;color:#fff;font:800 13px Manrope;display:flex;align-items:center;justify-content:center">S</span><span style="flex:1"><b style="font-size:15px">Sweeper</b><div style="font-size:12px;color:#4A5A58">Rides last, nobody left behind</div></span><button style="height:44px;padding:0 12px;border:2px solid #2B7A8C;border-radius:12px;background:#E2EFF2;color:#1F5F6E;font:800 14px Manrope">Arjun</button></div>
+<div style="display:flex;gap:6px;flex-wrap:wrap;padding-top:4px"><span style="font-size:12px;color:#4A5A58;width:100%">Pick a sweeper</span><button style="height:40px;padding:0 12px;border-radius:20px;border:2px solid #2B7A8C;background:#E2EFF2;color:#1F5F6E;font:800 13px Manrope">Arjun</button><button style="height:40px;padding:0 12px;border-radius:20px;border:1px solid #CBD5D3;background:#fff;font:600 13px Manrope">Meera</button><button style="height:40px;padding:0 12px;border-radius:20px;border:1px solid #CBD5D3;background:#fff;font:600 13px Manrope">Decide on the day</button></div>
+</section>
+<section style="background:#fff;border:1px solid #E4E9E8;border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:8px">
+<div><b style="font-size:17px">Where we huddle</b><div style="font-size:12px;color:#4A5A58">Meeting point</div></div>
+<div role="radiogroup" aria-label="Meeting point" style="display:flex;gap:6px;flex-wrap:wrap">
+<button role="radio" aria-checked="false" style="height:40px;padding:0 12px;border-radius:20px;border:1px solid #CBD5D3;background:#fff;font:600 13px Manrope">Same as start</button>
+<button role="radio" aria-checked="true" style="height:40px;padding:0 12px;border-radius:20px;border:2px solid #2B7A8C;background:#E2EFF2;color:#1F5F6E;font:800 13px Manrope">Another place</button>
+</div>
+<button style="min-height:48px;display:flex;align-items:center;gap:10px;border:1px solid #CBD5D3;border-radius:12px;background:#fff;padding:0 12px;font:700 14px Manrope;text-align:left"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#D9822B" stroke-width="2"><path d="M12 21s-7-6.5-7-11a7 7 0 0114 0c0 4.5-7 11-7 11z"></path><circle cx="12" cy="10" r="2.5"></circle></svg>ORR toll plaza, Narsingi</button>
+</section>
+<section style="background:#fff;border:1px solid #E4E9E8;border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:8px">
+<label style="display:flex;flex-direction:column;gap:6px"><span><b style="font-size:17px">Word to the pack</b><div style="font-size:12px;color:#4A5A58">Note for riders</div></span><textarea rows="3" style="border:1px solid #CBD5D3;border-radius:12px;padding:10px 12px;font:500 14px Manrope;resize:none">Chai at the toll plaza 5:45. Full tank please, last fuel before the ghat is Shankarpally.</textarea></label>
+</section>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":860,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

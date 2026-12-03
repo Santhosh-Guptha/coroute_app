@@ -12,6 +12,8 @@ import '../../data/services/convoy_service.dart';
 import '../../data/services/ride_chat_store.dart';
 import '../../domain/ride/ride_chat.dart';
 import 'incident_sheet.dart';
+// v3.62 wave 7 (board Ride_Messages): the new head with `redesignV362` on; off, unchanged.
+import '../ride_v362/ride_v362_kit.dart';
 
 // 3.55 ride chat (docs/features_355/ride_chat.md): one Chat button on the cockpit opens a compact
 // sheet with the recent messages, big one-tap quick actions and, when stopped (or pillion), a text
@@ -292,7 +294,8 @@ Future<void> showMessagesSheet(BuildContext context, {required String convoyId, 
   try {
     await showAppSheet<void>(
       context,
-      title: 'Chat',
+      // v3.62 wave 7: the view draws its own "Shout to the pack" head instead.
+      title: rideV362OnNow(context) ? null : 'Chat',
       isScrollControlled: true,
       builder: (_) => MessagesView(convoyId: convoyId, me: me),
     );
@@ -404,6 +407,15 @@ class _MessagesViewState extends State<MessagesView> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          // v3.62 wave 7: a compact head (the sheet's height is fixed; the moving hint below stays as it was).
+          if (rideV362On(context))
+            RideSheetHeadV362(
+              key: const Key('ride_v362_chat_head'),
+              compact: true,
+              kicker: rideT('v362.ride.chat.kicker'),
+              title: rideT('v362.ride.chat.title'),
+              onClose: () => Navigator.of(context).maybePop(),
+            ),
           Expanded(
             child: messages.isEmpty
                 ? Center(

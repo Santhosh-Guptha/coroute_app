@@ -177,7 +177,26 @@ Path syntax: `:param` = one segment, trailing `/*` = the path itself and everyth
 | WEB | * | /api/crews/:crewId/polls/* | crew_routes.js | polls and votes (database) |
 | WEB | * | /api/crews/:crewId/requests/* | community_routes.js | v3.60 join requests of private communities (database; notices relayed by the mirror) |
 | WEB | GET | /api/crews/:crewId/requests | community_routes.js | database |
+| WEB | GET,PUT | /api/crews/:crewId/join-rules | crew_routes.js | v3.62 club join conditions: members read, admin and co-admins set (database; switch clubJoinRules) |
+| WEB | POST | /api/crews/:crewId/rules/accept | crew_routes.js | v3.62 I accept the club house rules (database; switch redesignV362) |
+| WEB | PUT,DELETE | /api/crews/:crewId/chat/pin | crew_routes.js | v3.62 pin / unpin one club chat message, admin and co-admins (database; CREW_UPDATED relayed by the mirror; switch redesignV362) |
+| WEB | GET | /api/crews/:crewId/eligibility | crew_routes.js | v3.62 do I meet the join conditions (database) |
+| WEB | POST | /api/crews/:crewId/eligibility/remind | crew_routes.js | v3.62 remind me when I qualify (database; push CLUB_ELIGIBLE after a later ride) |
+| WEB | GET | /api/crews/:crewId/leaderboard | road_cred_routes.js | v3.62 club road points board, privacy applied (database; switch roadCred) |
+| WEB | GET | /api/crews/:crewId/road-cred | road_cred_routes.js | v3.62 club level, counters, challenges, awards (database) |
+| WEB | GET | /api/me/road-cred | road_cred_routes.js | v3.62 my level, road points, patches, awards, unlocks (database) |
+| WEB | GET | /api/me/road-cred/history | road_cred_routes.js | v3.62 road points logbook (database) |
+| WEB | PUT | /api/me/road-cred/privacy | road_cred_routes.js | v3.62 who sees my riding (database; switch ridingPrivacy) |
+| WEB | PUT | /api/me/road-cred/pins | road_cred_routes.js | v3.62 pinned patches (database) |
+| WEB | POST | /api/me/road-cred/reveal/:badgeId | road_cred_routes.js | v3.62 patch reveal seen (database) |
+| WEB | PUT | /api/me/road-cred/equip | road_cred_routes.js | v3.62 unlocked looks (database) |
+| WEB | GET | /api/me/challenges | road_cred_routes.js | v3.62 personal and club challenges (database) |
+| WEB | POST | /api/me/challenges/:id/join | road_cred_routes.js | v3.62 join a challenge (database) |
+| WEB | GET | /api/road-cred/values | road_cred_routes.js | v3.62 Road points values and level tables (static; switch roadCred) |
+| WEB | GET | /api/riders/:username/card | road_cred_routes.js | v3.62 rider card as the viewer may see it (database) |
 | WEB | POST,DELETE | /api/crews/:crewId/photo | community_routes.js | community picture (database) |
+| WEB | POST,DELETE | /api/crews/:crewId/cover | community_routes.js | v3.62 club cover photo, admin and co-admins (database; switch redesignV362) |
+| WEB | PUT | /api/crews/:crewId/cover/crop | community_routes.js | v3.62 club cover framing (database) |
 | WEB | * | /api/crews/:crewId/rides/* | community_routes.js | v3.60 hosted community rides and interest answers (database) |
 | WEB | GET,POST | /api/crews/:crewId/rides | community_routes.js | database |
 | WEB | * | /api/communities/* | community_routes.js | v3.60 find / view / join communities (database) |
@@ -263,6 +282,10 @@ Path syntax: `:param` = one segment, trailing `/*` = the path itself and everyth
 | WEB | POST | /api/places/stops/:stopId/reason | stop_intel.js | v3.64 "why did you stop here" (database) |
 | WEB | GET | /api/places/suggest | stop_intel.js | v3.64 food / stay suggestions along a route (database; ride meta read from the database, no room) |
 | WEB | POST | /api/places/reviews/:reviewId/report | stop_intel.js | v3.64 rider flags a review (database) |
+| WEB | POST | /api/places/reviews/:reviewId/helpful | road_and_places.js | v3.62 helpful vote (database; switch reviewsV2) |
+| WEB | DELETE | /api/places/reviews/:reviewId | road_and_places.js | v3.62 delete my review, undo within 10 s (database) |
+| WEB | POST | /api/places/reviews/:reviewId/restore | road_and_places.js | v3.62 undo a delete (database) |
+| WEB | GET | /api/me/place-reviews | road_and_places.js | v3.62 my reviews with helpful counts (database) |
 | WEB | GET | /api/me/review-points | stop_intel.js | v3.64 review points (database) |
 | WEB | GET | /api/admin/review-points | stop_intel.js | v3.64 points leaderboard (database) |
 | WEB | * | /api/explore/* | explore.js | v3.59 riders' shared Explore routes (database) |

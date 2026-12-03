@@ -9,6 +9,9 @@ import '../../core/ui/ui.dart';
 import '../../data/services/api_client.dart';
 import '../../data/services/communities_service.dart';
 import '../../data/services/crews_service.dart';
+import '../clubs_v362/club_page_screen.dart';
+import '../clubs_v362/club_widgets_v362.dart';
+import '../clubs_v362/com_find_screen.dart';
 import 'avatar_crop_screen.dart';
 import 'crew_detail_screen.dart';
 import 'rider_profile_screen.dart';
@@ -457,7 +460,10 @@ class _JoinRequestsScreenState extends State<JoinRequestsScreen> {
 class FindCommunitiesScreen extends StatefulWidget {
   const FindCommunitiesScreen({super.key});
 
-  static Future<void> open(BuildContext context) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const FindCommunitiesScreen()));
+  /// v3.62 wave 2: with `redesignV362` on, the new Find (Com_Find) opens instead; off, nothing changes.
+  static Future<void> open(BuildContext context) => clubsV362OnNow(context)
+      ? ComFindScreen.open(context)
+      : Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const FindCommunitiesScreen()));
 
   @override
   State<FindCommunitiesScreen> createState() => _FindCommunitiesScreenState();
@@ -574,8 +580,10 @@ class CommunityPreviewScreen extends StatefulWidget {
   final String crewId;
   const CommunityPreviewScreen({super.key, required this.crewId});
 
-  static Future<void> open(BuildContext context, String crewId) =>
-      Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => CommunityPreviewScreen(crewId: crewId)));
+  /// v3.62 wave 2: with `redesignV362` on, the new club page (with the join conditions) opens instead.
+  static Future<void> open(BuildContext context, String crewId) => clubsV362OnNow(context)
+      ? ClubPageScreen.open(context, crewId)
+      : Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => CommunityPreviewScreen(crewId: crewId)));
 
   @override
   State<CommunityPreviewScreen> createState() => _CommunityPreviewScreenState();
@@ -614,7 +622,7 @@ class _CommunityPreviewScreenState extends State<CommunityPreviewScreen> {
     crews?.refresh().ignore();
     if (status == 'MEMBER') {
       showAppToast(context, 'Welcome in');
-      await Navigator.of(context).pushReplacement(MaterialPageRoute<void>(builder: (_) => CrewDetailScreen(crewId: widget.crewId)));
+      await Navigator.of(context).pushReplacement(MaterialPageRoute<void>(builder: (ctx) => CrewDetailScreen.screenFor(ctx, widget.crewId)));
       return;
     }
     showAppToast(context, 'Request sent. An admin will let you in.');

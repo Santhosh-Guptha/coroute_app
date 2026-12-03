@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Home card menus</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#2B7A8C}a:hover{color:#1F5F6E}
+</style>
+</helmet>
+<div style="width: 860px; height: 844px; box-sizing: border-box; background: #F6F4F0; font-family: Manrope, system-ui, sans-serif; color: #1F2328; overflow: hidden; display: flex; gap: 16px">
+
+<div style="width:390px;height:844px;flex:none;position:relative;background:linear-gradient(180deg,#8FA3A0,#5E6E6C)">
+<section role="dialog" aria-label="Customise Home" style="position:absolute;left:0;right:0;bottom:0;background:#FFFFFF;border-radius:24px 24px 0 0;padding:10px 16px 20px;display:flex;flex-direction:column;gap:4px">
+<i aria-hidden="true" style="align-self:center;width:40px;height:4px;border-radius:2px;background:#E4E9E8"></i>
+<h2 style="margin:6px 0 0;font-size:22px;font-weight:800">Customise Home</h2>
+<p style="margin:0 0 6px;font-size:13px;color:#4A5A58">Drag to reorder. Your garage, your rules.</p>
+
+<div style="display:flex;align-items:center;gap:10px;min-height:52px;border-top:1px solid #E4E9E8;color:#4A5A58">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="10" width="14" height="10" rx="2"></rect><path d="M8 10V7a4 4 0 0 1 8 0v3"></path></svg>
+<span style="flex:1;font-size:15px;font-weight:700;color:#1F2328">Emergency button<br/><span style="font-size:12px;font-weight:600;color:#4A5A58">Always on top</span></span>
+</div>
+<div style="display:flex;align-items:center;gap:10px;min-height:52px;border-top:1px solid #E4E9E8;color:#4A5A58">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="10" width="14" height="10" rx="2"></rect><path d="M8 10V7a4 4 0 0 1 8 0v3"></path></svg>
+<span style="flex:1;font-size:15px;font-weight:700;color:#1F2328">Ride now and next steps<br/><span style="font-size:12px;font-weight:600;color:#4A5A58">Always first</span></span>
+</div>
+
+<div style="display:flex;align-items:center;gap:6px;min-height:56px;border-top:1px solid #E4E9E8">
+<button aria-label="Move Your next trip" style="width:44px;height:44px;border:0;background:transparent;color:#4A5A58"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.6"></circle><circle cx="15" cy="6" r="1.6"></circle><circle cx="9" cy="12" r="1.6"></circle><circle cx="15" cy="12" r="1.6"></circle><circle cx="9" cy="18" r="1.6"></circle><circle cx="15" cy="18" r="1.6"></circle></svg></button>
+<span style="flex:1;font-size:15px;font-weight:700">Your next trip</span>
+<span role="switch" aria-checked="true" aria-label="Show Your next trip" style="width:52px;height:32px;border-radius:16px;background:#2B7A8C;position:relative"><i style="position:absolute;right:4px;top:4px;width:24px;height:24px;border-radius:12px;background:#FFFFFF"></i></span>
+</div>
+<div style="display:flex;align-items:center;gap:6px;min-height:56px;border-top:1px solid #E4E9E8">
+<button aria-label="Move Road cred" style="width:44px;height:44px;border:0;background:transparent;color:#4A5A58"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.6"></circle><circle cx="15" cy="6" r="1.6"></circle><circle cx="9" cy="12" r="1.6"></circle><circle cx="15" cy="12" r="1.6"></circle><circle cx="9" cy="18" r="1.6"></circle><circle cx="15" cy="18" r="1.6"></circle></svg></button>
+<span style="flex:1;font-size:15px;font-weight:700">Road cred<br/><span style="font-size:12px;font-weight:600;color:#4A5A58">Road points, streak and next patch</span></span>
+<span role="switch" aria-checked="true" aria-label="Show Road cred" style="width:52px;height:32px;border-radius:16px;background:#2B7A8C;position:relative"><i style="position:absolute;right:4px;top:4px;width:24px;height:24px;border-radius:12px;background:#FFFFFF"></i></span>
+</div>
+<div style="display:flex;align-items:center;gap:6px;min-height:56px;border-top:1px solid #E4E9E8">
+<button aria-label="Move Rides near you" style="width:44px;height:44px;border:0;background:transparent;color:#4A5A58"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.6"></circle><circle cx="15" cy="6" r="1.6"></circle><circle cx="9" cy="12" r="1.6"></circle><circle cx="15" cy="12" r="1.6"></circle><circle cx="9" cy="18" r="1.6"></circle><circle cx="15" cy="18" r="1.6"></circle></svg></button>
+<span style="flex:1;font-size:15px;font-weight:700">Rides near you</span>
+<span role="switch" aria-checked="true" aria-label="Show Rides near you" style="width:52px;height:32px;border-radius:16px;background:#2B7A8C;position:relative"><i style="position:absolute;right:4px;top:4px;width:24px;height:24px;border-radius:12px;background:#FFFFFF"></i></span>
+</div>
+<div style="display:flex;align-items:center;gap:6px;min-height:56px;border-top:1px solid #E4E9E8">
+<button aria-label="Move From your crews" style="width:44px;height:44px;border:0;background:transparent;color:#4A5A58"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.6"></circle><circle cx="15" cy="6" r="1.6"></circle><circle cx="9" cy="12" r="1.6"></circle><circle cx="15" cy="12" r="1.6"></circle><circle cx="9" cy="18" r="1.6"></circle><circle cx="15" cy="18" r="1.6"></circle></svg></button>
+<span style="flex:1;font-size:15px;font-weight:700">From your crews</span>
+<span role="switch" aria-checked="true" aria-label="Show From your crews" style="width:52px;height:32px;border-radius:16px;background:#2B7A8C;position:relative"><i style="position:absolute;right:4px;top:4px;width:24px;height:24px;border-radius:12px;background:#FFFFFF"></i></span>
+</div>
+<div style="display:flex;align-items:center;gap:6px;min-height:56px;border-top:1px solid #E4E9E8">
+<button aria-label="Move Ride stats" style="width:44px;height:44px;border:0;background:transparent;color:#4A5A58"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.6"></circle><circle cx="15" cy="6" r="1.6"></circle><circle cx="9" cy="12" r="1.6"></circle><circle cx="15" cy="12" r="1.6"></circle><circle cx="9" cy="18" r="1.6"></circle><circle cx="15" cy="18" r="1.6"></circle></svg></button>
+<span style="flex:1;font-size:15px;font-weight:700;color:#4A5A58">Ride stats</span>
+<span role="switch" aria-checked="false" aria-label="Show Ride stats" style="width:52px;height:32px;border-radius:16px;background:#E4E9E8;position:relative"><i style="position:absolute;left:4px;top:4px;width:24px;height:24px;border-radius:12px;background:#FFFFFF"></i></span>
+</div>
+<div style="display:flex;align-items:center;gap:6px;min-height:56px;border-top:1px solid #E4E9E8">
+<button aria-label="Move Bike status" style="width:44px;height:44px;border:0;background:transparent;color:#4A5A58"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.6"></circle><circle cx="15" cy="6" r="1.6"></circle><circle cx="9" cy="12" r="1.6"></circle><circle cx="15" cy="12" r="1.6"></circle><circle cx="9" cy="18" r="1.6"></circle><circle cx="15" cy="18" r="1.6"></circle></svg></button>
+<span style="flex:1;font-size:15px;font-weight:700;color:#4A5A58">Bike status</span>
+<span role="switch" aria-checked="false" aria-label="Show Bike status" style="width:52px;height:32px;border-radius:16px;background:#E4E9E8;position:relative"><i style="position:absolute;left:4px;top:4px;width:24px;height:24px;border-radius:12px;background:#FFFFFF"></i></span>
+</div>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px">
+<button style="height:48px;border:1px solid #E4E9E8;border-radius:14px;background:#FFFFFF;color:#1F5F6E;font:700 14px Manrope,sans-serif">Reset to default</button>
+<button style="height:48px;border:0;border-radius:14px;background:#2B7A8C;color:#FFFFFF;font:800 14px Manrope,sans-serif">Done</button>
+</div>
+</section>
+</div>
+
+<div style="flex:1;padding:16px 16px 16px 0;display:grid;grid-template-columns:1fr 1fr;gap:12px;align-content:start">
+
+<section aria-label="Next steps menu" style="grid-column:1 / -1;background:#FFFFFF;border:1px solid #E4E9E8;border-radius:16px;padding:10px;display:grid;grid-template-columns:1fr 1fr;gap:4px 12px">
+<h3 style="grid-column:1 / -1;margin:2px 4px 4px;font-size:13px;font-weight:800;color:#4A5A58">Pit stop card (next steps)</h3>
+<div style="display:flex;flex-direction:column">
+<button style="min-height:48px;border:0;background:#E2EFF2;border-radius:10px;text-align:left;padding:0 10px;font:800 14px Manrope,sans-serif;color:#1F5F6E">Remind me later</button>
+<button style="min-height:48px;border:0;background:transparent;text-align:left;padding:0 10px;font:700 14px Manrope,sans-serif">Hide this step</button>
+<button style="min-height:48px;border:0;background:transparent;text-align:left;padding:0 10px;font:700 14px Manrope,sans-serif">Hide this card</button>
+<button style="min-height:48px;border:0;background:transparent;text-align:left;padding:0 10px;font:700 14px Manrope,sans-serif">Next steps settings</button>
+</div>
+<div style="display:flex;flex-direction:column;border-left:3px solid #D9822B;padding-left:8px">
+<button style="min-height:48px;border:0;background:transparent;text-align:left;font:700 14px Manrope,sans-serif">In 1 hour</button>
+<button style="min-height:48px;border:0;background:transparent;text-align:left;font:700 14px Manrope,sans-serif">Tonight, 8 pm</button>
+<button style="min-height:48px;border:0;background:transparent;text-align:left;font:700 14px Manrope,sans-serif">Tomorrow morning</button>
+<button style="min-height:48px;border:0;background:transparent;text-align:left;font:700 14px Manrope,sans-serif">Before my next ride</button>
+</div>
+</section>
+
+<section aria-label="Next trip menu" style="background:#FFFFFF;border:1px solid #E4E9E8;border-radius:16px;padding:10px;display:flex;flex-direction:column">
+<h3 style="margin:2px 4px 4px;font-size:13px;font-weight:800;color:#4A5A58">Your next trip</h3>
+<button style="min-height:48px;border:0;background:transparent;text-align:left;padding:0 6px;font:700 14px Manrope,sans-serif">Open trip</button>
+<button style="min-height:48px;border:0;background:transparent;text-align:left;padding:0 6px;font:700 14px Manrope,sans-serif">Remind me the night before</button>
+<button style="min-height:48px;border:0;background:transparent;text-align:left;padding:0 6px;font:700 14px Manrope,sans-serif">Hide this trip from Home</button>
+<button style="min-height:48px;border:0;background:transparent;text-align:left;padding:0 6px;font:700 14px Manrope,sans-serif">Trip alert settings</button>
+</section>
+
+<section aria-label="Rides near you menu" style="background:#FFFFFF;border:1px solid #E4E9E8;border-radius:16px;padding:10px;display:flex;flex-direction:column">
+<h3 style="margin:2px 4px 4px;font-size:13px;font-weight:800;color:#4A5A58">Rides near you</h3>
+<button style="min-height:48px;border:0;background:transparent;text-align:left;padding:0 6px;font:700 14px Manrope,sans-serif">Show fewer like this</button>
+<div style="display:flex;gap:4px;padding:4px 6px">
+<button style="flex:1;height:44px;border:1px solid #E4E9E8;border-radius:10px;background:#FFFFFF;font:700 12px Manrope,sans-serif">50 km</button>
+<button style="flex:1;height:44px;border:0;border-radius:10px;background:#2B7A8C;color:#FFFFFF;font:700 12px Manrope,sans-serif">100 km</button>
+<button style="flex:1;height:44px;border:1px solid #E4E9E8;border-radius:10px;background:#FFFFFF;font:700 12px Manrope,sans-serif">250 km</button>
+</div>
+<button style="min-height:48px;border:0;background:transparent;text-align:left;padding:0 6px;font:700 14px Manrope,sans-serif">Hide this section</button>
+<button style="min-height:48px;border:0;background:transparent;text-align:left;padding:0 6px;font:700 14px Manrope,sans-serif">Explore settings</button>
+</section>
+
+<section aria-label="From your crews menu" style="background:#FFFFFF;border:1px solid #E4E9E8;border-radius:16px;padding:10px;display:flex;flex-direction:column">
+<h3 style="margin:2px 4px 4px;font-size:13px;font-weight:800;color:#4A5A58">From your crews</h3>
+<button style="min-height:48px;border:0;background:transparent;text-align:left;padding:0 6px;font:700 14px Manrope,sans-serif">Only club rides</button>
+<button style="min-height:48px;border:0;background:transparent;text-align:left;padding:0 6px;font:700 14px Manrope,sans-serif">Mute Deccan Riders here</button>
+<button style="min-height:48px;border:0;background:transparent;text-align:left;padding:0 6px;font:700 14px Manrope,sans-serif">Hide this section</button>
+<button style="min-height:48px;border:0;background:transparent;text-align:left;padding:0 6px;font:700 14px Manrope,sans-serif">Community settings</button>
+</section>
+
+<section aria-label="Ride now card menu" style="background:#FFFFFF;border:1px solid #E4E9E8;border-radius:16px;padding:10px;display:flex;flex-direction:column">
+<h3 style="margin:2px 4px 4px;font-size:13px;font-weight:800;color:#4A5A58">Ride now card</h3>
+<button style="min-height:48px;border:0;background:transparent;text-align:left;padding:0 6px;font:700 14px Manrope,sans-serif">Default: lone wolf or pack</button>
+<button style="min-height:48px;border:0;background:transparent;text-align:left;padding:0 6px;font:700 14px Manrope,sans-serif">Weather sticker on or off</button>
+<button style="min-height:48px;border:0;background:transparent;text-align:left;padding:0 6px;font:700 14px Manrope,sans-serif">Customise Home</button>
+<p style="margin:4px 6px;font-size:12px;color:#4A5A58">No hide option: this card holds Start ride.</p>
+</section>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":860,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

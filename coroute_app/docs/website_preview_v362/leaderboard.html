@@ -1,0 +1,309 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script src="preview-stub.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Leaderboards | CoRoute</title>
+<meta name="description" content="CoRoute rider leaderboards: top rider score, longest ride, most kilometres, most hours and most rides, shown by unique username with rounded totals. Riders can hide their name in the app.">
+<link rel="canonical" href="https://coroute.example/leaderboard">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="CoRoute">
+<meta property="og:title" content="Leaderboards | CoRoute">
+<meta property="og:description" content="CoRoute rider leaderboards: top rider score, longest ride, most kilometres, most hours and most rides, shown by unique username with rounded totals. Riders can hide their name in the app.">
+<meta property="og:url" content="https://coroute.example/leaderboard">
+<meta property="og:image" content="https://coroute.example/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="CoRoute logo with the words: keep your group together on every ride">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Leaderboards | CoRoute">
+<meta name="twitter:description" content="CoRoute rider leaderboards: top rider score, longest ride, most kilometres, most hours and most rides, shown by unique username with rounded totals. Riders can hide their name in the app.">
+<meta name="twitter:image" content="https://coroute.example/og-image.png">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#F6F4F0">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#15181C">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="site.webmanifest">
+<link rel="preload" href="fonts/manrope-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="assets/site.css">
+<link rel="stylesheet" href="assets/pages.css">
+<link rel="stylesheet" href="assets/cred.css">
+<script src="assets/theme-init.js"></script>
+<script src="assets/site.js" defer></script>
+</head>
+<body data-page="leaderboard">
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="site-header" data-header>
+  <div class="site-header__inner container">
+    <a class="brand" href="home.html" aria-label="CoRoute home">
+      <svg class="brand__mark" viewBox="0 0 100 100" aria-hidden="true" focusable="false"><rect width="100" height="100" rx="22.5" fill="#2B7A8C"/><g transform="translate(12.66 15.85) scale(0.7322)"><path d="M10 64C10 36 30 14 56 14c22 0 36 16 36 36v18c0 8-6 14-14 14H24c-8 0-14-6-14-14z" fill="#F6F4F0"/><path d="M28 58c18 0 30-12 64-16v16c-20 2-32 10-48 12z" fill="#15181C"/><circle cx="76" cy="30" r="7" fill="#D9822B"/></g></svg>
+      <svg class="brand__word" aria-hidden="true" focusable="false" viewBox="0 0 8560 1540"><g transform="translate(0 1500) scale(1 -1)" fill="currentColor"><path transform="translate(0.0 0)" d="M758 -30Q542 -30 385.5 64.0Q229 158 144.5 327.0Q60 496 60 720Q60 944 144.5 1113.0Q229 1282 385.5 1376.0Q542 1470 758 1470Q1006 1470 1174.5 1347.0Q1343 1224 1412 1014L1138 938Q1098 1069 1003.0 1141.5Q908 1214 758 1214Q621 1214 529.5 1153.0Q438 1092 392.0 981.0Q346 870 346 720Q346 570 392.0 459.0Q438 348 529.5 287.0Q621 226 758 226Q908 226 1003.0 299.0Q1098 372 1138 502L1412 426Q1343 216 1174.5 93.0Q1006 -30 758 -30Z"/><path transform="translate(2814.4 0)" d="M140 0V1440H748Q769 1440 804.5 1438.5Q840 1437 868 1432Q997 1412 1079.5 1347.0Q1162 1282 1201.0 1183.5Q1240 1085 1240 964Q1240 783 1150.0 654.5Q1060 526 868 496L748 488H412V0ZM952 0 668 586 948 640 1260 0ZM412 742H736Q757 742 782.0 744.0Q807 746 828 752Q883 767 913.0 802.5Q943 838 954.5 881.5Q966 925 966 964Q966 1003 954.5 1046.5Q943 1090 913.0 1125.5Q883 1161 828 1176Q807 1182 782.0 1184.0Q757 1186 736 1186H412Z"/><path transform="translate(4098.4 0)" d="M626 -30Q463 -30 340.0 43.0Q217 116 148.5 244.5Q80 373 80 540Q80 709 150.0 837.5Q220 966 343.0 1038.0Q466 1110 626 1110Q789 1110 912.5 1037.0Q1036 964 1105.0 835.5Q1174 707 1174 540Q1174 372 1104.5 243.5Q1035 115 911.5 42.5Q788 -30 626 -30ZM626 224Q757 224 821.5 312.5Q886 401 886 540Q886 684 820.5 770.0Q755 856 626 856Q537 856 480.0 816.0Q423 776 395.5 705.0Q368 634 368 540Q368 395 433.5 309.5Q499 224 626 224Z"/><path transform="translate(5296.4 0)" d="M542 -32Q415 -32 335.0 11.0Q255 54 210.5 120.0Q166 186 147.0 257.5Q128 329 124.0 388.0Q120 447 120 474V1080H396V570Q396 533 400.0 475.5Q404 418 425.0 360.0Q446 302 493.5 263.0Q541 224 628 224Q663 224 703.0 235.0Q743 246 778.0 277.5Q813 309 835.5 370.5Q858 432 858 532L1014 458Q1014 330 962.0 218.0Q910 106 805.5 37.0Q701 -32 542 -32ZM892 0V358H858V1080H1132V0Z"/><path transform="translate(6512.4 0)" d="M788 0Q676 -21 568.5 -18.5Q461 -16 376.5 19.5Q292 55 248 134Q208 208 206.0 284.5Q204 361 204 458V1380H476V474Q476 411 477.5 360.5Q479 310 498 280Q534 223 613.0 218.0Q692 213 788 226ZM20 870V1080H788V870Z"/><path transform="translate(7344.4 0)" d="M642 -30Q476 -30 349.5 41.5Q223 113 151.5 238.5Q80 364 80 526Q80 703 150.0 834.0Q220 965 343.0 1037.5Q466 1110 626 1110Q796 1110 915.0 1030.0Q1034 950 1091.0 805.0Q1148 660 1131 464H862V564Q862 729 809.5 801.5Q757 874 638 874Q499 874 433.5 789.5Q368 705 368 540Q368 389 433.5 306.5Q499 224 626 224Q706 224 763.0 259.0Q820 294 850 360L1122 282Q1061 134 929.5 52.0Q798 -30 642 -30ZM284 464V666H1000V464Z"/></g><g transform="translate(1310.8 167.6) scale(16.51)"><path d="M10 64C10 36 30 14 56 14c22 0 36 16 36 36v18c0 8-6 14-14 14H24c-8 0-14-6-14-14z" fill="currentColor"/><path d="M28 58c18 0 30-12 64-16v16c-20 2-32 10-48 12z" fill="#5FB3C4"/><circle cx="76" cy="30" r="7" fill="#D9822B"/></g></svg>
+    </a>
+    <nav class="site-nav" aria-label="Main">
+      <ul class="site-nav__list">
+        <li><a class="site-nav__link" href="features.html" data-nav="features">Features</a></li>
+        <li><a class="site-nav__link" href="safety.html" data-nav="safety">Safety</a></li>
+        <li><a class="site-nav__link" href="how-it-works.html" data-nav="how-it-works">How it works</a></li>
+        <li><a class="site-nav__link" href="leaderboard.html" data-nav="leaderboard" aria-current="page">Leaderboard</a></li>
+        <li><a class="site-nav__link" href="rewards.html" data-nav="rewards">Rewards</a></li>
+        <li><a class="site-nav__link" href="https://coroute.example/plans" data-nav="plans">Plans</a></li>
+        <li><a class="site-nav__link" href="https://coroute.example/privacy-and-security" data-nav="privacy-and-security">Your data</a></li>
+      </ul>
+    </nav>
+    <div class="site-header__actions">
+      <button class="theme-toggle-btn" id="theme-toggle" type="button" data-mode="system" aria-label="Theme: system. Change theme" title="Theme: system">
+        <svg class="icon i-system" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-system"/></svg>
+        <svg class="icon i-sun" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-sun"/></svg>
+        <svg class="icon i-moon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-moon"/></svg>
+      </button>
+      <a class="site-header__account" href="https://coroute.example/account" data-nav="account">Account</a>
+      <a class="btn btn--primary site-header__cta" href="get.html" data-nav="get">Get the app</a>
+      <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-menu">
+        <span class="nav-toggle__label sr-only">Menu</span>
+        <svg class="icon i-menu" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-menu"/></svg>
+        <svg class="icon i-close" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-close"/></svg>
+      </button>
+    </div>
+  </div>
+  <div class="mobile-menu" id="site-menu" hidden>
+    <nav aria-label="Main menu">
+      <ul class="mobile-menu__list">
+        <li><a class="mobile-menu__link" href="features.html" data-nav="features">Features<svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-arrow-right"/></svg></a></li>
+        <li><a class="mobile-menu__link" href="safety.html" data-nav="safety">Safety<svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-arrow-right"/></svg></a></li>
+        <li><a class="mobile-menu__link" href="how-it-works.html" data-nav="how-it-works">How it works<svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-arrow-right"/></svg></a></li>
+        <li><a class="mobile-menu__link" href="leaderboard.html" data-nav="leaderboard" aria-current="page">Leaderboard<svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-arrow-right"/></svg></a></li>
+        <li><a class="mobile-menu__link" href="rewards.html" data-nav="rewards">Rewards and road cred<svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-arrow-right"/></svg></a></li>
+        <li><a class="mobile-menu__link" href="https://coroute.example/plans" data-nav="plans">Plans<svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-arrow-right"/></svg></a></li>
+        <li><a class="mobile-menu__link" href="https://coroute.example/privacy-and-security" data-nav="privacy-and-security">Your data is protected<svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-arrow-right"/></svg></a></li>
+        <li><a class="mobile-menu__link" href="https://coroute.example/account" data-nav="account">Account and sign in<svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-arrow-right"/></svg></a></li>
+        <li><a class="mobile-menu__link" href="home.html#reviews">Reviews<svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-arrow-right"/></svg></a></li>
+        <li><a class="mobile-menu__link" href="get.html" data-nav="get">Get the app<svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-arrow-right"/></svg></a></li>
+      </ul>
+      <ul class="mobile-menu__minor">
+        <li><a href="about.html" data-nav="about">About</a></li>
+        <li><a href="https://coroute.example/privacy" data-nav="privacy">Privacy</a></li>
+        <li><a href="home.html#feedback">Contact</a></li>
+      </ul>
+    </nav>
+    <div class="mobile-menu__foot">
+      <a class="btn btn--primary btn--lg btn--block" href="https://coroute.example/download">Download for Android</a>
+      
+      <button class="btn btn--soon btn--lg btn--block" type="button" aria-disabled="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-apple"/></svg>iOS app<span class="soon-more">: building now</span> <span class="soon-pill">Coming soon</span></button>
+      <p class="t-xs t-muted t-center">Android 7.0 or newer, iOS coming soon. Free to start. No ads.</p>
+    </div>
+  </div>
+</header>
+
+<main id="main" class="site-main" tabindex="-1">
+  <noscript><div class="noscript-note container" role="note"><strong>JavaScript is turned off.</strong> This page needs it to load your account, rides and live information. Turn on JavaScript in your browser settings, or use the CoRoute app.</div></noscript>
+
+  <section class="hm-hero hm-hero--page topo" aria-labelledby="hero-title">
+    <div class="container">
+      <div class="hm-hero__inner">
+        <p class="eyebrow">Leaderboards</p>
+        <h1 id="hero-title">Top of the pack. <span class="hm-hero__accent">Road cred, counted.</span></h1>
+        <p class="t-lead">The top ten CoRoute riders by rider score, longest ride, distance, hours and rides, each shown by their unique username. Totals are rounded, and every rider can hide their name. In the app, club boards add Road points and levels.</p>
+        <div class="hm-hero__cta">
+          <a class="btn btn--primary btn--lg" href="get.html">Get the app</a>
+          <a class="link-arrow" href="rewards.html"><span>How Road cred works</span><svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-arrow-right"/></svg></a>
+          <a class="link-arrow" href="home.html#impact"><span>All-time community numbers</span><svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-arrow-right"/></svg></a>
+        </div>
+      </div>
+    </div>
+    <div class="route-motif" aria-hidden="true" data-anim>
+        <svg viewBox="0 0 1440 220" preserveAspectRatio="xMidYMax slice" focusable="false">
+          <path class="rm-hill rm-hill--far" d="M0 128 L140 92 L260 116 L420 64 L560 110 L700 80 L860 44 L1000 100 L1140 70 L1300 106 L1440 76 V220 H0Z"/>
+          <path class="rm-hill rm-hill--near" d="M0 178 L180 132 L340 168 L520 136 L700 180 L880 146 L1060 176 L1240 136 L1440 168 V220 H0Z"/>
+          <path class="rm-road" d="M-20 200 C 260 200 380 130 640 138 S 1040 210 1460 120"/>
+          <path class="rm-centre" d="M-20 200 C 260 200 380 130 640 138 S 1040 210 1460 120"/>
+          <path class="rm-route" d="M-20 200 C 260 200 380 130 640 138 S 1040 210 1460 120"/>
+          <g class="rm-rider rm-rider--1"><circle r="9"/></g>
+          <g class="rm-rider rm-rider--2"><circle r="8"/></g>
+          <g class="rm-rider rm-rider--3"><circle r="8"/></g>
+          <g class="rm-rider rm-rider--4"><circle r="8"/></g>
+          <g class="rm-rider rm-rider--5"><circle r="8"/></g>
+        </svg>
+      </div>
+
+  </section>
+
+  <!-- Leaderboards: filled by site.js from GET /api/public/leaderboard. Nothing is written into this page; until a board
+       has a rider (or when the server has no leaderboard yet) the empty note shows instead. -->
+  <section class="section section--surface lb lb--page" id="leaderboard" aria-labelledby="lb-title" data-leaderboard data-lb-limit="10">
+    <div class="container">
+      <div class="lb__head">
+        <div class="hm-head">
+          <p class="eyebrow">Top 10</p>
+          <h2 id="lb-title">The top ten on every board.</h2>
+        </div>
+        <p class="imp__live" data-lb-live hidden><span class="live-dot" aria-hidden="true"></span><span data-lb-updated></span></p>
+      </div>
+      <div class="lb-card" data-lb-body hidden>
+        <div class="lb-tabs" role="tablist" aria-label="Leaderboards">
+          <button class="lb-tab" type="button" role="tab" id="lb-topScore" aria-controls="lb-panel" aria-selected="true" data-lb-tab="topScore"><svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-trophy"/></svg>Top rider</button>
+          <button class="lb-tab" type="button" role="tab" id="lb-longestRide" aria-controls="lb-panel" aria-selected="false" tabindex="-1" data-lb-tab="longestRide"><svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-scenic"/></svg>Longest ride</button>
+          <button class="lb-tab" type="button" role="tab" id="lb-mostKm" aria-controls="lb-panel" aria-selected="false" tabindex="-1" data-lb-tab="mostKm"><svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-route"/></svg>Most km</button>
+          <button class="lb-tab" type="button" role="tab" id="lb-mostHours" aria-controls="lb-panel" aria-selected="false" tabindex="-1" data-lb-tab="mostHours"><svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-clock"/></svg>Most hours</button>
+          <button class="lb-tab" type="button" role="tab" id="lb-mostRides" aria-controls="lb-panel" aria-selected="false" tabindex="-1" data-lb-tab="mostRides"><svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-flag"/></svg>Most rides</button>
+        </div>
+        <div class="lb-panel" id="lb-panel" role="tabpanel" aria-labelledby="lb-topScore" tabindex="0" data-lb-panel>
+          <ol class="lb-list" data-lb-list></ol>
+        </div>
+      </div>
+      <div class="lb-empty lb-empty--card" data-lb-empty>
+        <span class="lb-empty__icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-trophy"/></svg></span>
+        <p><b>Leaderboards appear once riders complete enough rides.</b> Ride with CoRoute and your username can be up here.</p>
+      </div>
+      <p class="lb__note"><svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-eye-off"/></svg><span>Usernames and rounded totals only. Riders can hide their name in the app.</span></p>
+    </div>
+  </section>
+
+  <!-- v3.62 Road points and levels (roadCred): the club boards in the app rank by Road points. Example rows only,
+       made-up names; the public boards above still come from GET /api/public/leaderboard. -->
+  <section class="section" id="road-points" aria-labelledby="rp-title">
+    <div class="container rc-grid rc-grid--2">
+      <div>
+        <div class="hm-head">
+          <p class="eyebrow">In the app: club boards</p>
+          <h2 id="rp-title">Road points and levels.</h2>
+          <p>Inside every club, a board ranks the members by Road points for this week, this month or all time, with each rider's level beside the name. Riders choose what shows. A lock means "Hidden by rider", and hidden points sit unranked.</p>
+        </div>
+        <ul class="rc-list" role="list">
+          <li><span class="rc-list__ico rc-list__ico--amber"><svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-trophy"/></svg></span><span><b>Road points</b> come from finishing rides, riding as a pack, making every planned stop and reviewing the places on the route. <a class="link" href="rewards.html#points">What earns them</a></span></li>
+          <li><span class="rc-list__ico"><svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-route"/></svg></span><span><b>Levels</b> from Rookie to Legend come from verified riding only. <a class="link" href="rewards.html#riders">The ladder</a></span></li>
+          <li><span class="rc-list__ico rc-list__ico--ok"><svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-shield"/></svg></span><span><b>Speed never counts. Using SOS or having a crash never lowers your score.</b></span></li>
+        </ul>
+      </div>
+      <div class="rc-card">
+        <div class="rc-card__top">
+          <div><p class="rc-card__kick">Top of the pack</p><h3>Deccan Riders, this week</h3></div>
+          <div class="rc-chips"><span class="rc-chip rc-chip--on">Week</span><span class="rc-chip rc-chip--line">Month</span></div>
+        </div>
+        <ol class="rc-board" aria-label="Example club board">
+          <li class="rc-row"><span class="rc-row__rank">1</span><span class="rc-row__av rc-row__av--amber" aria-hidden="true">AS</span><span><span class="rc-row__name">arjun_sweeps</span><span class="rc-row__sub">Tour master · 9 patches</span></span><span class="rc-row__val">480 RP</span></li>
+          <li class="rc-row"><span class="rc-row__rank">2</span><span class="rc-row__av" aria-hidden="true">MR</span><span><span class="rc-row__name">meera.rides</span><span class="rc-row__sub">Road captain · 7 patches</span></span><span class="rc-row__val">410 RP</span></li>
+          <li class="rc-row rc-row--me"><span class="rc-row__rank">3</span><span class="rc-row__av" aria-hidden="true">KR</span><span><span class="rc-row__name">You · karthik.rides</span><span class="rc-row__sub">Pack rider · 6 patches</span></span><span class="rc-row__val">330 RP</span></li>
+          <li class="rc-row rc-row--hidden"><span class="rc-row__rank" aria-label="Unranked">&middot;</span><span class="rc-row__av" aria-hidden="true">SR</span><span><span class="rc-row__name">sai.r</span><span class="rc-row__sub">Tour master · 12 patches</span></span><span class="rc-row__val"><span class="rc-hidden"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Hidden by rider</span></span></li>
+          <li class="rc-row"><span class="rc-row__rank">4</span><span class="rc-row__av" aria-hidden="true">LR</span><span><span class="rc-row__name">lakshmi_r</span><span class="rc-row__sub">Road rider · patches hidden by rider</span></span><span class="rc-row__val">260 RP</span></li>
+        </ol>
+        <p class="rc-demo" style="margin-top:12px">Illustration: demo data and made-up names.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- How the boards work -->
+  <section class="section section--surface" aria-labelledby="how-title">
+    <div class="container">
+      <div class="hm-head">
+        <p class="eyebrow">How it works</p>
+        <h2 id="how-title">Counted from completed rides.</h2>
+      </div>
+      <dl class="hm-facts">
+        <div><dt>Top rider</dt><dd>Rider score<span>A score the app builds from your completed rides. Your own score and how it is made are in the app.</span></dd></div>
+        <div><dt>Longest ride</dt><dd>One ride, in kilometres<span>The longest single completed ride of each rider.</span></dd></div>
+        <div><dt>Most km and most hours</dt><dd>All time<span>Distance and moving time added up over every completed ride.</span></dd></div>
+        <div><dt>Most rides</dt><dd>Completed rides<span>Every ride you finish with CoRoute, solo or in a group.</span></dd></div>
+      </dl>
+    </div>
+  </section>
+
+  <!-- Privacy -->
+  <section class="section" aria-labelledby="lb-privacy-title">
+    <div class="container">
+      <div class="hm-head">
+        <p class="eyebrow">Your privacy</p>
+        <h2 id="lb-privacy-title">Your name, your choice.</h2>
+      </div>
+      <ul class="hm-features" role="list">
+        <li class="hm-feature"><div class="hm-feature__icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-users"/></svg></div><h3>Username only</h3><p>Boards show the unique username you picked in the app. Never your real name, e-mail, phone, bike or photo.</p></li>
+        <li class="hm-feature"><div class="hm-feature__icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-lock"/></svg></div><h3>Rounded totals</h3><p>Only rounded totals are shown. No routes, places, dates or times of any ride.</p></li>
+        <li class="hm-feature"><div class="hm-feature__icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-eye-off"/></svg></div><h3>Hide your name</h3><p>Prefer to ride unlisted? Hide your name from the leaderboards in the app, and your username is left off every board.</p></li>
+        <li class="hm-feature"><div class="hm-feature__icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-lock"/></svg></div><h3>Hidden by rider</h3><p>In the app, pick who sees your level, Road points and patches: everyone, club members, friends or only you. Anyone else sees &quot;Hidden by rider&quot;, never the value.</p></li>
+      </ul>
+      <p class="lb__more"><a class="link-arrow" href="https://coroute.example/privacy#leaderboards"><span>Leaderboards in the privacy policy</span><svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-arrow-right"/></svg></a></p>
+    </div>
+  </section>
+
+  <!-- CTA -->
+  <section class="section section--tight">
+    <div class="container">
+      <div class="hm-cta">
+        <div><h2>Round up the pack, climb the board.</h2><p>Every completed ride counts. Solo riding is always free.</p></div>
+        <div class="cluster cluster--16">
+          <a class="btn btn--primary btn--lg" href="get.html">Get the app</a>
+          <a class="link-arrow" href="how-it-works.html"><span>How it works</span><svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-arrow-right"/></svg></a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</main>
+<footer class="site-footer">
+  <div class="container">
+    <div class="site-footer__top">
+      <div class="site-footer__brand">
+        <a class="brand" href="home.html" aria-label="CoRoute home">
+          <svg class="brand__mark" viewBox="0 0 100 100" aria-hidden="true" focusable="false"><rect width="100" height="100" rx="22.5" fill="#2B7A8C"/><g transform="translate(12.66 15.85) scale(0.7322)"><path d="M10 64C10 36 30 14 56 14c22 0 36 16 36 36v18c0 8-6 14-14 14H24c-8 0-14-6-14-14z" fill="#F6F4F0"/><path d="M28 58c18 0 30-12 64-16v16c-20 2-32 10-48 12z" fill="#15181C"/><circle cx="76" cy="30" r="7" fill="#D9822B"/></g></svg>
+          <svg class="brand__word" aria-hidden="true" focusable="false" viewBox="0 0 8560 1540"><g transform="translate(0 1500) scale(1 -1)" fill="currentColor"><path transform="translate(0.0 0)" d="M758 -30Q542 -30 385.5 64.0Q229 158 144.5 327.0Q60 496 60 720Q60 944 144.5 1113.0Q229 1282 385.5 1376.0Q542 1470 758 1470Q1006 1470 1174.5 1347.0Q1343 1224 1412 1014L1138 938Q1098 1069 1003.0 1141.5Q908 1214 758 1214Q621 1214 529.5 1153.0Q438 1092 392.0 981.0Q346 870 346 720Q346 570 392.0 459.0Q438 348 529.5 287.0Q621 226 758 226Q908 226 1003.0 299.0Q1098 372 1138 502L1412 426Q1343 216 1174.5 93.0Q1006 -30 758 -30Z"/><path transform="translate(2814.4 0)" d="M140 0V1440H748Q769 1440 804.5 1438.5Q840 1437 868 1432Q997 1412 1079.5 1347.0Q1162 1282 1201.0 1183.5Q1240 1085 1240 964Q1240 783 1150.0 654.5Q1060 526 868 496L748 488H412V0ZM952 0 668 586 948 640 1260 0ZM412 742H736Q757 742 782.0 744.0Q807 746 828 752Q883 767 913.0 802.5Q943 838 954.5 881.5Q966 925 966 964Q966 1003 954.5 1046.5Q943 1090 913.0 1125.5Q883 1161 828 1176Q807 1182 782.0 1184.0Q757 1186 736 1186H412Z"/><path transform="translate(4098.4 0)" d="M626 -30Q463 -30 340.0 43.0Q217 116 148.5 244.5Q80 373 80 540Q80 709 150.0 837.5Q220 966 343.0 1038.0Q466 1110 626 1110Q789 1110 912.5 1037.0Q1036 964 1105.0 835.5Q1174 707 1174 540Q1174 372 1104.5 243.5Q1035 115 911.5 42.5Q788 -30 626 -30ZM626 224Q757 224 821.5 312.5Q886 401 886 540Q886 684 820.5 770.0Q755 856 626 856Q537 856 480.0 816.0Q423 776 395.5 705.0Q368 634 368 540Q368 395 433.5 309.5Q499 224 626 224Z"/><path transform="translate(5296.4 0)" d="M542 -32Q415 -32 335.0 11.0Q255 54 210.5 120.0Q166 186 147.0 257.5Q128 329 124.0 388.0Q120 447 120 474V1080H396V570Q396 533 400.0 475.5Q404 418 425.0 360.0Q446 302 493.5 263.0Q541 224 628 224Q663 224 703.0 235.0Q743 246 778.0 277.5Q813 309 835.5 370.5Q858 432 858 532L1014 458Q1014 330 962.0 218.0Q910 106 805.5 37.0Q701 -32 542 -32ZM892 0V358H858V1080H1132V0Z"/><path transform="translate(6512.4 0)" d="M788 0Q676 -21 568.5 -18.5Q461 -16 376.5 19.5Q292 55 248 134Q208 208 206.0 284.5Q204 361 204 458V1380H476V474Q476 411 477.5 360.5Q479 310 498 280Q534 223 613.0 218.0Q692 213 788 226ZM20 870V1080H788V870Z"/><path transform="translate(7344.4 0)" d="M642 -30Q476 -30 349.5 41.5Q223 113 151.5 238.5Q80 364 80 526Q80 703 150.0 834.0Q220 965 343.0 1037.5Q466 1110 626 1110Q796 1110 915.0 1030.0Q1034 950 1091.0 805.0Q1148 660 1131 464H862V564Q862 729 809.5 801.5Q757 874 638 874Q499 874 433.5 789.5Q368 705 368 540Q368 389 433.5 306.5Q499 224 626 224Q706 224 763.0 259.0Q820 294 850 360L1122 282Q1061 134 929.5 52.0Q798 -30 642 -30ZM284 464V666H1000V464Z"/></g><g transform="translate(1310.8 167.6) scale(16.51)"><path d="M10 64C10 36 30 14 56 14c22 0 36 16 36 36v18c0 8-6 14-14 14H24c-8 0-14-6-14-14z" fill="currentColor"/><path d="M28 58c18 0 30-12 64-16v16c-20 2-32 10-48 12z" fill="#5FB3C4"/><circle cx="76" cy="30" r="7" fill="#D9822B"/></g></svg>
+        </a>
+        <p>The safety-first app for group and solo motorcycle riders: crash detection, SOS without signal, siren alerts, a live intercom and guardians who can follow along. Your location is shared only with your group, only during the ride.</p>
+        <p class="site-footer__motto">Ride Together. Stay Safe.</p>
+        <div class="theme-switch" role="group" aria-label="Theme">
+          <button type="button" data-theme-set="system" aria-pressed="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-system"/></svg>System</button>
+          <button type="button" data-theme-set="light" aria-pressed="false"><svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-sun"/></svg>Light</button>
+          <button type="button" data-theme-set="dark" aria-pressed="false"><svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-moon"/></svg>Dark</button>
+        </div>
+      </div>
+      <nav class="site-footer__nav" aria-label="Footer">
+        <div>
+          <h2 class="site-footer__heading">Product</h2>
+          <ul class="site-footer__list">
+            <li><a href="features.html">Features</a></li>
+            <li><a href="safety.html">Safety</a></li>
+            <li><a href="how-it-works.html">How it works</a></li>
+            <li><a href="https://coroute.example/plans">Plans and pricing</a></li>
+            <li><a href="https://coroute.example/account">Your account</a></li>
+            <li><a href="get.html">Get the app</a></li>
+            <li><a href="guide.html" data-nav="guide">Quick start guide</a></li>
+            <li><span class="site-footer__soon">iOS app <span class="soon-pill">Coming soon</span></span></li>
+          </ul>
+        </div>
+        <div>
+          <h2 class="site-footer__heading">Riders</h2>
+          <ul class="site-footer__list">
+            <li><a href="home.html#impact">All-time numbers</a></li>
+            <li><a href="https://coroute.example/updates">Latest from CoRoute</a></li>
+            <li><a href="leaderboard.html">Leaderboards</a></li>
+            <li><a href="rewards.html">Rewards and levels</a></li>
+            <li><a href="clubs.html">Your clubs</a></li>
+            <li><a href="home.html#reviews">Rider reviews</a></li>
+            <li><a href="features.html#reviews">Stop and stay reviews</a></li>
+            <li><a href="about.html" data-nav="about">About</a></li>
+            <li><a href="home.html#feedback">Contact and feedback</a></li>
+          </ul>
+        </div>
+        <div>
+          <h2 class="site-footer__heading">Trust</h2>
+          <ul class="site-footer__list">
+            <li><a href="https://coroute.example/privacy-and-security">Your data is protected</a></li>
+            <li><a href="https://coroute.example/privacy" data-nav="privacy">Privacy</a></li>
+            <li><a href="https://coroute.example/delete-account">Delete your account</a></li>
+            <li><a href="https://coroute.example/terms">Terms</a></li>
+            <li><a href="https://coroute.example/refunds">Refunds and cancellation</a></li>
+            <li><a href="https://coroute.example/security">Report a security issue</a></li>
+          </ul>
+        </div>
+      </nav>
+    </div>
+    <div class="site-footer__bottom">
+      <p>&copy; 2026 CoRoute. A project by DevMonks. In an emergency in India, call 112.</p>
+      <p>Map data &copy; <a href="https://www.openstreetmap.org/copyright" rel="noopener">OpenStreetMap contributors</a> (ODbL). Routes by OSRM or Valhalla. This site sets no cookies.</p>
+    </div>
+  </div>
+</footer>
+
+</body>
+</html>

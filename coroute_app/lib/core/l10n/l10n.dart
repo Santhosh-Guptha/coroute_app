@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'strings_core.dart';
 import 'strings_safety.dart';
 import 'strings_screens.dart';
+import 'strings_v362.dart';
 
 /// The rider's language choice for the safety screens and spoken alerts (3.16).
 /// Every other screen stays English this round.
@@ -83,7 +84,8 @@ class L10n {
   }
 
   /// All tables, in lookup order (the first table that has the key wins).
-  static const List<Map<String, Map<String, String>>> tables = [coreStrings, safetyStrings, screenStrings];
+  /// v3.62: the riding-voice table is last, so it can never shadow a safety or screen text.
+  static const List<Map<String, Map<String, String>>> tables = [coreStrings, safetyStrings, screenStrings, v362Strings];
 
   static final RegExp _placeholder = RegExp(r'\{([A-Za-z0-9_]+)\}');
 

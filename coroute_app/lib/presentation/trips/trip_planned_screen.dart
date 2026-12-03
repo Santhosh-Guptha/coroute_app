@@ -5,6 +5,8 @@ import '../../core/theme/app_theme.dart';
 import '../../core/ui/ui.dart';
 import '../../data/services/trip_plans_service.dart';
 import '../../domain/trips/trip_plan.dart';
+import '../home_trips_v362/ht_widgets_v362.dart';
+import '../home_trips_v362/trips_v362_screens.dart';
 import 'trip_invite_sheet.dart';
 import 'trip_calendar_prompt.dart';
 import 'trip_page_screen.dart';
@@ -17,9 +19,10 @@ class TripPlannedScreen extends StatefulWidget {
   final TripSummary? initial;
   const TripPlannedScreen({super.key, required this.tripId, this.initial});
 
-  /// Replaces the planner with this screen.
-  static Future<void> replace(BuildContext context, String tripId, {TripSummary? initial}) =>
-      Navigator.of(context).pushReplacement(MaterialPageRoute<void>(builder: (_) => TripPlannedScreen(tripId: tripId, initial: initial)));
+  /// Replaces the planner with this screen. v3.62 wave 3: with `redesignV362` on, "It's on" (Trip_Created) instead.
+  static Future<void> replace(BuildContext context, String tripId, {TripSummary? initial}) => htV362OnNow(context)
+      ? TripCreatedScreen.replace(context, tripId, initial: initial ?? TripSummary(tripId: tripId))
+      : Navigator.of(context).pushReplacement(MaterialPageRoute<void>(builder: (_) => TripPlannedScreen(tripId: tripId, initial: initial)));
 
   @override
   State<TripPlannedScreen> createState() => _TripPlannedScreenState();

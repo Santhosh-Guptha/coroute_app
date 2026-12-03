@@ -9,7 +9,10 @@ import '../../data/services/api_client.dart';
 import '../../data/services/place_review_service.dart';
 import '../../domain/places/place_poi.dart';
 import '../../domain/places/poi_category.dart';
+import '../../domain/places/review_v2.dart';
 import 'place_style.dart';
+import '../reviews_after_v362/rev_kit_v362.dart';
+import '../reviews_after_v362/rev_quick_review_v362.dart';
 
 /// 3.55: rate a place for the CoRoute riders coming after (stars, a few words, one photo).
 /// True when a review was sent.
@@ -28,7 +31,10 @@ Future<bool?> showPlaceReviewSheet(
     backgroundColor: AppTheme.card,
     constraints: const BoxConstraints(maxWidth: 600),
     shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-    builder: (_) => PlaceReviewSheet(place: place, service: service, dwellMin: dwellMin, mine: mine),
+    // v3.62 wave 5 (boards Rev_QuickReview, Rev_StayReview): the new sheet while redesignV362 is on.
+    builder: (ctx) => ctx.revRedesignNow
+        ? QuickReviewSheetV362(place: place, service: service, dwellMin: dwellMin, mine: mine)
+        : PlaceReviewSheet(place: place, service: service, dwellMin: dwellMin, mine: mine),
   );
 }
 
@@ -86,6 +92,13 @@ class _PlaceReviewSheetState extends State<PlaceReviewSheet> {
   bool _picking = false;
   String? _error;
   String? _photoNote;
+
+  /// v3.62 reviewsV2: the stay answers ("Room for riders", "Where did the bikes sleep?", "Would you stay again?"),
+  /// asked only on a stay, sent as `stay` (gateway build notes, round 2).
+  late StayRoom? _room = widget.mine?.stay?.room;
+  late StayParking? _parking = widget.mine?.stay?.parking;
+  late StayAgain? _again = widget.mine?.stay?.again;
+  bool get _askStay => widget.place.category == PoiCategory.stay && widget.service.reviewsV2On;
 
   @override
   void dispose() {
@@ -147,6 +160,7 @@ class _PlaceReviewSheetState extends State<PlaceReviewSheet> {
         dwellMin: widget.dwellMin,
         chips: _chips.toList(),
         placeName: _unmapped ? _name.text : null,
+        stay: _askStay ? StayFields(room: _room, parking: _parking, again: _again) : null,
       );
       final photo = _photo, mime = _photoMime;
       if (photo != null && mime != null && review != null) {
@@ -179,6 +193,27 @@ class _PlaceReviewSheetState extends State<PlaceReviewSheet> {
           : (_photo != null ? 'Thanks! Your photo appears after a quick check.$ptsLine' : 'Thanks! Your rating helps the riders coming after you.$ptsLine')),
     ));
   }
+
+  /// One stay question: a title and a choice chip per answer (tap the picked one again to clear it).
+  Widget _stayQuestion<T>(String key, String title, String? sub, List<T> values, String Function(T) label, String Function(T) wire, T? picked, ValueChanged<T?> onPick) => Padding(
+        key: ValueKey(key),
+        padding: const EdgeInsets.only(top: Space.s12),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(title, style: AppText.label.copyWith(fontWeight: FontWeight.w700, color: AppTheme.text)),
+          if (sub != null) Text(sub, style: AppText.caption.copyWith(color: AppTheme.muted)),
+          const SizedBox(height: Space.s4),
+          Wrap(spacing: Space.s8, runSpacing: Space.s4, children: [
+            for (final v in values)
+              ChoiceChip(
+                key: ValueKey('${key}_${wire(v)}'),
+                label: Text(label(v)),
+                selected: picked == v,
+                materialTapTargetSize: MaterialTapTargetSize.padded,
+                onSelected: _sending ? null : (on) => onPick(on ? v : null),
+              ),
+          ]),
+        ]),
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -233,6 +268,14 @@ class _PlaceReviewSheetState extends State<PlaceReviewSheet> {
                   onSelected: _sending ? null : (on) => setState(() => on ? _chips.add(c.$1) : _chips.remove(c.$1)),
                 ),
             ]),
+            if (_askStay) ...[
+              _stayQuestion<StayRoom>('stayRoom', 'Room for riders', 'Space for helmets, jackets and wet boots', StayRoom.values, (v) => v.label, (v) => v.wire, _room,
+                  (v) => setState(() => _room = v)),
+              _stayQuestion<StayParking>('stayBikes', 'Where did the bikes sleep?', null, StayParking.values, (v) => v.label, (v) => v.wire, _parking,
+                  (v) => setState(() => _parking = v)),
+              _stayQuestion<StayAgain>('stayAgain', 'Would you stay again?', null, StayAgain.values, (v) => v.label, (v) => v.wire, _again,
+                  (v) => setState(() => _again = v)),
+            ],
             if (_unmapped) ...[
               const SizedBox(height: Space.s12),
               TextField(

@@ -4,6 +4,7 @@ import 'dart:io' show Platform;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:permission_handler/permission_handler.dart' show openAppSettings;
 import 'package:provider/provider.dart';
 
 import '../../core/theme/app_theme.dart';
@@ -14,6 +15,10 @@ import '../../data/services/safety_native.dart';
 import '../../domain/diagnostics/device_compatibility.dart';
 import '../safety/emergency_texts_disclosure.dart';
 import '../safety/oem_battery_guide.dart';
+import '../onboarding_settings_v362/os_widgets_v362.dart';
+
+// v3.62 wave 6: the Perm_* layout lives in a part file so it shares this State (same requests, timers and gate).
+part 'permissions_v362.dart';
 
 /// Explains each permission and device setting, auto-checks status on return or state
 /// changes, supports fast batch-granting of mandatory items, and previews device
@@ -85,6 +90,10 @@ class _PermissionsScreenState extends State<PermissionsScreen> with WidgetsBindi
   bool _isContinuing = false;
   bool _autoCompleted = false;
   Timer? _autoCheckTimer;
+  // v3.62 wave 6 guided flow (redesignV362): 0 welcome, 1 a step, 2 done; which step; the step Android said no to.
+  int _v362Stage = 0;
+  int _v362Index = 0;
+  String? _v362OutcomeKey;
 
   @override
   void initState() {
@@ -264,6 +273,8 @@ class _PermissionsScreenState extends State<PermissionsScreen> with WidgetsBindi
 
   @override
   Widget build(BuildContext context) {
+    // v3.62 wave 6 (boards Perm_*): the new layout while redesignV362 is on; the v3.61 list below is unchanged.
+    if (osV362On(context)) return _buildV362(context);
     final requiredItems = PermissionsScreen.missingFirst(_items.where((p) => p.required).toList());
     final optionalItems = PermissionsScreen.missingFirst(_items.where((p) => !p.required).toList());
     final readyCount = _items.where((p) => p.granted).length;

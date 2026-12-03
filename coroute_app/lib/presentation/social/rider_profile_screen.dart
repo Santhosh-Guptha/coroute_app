@@ -12,6 +12,12 @@ import '../../domain/trips/trip_plan.dart';
 import '../chat/chat_thread_screen.dart';
 import '../widgets/feature_switch.dart';
 import 'user_avatar.dart';
+// v3.62 wave 6 Profile_PublicView (switch redesignV362): the rider-card layout lives in a part so it shares this State.
+import '../onboarding_settings_v362/os_widgets_v362.dart';
+import '../onboarding_settings_v362/profile_widgets_v362.dart';
+import '../road_cred/rew_social_screens.dart';
+
+part 'rider_profile_v362.dart';
 
 /// Another rider's profile (3.55; v3.64 profiles everywhere). Everyone signed in: cover photo, picture,
 /// username, first name, member since, crews in common, mutual friends and trips / km (unless the rider hid them).
@@ -348,6 +354,8 @@ class _RiderProfileScreenState extends State<RiderProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // v3.62 wave 6: the Profile_PublicView layout while redesignV362 is on; the body below is unchanged.
+    if (osV362On(context)) return _buildV362(context);
     final svc = context.read<FriendsService>();
     final p = _p;
     final list = ListView(

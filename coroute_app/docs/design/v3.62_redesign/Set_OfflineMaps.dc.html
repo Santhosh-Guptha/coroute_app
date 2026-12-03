@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Offline maps</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#2B7A8C}a:hover{color:#1F5F6E}
+</style>
+</helmet>
+<div style="width:860px;height:844px;box-sizing:border-box;background:#E9E6E0;font-family:Manrope,system-ui,sans-serif;color:#1F2328;overflow:hidden;display:flex;gap:40px;padding:0 20px">
+<div style="width:390px;height:844px;flex:none;background:#F6F4F0;display:grid;gap:8px;align-content:start;padding:0 16px;box-sizing:border-box">
+<div style="height:24px;display:flex;justify-content:space-between;align-items:center;font-size:12px;font-weight:700"><span>9:41</span><span>5G · 82%</span></div>
+<div style="height:48px;display:flex;align-items:center;gap:4px;margin:0 -8px"><button aria-label="Back" style="width:48px;height:48px;border:0;background:transparent"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1F2328" stroke-width="2" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg></button><b style="font-size:20px">Offline maps</b></div>
+<div style="border-radius:20px;overflow:hidden;position:relative;height:150px;background:#DCE8E4">
+<div style="position:absolute;inset:0;background-image:linear-gradient(#C9DAD5 1px,transparent 1px),linear-gradient(90deg,#C9DAD5 1px,transparent 1px);background-size:28px 28px"></div>
+<svg width="358" height="150" viewBox="0 0 358 150" style="position:absolute;inset:0" aria-hidden="true"><circle cx="250" cy="80" r="62" fill="rgba(43,122,140,.2)" stroke="#2B7A8C" stroke-width="2"></circle><path d="M0 130 C90 110 160 60 250 80 S330 30 360 20" stroke="#FFFFFF" stroke-width="12" fill="none"></path><path d="M0 130 C90 110 160 60 250 80 S330 30 360 20" stroke="#D9822B" stroke-width="2" stroke-dasharray="8 8" fill="none"></path><circle cx="250" cy="80" r="7" fill="#2B7A8C" stroke="#FFFFFF" stroke-width="3"></circle></svg>
+<div style="position:absolute;left:12px;top:12px;max-width:160px;background:rgba(255,255,255,.88);border-radius:12px;padding:6px 10px"><b style="font-size:20px;color:#1F5F6E">No signal? No sweat.</b><div style="font-size:12px;color:#1F5F6E">25 km around you is saved.</div></div>
+</div>
+<div style="background:#FFFFFF;border:1px solid #E4E9E8;border-radius:16px;padding:12px 14px;display:grid;gap:6px">
+<div style="display:flex;justify-content:space-between;font-size:13px"><b>Storage</b><span style="color:#4A5A58">186 MB used · 2.1 GB free</span></div>
+<div style="display:flex;height:10px;border-radius:5px;overflow:hidden;background:#EEF2F1"><span style="width:22%;background:#2B7A8C"></span><span style="width:12%;background:#D9822B"></span></div>
+<div style="display:flex;gap:14px;font-size:11px;color:#4A5A58"><span><b style="color:#2B7A8C">■</b> Map around me 118 MB</span><span><b style="color:#D9822B">■</b> Trip maps 68 MB</span></div>
+</div>
+<div style="font-size:12px;font-weight:800;letter-spacing:1px;color:#4A5A58;margin-top:2px">MAP AROUND ME</div>
+<div style="background:#FFFFFF;border:1px solid #E4E9E8;border-radius:16px;overflow:hidden">
+<div style="font-size:12px;color:#4A5A58;padding:10px 14px 0">About 25 km around you, saved on Wi-Fi so the map works with no signal. Updated monthly.</div>
+<div style="display:flex;align-items:center;gap:10px;min-height:56px;padding:0 6px 0 14px"><span style="flex:1;font-size:12px;color:#4A5A58"><b style="display:block;font-size:14px;color:#1F2328">Download map around me</b>Updated 2 Dec on Wi-Fi</span><button role="switch" aria-checked="true" aria-label="Download map around me" style="width:52px;height:48px;border:0;background:transparent;padding:0;flex:none"><span style="display:flex;justify-content:flex-end;width:44px;height:26px;border-radius:13px;background:#2B7A8C;padding:3px;box-sizing:border-box"><span style="width:20px;height:20px;border-radius:50%;background:#FFFFFF"></span></span></button></div>
+<div style="display:flex;align-items:center;gap:10px;min-height:56px;padding:0 6px 0 14px;border-top:1px solid #EEF2F1"><span style="flex:1;font-size:12px;color:#4A5A58"><b style="display:block;font-size:14px;color:#1F2328">Also on mobile data</b>About 40 to 80 MB</span><button role="switch" aria-checked="false" aria-label="Also on mobile data" style="width:52px;height:48px;border:0;background:transparent;padding:0;flex:none"><span style="display:flex;width:44px;height:26px;border-radius:13px;background:#CBD5D3;padding:3px;box-sizing:border-box"><span style="width:20px;height:20px;border-radius:50%;background:#FFFFFF"></span></span></button></div>
+</div>
+<div style="font-size:12px;font-weight:800;letter-spacing:1px;color:#4A5A58;margin-top:2px">SAVED FOR TRIPS</div>
+<div style="background:#FFFFFF;border:1px solid #E4E9E8;border-radius:16px;overflow:hidden">
+<div style="display:flex;align-items:center;gap:10px;min-height:56px;padding:0 4px 0 14px"><span style="flex:1;font-size:12px;color:#4A5A58"><b style="display:block;font-size:14px;color:#1F2328">Ananthagiri hills loop</b>41 MB · kept until 9 Dec</span><button aria-label="Remove Ananthagiri hills loop map" style="width:48px;height:48px;border:0;background:transparent"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#4A5A58" stroke-width="2" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"></path></svg></button></div>
+<div style="display:flex;align-items:center;gap:10px;min-height:56px;padding:0 4px 0 14px;border-top:1px solid #EEF2F1"><span style="flex:1;font-size:12px;color:#4A5A58"><b style="display:block;font-size:14px;color:#1F2328">Srisailam ghat run</b>27 MB · kept until 12 Dec</span><button aria-label="Remove Srisailam ghat run map" style="width:48px;height:48px;border:0;background:transparent"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#4A5A58" stroke-width="2" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"></path></svg></button></div>
+<div style="font-size:11px;color:#4A5A58;padding:0 14px 10px">Trip maps save by themselves and go 7 days after the trip.</div>
+</div>
+</div>
+<div style="width:390px;height:844px;flex:none;position:relative;background:#F6F4F0;overflow:hidden">
+<div style="padding:28px 16px;display:grid;gap:10px"><b style="font-size:20px;padding:12px 0 0 40px">Settings</b><div style="height:120px;border-radius:16px;background:#FFFFFF"></div><div style="height:160px;border-radius:16px;background:#FFFFFF"></div></div>
+<div style="position:absolute;inset:0;background:rgba(15,20,24,0.55)"></div>
+<div role="dialog" aria-label="Offline map" style="position:absolute;left:0;right:0;bottom:0;background:#FFFFFF;border-radius:24px 24px 0 0;padding:8px 18px 20px;display:grid;gap:10px">
+<div style="width:40px;height:4px;border-radius:2px;background:#CBD5D3;justify-self:center"></div>
+<b style="font-size:20px">Offline map</b>
+<div style="font-size:14px;color:#4A5A58">About 25 km around you, saved on Wi-Fi so the map works with no signal. Updated monthly.</div>
+<div style="display:flex;align-items:center;gap:10px;min-height:52px"><b style="flex:1;font-size:15px">Download map around me</b><button role="switch" aria-checked="true" aria-label="Download map around me" style="width:52px;height:48px;border:0;background:transparent;padding:0"><span style="display:flex;justify-content:flex-end;width:44px;height:26px;border-radius:13px;background:#2B7A8C;padding:3px;box-sizing:border-box"><span style="width:20px;height:20px;border-radius:50%;background:#FFFFFF"></span></span></button></div>
+<div style="display:flex;align-items:center;gap:10px;min-height:52px;border-top:1px solid #EEF2F1"><span style="flex:1;font-size:12px;color:#4A5A58"><b style="display:block;font-size:15px;color:#1F2328">Also on mobile data</b>About 40 to 80 MB</span><button role="switch" aria-checked="false" aria-label="Also on mobile data" style="width:52px;height:48px;border:0;background:transparent;padding:0"><span style="display:flex;width:44px;height:26px;border-radius:13px;background:#CBD5D3;padding:3px;box-sizing:border-box"><span style="width:20px;height:20px;border-radius:50%;background:#FFFFFF"></span></span></button></div>
+<div style="border-radius:14px;background:#E2EFF2;padding:12px;display:grid;gap:6px"><div style="display:flex;justify-content:space-between;font-size:13px;font-weight:700;color:#1F5F6E"><span>Saving the map around you…</span><span>64%</span></div><div style="height:8px;border-radius:4px;background:#FFFFFF"><div style="width:64%;height:8px;border-radius:4px;background:repeating-linear-gradient(90deg,#2B7A8C 0 14px,#D9822B 14px 20px)"></div></div></div>
+<button style="height:52px;border-radius:14px;border:0;background:#2B7A8C;color:#FFFFFF;font:700 15px Manrope">Download now</button>
+<div style="display:flex;gap:10px;align-items:center;background:#1F2328;color:#FFFFFF;border-radius:12px;padding:12px 14px;font-size:13px">Saving the map around you in the background when the rules allow.</div>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":860,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

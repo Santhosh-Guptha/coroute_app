@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>About and rules</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#2B7A8C}a:hover{color:#1F5F6E}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #F6F4F0; font-family: Manrope, system-ui, sans-serif; color: #1F2328; display: flex; flex-direction: column; overflow: hidden">
+  <header style="height: 56px; flex-shrink: 0; display: flex; align-items: center; gap: 4px; padding: 0 8px; background: #fff; border-bottom: 1px solid #E4E9E8">
+    <button aria-label="Back" style="width: 44px; height: 44px; border: 0; background: none; color: #1F2328; display: flex; align-items: center; justify-content: center">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"></path></svg>
+    </button>
+    <h1 style="margin: 0; flex: 1; font-size: 18px; font-weight: 700">About Deccan Riders Club</h1>
+  </header>
+  <div style="padding: 16px; display: flex; flex-direction: column; gap: 14px">
+    <section style="background: #fff; border: 1px solid #E4E9E8; border-radius: 16px; padding: 14px">
+      <h2 style="margin: 0 0 6px; font-size: 16px; font-weight: 700">About</h2>
+      <p style="margin: 0; font-size: 14px; line-height: 1.55; color: #2A3836">Weekend rides around Hyderabad. Easy pace, everyone welcome, beginners too. We stop every hour and ride as one group.</p>
+      <p style="margin: 8px 0 0; font-size: 14px; line-height: 1.55; color: #2A3836">Most rides leave at 5:30 am from Gachibowli and are back by lunch. Once a month we do a longer weekend trip.</p>
+      <div style="margin-top: 12px; display: flex; gap: 16px; font-size: 13px; color: #4A5A58">
+        <span>Started Mar 2025</span><span>Hyderabad</span><span>Open to join</span>
+      </div>
+    </section>
+    <section style="background: #fff; border: 1px solid #E4E9E8; border-radius: 16px; padding: 14px">
+      <div style="display: flex; justify-content: space-between; align-items: baseline">
+        <h2 style="margin: 0; font-size: 16px; font-weight: 700">Club rules</h2>
+        <span style="font-size: 12px; color: #4A5A58">Updated 1 Dec</span>
+      </div>
+      <ol style="margin: 10px 0 0; padding-left: 22px; font-size: 15px; line-height: 1.5; display: flex; flex-direction: column; gap: 8px">
+        <li>Full gear on every ride: helmet, jacket, gloves.</li>
+        <li>No overtaking the lead rider.</li>
+        <li>Keep CoRoute on during club rides, so the group can see you.</li>
+        <li>Be kind in the club chat. No selling.</li>
+      </ol>
+      <div style="margin-top: 12px; padding: 10px 12px; border-radius: 12px; background: #E2EFF2; color: #1F5F6E; font-size: 13px; font-weight: 600; display: flex; gap: 8px; align-items: center">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg>
+        You accepted these on 3 Dec
+      </div>
+    </section>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

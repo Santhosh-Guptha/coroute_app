@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Ride alone now</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#2B7A8C}a:hover{color:#1F5F6E}
+</style>
+</helmet>
+<div style="width:390px;height:844px;box-sizing:border-box;background:#F6F4F0;font-family:Manrope,system-ui,sans-serif;color:#1F2328;overflow:hidden;position:relative">
+<div aria-hidden="true" style="padding:20px 16px;display:flex;flex-direction:column;gap:14px">
+<b style="font-size:26px">Good morning</b>
+<div style="height:120px;border-radius:18px;background:#1F5F6E"></div>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><div style="height:96px;border-radius:16px;background:#2B7A8C"></div><div style="height:96px;border-radius:16px;background:#fff;border:1px solid #E4E9E8"></div></div>
+<div style="height:140px;border-radius:16px;background:#fff;border:1px solid #E4E9E8"></div>
+</div>
+<div style="position:absolute;inset:0;background:rgba(15,20,24,0.55)"></div>
+<div role="dialog" aria-label="Ride alone, right now" style="position:absolute;left:0;right:0;bottom:0;background:#fff;border-radius:24px 24px 0 0;padding:10px 16px 20px;display:flex;flex-direction:column;gap:12px;overflow:hidden">
+<span style="align-self:center;width:40px;height:4px;border-radius:2px;background:#CBD5D3"></span>
+<div style="position:absolute;left:0;right:0;top:20px;height:4px;background:repeating-linear-gradient(90deg,#FBEBD8 0 22px,transparent 22px 40px)"></div>
+<div style="display:flex;align-items:center;gap:12px;margin-top:6px">
+<span style="width:56px;height:56px;border-radius:18px;background:#1F5F6E;color:#fff;display:flex;align-items:center;justify-content:center;transform:rotate(-6deg);flex:none"><svg aria-hidden="true" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="5.5" cy="16" r="3.5"></circle><circle cx="18.5" cy="16" r="3.5"></circle><path d="M5.5 16l4-7h5l4 7M9.5 9H7M14.5 9l1-3h2.5"></path></svg></span>
+<div style="flex:1"><b style="font-size:24px;line-height:1.1">Lone wolf, right now</b><div style="font-size:13px;color:#4A5A58">Ride alone. Starts as soon as you tap.</div></div>
+</div>
+<label style="display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:700">Where to today? <span style="font-weight:500;color:#4A5A58">(optional)</span>
+<span style="display:flex;align-items:center;gap:8px;height:52px;border:1px solid #CBD5D3;border-radius:14px;padding:0 12px"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#4A5A58" stroke-width="2"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-4-4"></path></svg><input placeholder="Search a place, or just ride" style="flex:1;border:0;font:500 15px Manrope;outline:none"></span></label>
+<div style="display:flex;gap:8px;flex-wrap:wrap">
+<button style="height:40px;padding:0 14px;border-radius:20px;border:2px solid #2B7A8C;background:#E2EFF2;color:#1F5F6E;font:800 14px Manrope">Just ride</button>
+<button style="height:40px;padding:0 14px;border-radius:20px;border:1px solid #CBD5D3;background:#fff;font:600 14px Manrope;display:flex;align-items:center;gap:6px"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#1F5F6E" stroke-width="2"><path d="M3 11l9-7 9 7v9h-6v-6H9v6H3z"></path></svg>Home</button>
+<button style="height:40px;padding:0 14px;border-radius:20px;border:1px solid #CBD5D3;background:#fff;font:600 14px Manrope">Office</button>
+<button style="height:40px;padding:0 14px;border-radius:20px;border:1px solid #CBD5D3;background:#fff;font:600 14px Manrope">Ananthagiri Hills</button>
+</div>
+<div style="display:flex;align-items:center;gap:10px;background:#E2EFF2;border-radius:14px;padding:10px 12px">
+<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1F5F6E" stroke-width="2" style="flex:none"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"></path></svg>
+<span style="font-size:13px;color:#1F2328">SOS, crash detection and emergency texts are on in every ride.</span>
+</div>
+<button style="height:60px;border:0;border-radius:16px;background:#2B7A8C;color:#fff;font-family:Manrope"><b style="font-size:18px">Throttle up</b><div style="font-size:12px;opacity:.9">Start ride</div></button>
+<div style="display:flex;justify-content:space-between">
+<a href="#" style="font-size:14px;font-weight:700;padding:12px 4px">Bring friends instead</a>
+<a href="#" style="font-size:14px;font-weight:700;padding:12px 4px">Plan for later</a>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

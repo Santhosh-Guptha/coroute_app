@@ -18,6 +18,12 @@ import 'check_inbox_screen.dart';
 import 'complete_profile_screen.dart';
 import 'ride_lock_dialog.dart';
 import 'package:coroute_app/core/ui/coroute_logo.dart';
+import '../account/profile_form.dart' show ProfileForm;
+import '../onboarding_settings_v362/os_widgets_v362.dart';
+import '../onboarding_settings_v362/start_v362_screens.dart' show StartReadyScreen;
+
+// v3.62 wave 6: the Start_* sign-in and create-account layout shares this State (same fields and calls).
+part 'login_v362.dart';
 
 /// Sign in and create account: one calm screen, one primary button.
 ///
@@ -56,6 +62,9 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _obscureRegConfirmPassword = true;
   bool _isLoading = false;
   String? _errorMessage;
+
+  /// v3.62 wave 6: which create-account step shows (redesignV362 only; the fields are the same controllers).
+  int _v362Step = 0;
 
   /// Why the previous session ended (server said: blocked, deleted, signed in
   /// elsewhere). Shown once as a neutral, dismissible notice, not as a form
@@ -108,7 +117,8 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
-  Future<void> _enter(bool isAdmin) async {
+  /// [fresh]: a new account just signed in (v3.62 wave 6 shows Start_Ready first, while redesignV362 is on).
+  Future<void> _enter(bool isAdmin, {bool fresh = false}) async {
     final auth = context.read<AuthService>();
     if (auth.mustChangePassword) {
       final changed = await Navigator.push<bool>(
@@ -118,6 +128,10 @@ class _LoginScreenState extends State<LoginScreen> {
       if (changed != true || !mounted) return;
     }
     if (!mounted) return;
+    if (fresh && !isAdmin && osV362OnNow(context)) {
+      Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => StartReadyScreen(name: context.read<AuthService>().currentUserName ?? '')));
+      return;
+    }
     Navigator.pushReplacement(
       context,
       MaterialPageRoute(builder: (_) => isAdmin ? const MasterAdminDashboard() : const RiderHomeScreen()),
@@ -336,7 +350,7 @@ class _LoginScreenState extends State<LoginScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Welcome to CoRoute, $name.')),
       );
-      _enter(res['isAdmin'] == true);
+      _enter(res['isAdmin'] == true, fresh: true);
     } else {
       setState(() {
         _errorMessage = res['error']?.toString() ?? 'Registration failed.';
@@ -359,6 +373,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
     if (res['success'] == true) {
       final isAdmin = res['isAdmin'] == true;
+      final firstTime = !auth.isProfileComplete && !isAdmin;
       if (!auth.isProfileComplete && !isAdmin) {
         final completed = await Navigator.push<bool>(
           context,
@@ -368,7 +383,7 @@ class _LoginScreenState extends State<LoginScreen> {
         );
         if (completed != true || !mounted) return;
       }
-      _enter(isAdmin);
+      _enter(isAdmin, fresh: firstTime);
     } else if (await _handleRideLock(res)) {
       return;
     } else {
@@ -396,6 +411,9 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Widget _scaffold(BuildContext context) {
+    // v3.62 wave 6 (boards Start_SignIn, Start_SignUp, Start_Dark): inside SecureScreen, the new layout while
+    // redesignV362 is on; the v3.58 layout below is unchanged.
+    if (osV362On(context)) return _scaffoldV362(context);
     return Scaffold(
       resizeToAvoidBottomInset: true,
       backgroundColor: AppTheme.bg,

@@ -1,0 +1,417 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script src="preview-stub.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Motorcycle crash detection and SOS for group rides | CoRoute</title>
+<meta name="description" content="How CoRoute looks after riders on long trips: crash detection with a 30-second check, hold-to-send SOS, guardians who follow live, emergency links and honest limits. Call 112 first.">
+<link rel="canonical" href="https://coroute.example/safety">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="CoRoute">
+<meta property="og:title" content="Motorcycle crash detection and SOS for group rides | CoRoute">
+<meta property="og:description" content="How CoRoute looks after riders on long trips: crash detection with a 30-second check, hold-to-send SOS, guardians who follow live, emergency links and honest limits. Call 112 first.">
+<meta property="og:url" content="https://coroute.example/safety">
+<meta property="og:image" content="https://coroute.example/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="CoRoute logo with the words: keep your group together on every ride">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Motorcycle crash detection and SOS for group rides | CoRoute">
+<meta name="twitter:description" content="How CoRoute looks after riders on long trips: crash detection with a 30-second check, hold-to-send SOS, guardians who follow live, emergency links and honest limits. Call 112 first.">
+<meta name="twitter:image" content="https://coroute.example/og-image.png">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#F6F4F0">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#15181C">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="site.webmanifest">
+<link rel="preload" href="fonts/manrope-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="assets/site.css">
+<link rel="stylesheet" href="assets/pages.css">
+<script src="assets/theme-init.js"></script>
+<script src="assets/site.js" defer></script>
+</head>
+<body data-page="safety">
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="site-header" data-header>
+  <div class="site-header__inner container">
+    <a class="brand" href="home.html" aria-label="CoRoute home">
+      <svg class="brand__mark" viewBox="0 0 100 100" aria-hidden="true" focusable="false"><rect width="100" height="100" rx="22.5" fill="#2B7A8C"/><g transform="translate(12.66 15.85) scale(0.7322)"><path d="M10 64C10 36 30 14 56 14c22 0 36 16 36 36v18c0 8-6 14-14 14H24c-8 0-14-6-14-14z" fill="#F6F4F0"/><path d="M28 58c18 0 30-12 64-16v16c-20 2-32 10-48 12z" fill="#15181C"/><circle cx="76" cy="30" r="7" fill="#D9822B"/></g></svg>
+      <svg class="brand__word" aria-hidden="true" focusable="false" viewBox="0 0 8560 1540"><g transform="translate(0 1500) scale(1 -1)" fill="currentColor"><path transform="translate(0.0 0)" d="M758 -30Q542 -30 385.5 64.0Q229 158 144.5 327.0Q60 496 60 720Q60 944 144.5 1113.0Q229 1282 385.5 1376.0Q542 1470 758 1470Q1006 1470 1174.5 1347.0Q1343 1224 1412 1014L1138 938Q1098 1069 1003.0 1141.5Q908 1214 758 1214Q621 1214 529.5 1153.0Q438 1092 392.0 981.0Q346 870 346 720Q346 570 392.0 459.0Q438 348 529.5 287.0Q621 226 758 226Q908 226 1003.0 299.0Q1098 372 1138 502L1412 426Q1343 216 1174.5 93.0Q1006 -30 758 -30Z"/><path transform="translate(2814.4 0)" d="M140 0V1440H748Q769 1440 804.5 1438.5Q840 1437 868 1432Q997 1412 1079.5 1347.0Q1162 1282 1201.0 1183.5Q1240 1085 1240 964Q1240 783 1150.0 654.5Q1060 526 868 496L748 488H412V0ZM952 0 668 586 948 640 1260 0ZM412 742H736Q757 742 782.0 744.0Q807 746 828 752Q883 767 913.0 802.5Q943 838 954.5 881.5Q966 925 966 964Q966 1003 954.5 1046.5Q943 1090 913.0 1125.5Q883 1161 828 1176Q807 1182 782.0 1184.0Q757 1186 736 1186H412Z"/><path transform="translate(4098.4 0)" d="M626 -30Q463 -30 340.0 43.0Q217 116 148.5 244.5Q80 373 80 540Q80 709 150.0 837.5Q220 966 343.0 1038.0Q466 1110 626 1110Q789 1110 912.5 1037.0Q1036 964 1105.0 835.5Q1174 707 1174 540Q1174 372 1104.5 243.5Q1035 115 911.5 42.5Q788 -30 626 -30ZM626 224Q757 224 821.5 312.5Q886 401 886 540Q886 684 820.5 770.0Q755 856 626 856Q537 856 480.0 816.0Q423 776 395.5 705.0Q368 634 368 540Q368 395 433.5 309.5Q499 224 626 224Z"/><path transform="translate(5296.4 0)" d="M542 -32Q415 -32 335.0 11.0Q255 54 210.5 120.0Q166 186 147.0 257.5Q128 329 124.0 388.0Q120 447 120 474V1080H396V570Q396 533 400.0 475.5Q404 418 425.0 360.0Q446 302 493.5 263.0Q541 224 628 224Q663 224 703.0 235.0Q743 246 778.0 277.5Q813 309 835.5 370.5Q858 432 858 532L1014 458Q1014 330 962.0 218.0Q910 106 805.5 37.0Q701 -32 542 -32ZM892 0V358H858V1080H1132V0Z"/><path transform="translate(6512.4 0)" d="M788 0Q676 -21 568.5 -18.5Q461 -16 376.5 19.5Q292 55 248 134Q208 208 206.0 284.5Q204 361 204 458V1380H476V474Q476 411 477.5 360.5Q479 310 498 280Q534 223 613.0 218.0Q692 213 788 226ZM20 870V1080H788V870Z"/><path transform="translate(7344.4 0)" d="M642 -30Q476 -30 349.5 41.5Q223 113 151.5 238.5Q80 364 80 526Q80 703 150.0 834.0Q220 965 343.0 1037.5Q466 1110 626 1110Q796 1110 915.0 1030.0Q1034 950 1091.0 805.0Q1148 660 1131 464H862V564Q862 729 809.5 801.5Q757 874 638 874Q499 874 433.5 789.5Q368 705 368 540Q368 389 433.5 306.5Q499 224 626 224Q706 224 763.0 259.0Q820 294 850 360L1122 282Q1061 134 929.5 52.0Q798 -30 642 -30ZM284 464V666H1000V464Z"/></g><g transform="translate(1310.8 167.6) scale(16.51)"><path d="M10 64C10 36 30 14 56 14c22 0 36 16 36 36v18c0 8-6 14-14 14H24c-8 0-14-6-14-14z" fill="currentColor"/><path d="M28 58c18 0 30-12 64-16v16c-20 2-32 10-48 12z" fill="#5FB3C4"/><circle cx="76" cy="30" r="7" fill="#D9822B"/></g></svg>
+    </a>
+    <nav class="site-nav" aria-label="Main">
+      <ul class="site-nav__list">
+        <li><a class="site-nav__link" href="features.html" data-nav="features">Features</a></li>
+        <li><a class="site-nav__link" href="safety.html" data-nav="safety" aria-current="page">Safety</a></li>
+        <li><a class="site-nav__link" href="how-it-works.html" data-nav="how-it-works">How it works</a></li>
+        <li><a class="site-nav__link" href="leaderboard.html" data-nav="leaderboard">Leaderboard</a></li>
+        <li><a class="site-nav__link" href="rewards.html" data-nav="rewards">Rewards</a></li>
+        <li><a class="site-nav__link" href="https://coroute.example/plans" data-nav="plans">Plans</a></li>
+        <li><a class="site-nav__link" href="https://coroute.example/privacy-and-security" data-nav="privacy-and-security">Your data</a></li>
+      </ul>
+    </nav>
+    <div class="site-header__actions">
+      <button class="theme-toggle-btn" id="theme-toggle" type="button" data-mode="system" aria-label="Theme: system. Change theme" title="Theme: system">
+        <svg class="icon i-system" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-system"/></svg>
+        <svg class="icon i-sun" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-sun"/></svg>
+        <svg class="icon i-moon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-moon"/></svg>
+      </button>
+      <a class="site-header__account" href="https://coroute.example/account" data-nav="account">Account</a>
+      <a class="btn btn--primary site-header__cta" href="get.html" data-nav="get">Get the app</a>
+      <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-menu">
+        <span class="nav-toggle__label sr-only">Menu</span>
+        <svg class="icon i-menu" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-menu"/></svg>
+        <svg class="icon i-close" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-close"/></svg>
+      </button>
+    </div>
+  </div>
+  <div class="mobile-menu" id="site-menu" hidden>
+    <nav aria-label="Main menu">
+      <ul class="mobile-menu__list">
+        <li><a class="mobile-menu__link" href="features.html" data-nav="features">Features<svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-arrow-right"/></svg></a></li>
+        <li><a class="mobile-menu__link" href="safety.html" data-nav="safety" aria-current="page">Safety<svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-arrow-right"/></svg></a></li>
+        <li><a class="mobile-menu__link" href="how-it-works.html" data-nav="how-it-works">How it works<svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-arrow-right"/></svg></a></li>
+        <li><a class="mobile-menu__link" href="leaderboard.html" data-nav="leaderboard">Leaderboard<svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-arrow-right"/></svg></a></li>
+        <li><a class="mobile-menu__link" href="rewards.html" data-nav="rewards">Rewards and road cred<svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-arrow-right"/></svg></a></li>
+        <li><a class="mobile-menu__link" href="https://coroute.example/plans" data-nav="plans">Plans<svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-arrow-right"/></svg></a></li>
+        <li><a class="mobile-menu__link" href="https://coroute.example/privacy-and-security" data-nav="privacy-and-security">Your data is protected<svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-arrow-right"/></svg></a></li>
+        <li><a class="mobile-menu__link" href="https://coroute.example/account" data-nav="account">Account and sign in<svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-arrow-right"/></svg></a></li>
+        <li><a class="mobile-menu__link" href="home.html#reviews">Reviews<svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-arrow-right"/></svg></a></li>
+        <li><a class="mobile-menu__link" href="get.html" data-nav="get">Get the app<svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-arrow-right"/></svg></a></li>
+      </ul>
+      <ul class="mobile-menu__minor">
+        <li><a href="about.html" data-nav="about">About</a></li>
+        <li><a href="https://coroute.example/privacy" data-nav="privacy">Privacy</a></li>
+        <li><a href="home.html#feedback">Contact</a></li>
+      </ul>
+    </nav>
+    <div class="mobile-menu__foot">
+      <a class="btn btn--primary btn--lg btn--block" href="https://coroute.example/download">Download for Android</a>
+      
+      <button class="btn btn--soon btn--lg btn--block" type="button" aria-disabled="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-apple"/></svg>iOS app<span class="soon-more">: building now</span> <span class="soon-pill">Coming soon</span></button>
+      <p class="t-xs t-muted t-center">Android 7.0 or newer, iOS coming soon. Free to start. No ads.</p>
+    </div>
+  </div>
+</header>
+
+<main id="main" class="site-main" tabindex="-1">
+
+  <section class="hm-hero hm-hero--page topo" aria-labelledby="hero-title">
+    <div class="container">
+      <div class="hm-hero__inner">
+        <p class="eyebrow eyebrow--safety">Safety</p>
+        <h1 id="hero-title">Look out for <span class="hm-hero__accent">each other.</span></h1>
+        <p class="t-lead">On a long ride, help can be hours away. CoRoute makes sure your group and the people at home know quickly when something goes wrong. It complements emergency services; it does not replace them.</p>
+        <p class="hm-call"><svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-sos"/></svg>In an emergency in India, call 112 first.</p>
+        <nav class="pg-jump" aria-label="On this page">
+          <a href="#crash">Crash</a>
+          <a href="#sos">Who is told</a>
+          <a href="#rescue">Rescue finder</a>
+          <a href="#offline-link">No signal</a>
+          <a href="#guardian">Guardians</a>
+          <a href="#false-alarms">False alarms</a>
+        </nav>
+      </div>
+    </div>
+    <div class="route-motif" aria-hidden="true" data-anim>
+        <svg viewBox="0 0 1440 220" preserveAspectRatio="xMidYMax slice" focusable="false">
+          <path class="rm-hill rm-hill--far" d="M0 128 L140 92 L260 116 L420 64 L560 110 L700 80 L860 44 L1000 100 L1140 70 L1300 106 L1440 76 V220 H0Z"/>
+          <path class="rm-hill rm-hill--near" d="M0 178 L180 132 L340 168 L520 136 L700 180 L880 146 L1060 176 L1240 136 L1440 168 V220 H0Z"/>
+          <path class="rm-road" d="M-20 200 C 260 200 380 130 640 138 S 1040 210 1460 120"/>
+          <path class="rm-centre" d="M-20 200 C 260 200 380 130 640 138 S 1040 210 1460 120"/>
+          <path class="rm-route" d="M-20 200 C 260 200 380 130 640 138 S 1040 210 1460 120"/>
+          <g class="rm-rider rm-rider--1"><circle r="9"/></g>
+          <g class="rm-rider rm-rider--2"><circle r="8"/></g>
+          <g class="rm-rider rm-rider--3"><circle r="8"/></g>
+          <g class="rm-rider rm-rider--4"><circle r="8"/></g>
+          <g class="rm-rider rm-rider--5"><circle r="8"/></g>
+        </svg>
+      </div>
+
+  </section>
+
+  <!-- Crash detection -->
+  <section class="section section--surface" id="crash" aria-labelledby="crash-title">
+    <div class="container">
+      <div class="hm-head">
+        <p class="eyebrow">Crash detection</p>
+        <h2 id="crash-title">What happens on a crash.</h2>
+        <p>Crash detection runs on your phone for the whole ride, even with the screen locked. Motion data is not sent to us and not stored. You can switch it off in the app.</p>
+      </div>
+      <ol class="hm-steps" role="list">
+        <li class="hm-step"><svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-crash"/></svg><h3>1. A hard fall is noticed</h3><p>The phone's motion sensors read a hard impact followed by a fall. Ordinary bumps, potholes and braking do not look like that.</p></li>
+        <li class="hm-step"><svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-clock"/></svg><h3>2. 30 seconds to answer</h3><p>A loud alarm and a full-screen countdown open over the lock screen. Dropped the phone while getting off? Tap I'm OK and nobody is told.</p></li>
+        <li class="hm-step"><svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-sos"/></svg><h3>3. Your group is alerted</h3><p>Riders in your group hear a distinct alarm and get a route back to your position.</p></li>
+        <li class="hm-step"><svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-shield"/></svg><h3>4. Guardians are notified</h3><p>The family members you added as guardians get a notification and can follow your position on their link.</p></li>
+        <li class="hm-step"><svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-sms"/></svg><h3>5. A text, if there is no internet</h3><p>CoRoute sends a text from your phone to your emergency contacts when you raise an SOS or after a crash alarm, even if you can't touch the phone. Normal SMS charges from your carrier apply. If you did not allow texts, a ready-to-send text opens instead and someone has to press Send.</p></li>
+        <li class="hm-step"><svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-heart"/></svg><h3>6. Hospital and resolution</h3><p>The alert can show the nearest hospital from OpenStreetMap. When the situation is handled, marking it resolved tells everyone who was alerted.</p></li>
+      </ol>
+      <div class="pg-shots-row">
+        <figure class="pg-shot"><div class="dev"><picture class="dev__shot"><source type="image/avif" srcset="assets/screens/crash-320.avif 320w, assets/screens/crash-480.avif 480w, assets/screens/crash-636.avif 636w" sizes="(min-width: 600px) 230px, 62vw"><source type="image/webp" srcset="assets/screens/crash-320.webp 320w, assets/screens/crash-480.webp 480w, assets/screens/crash-636.webp 636w" sizes="(min-width: 600px) 230px, 62vw"><img src="assets/screens/crash-480.png" width="636" height="1386" alt="CoRoute crash check: Possible fall. Are you OK? Sending SOS to your group in 24 seconds, with I'm OK, cancel and Get help now" loading="lazy" decoding="async"></picture></div><figcaption>The 30-second check, over the lock screen.</figcaption></figure>
+        <figure class="pg-shot"><div class="dev"><picture class="dev__shot"><source type="image/avif" srcset="assets/screens/hold-320.avif 320w, assets/screens/hold-480.avif 480w, assets/screens/hold-636.avif 636w" sizes="(min-width: 600px) 230px, 62vw"><source type="image/webp" srcset="assets/screens/hold-320.webp 320w, assets/screens/hold-480.webp 480w, assets/screens/hold-636.webp 636w" sizes="(min-width: 600px) 230px, 62vw"><img src="assets/screens/hold-480.png" width="636" height="1386" alt="CoRoute Hold to send SOS: press and hold until the ring is full, then your group and emergency contact are alerted; Cancel" loading="lazy" decoding="async"></picture></div><figcaption>Hold to send SOS: nothing is sent until the ring is full.</figcaption></figure>
+        <figure class="pg-shot"><div class="dev"><picture class="dev__shot"><source type="image/avif" srcset="assets/screens/sos-320.avif 320w, assets/screens/sos-480.avif 480w, assets/screens/sos-636.avif 636w" sizes="(min-width: 600px) 230px, 62vw"><source type="image/webp" srcset="assets/screens/sos-320.webp 320w, assets/screens/sos-480.webp 480w, assets/screens/sos-636.webp 636w" sizes="(min-width: 600px) 230px, 62vw"><img src="assets/screens/sos-480.png" width="636" height="1386" alt="CoRoute SOS sent to your group: alarm reached 4 of 6 riders, a nearby rider is responding, Share live link and Dial 112" loading="lazy" decoding="async"></picture></div><figcaption>SOS sent: who was alerted, a live link and Dial 112.</figcaption></figure>
+      </div>
+    </div>
+  </section>
+
+  <!-- Who gets told -->
+  <section class="section" id="sos" aria-labelledby="who-title">
+    <div class="container">
+      <div class="hm-head">
+        <p class="eyebrow">Hold-to-send SOS</p>
+        <h2 id="who-title">Who gets told.</h2>
+        <p>The same people are told whether the alarm is automatic or you hold the SOS button yourself.</p>
+      </div>
+      <ul class="hm-features" role="list">
+        <li class="hm-feature"><div class="hm-feature__icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-users"/></svg></div><h3>Your ride group</h3><p>An alarm tone, your position, and a route to you. Your own group is always alerted first.</p></li>
+        <li class="hm-feature hm-feature--account"><div class="hm-feature__icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-shield"/></svg></div><h3>Your guardians</h3><p>Family members you added get a notification and can follow on their private link.</p></li>
+        <li class="hm-feature hm-feature--safety"><div class="hm-feature__icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-sms"/></svg></div><h3>Emergency contact by text</h3><p>A text from your own SIM with your location. It goes by itself once you allow texts, or opens ready to send if you did not.</p></li>
+        <li class="hm-feature hm-feature--talk"><div class="hm-feature__icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-network"/></svg></div><h3>Nearby riders</h3><p>Riders of other CoRoute groups already on your road. Always on. See below.</p></li>
+        <li class="hm-feature hm-feature--safety"><div class="hm-feature__icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-mesh"/></svg></div><h3>No network at all</h3><p>The group's phones pass the SOS along, phone to phone over Bluetooth or a shared hotspot, a few hundred metres per hop, until one of them gets through.</p></li>
+        <li class="hm-feature hm-feature--account"><div class="hm-feature__icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-sms"/></svg></div><h3>A text from our server</h3><p>Once the SOS reaches us, by any route, our server texts your emergency contacts if your phone could not, and again when you are safe.</p></li>
+        <li class="hm-feature"><div class="hm-feature__icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-siren"/></svg></div><h3>Sirens, even in earbuds</h3><p>During a ride the phone listens for ambulance, police and fire sirens and tells riders who cannot hear outside to give way. Nothing is recorded.</p></li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- Round 12: rescue beacon and finder (docs/features_355/rescue_beacon.md: honest ranges) -->
+  <section class="section section--surface" id="rescue" aria-labelledby="rescue-title">
+    <div class="container pg-split">
+      <div>
+        <div class="hm-head">
+          <p class="eyebrow eyebrow--safety">Rescue beacon and finder</p>
+          <h2 id="rescue-title">When the map pin is not enough.</h2>
+          <p>A rider who has gone off the road can be metres away and still out of sight. After an unanswered crash alarm, the rider's phone starts the rescue beacon: a siren that gets louder, and a locator signal other phones can pick up. Riders who come to help tap Find and follow a hotter or colder meter.</p>
+        </div>
+        <dl class="hm-facts">
+          <div><dt>GPS and the route</dt><dd>Bring helpers close<span>The long distance is covered by the shared position.</span></dd></div>
+          <div><dt>Bluetooth signal</dt><dd>Roughly 30 to 100 m<span>Bodies, bikes and trees shorten it.</span></dd></div>
+          <div><dt>Siren and locator sound</dt><dd>Tens of metres<span>Clearer in a quiet forest than beside a highway.</span></dd></div>
+        </dl>
+        <p class="t-small t-muted" style="margin-top:var(--sp-16)">The finder helps riders find you in the last stretch. Its distances are estimates from signal strength, never exact, and it works only when the helpers have CoRoute open.</p>
+      </div>
+      <figure class="pg-shot"><div class="dev"><picture class="dev__shot"><source type="image/avif" srcset="assets/screens/finder-320.avif 320w, assets/screens/finder-480.avif 480w, assets/screens/finder-636.avif 636w" sizes="(min-width: 600px) 260px, 62vw"><source type="image/webp" srcset="assets/screens/finder-320.webp 320w, assets/screens/finder-480.webp 480w, assets/screens/finder-636.webp 636w" sizes="(min-width: 600px) 260px, 62vw"><img src="assets/screens/finder-480.png" width="636" height="1386" alt="CoRoute after an unanswered crash alarm: Ravi needs help 1.2 km away, and the nearest rider is told to go help" loading="lazy" decoding="async"></picture></div><figcaption>Step one: the map brings the group, and the nearest rider, to Ravi. Then the finder takes over for the last stretch.</figcaption></figure>
+    </div>
+  </section>
+
+  <!-- Round 12: offline link (docs/features_355/offline_long_range_link.md: per-hop range) -->
+  <section class="section" id="offline-link" aria-labelledby="offline-title">
+    <div class="container pg-split pg-split--rev">
+      <div>
+        <div class="hm-head">
+          <p class="eyebrow">Offline link</p>
+          <h2 id="offline-title">No signal in the forest. The group still talks.</h2>
+          <p>When the mobile network drops, the group's phones pass messages along, a few hundred metres per hop: positions, alerts, short messages and an SOS. A group riding close together forms a chain; two riders far apart with nobody between them are not linked. As soon as one phone finds signal again, it sends the group's updates on.</p>
+        </div>
+        <div class="chip-row"><span class="chip chip--warn">Offline link: 5 riders, 2 hops</span><span class="chip">No extra hardware</span><span class="chip">Needs Nearby devices permission</span></div>
+      </div>
+      <figure class="pg-shot"><div class="dev"><picture class="dev__shot"><source type="image/avif" srcset="assets/screens/offline-320.avif 320w, assets/screens/offline-480.avif 480w, assets/screens/offline-636.avif 636w" sizes="(min-width: 600px) 260px, 62vw"><source type="image/webp" srcset="assets/screens/offline-320.webp 320w, assets/screens/offline-480.webp 480w, assets/screens/offline-636.webp 636w" sizes="(min-width: 600px) 260px, 62vw"><img src="assets/screens/offline-480.png" width="636" height="1386" alt="CoRoute with no signal: Offline nearby link, 3 riders in range, messages sent when signal returns, and SOS" loading="lazy" decoding="async"></picture></div><figcaption>The banner shows how many riders the nearby link reaches.</figcaption></figure>
+    </div>
+  </section>
+
+  <!-- Solo -->
+  <section class="section section--surface" id="solo-safety" aria-labelledby="solo-title">
+    <div class="container">
+      <div class="hm-head">
+        <p class="eyebrow">Riding alone</p>
+        <h2 id="solo-title">Solo rides get the same safety.</h2>
+        <p>Riding to the start point alone, or touring solo? Group controls step aside, and every safety feature stays on.</p>
+      </div>
+      <dl class="hm-facts">
+        <div><dt>Crash detection</dt><dd>Always on during a ride<span>It needs no group to work.</span></dd></div>
+        <div><dt>Guardian links</dt><dd>Family can follow your solo ride<span>In any browser, without an account or an app.</span></dd></div>
+        <div><dt>Maps without signal</dt><dd>Saved for your route<span>So the map still shows on empty stretches.</span></dd></div>
+        <div><dt>Break reminders</dt><dd>After about two hours of riding<span>Solo riders are the ones nobody else reminds.</span></dd></div>
+      </dl>
+    </div>
+  </section>
+
+  <!-- Permission protection -->
+  <section class="section" id="permissions-protection" aria-labelledby="perm-prot-title">
+    <div class="container">
+      <div class="hm-head">
+        <p class="eyebrow">During the ride</p>
+        <h2 id="perm-prot-title">If your phone changes a setting mid-ride, you will know.</h2>
+        <p>Battery savers and accidental taps can switch off location or notifications. CoRoute does not fail silently:</p>
+      </div>
+      <div class="philosophy-grid">
+        <div class="philosophy-card">
+          <div class="philosophy-card__icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-alert"/></svg></div>
+          <h3>A clear warning on the ride screen</h3>
+          <p>The ride keeps going, and a high-contrast banner tells you what stopped working.</p>
+        </div>
+        <div class="philosophy-card">
+          <div class="philosophy-card__icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-arrow-up-right"/></svg></div>
+          <h3>One tap to fix it</h3>
+          <p>Tap the banner to open the right Android settings screen, even with gloves on.</p>
+        </div>
+        <div class="philosophy-card">
+          <div class="philosophy-card__icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-mic-off"/></svg></div>
+          <h3>The microphone stays off</h3>
+          <p>Fixing a permission never turns the microphone on. Voice goes out only while you hold Talk.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Nearby Rider Assist -->
+  <section class="section section--surface" id="nearby" aria-labelledby="nearby-title">
+    <div class="container">
+      <div class="hm-head">
+        <p class="cluster cluster--8"><span class="eyebrow">CoRoute safety network</span><span class="badge badge--new">New in 3.15</span></p>
+        <h2 id="nearby-title">What if another rider can reach you first?</h2>
+        <p>Nearby help works only when other CoRoute groups are riding on the same road at that moment. On many roads there will be nobody. Do not count on it.</p>
+      </div>
+      <dl class="hm-facts">
+        <div><dt>Before they agree</dt><dd>They see only the road and the distance<span>No name, no exact position, no group details.</span></dd></div>
+        <div><dt>If they tap "I can help"</dt><dd>They get a route to you<span>Your group sees that help is on the way.</span></dd></div>
+        <div><dt>Always on</dt><dd>Part of every ride<span>Like crash detection and SOS, it has no switch. Your group is always told too.</span></dd></div>
+      </dl>
+    </div>
+  </section>
+
+  <!-- Guardians and Live links -->
+  <section class="section" id="guardian" aria-labelledby="guardian-title">
+    <div class="container">
+      <div class="hm-head">
+        <p class="eyebrow">Guardians and live links</p>
+        <h2 id="guardian-title">Keep family close, without an app.</h2>
+        <p>Add guardians in the app. They follow the ride in a browser through a PIN-protected link you share, and are notified on a crash, an SOS, a long unexpected stop, or when you go offline for a while. You choose what each link shows, and you can pause or revoke it at any time. Links stop working when the ride ends.</p>
+      </div>
+      <dl class="hm-facts">
+        <div><dt>Basic</dt><dd>Progress only<span>How the ride is going, without exact positions.</span></dd></div>
+        <div><dt>Live</dt><dd>Your position during the ride<span>Only while a ride is active.</span></dd></div>
+        <div><dt>Emergency</dt><dd>Position only during an alert<span>Nothing is shown until an SOS or crash alert is open.</span></dd></div>
+        <div><dt>Never shown</dt><dd>Other riders, chat, medical details<span>Guardians see you, not your group.</span></dd></div>
+      </dl>
+    </div>
+  </section>
+
+  <!-- Emergency link & nearest hospital -->
+  <section class="section section--surface" id="new-316" aria-labelledby="new-316-title">
+    <div class="container">
+      <div class="hm-head">
+        <p class="cluster cluster--8"><span class="eyebrow">Live link and nearest hospital</span><span class="badge badge--new">New in 3.16</span></p>
+        <h2 id="new-316-title">Help from outside the app.</h2>
+        <p>During an open SOS, the rider or the lead can share a live emergency link with anyone, for example family or the emergency services. It opens a plain web page with the rider's first name, last position, the time of that position and a Call 112 button. Nothing else. It stops working after 30 minutes or when the alert is closed. The alert can also show the nearest hospital from OpenStreetMap, with its distance and a Navigate button.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- False alarms -->
+  <section class="section" id="false-alarms" aria-labelledby="fa-title">
+    <div class="container">
+      <div class="hm-head">
+        <p class="eyebrow">False alarms</p>
+        <h2 id="fa-title">Mistakes happen. Say so.</h2>
+        <p>Cancel during the countdown and nothing goes out. If an alarm did go out, mark it resolved and everyone who was told sees that. Speed warnings and accident warnings from other groups are advisory only.</p>
+      </div>
+      <div class="hm-notice">
+        <strong>CoRoute complements emergency services. It does not replace them.</strong> In an emergency in India, call 112. Elsewhere, call your local emergency number. CoRoute cannot promise that anyone will respond.
+      </div>
+    </div>
+  </section>
+
+  <!-- CoRoute impact, live (3.55, compact): safety outcomes from GET /api/public/impact-stats; hidden until real -->
+  <section class="section section--tight imp imp--compact" id="impact" aria-labelledby="impact-title" data-impact hidden>
+    <div class="container">
+      <div class="imp-safety" data-impact-group>
+        <div class="imp-safety__head">
+          <h2 class="imp-safety__title" id="impact-title"><svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-shield"/></svg>Safety at work, live</h2>
+          <p class="imp__live"><span class="live-dot" aria-hidden="true"></span><span data-impact-updated>Live</span></p>
+        </div>
+        <p class="imp-safety__sub">What these features did for real CoRoute riders. Real totals, rounded down, never per rider or per place.</p>
+        <dl class="imp-grid">
+          <div class="imp-tile imp-tile--sos" data-impact-key="sos" hidden><dt><svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-sos"/></svg>SOS alerts resolved</dt><dd data-impact-value>&mdash;</dd></div>
+          <div class="imp-tile imp-tile--sos" data-impact-key="crash" hidden><dt><svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-crash"/></svg>Crash alerts raised</dt><dd data-impact-value>&mdash;</dd></div>
+          <div class="imp-tile" data-impact-key="answered" hidden><dt><svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-wave"/></svg>Alerts answered by fellow riders</dt><dd data-impact-value>&mdash;</dd></div>
+          <div class="imp-tile imp-tile--amber" data-impact-key="response" hidden><dt><svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-clock"/></svg>Typical response time</dt><dd data-impact-value>&mdash;</dd></div>
+          <div class="imp-tile imp-tile--amber" data-impact-key="roads" hidden><dt><svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-hazard"/></svg>Road hazards reported</dt><dd data-impact-value>&mdash;</dd></div>
+        </dl>
+      </div>
+      <p class="imp__note"><svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-lock"/></svg>A number appears only once at least ten alerts are behind it. <a class="link" href="home.html#impact">More live numbers</a></p>
+    </div>
+  </section>
+
+  <!-- CTA -->
+  <section class="section section--tight">
+    <div class="container">
+      <div class="hm-cta">
+        <div><h2>Set it up before the first long ride.</h2><p>Emergency contact, medical ID and guardians take a few minutes at home.</p></div>
+        <div class="cluster cluster--16">
+          <a class="btn btn--primary btn--lg" href="get.html">Get the app</a>
+          <a class="link-arrow" href="https://coroute.example/privacy"><span>Who sees what</span><svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-arrow-right"/></svg></a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</main>
+<footer class="site-footer">
+  <div class="container">
+    <div class="site-footer__top">
+      <div class="site-footer__brand">
+        <a class="brand" href="home.html" aria-label="CoRoute home">
+          <svg class="brand__mark" viewBox="0 0 100 100" aria-hidden="true" focusable="false"><rect width="100" height="100" rx="22.5" fill="#2B7A8C"/><g transform="translate(12.66 15.85) scale(0.7322)"><path d="M10 64C10 36 30 14 56 14c22 0 36 16 36 36v18c0 8-6 14-14 14H24c-8 0-14-6-14-14z" fill="#F6F4F0"/><path d="M28 58c18 0 30-12 64-16v16c-20 2-32 10-48 12z" fill="#15181C"/><circle cx="76" cy="30" r="7" fill="#D9822B"/></g></svg>
+          <svg class="brand__word" aria-hidden="true" focusable="false" viewBox="0 0 8560 1540"><g transform="translate(0 1500) scale(1 -1)" fill="currentColor"><path transform="translate(0.0 0)" d="M758 -30Q542 -30 385.5 64.0Q229 158 144.5 327.0Q60 496 60 720Q60 944 144.5 1113.0Q229 1282 385.5 1376.0Q542 1470 758 1470Q1006 1470 1174.5 1347.0Q1343 1224 1412 1014L1138 938Q1098 1069 1003.0 1141.5Q908 1214 758 1214Q621 1214 529.5 1153.0Q438 1092 392.0 981.0Q346 870 346 720Q346 570 392.0 459.0Q438 348 529.5 287.0Q621 226 758 226Q908 226 1003.0 299.0Q1098 372 1138 502L1412 426Q1343 216 1174.5 93.0Q1006 -30 758 -30Z"/><path transform="translate(2814.4 0)" d="M140 0V1440H748Q769 1440 804.5 1438.5Q840 1437 868 1432Q997 1412 1079.5 1347.0Q1162 1282 1201.0 1183.5Q1240 1085 1240 964Q1240 783 1150.0 654.5Q1060 526 868 496L748 488H412V0ZM952 0 668 586 948 640 1260 0ZM412 742H736Q757 742 782.0 744.0Q807 746 828 752Q883 767 913.0 802.5Q943 838 954.5 881.5Q966 925 966 964Q966 1003 954.5 1046.5Q943 1090 913.0 1125.5Q883 1161 828 1176Q807 1182 782.0 1184.0Q757 1186 736 1186H412Z"/><path transform="translate(4098.4 0)" d="M626 -30Q463 -30 340.0 43.0Q217 116 148.5 244.5Q80 373 80 540Q80 709 150.0 837.5Q220 966 343.0 1038.0Q466 1110 626 1110Q789 1110 912.5 1037.0Q1036 964 1105.0 835.5Q1174 707 1174 540Q1174 372 1104.5 243.5Q1035 115 911.5 42.5Q788 -30 626 -30ZM626 224Q757 224 821.5 312.5Q886 401 886 540Q886 684 820.5 770.0Q755 856 626 856Q537 856 480.0 816.0Q423 776 395.5 705.0Q368 634 368 540Q368 395 433.5 309.5Q499 224 626 224Z"/><path transform="translate(5296.4 0)" d="M542 -32Q415 -32 335.0 11.0Q255 54 210.5 120.0Q166 186 147.0 257.5Q128 329 124.0 388.0Q120 447 120 474V1080H396V570Q396 533 400.0 475.5Q404 418 425.0 360.0Q446 302 493.5 263.0Q541 224 628 224Q663 224 703.0 235.0Q743 246 778.0 277.5Q813 309 835.5 370.5Q858 432 858 532L1014 458Q1014 330 962.0 218.0Q910 106 805.5 37.0Q701 -32 542 -32ZM892 0V358H858V1080H1132V0Z"/><path transform="translate(6512.4 0)" d="M788 0Q676 -21 568.5 -18.5Q461 -16 376.5 19.5Q292 55 248 134Q208 208 206.0 284.5Q204 361 204 458V1380H476V474Q476 411 477.5 360.5Q479 310 498 280Q534 223 613.0 218.0Q692 213 788 226ZM20 870V1080H788V870Z"/><path transform="translate(7344.4 0)" d="M642 -30Q476 -30 349.5 41.5Q223 113 151.5 238.5Q80 364 80 526Q80 703 150.0 834.0Q220 965 343.0 1037.5Q466 1110 626 1110Q796 1110 915.0 1030.0Q1034 950 1091.0 805.0Q1148 660 1131 464H862V564Q862 729 809.5 801.5Q757 874 638 874Q499 874 433.5 789.5Q368 705 368 540Q368 389 433.5 306.5Q499 224 626 224Q706 224 763.0 259.0Q820 294 850 360L1122 282Q1061 134 929.5 52.0Q798 -30 642 -30ZM284 464V666H1000V464Z"/></g><g transform="translate(1310.8 167.6) scale(16.51)"><path d="M10 64C10 36 30 14 56 14c22 0 36 16 36 36v18c0 8-6 14-14 14H24c-8 0-14-6-14-14z" fill="currentColor"/><path d="M28 58c18 0 30-12 64-16v16c-20 2-32 10-48 12z" fill="#5FB3C4"/><circle cx="76" cy="30" r="7" fill="#D9822B"/></g></svg>
+        </a>
+        <p>The safety-first app for group and solo motorcycle riders: crash detection, SOS without signal, siren alerts, a live intercom and guardians who can follow along. Your location is shared only with your group, only during the ride.</p>
+        <p class="site-footer__motto">Ride Together. Stay Safe.</p>
+        <div class="theme-switch" role="group" aria-label="Theme">
+          <button type="button" data-theme-set="system" aria-pressed="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-system"/></svg>System</button>
+          <button type="button" data-theme-set="light" aria-pressed="false"><svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-sun"/></svg>Light</button>
+          <button type="button" data-theme-set="dark" aria-pressed="false"><svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-moon"/></svg>Dark</button>
+        </div>
+      </div>
+      <nav class="site-footer__nav" aria-label="Footer">
+        <div>
+          <h2 class="site-footer__heading">Product</h2>
+          <ul class="site-footer__list">
+            <li><a href="features.html">Features</a></li>
+            <li><a href="safety.html">Safety</a></li>
+            <li><a href="how-it-works.html">How it works</a></li>
+            <li><a href="https://coroute.example/plans">Plans and pricing</a></li>
+            <li><a href="https://coroute.example/account">Your account</a></li>
+            <li><a href="get.html">Get the app</a></li>
+            <li><a href="guide.html" data-nav="guide">Quick start guide</a></li>
+            <li><span class="site-footer__soon">iOS app <span class="soon-pill">Coming soon</span></span></li>
+          </ul>
+        </div>
+        <div>
+          <h2 class="site-footer__heading">Riders</h2>
+          <ul class="site-footer__list">
+            <li><a href="home.html#impact">All-time numbers</a></li>
+            <li><a href="https://coroute.example/updates">Latest from CoRoute</a></li>
+            <li><a href="leaderboard.html">Leaderboards</a></li>
+            <li><a href="rewards.html">Rewards and levels</a></li>
+            <li><a href="clubs.html">Your clubs</a></li>
+            <li><a href="home.html#reviews">Rider reviews</a></li>
+            <li><a href="features.html#reviews">Stop and stay reviews</a></li>
+            <li><a href="about.html" data-nav="about">About</a></li>
+            <li><a href="home.html#feedback">Contact and feedback</a></li>
+          </ul>
+        </div>
+        <div>
+          <h2 class="site-footer__heading">Trust</h2>
+          <ul class="site-footer__list">
+            <li><a href="https://coroute.example/privacy-and-security">Your data is protected</a></li>
+            <li><a href="https://coroute.example/privacy" data-nav="privacy">Privacy</a></li>
+            <li><a href="https://coroute.example/delete-account">Delete your account</a></li>
+            <li><a href="https://coroute.example/terms">Terms</a></li>
+            <li><a href="https://coroute.example/refunds">Refunds and cancellation</a></li>
+            <li><a href="https://coroute.example/security">Report a security issue</a></li>
+          </ul>
+        </div>
+      </nav>
+    </div>
+    <div class="site-footer__bottom">
+      <p>&copy; 2026 CoRoute. A project by DevMonks. In an emergency in India, call 112.</p>
+      <p>Map data &copy; <a href="https://www.openstreetmap.org/copyright" rel="noopener">OpenStreetMap contributors</a> (ODbL). Routes by OSRM or Valhalla. This site sets no cookies.</p>
+    </div>
+  </div>
+</footer>
+
+</body>
+</html>

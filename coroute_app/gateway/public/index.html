@@ -32,6 +32,7 @@
   <link rel="stylesheet" href="/assets/home.css">
   <link rel="stylesheet" href="/assets/board.css">
   <link rel="stylesheet" href="/assets/home-v2.css">
+  <link rel="stylesheet" href="/assets/cred.css">
   <script src="/assets/theme-init.js"></script>
   <script src="/assets/site.js" defer></script>
   <script src="/assets/home.js" defer></script>
@@ -78,6 +79,7 @@
           <a class="btn btn--ghost btn--lg" href="/how-it-works">How it works</a>
         </div>
         <p class="hx__free"><a href="#community-free"><svg class="icon" aria-hidden="true" focusable="false"><use href="/assets/icons.svg#i-free"/></svg><span><b>Community:</b> solo riding and every safety feature are free.</span></a></p>
+        <a class="hx__cred" href="/rewards"><span class="rc-stamp rc-stamp--sm rc-stamp--amber hx__stamp" aria-hidden="true"><svg viewBox="0 0 64 64" focusable="false"><defs><path id="hx-st" d="M32 32m-23 0a23 23 0 1 1 46 0a23 23 0 1 1-46 0"/></defs><circle class="st-bg" cx="32" cy="32" r="31"/><circle class="st-ring" cx="32" cy="32" r="29.5"/><circle class="st-inner" cx="32" cy="32" r="17"/><text class="st-text"><textPath href="#hx-st">ROAD CRED · ONLY RIDDEN ·</textPath></text><rect class="st-pic" x="21" y="21" width="22" height="22" rx="6"/><path class="st-hill" d="M24 39l6-8 4 5 3-3 4 6z"/></svg></span><span class="hx__cred-text"><b>New in app 3.62: Road cred.</b> Miles in the bank, club stamps and surprise patches. Earned on the road, never for speed.</span><svg class="icon hx__cred-go" aria-hidden="true" focusable="false"><use href="/assets/icons.svg#i-arrow-right"/></svg></a>
         <p class="hx__note"><!--ios-->Android 7.0 or newer and iOS 14.0 or newer.<!--/ios--><!--no-ios-->Android 7.0 or newer. iOS app: building now, coming soon.<!--/no-ios--> No ads, no trackers.</p>
         <p class="hx__live" id="live-now" data-live-now hidden><span class="hx__pulse" aria-hidden="true"></span><span id="live-now-text"></span></p>
       </div>
@@ -90,17 +92,17 @@
 
     <div class="v2-marquee" aria-label="What CoRoute does">
       <div class="v2-marquee__track">
-        <ul class="v2-marquee__row"><li>Live group map</li><li>Group talk</li><li>Spoken road reports</li><li>Crash detection</li><li>Calm Alerts</li><li>Offline rider-to-rider link</li><li>Meeting points</li><li>Trip cards</li></ul>
-        <ul class="v2-marquee__row" aria-hidden="true"><li>Live group map</li><li>Group talk</li><li>Spoken road reports</li><li>Crash detection</li><li>Calm Alerts</li><li>Offline rider-to-rider link</li><li>Meeting points</li><li>Trip cards</li></ul>
+        <ul class="v2-marquee__row"><li>Live group map</li><li>Group talk</li><li>Spoken road reports</li><li>Crash detection</li><li>Calm Alerts</li><li>Offline rider-to-rider link</li><li>Meeting points</li><li>Trip cards</li><li>Road cred</li><li>Club stamps</li><li>Stop reviews</li></ul>
+        <ul class="v2-marquee__row" aria-hidden="true"><li>Live group map</li><li>Group talk</li><li>Spoken road reports</li><li>Crash detection</li><li>Calm Alerts</li><li>Offline rider-to-rider link</li><li>Meeting points</li><li>Trip cards</li><li>Road cred</li><li>Club stamps</li><li>Stop reviews</li></ul>
       </div>
     </div>
 
-    <!-- How it works: one pinned 3D phone, seven steps (scroll drives; plays by itself when idle; dots jump). -->
+    <!-- How it works, as a scroll story (v3.62): seven chapters scroll past along a road line while one 3D phone stays
+         pinned and turns to each chapter's screen. Scroll drives it; the dots jump to a chapter. -->
     <section class="v2-how" id="story" data-step="0" aria-labelledby="how-title">
       <h2 class="sr-only" id="how-title">How CoRoute works, in seven steps</h2>
       <div class="v2-how__stage">
-        <div class="v2-how__floor" aria-hidden="true"></div>
-        <div class="v2-how__glow" aria-hidden="true"></div>
+        <div class="v2-how__bg" aria-hidden="true"><div class="v2-how__floor"></div><div class="v2-how__glow"></div></div>
         <div class="v2-wrap v2-how__grid">
           <div class="v2-how__copy">
             <div class="v2-how__text is-active"><p class="v2-eyebrow">01 / 07 · Open</p><h3 class="v2-display">Gloves off.<br>App on.</h3><p>Anu pulls in, picks up her phone and opens CoRoute. Saturday night, one tap.</p></div>
@@ -114,7 +116,7 @@
               <button class="v2-how__dot" type="button" aria-label="Step 1: open" aria-current="step"></button><button class="v2-how__dot" type="button" aria-label="Step 2: create"></button><button class="v2-how__dot" type="button" aria-label="Step 3: invite"></button><button class="v2-how__dot" type="button" aria-label="Step 4: join"></button><button class="v2-how__dot" type="button" aria-label="Step 5: ride"></button><button class="v2-how__dot" type="button" aria-label="Step 6: calm check"></button><button class="v2-how__dot" type="button" aria-label="Step 7: arrive"></button>
             </div>
           </div>
-          <div class="v2-how__visual" aria-hidden="true">
+          <div class="v2-how__visual" aria-hidden="true"><div class="v2-how__rig">
             <div class="v2-friend v2-friend--1"><div class="v2-friend__body"><div class="v2-friend__screen">
               <div class="v2-friend__a"><div class="v2-mini">INVITE · ANU<strong>Nandi Hills sunrise</strong></div><div class="v2-mini-btn">Join</div></div>
               <div class="v2-friend__b"><div class="v2-joined"><i><svg viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="3"><path d="M5 12l5 5L20 7"/></svg></i>Ravi joined</div></div>
@@ -176,7 +178,7 @@
                   </svg>
                   <div class="v2-turn"><b>2.6 km</b><small>Continue on NH 44</small></div>
                   <div class="v2-strip"><span>Group 1.4 km</span><em>all moving</em></div>
-                  <div class="v2-bar"><b>52 km/h</b><span class="v2-sos">SOS</span></div>
+                  <div class="v2-bar"><b>38 min to go</b><span class="v2-sos">SOS</span></div>
                 </div>
                 <div class="v2-scr v2-s-calm">
                   <div class="v2-card v2-card--amber"><small>CHECKING</small><b>Checking on Kiran</b><span>Asking the nearest riders</span></div>
@@ -196,7 +198,7 @@
               <path d="M112 128 l 14 -6 M128 122 l 14 -6 M144 116 l 12 -5" stroke="#5B616B" stroke-width="6" stroke-linecap="round"/>
               <path d="M60 210 C 70 190, 90 176, 120 168" stroke="#2B7A8C" stroke-width="5" fill="none" stroke-linecap="round"/>
             </svg>
-          </div>
+          </div></div>
         </div>
       </div>
     </section>
@@ -276,7 +278,7 @@
           <div class="v2-col v2-rise">
             <p class="v2-kick">Story 04 · Group pace</p>
             <h3 class="v2-display v2-h3">Nobody<br>has to chase.</h3>
-            <p class="v2-p">Racing to catch up the group is risky. So CoRoute never says "speed up". The Lead learns Ravi is falling behind and picks a safe stop. Ravi only ever hears "No rush".</p>
+            <p class="v2-p">Rushing to catch up the group is risky. So CoRoute never says "speed up". The Lead learns Ravi is falling behind and picks a safe stop. Ravi only ever hears "No rush".</p>
           </div>
         </div>
       </div>
@@ -422,6 +424,94 @@
     </section>
     <!-- /impact -->
 
+    <!-- v3.62 Road cred (docs/design/v3.62_redesign): levels from verified riding, surprise patches and club stamps.
+         A region, not a section element: the home page keeps at most twelve sections (website.test.js), like #every-seat.
+         Stamps are examples with made-up club names; the detail lives on /rewards and /clubs. -->
+    <div class="rc-road" aria-hidden="true"></div>
+    <div class="section rc-home" id="road-cred" role="region" aria-labelledby="cred-title">
+      <div class="container">
+        <div class="rc-head">
+          <div class="hp-head">
+            <p class="eyebrow">Road cred</p>
+            <h2 id="cred-title">Miles in the bank. Cred on your card.</h2>
+            <p>Levels, patches and club stamps in the CoRoute app, earned only by riding. Nothing to buy, and nothing for speed.</p>
+            <span class="rc-lane rc-lane--short" aria-hidden="true"></span>
+          </div>
+          <span class="rc-sticker">Rolling out with app 3.62</span>
+        </div>
+
+        <div class="rc-phones rc-phones--3"><div class="rc-phone"><picture><source type="image/avif" srcset="/assets/screens/club-320.avif 320w, /assets/screens/club-480.avif 480w, /assets/screens/club-636.avif 636w" sizes="(min-width: 900px) 230px, 34vw"><source type="image/webp" srcset="/assets/screens/club-320.webp 320w, /assets/screens/club-480.webp 480w, /assets/screens/club-636.webp 636w" sizes="(min-width: 900px) 230px, 34vw"><img src="/assets/screens/club-480.png" width="636" height="1386" alt="CoRoute club page: the Deccan Riders Club stamp, 248 riders, the Highway crew level, Join the pack and the next ride" loading="lazy" decoding="async"></picture></div><div class="rc-phone"><picture><source type="image/avif" srcset="/assets/screens/cred-320.avif 320w, /assets/screens/cred-480.avif 480w, /assets/screens/cred-636.avif 636w" sizes="(min-width: 900px) 230px, 34vw"><source type="image/webp" srcset="/assets/screens/cred-320.webp 320w, /assets/screens/cred-480.webp 480w, /assets/screens/cred-636.webp 636w" sizes="(min-width: 900px) 230px, 34vw"><img src="/assets/screens/cred-480.png" width="636" height="1386" alt="CoRoute Road cred hub: 3,660 verified km, Level 3 Pack rider, the next mystery patch and what is up next on the road" loading="lazy" decoding="async"></picture></div><div class="rc-phone"><picture><source type="image/avif" srcset="/assets/screens/reveal-320.avif 320w, /assets/screens/reveal-480.avif 480w, /assets/screens/reveal-636.avif 636w" sizes="(min-width: 900px) 230px, 34vw"><source type="image/webp" srcset="/assets/screens/reveal-320.webp 320w, /assets/screens/reveal-480.webp 480w, /assets/screens/reveal-636.webp 636w" sizes="(min-width: 900px) 230px, 34vw"><img src="/assets/screens/reveal-480.png" width="636" height="1386" alt="CoRoute patch reveal: the legendary Long road gold patch for 15,000 verified km. Can't be bought. Only ridden." loading="lazy" decoding="async"></picture></div></div>
+<p class="rc-phones__cap">New in app 3.62: your club, your Road cred and a patch reveal. Made-up riders and clubs.</p>
+
+        <div class="rc-card rc-home__road">
+          <div class="rc-card__top">
+            <div>
+              <p class="rc-card__kick">From Rookie to Legend</p>
+              <h3>Six levels, from real riding.</h3>
+              <p class="rc-card__p">Verified kilometres, finished rides, group rides and the rides you led or swept. Levels never go down.</p>
+            </div>
+            <a class="link-arrow" href="/rewards#riders"><span>Every level</span><svg class="icon" aria-hidden="true" focusable="false"><use href="/assets/icons.svg#i-arrow-right"/></svg></a>
+          </div>
+          <div class="rc-odo-row"><p class="rc-odo" role="img" aria-label="Sample odometer: 4,820 km in the bank"><span class="rc-odo__d"><span class="rc-odo__drum" style="--d:0">0123456789</span></span><span class="rc-odo__d"><span class="rc-odo__drum" style="--d:0">0123456789</span></span><span class="rc-odo__d"><span class="rc-odo__drum" style="--d:4">0123456789</span></span><span class="rc-odo__d"><span class="rc-odo__drum" style="--d:8">0123456789</span></span><span class="rc-odo__d"><span class="rc-odo__drum" style="--d:2">0123456789</span></span><span class="rc-odo__d"><span class="rc-odo__drum" style="--d:0">0123456789</span></span><span class="rc-odo__u">km</span></p><span class="rc-demo">Miles in the bank on a sample rider card. It only ever goes up.</span></div>
+          <ol class="rc-ladder rc-ladder--road" aria-label="Rider levels">
+            <li class="rc-step"><span class="rc-step__n" aria-hidden="true">1</span><span class="rc-step__body"><b class="rc-step__name">Rookie</b><span class="rc-step__need">Where everyone starts</span></span></li>
+            <li class="rc-step"><span class="rc-step__n" aria-hidden="true">2</span><span class="rc-step__body"><b class="rc-step__name">Road rider</b><span class="rc-step__need">500 km, 5 rides</span></span></li>
+            <li class="rc-step"><span class="rc-step__n" aria-hidden="true">3</span><span class="rc-step__body"><b class="rc-step__name">Pack rider</b><span class="rc-step__need">2,000 km, 20 group rides</span></span></li>
+            <li class="rc-step"><span class="rc-step__n" aria-hidden="true">4</span><span class="rc-step__body"><b class="rc-step__name">Road captain</b><span class="rc-step__need">5,000 km, 50 rides, led or swept 5</span></span></li>
+            <li class="rc-step"><span class="rc-step__n" aria-hidden="true">5</span><span class="rc-step__body"><b class="rc-step__name">Tour master</b><span class="rc-step__need">15,000 km, 3 multi-day trips</span></span></li>
+            <li class="rc-step"><span class="rc-step__n" aria-hidden="true">6</span><span class="rc-step__body"><b class="rc-step__name">Legend</b><span class="rc-step__need">40,000 km, 150 rides, led or swept 25</span></span></li>
+          </ol>
+        </div>
+
+        <div class="rc-grid rc-grid--2">
+          <div class="rc-card">
+            <p class="rc-card__kick">Surprise patches</p>
+            <h3>Can't be bought. Only ridden.</h3>
+            <p class="rc-card__p">Embroidered patches in four tiers. The rare ones stay a mystery until you ride them out.</p>
+            <ul class="rc-patches" role="list" style="margin-top:18px">
+              <li><span class="rc-patch" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 18h18M6 18a6 6 0 0 1 12 0M12 6v3M5 10l2 2M19 10l-2 2"/></svg></span><span class="rc-tier">Common</span></li>
+              <li><span class="rc-patch rc-patch--rare" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 19l6-10 4 6 3-4 5 8z"/></svg></span><span class="rc-tier rc-tier--rare">Rare</span></li>
+              <li><span class="rc-patch rc-patch--epic" aria-hidden="true"><span class="rc-patch__q">???</span></span><span class="rc-tier rc-tier--epic">Epic</span></li>
+              <li><span class="rc-patch rc-patch--legend" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.3 6.8 19.1l1-5.8L3.5 9.2l5.9-.8z"/></svg></span><span class="rc-tier rc-tier--legend">Legendary</span></li>
+            </ul>
+          </div>
+          <div class="rc-card">
+            <p class="rc-card__kick">Clubs wear a stamp</p>
+            <h3>Round up the pack.</h3>
+            <p class="rc-card__p">Every club gets its own stamp and climbs its own ladder. Clubs can ask for a level, kilometres, rides or a patch to join, never safety history, speed or medical data.</p>
+            <div class="rc-stamps" style="margin-top:14px">
+              <span class="rc-stamp rc-stamp--sm rc-land" aria-hidden="true"><svg viewBox="0 0 64 64" focusable="false"><defs><path id="hm-st-a" d="M32 32m-23 0a23 23 0 1 1 46 0a23 23 0 1 1-46 0"/></defs><circle class="st-bg" cx="32" cy="32" r="31"/><circle class="st-ring" cx="32" cy="32" r="29.5"/><circle class="st-inner" cx="32" cy="32" r="17"/><text class="st-text"><textPath href="#hm-st-a">DECCAN RIDERS · HYDERABAD ·</textPath></text><rect class="st-pic" x="21" y="21" width="22" height="22" rx="6"/><text class="st-init" x="32" y="35.5" text-anchor="middle">DR</text></svg></span>
+              <span class="rc-stamp rc-stamp--sm rc-stamp--amber rc-land" aria-hidden="true"><svg viewBox="0 0 64 64" focusable="false"><defs><path id="hm-st-b" d="M32 32m-23 0a23 23 0 1 1 46 0a23 23 0 1 1-46 0"/></defs><circle class="st-bg" cx="32" cy="32" r="31"/><circle class="st-ring" cx="32" cy="32" r="29.5"/><circle class="st-inner" cx="32" cy="32" r="17"/><text class="st-text"><textPath href="#hm-st-b">GHAT OWLS · ANANTHAGIRI ·</textPath></text><rect class="st-pic" x="21" y="21" width="22" height="22" rx="6"/><text class="st-init" x="32" y="35.5" text-anchor="middle">GO</text></svg></span>
+              <span class="rc-stamp rc-stamp--sm rc-stamp--plum rc-land" aria-hidden="true"><svg viewBox="0 0 64 64" focusable="false"><defs><path id="hm-st-c" d="M32 32m-23 0a23 23 0 1 1 46 0a23 23 0 1 1-46 0"/></defs><circle class="st-bg" cx="32" cy="32" r="31"/><circle class="st-ring" cx="32" cy="32" r="29.5"/><circle class="st-inner" cx="32" cy="32" r="17"/><text class="st-text"><textPath href="#hm-st-c">MONSOON PACK · SRISAILAM ·</textPath></text><rect class="st-pic" x="21" y="21" width="22" height="22" rx="6"/><text class="st-init" x="32" y="35.5" text-anchor="middle">MP</text></svg></span>
+              <span class="rc-demo">Example stamps, made-up clubs.</span>
+            </div>
+            <ol class="rc-clubrow" aria-label="Club levels">
+              <li>Garage crew</li><li>Weekend pack</li><li>Highway crew</li><li>Touring club</li><li>Iron brigade</li><li>Legends club</li>
+            </ol>
+          </div>
+        </div>
+
+        <div class="rc-gloss" role="group" aria-labelledby="gloss-title">
+          <p class="rc-card__kick" id="gloss-title">Rider talk, decoded</p>
+          <dl>
+            <div><dt>Wheels up</dt><dd>We are rolling. Helmets on, stands up.</dd></div>
+            <div><dt>The pack</dt><dd>Your group on the ride. Round it up, bring it all home.</dd></div>
+            <div><dt>Sweep</dt><dd>The rider at the back who makes sure nobody gets left behind.</dd></div>
+            <div><dt>Ghat</dt><dd>A hill road full of hairpins. Easy on the throttle, big on the views.</dd></div>
+            <div><dt>Chai stop</dt><dd>The most important waypoint on any ride. Fuel, chai, repeat.</dd></div>
+            <div><dt>Miles in the bank</dt><dd>Every verified kilometre you have ridden. It only goes up.</dd></div>
+          </dl>
+        </div>
+
+        <p class="rc-note"><svg class="icon" aria-hidden="true" focusable="false"><use href="/assets/icons.svg#i-shield"/></svg><span><b>Speed never counts. Using SOS or having a crash never lowers your score.</b> Bragging rights only. Earned on the road, kept on your card.</span></p>
+        <p class="rc-more">
+          <a class="link-arrow" href="/rewards"><span>How Road cred works</span><svg class="icon" aria-hidden="true" focusable="false"><use href="/assets/icons.svg#i-arrow-right"/></svg></a>
+          <a class="link-arrow" href="/clubs"><span>Clubs and join rules</span><svg class="icon" aria-hidden="true" focusable="false"><use href="/assets/icons.svg#i-arrow-right"/></svg></a>
+        </p>
+      </div>
+    </div>
+    <!-- /road-cred -->
+
     <!-- Leaderboards (3.55b): filled by site.js from GET /api/public/leaderboard; hidden until a board has a rider.
          Usernames only (riders can hide theirs in the app); nothing is written into this page. -->
     <!-- /leaderboard -->
@@ -551,6 +641,31 @@
         </div>
         <p class="hp-reviews__foot t-small t-muted">Shared a story and want it taken down? Tell us with the <a class="link" href="#feedback" data-fb-topic="story">feedback form</a>.</p>
       
+        <!-- v3.62 stop and stay reviews (reviewsV2): how riders rate places on the route. No sample reviews here:
+             the stories above are real and moderated; an illustrated example card lives on /features#reviews. -->
+        <div class="rc-stops" id="stops" role="group" aria-labelledby="stops-title">
+          <div>
+            <p class="eyebrow">Stops and stays</p>
+            <h3 id="stops-title">Fuel, chai, repeat.</h3>
+            <p class="rc-stops__lead">Riders rate the places on the route: dhabas, fuel pumps, viewpoints and stays. Quick chips, a few words, a photo if you like, from riders who actually stopped there.</p>
+            <ul class="rc-chips" role="list" aria-label="Examples of rider chips">
+              <li class="rc-chip rc-chip--teal">Safe parking</li>
+              <li class="rc-chip rc-chip--teal">Bike parking</li>
+              <li class="rc-chip">Rider friendly</li>
+              <li class="rc-chip">Clean toilets</li>
+              <li class="rc-chip">Hot water</li>
+              <li class="rc-chip">Good for the pack</li>
+              <li class="rc-chip rc-chip--amber">Worth the stop</li>
+            </ul>
+          </div>
+          <ul class="rc-list" role="list">
+            <li><span class="rc-list__ico"><svg class="icon" aria-hidden="true" focusable="false"><use href="/assets/icons.svg#i-heart"/></svg></span><span><b>Helpful votes</b> lift the reviews that riders found useful.</span></li>
+            <li><span class="rc-list__ico rc-list__ico--amber"><svg class="icon" aria-hidden="true" focusable="false"><use href="/assets/icons.svg#i-fuel"/></svg></span><span><b>No prices in reviews.</b> Riders talk about the road, the parking and the welcome, not the bill.</span></li>
+            <li><span class="rc-list__ico"><svg class="icon" aria-hidden="true" focusable="false"><use href="/assets/icons.svg#i-eye-off"/></svg></span><span><b>You choose your author line</b>: name, level and club stamp, or "Hidden by rider". Never your phone or home.</span></li>
+            <li><a class="link-arrow" href="/features#reviews"><span>How place reviews work</span><svg class="icon" aria-hidden="true" focusable="false"><use href="/assets/icons.svg#i-arrow-right"/></svg></a></li>
+          </ul>
+        </div>
+
         <ul class="hb-grid hb-grid--single" role="list">
           <li class="hb-card hb-card--rate" id="rate">
             <span class="hb-card__icon"><svg class="icon" aria-hidden="true" focusable="false"><use href="/assets/icons.svg#i-heart"/></svg></span>
@@ -575,8 +690,8 @@
         <div class="hp-final__box">
           <div>
             <p class="hp-final__motto">Ride Together. Stay Safe.</p>
-            <h2 id="final-title">Set it up before the next long ride.</h2>
-            <p>Install, add an emergency contact and a guardian, save the map for your route. Ten minutes at home, and the whole group rides with it.</p>
+            <h2 id="final-title">T-minus ten minutes to wheels up.</h2>
+            <p>Set it up before the next long ride. Install, add an emergency contact and a guardian, save the map for your route. Ten minutes at home, and the whole group rides with it.</p>
             <p>Questions first? <a class="link" href="/how-it-works#faq">Short answers to what riders ask</a>.</p>
           </div>
           <div class="hp-final__cta">

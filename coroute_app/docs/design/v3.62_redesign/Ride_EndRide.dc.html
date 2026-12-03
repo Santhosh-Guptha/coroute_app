@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>End ride</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#2B7A8C}a:hover{color:#1F5F6E}
+</style>
+</helmet>
+<div style="width: 860px; height: 844px; box-sizing: border-box; background: #101317; font-family: Manrope, system-ui, sans-serif; color: #E7E3DC; overflow: hidden; display: flex; gap: 24px; padding: 0 24px 0 0">
+  <!-- phone: end ride sheet -->
+  <div style="width: 390px; height: 844px; position: relative; background: #15181C; flex: none; overflow: hidden">
+    <div style="position: absolute; inset: 0; background: repeating-linear-gradient(0deg,#1F252C 0 1px,transparent 1px 32px),repeating-linear-gradient(90deg,#1F252C 0 1px,transparent 1px 32px)"></div>
+    <div style="position: absolute; inset: 0; background: rgba(15,20,24,0.55)"></div>
+    <div style="position: absolute; left: 0; right: 0; bottom: 0; top: 260px; background: #1C2026; border-radius: 24px 24px 0 0; padding: 10px 16px 18px; display: flex; flex-direction: column; gap: 12px">
+      <div style="align-self: center; width: 44px; height: 5px; border-radius: 3px; background: #3A424C"></div>
+      <div style="display: flex; align-items: center; gap: 12px">
+        <div style="width: 56px; height: 56px; border-radius: 18px; background: #3A2A16; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#E9A55B" stroke-width="2.2"><path d="M5 21V4M5 4h11l-2 4 2 4H5"></path></svg></div>
+        <div><div style="font-size: 24px; font-weight: 800">End ride?</div><div style="font-size: 13px; color: #AEB4B9">You are Lead · 6 riders still riding</div></div>
+      </div>
+      <div style="font-size: 15px; line-height: 1.45">Live location sharing for the whole group will stop and the ride is saved.</div>
+      <div style="display: flex; flex-direction: column; gap: 8px">
+        <button style="height: 60px; border-radius: 16px; border: 0; background: #E9A55B; color: #2A1606; font-family: inherit; font-size: 17px; font-weight: 800">End ride</button>
+        <button style="height: 56px; border-radius: 16px; border: 1px solid #3A424C; background: transparent; color: #E7E3DC; font-family: inherit; font-size: 15px; font-weight: 700; display: flex; flex-direction: column; align-items: center; justify-content: center"><span>Leave ride</span><span style="font-size: 11px; color: #AEB4B9; font-weight: 600">Only you stop. The pack rides on.</span></button>
+        <button style="height: 52px; border-radius: 16px; border: 1px solid #3A424C; background: transparent; color: #E7E3DC; font-family: inherit; font-size: 15px; font-weight: 700">Leave my bike here (parked)</button>
+        <button style="height: 52px; border-radius: 16px; border: 0; background: #5FB3C4; color: #0E2A30; font-family: inherit; font-size: 16px; font-weight: 800">Keep riding</button>
+      </div>
+      <div style="font-size: 12px; color: #AEB4B9">No signal? Ending the ride for the group (saved on the phone, sent later)</div>
+    </div>
+  </div>
+
+  <!-- right -->
+  <div style="flex: 1; display: flex; flex-direction: column; gap: 14px; padding-top: 24px">
+    <!-- leave variant -->
+    <div style="background: #1C2026; border: 1px solid #2C323A; border-radius: 20px; padding: 16px; display: flex; flex-direction: column; gap: 10px">
+      <div style="font-size: 11px; font-weight: 800; letter-spacing: 1px; color: #AEB4B9">MIDDLE OR SWEEPER SEES</div>
+      <div style="font-size: 20px; font-weight: 800">Leave ride?</div>
+      <div style="font-size: 14px">Your live location sharing with this group will stop. Your ride is saved.</div>
+      <div style="display: flex; gap: 8px">
+        <button style="flex: 1; height: 52px; border-radius: 14px; border: 0; background: #E9A55B; color: #2A1606; font-family: inherit; font-size: 15px; font-weight: 800">Leave ride</button>
+        <button style="flex: 1; height: 52px; border-radius: 14px; border: 0; background: #5FB3C4; color: #0E2A30; font-family: inherit; font-size: 15px; font-weight: 800">Keep riding</button>
+      </div>
+    </div>
+    <!-- after: summary -->
+    <div style="flex: 1; background: linear-gradient(160deg,#1E3A40 0%,#1C2026 60%); border: 1px solid #2C323A; border-radius: 22px; padding: 18px; display: flex; flex-direction: column; gap: 12px; position: relative; overflow: hidden">
+      <svg aria-hidden="true" width="300" height="120" viewBox="0 0 300 120" style="position: absolute; right: -20px; top: 10px; opacity: 0.35"><path d="M0 110 C 80 100, 120 20, 300 10" fill="none" stroke="#E9A55B" stroke-width="3" stroke-dasharray="12 10"></path></svg>
+      <div style="font-size: 12px; font-weight: 800; letter-spacing: 2px; color: #E9A55B">KICKSTAND DOWN</div>
+      <div style="font-size: 30px; font-weight: 800">Miles in the bank</div>
+      <div style="font-size: 14px; color: #AEB4B9">Hyderabad → Ananthagiri · pack of 6 · everyone home</div>
+      <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px">
+        <div style="background: rgba(21,24,28,0.7); border-radius: 14px; padding: 12px"><div style="font-size: 32px; font-weight: 800; line-height: 1">84</div><div style="font-size: 12px; color: #AEB4B9">km ridden</div></div>
+        <div style="background: rgba(21,24,28,0.7); border-radius: 14px; padding: 12px"><div style="font-size: 32px; font-weight: 800; line-height: 1">2:46</div><div style="font-size: 12px; color: #AEB4B9">h on the road</div></div>
+        <div style="background: rgba(21,24,28,0.7); border-radius: 14px; padding: 12px"><div style="font-size: 32px; font-weight: 800; line-height: 1">3</div><div style="font-size: 12px; color: #AEB4B9">stops together</div></div>
+      </div>
+      <div style="display: flex; gap: 8px; flex-wrap: wrap">
+        <span style="display: inline-flex; align-items: center; height: 34px; padding: 0 12px; border-radius: 17px; background: #E9A55B; color: #2A1606; font-size: 14px; font-weight: 800">+40 RP · ride finished</span>
+        <span style="display: inline-flex; align-items: center; height: 34px; padding: 0 12px; border-radius: 17px; background: #13302A; color: #8FD3A8; font-size: 14px; font-weight: 800">+15 RP · pack stayed together</span>
+        <span style="display: inline-flex; align-items: center; height: 34px; padding: 0 12px; border-radius: 17px; background: #10323A; color: #5FB3C4; font-size: 14px; font-weight: 800">+10 RP · hazard confirmed</span>
+      </div>
+      <div style="display: flex; align-items: center; gap: 12px; background: rgba(21,24,28,0.7); border-radius: 14px; padding: 12px">
+        <div style="width: 52px; height: 52px; border-radius: 26px; border: 3px dashed #E9A55B; background: #3A2A16; display: flex; align-items: center; justify-content: center; flex: none"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#E9A55B" stroke-width="2"><path d="M12 3l2.5 5 5.5.8-4 3.9 1 5.5-5-2.7-5 2.7 1-5.5-4-3.9 5.5-.8z"></path></svg></div>
+        <div style="flex: 1"><div style="font-size: 15px; font-weight: 800">Pack rider patch · 4 of 5 rides</div><div style="height: 8px; border-radius: 4px; background: #262B33; margin-top: 6px"><div style="width: 80%; height: 8px; border-radius: 4px; background: #E9A55B"></div></div></div>
+      </div>
+      <div style="font-size: 13px; color: #8FD3A8; font-weight: 700">Unlocked: Night ride card</div>
+      <div style="margin-top: auto; display: flex; gap: 8px">
+        <button style="flex: 1; height: 52px; border-radius: 14px; border: 0; background: #5FB3C4; color: #0E2A30; font-family: inherit; font-size: 15px; font-weight: 800">Share ride card</button>
+        <button style="flex: 1; height: 52px; border-radius: 14px; border: 1px solid #3A424C; background: transparent; color: #E7E3DC; font-family: inherit; font-size: 15px; font-weight: 700">See the route</button>
+      </div>
+      <div style="font-size: 11px; color: #AEB4B9">Using SOS or having a crash never lowers your score. Speed never earns points.</div>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":860,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

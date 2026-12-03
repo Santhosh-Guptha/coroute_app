@@ -7,6 +7,8 @@ import '../../core/ui/ui.dart';
 import '../auth/login_screen.dart';
 import 'onboarding_screen.dart';
 import 'package:coroute_app/core/ui/coroute_logo.dart';
+import '../onboarding_settings_v362/os_widgets_v362.dart' show osV362On;
+import '../onboarding_settings_v362/start_v362_screens.dart';
 
 /// v3.58 Welcome (first launch and after signing out): our mark, a two-line headline in CoRoute's voice, one line
 /// with what keeps riders safe, then "Get started" (create account) and "I already have an account" (sign in).
@@ -28,6 +30,8 @@ class WelcomeScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // v3.62 wave 6 (boards Start_Welcome, Start_Points): the carousel while redesignV362 is on, with the same [_go].
+    if (osV362On(context)) return StartWelcomeV362(onGo: (register) => _go(context, register: register));
     return Scaffold(
       backgroundColor: AppTheme.bg,
       body: Stack(

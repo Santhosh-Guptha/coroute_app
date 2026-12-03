@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sign in dark</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#2B7A8C}a:hover{color:#1F5F6E}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; background: #15181C; font-family: Manrope, system-ui, sans-serif; color: #E7E3DC; display: flex; flex-direction: column; padding: 0 24px 12px; box-sizing: border-box; position: relative; overflow: hidden">
+<svg aria-hidden="true" width="390" height="200" viewBox="0 0 390 200" style="position: absolute; left: 0; top: 0"><path d="M0 0h390v150C300 190 120 120 0 170z" fill="#1C3A42"></path><path d="M0 150C120 110 290 170 390 120" stroke="#E9A55B" stroke-width="3" stroke-dasharray="14 10" fill="none" opacity="0.8"></path></svg>
+<div style="position: relative; height: 32px; display: flex; align-items: center; justify-content: space-between; font-size: 13px; font-weight: 700; color: #E2EFF2"><span>9:41</span><span>5G</span></div>
+<div style="position: relative; display: flex; align-items: center; gap: 12px; margin-top: 18px; color: #FFFFFF">
+<div style="width: 52px; height: 52px; border-radius: 16px; background: #E7E3DC; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="34" height="34" viewBox="0 0 60 60"><path d="M8 34a22 22 0 0 1 44 0v6H30l-4 6H8z" fill="#2B7A8C"></path><path d="M30 22h20a2 2 0 0 1 2 2v8H30z" fill="#1F5F6E"></path></svg></div>
+<div><div style="font-size: 26px; font-weight: 800; line-height: 30px">Welcome back, rider</div><div style="font-size: 14px; color: #E2EFF2">Ride together, safely.</div></div>
+</div>
+<div style="height: 76px"></div>
+<label for="si-id" style="font-size: 13px; font-weight: 700; color: #AEB4B9; margin-bottom: 6px">Email or callsign</label>
+<div style="height: 52px; border: 1.5px solid #5FB3C4; border-radius: 14px; background: #1C2026; display: flex; align-items: center; gap: 10px; padding: 0 14px"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#AEB4B9" stroke-width="2"><circle cx="12" cy="8" r="4"></circle><path d="M4 20a8 8 0 0 1 16 0"></path></svg><input id="si-id" value="RiderRavi" style="flex: 1; border: 0; font: 600 16px Manrope, sans-serif; outline: none; background: none; color: #E7E3DC"></div>
+<label for="si-pw" style="font-size: 13px; font-weight: 700; color: #AEB4B9; margin: 12px 0 6px">Password</label>
+<div style="height: 52px; border: 1px solid #2C323A; border-radius: 14px; background: #1C2026; display: flex; align-items: center; gap: 10px; padding: 0 4px 0 14px"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#AEB4B9" stroke-width="2"><rect x="5" y="10" width="14" height="10" rx="2"></rect><path d="M8 10V7a4 4 0 0 1 8 0v3"></path></svg><input id="si-pw" type="password" value="xxxxxxxx" style="flex: 1; border: 0; font: 600 16px Manrope, sans-serif; outline: none; background: none; color: #E7E3DC"><button type="button" aria-label="Show password" style="width: 48px; height: 48px; border: 0; background: none"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#AEB4B9" stroke-width="2"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"></path><path d="M4 4l16 16"></path></svg></button></div>
+<a href="#" style="align-self: flex-end; min-height: 44px; display: flex; align-items: center; font-size: 14px; font-weight: 700; color: #5FB3C4; text-decoration: none">Forgot password?</a>
+<button type="button" style="height: 54px; border: 0; border-radius: 14px; background: #5FB3C4; color: #0E2A30; font: 800 17px Manrope, sans-serif; display: flex; align-items: center; justify-content: center; gap: 8px">Sign in<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0E2A30" stroke-width="2.5"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></button>
+<div style="display: flex; align-items: center; gap: 12px; margin: 18px 0; color: #AEB4B9; font-size: 13px"><span style="flex: 1; height: 1px; background: #2C323A"></span>or<span style="flex: 1; height: 1px; background: #2C323A"></span></div>
+<button type="button" style="height: 52px; border: 1px solid #2C323A; border-radius: 14px; background: #1C2026; font: 700 15px Manrope, sans-serif; color: #E7E3DC; display: flex; align-items: center; justify-content: center; gap: 10px"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#E7E3DC" stroke-width="2.4"><path d="M20 12a8 8 0 1 1-2.4-5.7"></path><path d="M12 12h8"></path></svg>Continue with Google</button>
+<div style="text-align: center; font-size: 14px; margin-top: 8px; color: #AEB4B9">New here? <a href="#" style="display: inline-block; padding: 14px 2px; font-weight: 800; color: #5FB3C4">Create account</a></div>
+<div style="text-align: center; font-size: 12px; color: #AEB4B9; margin-top: 0">By continuing you agree to the <a href="#" style="display: inline-block; padding: 14px 2px; color: #AEB4B9">Terms</a> and <a href="#" style="display: inline-block; padding: 14px 2px; color: #AEB4B9">Privacy Policy</a>.</div>
+<div style="flex: 1"></div>
+<a href="#" style="align-self: center; display: flex; align-items: center; gap: 6px; min-height: 44px; color: #F2A69F; font-weight: 700; font-size: 14px; text-decoration: none"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#F2A69F" stroke-width="2"><path d="M5 4h4l2 5-3 2a11 11 0 0 0 5 5l2-3 5 2v4a2 2 0 0 1-2 2A17 17 0 0 1 3 6a2 2 0 0 1 2-2z"></path></svg>Emergency? Call 112</a>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

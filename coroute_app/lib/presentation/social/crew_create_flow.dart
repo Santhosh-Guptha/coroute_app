@@ -8,6 +8,8 @@ import '../../core/ui/ui.dart';
 import '../../data/services/crews_service.dart';
 import '../../data/services/friends_service.dart';
 import '../../domain/social/crew_rules.dart';
+import '../clubs_v362/club_widgets_v362.dart';
+import '../clubs_v362/com_create_crew_screen.dart';
 import 'user_avatar.dart';
 
 /// One friend in a [FriendPickerList].
@@ -116,6 +118,8 @@ class CreateCrewFlow extends StatefulWidget {
       showAppToast(context, 'Creating communities is not included in your plan. You can join any community.');
       return null;
     }
+    // v3.62 wave 2: with `redesignV362` on, the new create flow (Com_CreateCrew, Club_CreateClub) opens instead.
+    if (clubsV362OnNow(context)) return ComCreateCrewScreen.open(context);
     return showAppSheet<String>(
       context,
       title: 'Create community',

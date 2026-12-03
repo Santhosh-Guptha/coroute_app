@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Emergency contact</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#2B7A8C}a:hover{color:#1F5F6E}
+</style>
+</helmet>
+<div style="width: 390px; height: 1340px; box-sizing: border-box; background: #F6F4F0; font-family: Manrope, system-ui, sans-serif; color: #1F2328; overflow: hidden; display: flex; flex-direction: column; padding: 0 20px 16px">
+<div style="height: 32px; display: flex; align-items: center; justify-content: space-between; font-size: 13px; font-weight: 700; color: #4A5A58"><span>9:41</span><span>5G</span></div>
+<div style="height: 56px; display: flex; align-items: center; gap: 4px; margin-left: -12px"><button type="button" aria-label="Back" style="width: 48px; height: 48px; border: 0; background: none"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#1F2328" stroke-width="2.2"><path d="M15 5l-7 7 7 7"></path></svg></button><span style="font-size: 15px; font-weight: 700; color: #4A5A58; flex: 1">Step 4 of 5</span><span style="font-size: 12px; font-weight: 800; color: #6B3A0E; background: #FBEBD8; border-radius: 20px; padding: 5px 10px">Rookie patch 3/5</span></div>
+<div aria-hidden="true" style="display: flex; gap: 4px; margin-bottom: 16px"><span style="flex: 1; height: 6px; border-radius: 3px; background: #2B7A8C"></span><span style="flex: 1; height: 6px; border-radius: 3px; background: #2B7A8C"></span><span style="flex: 1; height: 6px; border-radius: 3px; background: #2B7A8C"></span><span style="flex: 1; height: 6px; border-radius: 3px; background: #2B7A8C"></span><span style="flex: 1; height: 6px; border-radius: 3px; background: #CBD5D3"></span></div>
+<div style="font-size: 26px; line-height: 32px; font-weight: 800">Your safety details</div>
+<div style="font-size: 14px; color: #4A5A58; margin-bottom: 12px">Needed to ride with a group</div>
+<div style="background: #E2EFF2; border-radius: 16px; padding: 14px; display: flex; gap: 12px; align-items: flex-start">
+<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#2B7A8C" stroke-width="2"><path d="M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z"></path><path d="M12 9v6M9 12h6"></path></svg>
+<span style="font-size: 15px; font-weight: 600">Who to call in an emergency.</span>
+</div>
+
+<div style="font-size: 16px; font-weight: 800; margin: 18px 0 8px; display: flex; align-items: center; gap: 8px"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#B3261E" stroke-width="2"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v6M12 16v1"></path></svg>Emergency contact</div>
+<label for="em-name" style="font-size: 13px; font-weight: 700; color: #4A5A58; margin-bottom: 6px">Contact name</label>
+<input id="em-name" placeholder="e.g. Brother, Spouse" style="height: 52px; box-sizing: border-box; border: 1px solid #CBD5D3; border-radius: 14px; background: #FFFFFF; padding: 0 14px; font: 600 16px Manrope, sans-serif">
+<label for="em-ph" style="font-size: 13px; font-weight: 700; color: #4A5A58; margin: 12px 0 6px">Contact phone</label>
+<div style="display: flex; gap: 8px">
+<input id="em-ph" placeholder="e.g. +91 00000 00000" style="flex: 1; min-width: 0; height: 52px; box-sizing: border-box; border: 1px solid #CBD5D3; border-radius: 14px; background: #FFFFFF; padding: 0 14px; font: 600 16px Manrope, sans-serif">
+<button type="button" style="height: 52px; border: 1px solid #CBD5D3; border-radius: 14px; background: #FFFFFF; padding: 0 12px; font: 700 14px Manrope, sans-serif; color: #2B7A8C; display: flex; align-items: center; gap: 6px"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#2B7A8C" stroke-width="2"><circle cx="12" cy="8" r="4"></circle><path d="M4 20a8 8 0 0 1 16 0"></path></svg>Contacts</button>
+</div>
+<p style="font-size: 14px; line-height: 21px; color: #1F2328; margin: 10px 0 0">We text this person from your phone in an emergency (SOS or a crash alarm you do not answer). SOS also lets you call them in one tap.</p>
+<div style="margin-top: 10px; background: #FBE3E1; border: 1px solid #F0B9B4; border-radius: 12px; padding: 10px 12px; font-size: 13px; font-weight: 700; color: #8A1C16">Enter the phone number of your emergency contact.</div>
+
+<div style="font-size: 16px; font-weight: 800; margin: 20px 0 8px">Medical info (optional)</div>
+<div style="background: #FFFFFF; border: 1px solid #E4E9E8; border-radius: 16px; padding: 4px 14px">
+<div role="radiogroup" aria-label="Blood group" style="padding: 10px 0; border-bottom: 1px solid #EEF2F1"><div style="font-size: 13px; font-weight: 700; color: #4A5A58; margin-bottom: 8px">Blood group</div><div style="display: flex; flex-wrap: wrap; gap: 6px"><button type="button" aria-pressed="true" style="height: 40px; min-width: 44px; border-radius: 20px; border: 0; background: #2B7A8C; color: #FFFFFF; font: 700 13px Manrope, sans-serif; padding: 0 10px">Not set</button><button type="button" style="height: 40px; min-width: 44px; border-radius: 20px; border: 1px solid #CBD5D3; background: #FFFFFF; color: #1F2328; font: 700 13px Manrope, sans-serif; padding: 0 10px">A+</button><button type="button" style="height: 40px; min-width: 44px; border-radius: 20px; border: 1px solid #CBD5D3; background: #FFFFFF; color: #1F2328; font: 700 13px Manrope, sans-serif; padding: 0 10px">A-</button><button type="button" style="height: 40px; min-width: 44px; border-radius: 20px; border: 1px solid #CBD5D3; background: #FFFFFF; color: #1F2328; font: 700 13px Manrope, sans-serif; padding: 0 10px">B+</button><button type="button" style="height: 40px; min-width: 44px; border-radius: 20px; border: 1px solid #CBD5D3; background: #FFFFFF; color: #1F2328; font: 700 13px Manrope, sans-serif; padding: 0 10px">B-</button><button type="button" style="height: 40px; min-width: 44px; border-radius: 20px; border: 1px solid #CBD5D3; background: #FFFFFF; color: #1F2328; font: 700 13px Manrope, sans-serif; padding: 0 10px">AB+</button><button type="button" style="height: 40px; min-width: 44px; border-radius: 20px; border: 1px solid #CBD5D3; background: #FFFFFF; color: #1F2328; font: 700 13px Manrope, sans-serif; padding: 0 10px">AB-</button><button type="button" style="height: 40px; min-width: 44px; border-radius: 20px; border: 1px solid #CBD5D3; background: #FFFFFF; color: #1F2328; font: 700 13px Manrope, sans-serif; padding: 0 10px">O+</button><button type="button" style="height: 40px; min-width: 44px; border-radius: 20px; border: 1px solid #CBD5D3; background: #FFFFFF; color: #1F2328; font: 700 13px Manrope, sans-serif; padding: 0 10px">O-</button></div></div>
+<div style="display: flex; flex-direction: column; padding: 8px 0; border-bottom: 1px solid #EEF2F1"><label for="em-al" style="font-size: 13px; font-weight: 700; color: #4A5A58">Allergies</label><input id="em-al" placeholder="e.g. penicillin" style="height: 40px; border: 0; font: 600 15px Manrope, sans-serif; background: none; padding: 0"></div>
+<div style="display: flex; flex-direction: column; padding: 8px 0"><label for="em-nt" style="font-size: 13px; font-weight: 700; color: #4A5A58">Notes for a doctor</label><input id="em-nt" placeholder="(placeholder)" style="height: 40px; border: 0; font: 600 15px Manrope, sans-serif; background: none; padding: 0"></div>
+</div>
+<p style="font-size: 13px; line-height: 19px; color: #4A5A58; margin: 8px 0 0">Shown to responders in an emergency and on your lock screen.</p>
+<button type="button" style="height: 52px; margin-top: 10px; border: 1px solid #CBD5D3; border-radius: 14px; background: #FFFFFF; font: 700 15px Manrope, sans-serif; color: #1F5F6E; display: flex; align-items: center; justify-content: center; gap: 8px"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1F5F6E" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"></rect><circle cx="9" cy="11" r="2"></circle><path d="M14 10h4M14 14h4M6 16h6"></path></svg>Show my safety card</button>
+
+<div style="font-size: 16px; font-weight: 800; margin: 20px 0 8px">Emergency texts</div>
+<div style="background: #FFFFFF; border: 1px solid #E4E9E8; border-radius: 16px; padding: 12px 14px; display: flex; align-items: center; gap: 12px">
+<div style="flex: 1"><div style="font-size: 15px; font-weight: 700">Get emergency texts from my group</div><div style="font-size: 13px; color: #4A5A58; margin-top: 2px">Riders without internet can text you their location.</div></div>
+<button type="button" role="switch" aria-checked="true" aria-label="Get emergency texts from my group" style="width: 56px; height: 48px; border: 0; background: none; position: relative; flex: none; padding: 0"><span style="position: absolute; left: 2px; top: 8px; width: 52px; height: 32px; border-radius: 16px; background: #2B7A8C"></span><span style="position: absolute; right: 6px; top: 12px; width: 24px; height: 24px; border-radius: 12px; background: #FFFFFF"></span></button>
+</div>
+<div style="flex: 1"></div>
+<div style="display: flex; align-items: center; justify-content: center; gap: 8px; margin-bottom: 8px; font-size: 13px; font-weight: 700; color: #6B3A0E"><span style="background: #FBEBD8; border-radius: 20px; padding: 4px 10px">+20 RP</span>for setting up your safety details</div>
+<button type="button" style="height: 54px; border: 0; border-radius: 14px; background: #2B7A8C; color: #FFFFFF; font: 800 17px Manrope, sans-serif">Save and continue</button>
+<a href="#" style="align-self: center; display: flex; align-items: center; min-height: 44px; color: #B3261E; font-weight: 700; font-size: 14px; text-decoration: none">Emergency? Call 112</a>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1340}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

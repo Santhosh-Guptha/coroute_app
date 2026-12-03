@@ -1,8 +1,11 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:flutter/widgets.dart';
 
+import '../../domain/net/offline_policy.dart';
 import '../../domain/notify/notice_dedupe.dart';
+import '../../domain/social/club_fields.dart';
 import '../../domain/social/crew_rules.dart';
 import '../../domain/social/people_models.dart';
 import 'api_client.dart';
@@ -35,6 +38,9 @@ class CrewSummary {
   /// v3.60 communities: 'public' or 'private', and the community picture.
   final String visibility;
   final String? photoUrl;
+
+  /// v3.62 (redesignV362): the club look for the hub stamps; [ClubLook.none] when the gateway sent none.
+  final ClubLook look;
   const CrewSummary({
     required this.crewId,
     required this.name,
@@ -47,6 +53,7 @@ class CrewSummary {
     this.nextPollClosesAt = 0,
     this.visibility = 'private',
     this.photoUrl,
+    this.look = ClubLook.none,
   });
   bool get isPublic => visibility == 'public';
   factory CrewSummary.fromJson(Map m) => CrewSummary(
@@ -61,6 +68,7 @@ class CrewSummary {
         nextPollClosesAt: _i(m['nextPollClosesAt']),
         visibility: m['visibility']?.toString() == 'public' ? 'public' : 'private',
         photoUrl: _avatar(m['photoUrl']),
+        look: ClubLook.fromJson(m['look']),
       );
 }
 
@@ -168,6 +176,21 @@ class CrewDetail {
   final String visibility;
   final String? photoUrl;
   final bool club;
+
+  /// v3.62 wave 2: when the crew was started ("Started Mar 2025"); 0 when the gateway sent none.
+  final int createdAt;
+
+  /// v3.62 club fields (gateway build notes, round 2; switch `redesignV362`, left out by the gateway while off):
+  /// the look, city, cover with its framing, house rules, my acceptance, whether I may edit them, and the pinned
+  /// club chat message (top level of the answer, not inside `crew`).
+  final ClubLook look;
+  final String? city;
+  final ClubCover? cover;
+  final ClubHouseRules houseRules;
+  final int rulesAcceptedAt;
+  final bool rulesAccepted;
+  final bool canEditClub;
+  final PinnedMessage? pinned;
   const CrewDetail({
     required this.crewId,
     required this.name,
@@ -182,6 +205,15 @@ class CrewDetail {
     this.visibility = 'private',
     this.photoUrl,
     this.club = false,
+    this.createdAt = 0,
+    this.look = ClubLook.none,
+    this.city,
+    this.cover,
+    this.houseRules = ClubHouseRules.none,
+    this.rulesAcceptedAt = 0,
+    this.rulesAccepted = false,
+    this.canEditClub = false,
+    this.pinned,
   });
   bool get isAdmin => myRole == CrewRoles.admin;
   bool get isPublic => visibility == 'public';
@@ -205,6 +237,15 @@ class CrewDetail {
       visibility: c['visibility']?.toString() == 'public' ? 'public' : 'private',
       photoUrl: _avatar(c['photoUrl']),
       club: c['club'] is Map,
+      createdAt: _i(c['createdAt']),
+      look: ClubLook.fromJson(c['look']),
+      city: c['city'] is String && (c['city'] as String).trim().isNotEmpty ? (c['city'] as String).trim() : null,
+      cover: ClubCover.fromJson(c['cover']),
+      houseRules: ClubHouseRules.fromJson(c['houseRules']),
+      rulesAcceptedAt: _i(c['rulesAcceptedAt']),
+      rulesAccepted: c['rulesAccepted'] == true,
+      canEditClub: c['canEditClub'] == true,
+      pinned: PinnedMessage.fromJson(res['pinned']),
     );
   }
 }
@@ -475,6 +516,115 @@ class CrewsService extends ChangeNotifier {
         'membersCanCreatePolls': ?membersCanCreatePolls,
         if (isPublic != null) 'visibility': isPublic ? 'public' : 'private',
       }));
+
+  // ---- v3.62 club fields (gateway build notes, round 2; switch `redesignV362`, the gateway answers 404 while off) ----
+
+  static bool get _clubOn => FeatureFlagsService.on(FeatureFlagsService.redesignV362Flag);
+  static const ClubFieldError _off = ClubFieldError(FeatureFlagsService.offNote, code: 'FEATURE_OFF');
+
+  static ClubFieldError _clubError(Object e) => e is ApiException
+      ? (e.statusCode == 0 ? ClubFieldError(e.message) : ClubFieldError.from(status: e.statusCode, code: e.code, reason: e.reason, body: e.body, fallback: e.message))
+      : const ClubFieldError('Could not reach CoRoute. Try again.');
+
+  /// PATCH /crews/:id with the club fields only (admin and co-admins; never mixed with name or about, which need the
+  /// admin). Returns (the crew from the answer, or null when queued offline or not sent back; the error).
+  Future<(CrewDetail?, ClubFieldError?)> updateClub(String crewId, {ClubLook? look, bool resetLook = false, List<String>? houseRules, bool? requireRulesAccept, String? city}) async {
+    if (!_clubOn) return (null, _off);
+    final body = <String, Object?>{
+      if (resetLook) 'look': null else if (look != null) 'look': look.toJson(),
+      if (houseRules != null) 'houseRules': [for (final r in houseRules) r.trim()],
+      'requireRulesAccept': ?requireRulesAccept,
+      'city': ?city,
+    };
+    if (body.isEmpty) return (null, null);
+    try {
+      final res = await _api.patch(_p(crewId), body);
+      _changed(crewId);
+      if (OfflinePolicy.isQueued(res) || res is! Map || res['crew'] is! Map) return (null, null);
+      return (CrewDetail.fromJson(res), null);
+    } catch (e) {
+      return (null, _clubError(e));
+    }
+  }
+
+  /// POST /crews/:id/cover?zoom=&x=&y= with the picture's bytes (up to 2 MB; the framing rides in the query because
+  /// the body is the picture). Returns (the new cover, error).
+  Future<(ClubCover?, ClubFieldError?)> uploadCover(String crewId, Uint8List bytes, String mime, {CoverCrop crop = CoverCrop.centre}) async {
+    if (!_clubOn) return (null, _off);
+    try {
+      final res = await _api.postBytes('${_p(crewId)}/cover?${crop.query}', bytes, mime);
+      _changed(crewId);
+      return (res is Map ? ClubCover.fromJson(res['cover']) : null, null);
+    } catch (e) {
+      return (null, _clubError(e));
+    }
+  }
+
+  /// PUT /crews/:id/cover/crop: reframes the cover without sending it again (409 NO_COVER without one).
+  Future<(ClubCover?, ClubFieldError?)> setCoverCrop(String crewId, CoverCrop crop) async {
+    if (!_clubOn) return (null, _off);
+    try {
+      final res = await _api.put('${_p(crewId)}/cover/crop', crop.toJson());
+      _changed(crewId);
+      return (res is Map ? ClubCover.fromJson(res['cover']) : null, null);
+    } catch (e) {
+      return (null, _clubError(e));
+    }
+  }
+
+  /// DELETE /crews/:id/cover.
+  Future<ClubFieldError?> deleteCover(String crewId) async {
+    if (!_clubOn) return _off;
+    try {
+      await _api.delete('${_p(crewId)}/cover');
+      _changed(crewId);
+      return null;
+    } catch (e) {
+      return _clubError(e);
+    }
+  }
+
+  /// POST /crews/:id/rules/accept (any member). Returns (when accepted, error); 409 NO_RULES when there are none.
+  Future<(int, ClubFieldError?)> acceptRules(String crewId) async {
+    if (!_clubOn) return (0, _off);
+    try {
+      final res = await _api.post('${_p(crewId)}/rules/accept', const {});
+      _changed(crewId);
+      final at = res is Map ? _i(res['rulesAcceptedAt']) : 0;
+      return (at > 0 ? at : DateTime.now().millisecondsSinceEpoch, null);
+    } catch (e) {
+      return (0, _clubError(e));
+    }
+  }
+
+  /// PUT /crews/:id/chat/pin `{messageId}` (admin and co-admins; one pin at a time). 404 when the message is gone.
+  Future<(PinnedMessage?, ClubFieldError?)> pinMessage(String crewId, String messageId) async {
+    if (!_clubOn) return (null, _off);
+    try {
+      final res = await _api.put('${_p(crewId)}/chat/pin', {'messageId': messageId});
+      _changed(crewId);
+      return (res is Map ? PinnedMessage.fromJson(res['pinned']) : null, null);
+    } catch (e) {
+      final err = _clubError(e);
+      return (null, err.status == 404 && err.code != 'FEATURE_OFF' ? ClubFieldError('That message is gone. Pick another one.', code: err.code, status: 404) : err);
+    }
+  }
+
+  /// DELETE /crews/:id/chat/pin.
+  Future<ClubFieldError?> unpinMessage(String crewId) async {
+    if (!_clubOn) return _off;
+    try {
+      await _api.delete('${_p(crewId)}/chat/pin');
+      _changed(crewId);
+      return null;
+    } catch (e) {
+      return _clubError(e);
+    }
+  }
+
+  void _changed(String crewId) {
+    if (!_changes.isClosed) _changes.add(crewId);
+  }
 
   Future<String?> deleteCrew(String crewId) => _act(() => _api.delete(_p(crewId)));
 

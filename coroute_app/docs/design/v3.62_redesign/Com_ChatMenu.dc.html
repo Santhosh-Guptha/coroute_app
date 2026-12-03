@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Message and chat options</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#2B7A8C}a:hover{color:#1F5F6E}
+</style>
+</helmet>
+<div style="width: 860px; height: 844px; box-sizing: border-box; background: #E9E6E0; font-family: Manrope, system-ui, sans-serif; color: #1F2328; overflow: hidden; display: flex; gap: 40px; padding: 0 20px">
+<div style="width: 390px; height: 844px; background: #F6F4F0; position: relative">
+<div style="position: absolute; inset: 0; background: rgba(15,20,24,.55)"></div>
+<div style="position: absolute; left: 14px; right: 14px; top: 150px; display: flex; flex-direction: column; gap: 10px">
+<div role="toolbar" aria-label="React" style="align-self: flex-start; margin-left: 40px; background: #fff; border-radius: 28px; padding: 4px; display: flex; gap: 2px; box-shadow: 0 8px 20px rgba(0,0,0,.25)">
+<button aria-label="Give kudos" style="height: 48px; padding: 0 14px; border-radius: 24px; border: 0; background: #FBEBD8; color: #6B3A0E; font: 800 13px Manrope, sans-serif; display: flex; align-items: center; gap: 6px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.5 6.7 19.4l1.2-6L3.4 9.3l6-.7z"></path></svg>Kudos +5 RP</button>
+<button aria-label="Thumbs up" style="width: 48px; height: 48px; border-radius: 24px; border: 0; background: none; display: grid; place-items: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1F2328" stroke-width="2" aria-hidden="true"><path d="M7 11v9H4v-9zM7 11l4-8c2 0 3 1 3 3v3h5a2 2 0 012 2l-2 7a2 2 0 01-2 2H7"></path></svg></button>
+<button aria-label="Seen, on my way" style="width: 48px; height: 48px; border-radius: 24px; border: 0; background: none; display: grid; place-items: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1F2328" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg></button>
+<button aria-label="Fuel" style="width: 48px; height: 48px; border-radius: 24px; border: 0; background: none; display: grid; place-items: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1F2328" stroke-width="2" aria-hidden="true"><path d="M5 20V5a1 1 0 011-1h7a1 1 0 011 1v15M4 20h11M14 9h2l2 2v6a1.5 1.5 0 003 0V8l-3-3"></path></svg></button>
+</div>
+<div style="display: flex; gap: 8px; align-items: flex-end"><span style="width: 32px; height: 32px; border-radius: 16px; background: #FBEBD8; color: #6B3A0E; display: grid; place-items: center; font-size: 12px; font-weight: 800">KS</span><div style="background: #fff; border-radius: 16px 16px 16px 4px; padding: 8px 12px; max-width: 240px; font-size: 14px; line-height: 1.45; box-shadow: 0 0 0 3px #E9A55B"><b style="font-size: 12px; color: #6B3A0E">Kiran S</b><br>I'll sweep. Nobody gets left at the ghat.</div></div>
+<ul role="menu" style="list-style: none; margin: 0 0 0 40px; padding: 6px 0; background: #fff; border-radius: 16px; width: 250px; box-shadow: 0 8px 20px rgba(0,0,0,.25)">
+<li role="none"><button role="menuitem" style="width: 100%; border: 0; background: none; text-align: left; font: inherit; color: inherit; min-height: 48px; display: flex; align-items: center; gap: 12px; padding: 0 16px; font-weight: 600"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 14L4 9l5-5M4 9h10a6 6 0 010 12h-2"></path></svg>Reply</button></li>
+<li role="none"><button role="menuitem" style="width: 100%; border: 0; background: none; text-align: left; font: inherit; color: inherit; min-height: 48px; display: flex; align-items: center; gap: 12px; padding: 0 16px; font-weight: 600"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"></rect><path d="M16 8V5a1 1 0 00-1-1H5a1 1 0 00-1 1v10a1 1 0 001 1h3"></path></svg>Copy text</button></li>
+<li role="none"><button role="menuitem" style="width: 100%; border: 0; background: none; text-align: left; font: inherit; color: inherit; min-height: 48px; display: flex; align-items: center; gap: 12px; padding: 0 16px; font-weight: 600"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12M7 15h10M12 15v6"></path></svg>Pin for the trip</button></li>
+<li role="none"><button role="menuitem" style="width: 100%; border: 0; background: none; text-align: left; font: inherit; color: inherit; min-height: 48px; display: flex; align-items: center; gap: 12px; padding: 0 16px; font-weight: 600; border-top: 1px solid #EEF2F1"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 21V4h11l-2 4 2 4H5"></path></svg>Report message</button></li>
+<li role="none"><button role="menuitem" style="width: 100%; border: 0; background: none; text-align: left; font: inherit; color: inherit; min-height: 48px; display: flex; align-items: center; gap: 12px; padding: 0 16px; font-weight: 600; color: #B3261E"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="9" cy="8" r="3"></circle><path d="M3 19c0-3 3-5 6-5s6 2 6 5M16 11h6"></path></svg>Remove from the trip chat</button></li>
+<li role="none"><button role="menuitem" style="width: 100%; border: 0; background: none; text-align: left; font: inherit; color: inherit; min-height: 48px; display: flex; align-items: center; gap: 12px; padding: 0 16px; font-weight: 600; color: #B3261E"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"></path></svg>Delete for everyone</button></li>
+</ul>
+<div style="margin-left: 40px; font-size: 12px; color: #fff; width: 250px">Remove and Delete for everyone show for trip admins and the sender only. Kudos: once per message, never on your own.</div>
+</div>
+<div role="status" style="position: absolute; left: 12px; right: 12px; bottom: 24px; background: #1F2328; color: #fff; border-radius: 12px; padding: 14px; font-size: 14px">Thanks. Our team will look at it.</div>
+</div>
+<div style="width: 390px; height: 844px; background: #F6F4F0; position: relative">
+<div style="position: absolute; inset: 0; background: rgba(15,20,24,.55)"></div>
+<section aria-label="Chat info" style="position: absolute; left: 0; right: 0; bottom: 0; background: #fff; border-radius: 24px 24px 0 0; padding: 10px 16px 20px">
+<div style="width: 40px; height: 4px; border-radius: 2px; background: #CBD5D3; margin: 0 auto 12px"></div>
+<div style="font-size: 20px; font-weight: 800">Srisailam weekend trip</div>
+<div style="font-size: 13px; color: #4A5A58">Trip chat · made by Arjun K · 4 riders</div>
+<div style="display: flex; gap: 6px; margin: 12px 0"><span style="width: 40px; height: 40px; border-radius: 20px; background: #CFE3D6; color: #1E5134; display: grid; place-items: center; font-weight: 800; font-size: 13px">AK</span><span style="width: 40px; height: 40px; border-radius: 20px; background: #D7C6E6; color: #4B2E6B; display: grid; place-items: center; font-weight: 800; font-size: 13px">MP</span><span style="width: 40px; height: 40px; border-radius: 20px; background: #FBEBD8; color: #6B3A0E; display: grid; place-items: center; font-weight: 800; font-size: 13px">KS</span><span style="width: 40px; height: 40px; border-radius: 20px; background: #2B7A8C; color: #fff; display: grid; place-items: center; font-weight: 800; font-size: 13px">You</span><a href="#" style="align-self: center; margin-left: 6px; font-size: 13px; font-weight: 700">Members</a></div>
+<div style="font-size: 13px; font-weight: 800; margin: 6px 0 8px">Mute</div>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<button style="height: 40px; padding: 0 12px; border-radius: 20px; border: 1px solid #CBD5D3; background: #fff; font: 700 13px Manrope, sans-serif">1 hour</button>
+<button style="height: 40px; padding: 0 12px; border-radius: 20px; border: 1px solid #2B7A8C; background: #E2EFF2; color: #1F5F6E; font: 700 13px Manrope, sans-serif">8 hours</button>
+<button style="height: 40px; padding: 0 12px; border-radius: 20px; border: 1px solid #CBD5D3; background: #fff; font: 700 13px Manrope, sans-serif">Until the ride</button>
+<button style="height: 40px; padding: 0 12px; border-radius: 20px; border: 1px solid #CBD5D3; background: #fff; font: 700 13px Manrope, sans-serif">Always</button>
+</div>
+<div style="margin-top: 12px; border-top: 1px solid #EEF2F1">
+<a href="#" style="display: flex; align-items: center; gap: 12px; min-height: 52px; text-decoration: none; color: #1F2328; border-bottom: 1px solid #EEF2F1; font-weight: 600"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"></rect><path d="M21 16l-5-5-9 8"></path></svg><span style="flex: 1">Photos, pins and voice notes</span><span style="color: #4A5A58; font-size: 13px">18</span></a>
+<a href="#" style="display: flex; align-items: center; gap: 12px; min-height: 52px; text-decoration: none; color: #1F2328; border-bottom: 1px solid #EEF2F1; font-weight: 600"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"></path><circle cx="16" cy="7" r="2"></circle><circle cx="10" cy="17" r="2"></circle></svg><span style="flex: 1">Chat colour and quick replies</span></a>
+<a href="#" style="display: flex; align-items: center; gap: 12px; min-height: 52px; text-decoration: none; color: #1F2328; border-bottom: 1px solid #EEF2F1; font-weight: 600"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 21V4h11l-2 4 2 4H5"></path></svg>Report chat</a>
+<a href="#" style="display: flex; align-items: center; gap: 12px; min-height: 52px; text-decoration: none; color: #B3261E; font-weight: 700"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"></path></svg>Leave chat</a>
+</div>
+<div style="font-size: 12px; color: #4A5A58">In a DM, Leave becomes Block. They cannot send you requests or see your profile. They are not told.</div>
+</section>
+<div role="status" style="position: absolute; left: 12px; right: 12px; top: 24px; background: #1F2328; color: #fff; border-radius: 12px; padding: 0 8px 0 14px; min-height: 52px; display: flex; align-items: center; font-size: 14px"><span style="flex: 1">Muted for 8 hours</span><button style="height: 44px; border: 0; background: none; color: #5FB3C4; font: 800 14px Manrope, sans-serif">Undo</button></div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":860,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

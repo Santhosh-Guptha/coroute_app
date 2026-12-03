@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Live cockpit</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#2B7A8C}a:hover{color:#1F5F6E}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #15181C; font-family: Manrope, system-ui, sans-serif; color: #E7E3DC; overflow: hidden; position: relative">
+  <svg aria-hidden="true" width="390" height="844" viewBox="0 0 390 844" style="position: absolute; left: 0; top: 0">
+    <defs>
+      <pattern id="g" width="32" height="32" patternUnits="userSpaceOnUse"><path d="M32 0H0V32" fill="none" stroke="#1F252C" stroke-width="1"></path></pattern>
+      <radialGradient id="glow" cx="50%" cy="55%" r="60%"><stop offset="0" stop-color="#1B2A2F"></stop><stop offset="1" stop-color="#15181C"></stop></radialGradient>
+    </defs>
+    <rect width="390" height="844" fill="url(#glow)"></rect>
+    <rect width="390" height="844" fill="url(#g)"></rect>
+    <path d="M60 860 C 90 700, 220 640, 200 520 S 120 360, 230 250 S 330 120, 300 -10" fill="none" stroke="#2C323A" stroke-width="30" stroke-linecap="round"></path>
+    <path d="M60 860 C 90 700, 220 640, 200 520 S 120 360, 230 250 S 330 120, 300 -10" fill="none" stroke="#5FB3C4" stroke-width="7" stroke-linecap="round"></path>
+    <path d="M60 860 C 90 700, 220 640, 200 520 S 120 360, 230 250 S 330 120, 300 -10" fill="none" stroke="#E9A55B" stroke-width="2" stroke-dasharray="10 14"></path>
+    <path d="M0 470 C 80 480, 140 500, 205 515" fill="none" stroke="#252B32" stroke-width="12"></path>
+  </svg>
+
+  <!-- top: next turn card -->
+  <div style="position: absolute; left: 12px; right: 12px; top: 12px; display: flex; flex-direction: column; gap: 8px">
+    <div style="background: #1C2026; border: 1px solid #2C323A; border-radius: 18px; padding: 12px 14px; display: flex; align-items: center; gap: 12px">
+      <div style="width: 52px; height: 52px; border-radius: 14px; background: #5FB3C4; display: flex; align-items: center; justify-content: center">
+        <svg aria-hidden="true" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#0E2A30" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7 20V11a3 3 0 0 1 3-3h8"></path><path d="M14 4l4 4-4 4"></path></svg>
+      </div>
+      <div style="flex: 1">
+        <div style="font-size: 26px; font-weight: 800; line-height: 1">400 m</div>
+        <div style="font-size: 14px; color: #AEB4B9; margin-top: 4px">Right onto Vikarabad road</div>
+      </div>
+      <div style="text-align: right">
+        <div style="font-size: 22px; font-weight: 800; color: #E9A55B; line-height: 1">42 km</div>
+        <div style="font-size: 12px; color: #AEB4B9; margin-top: 4px">Ananthagiri · 10:40</div>
+      </div>
+    </div>
+    <!-- pack strip -->
+    <button style="all: unset; cursor: pointer; background: #1C2026; border: 1px solid #2C323A; border-radius: 16px; padding: 8px 12px; display: flex; align-items: center; gap: 10px; min-height: 48px; box-sizing: border-box" aria-label="Pack of 6, all together. Open the pack list">
+      <span style="font-size: 12px; font-weight: 800; letter-spacing: 1px; color: #E9A55B">PACK OF 6</span>
+      <span style="display: flex; flex: 1; align-items: center; gap: 4px">
+        <span style="width: 22px; height: 6px; border-radius: 3px; background: #5FB3C4"></span>
+        <span style="width: 22px; height: 6px; border-radius: 3px; background: #5FB3C4"></span>
+        <span style="width: 22px; height: 6px; border-radius: 3px; background: #5FB3C4"></span>
+        <span style="width: 22px; height: 6px; border-radius: 3px; background: #5FB3C4"></span>
+        <span style="width: 30px; height: 2px; background: repeating-linear-gradient(90deg,#E9A55B 0 4px,transparent 4px 8px)"></span>
+        <span style="width: 22px; height: 6px; border-radius: 3px; background: #E9A55B"></span>
+        <span style="width: 22px; height: 6px; border-radius: 3px; background: #5FB3C4"></span>
+      </span>
+      <span style="font-size: 13px; font-weight: 700; color: #E7E3DC">Tight-ish</span>
+    </button>
+    <!-- HUD pills -->
+    <div style="display: flex; gap: 6px; flex-wrap: wrap">
+      <span style="display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 16px; background: #13302A; color: #8FD3A8; font-size: 12px; font-weight: 700"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="12" cy="12" r="3"></circle><path d="M12 2v3M12 19v3M2 12h3M19 12h3"></path></svg>GPS good</span>
+      <span style="display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 16px; background: #1C2026; border: 1px solid #2C323A; color: #E7E3DC; font-size: 12px; font-weight: 700"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#5FB3C4" stroke-width="2.4"><rect x="7" y="3" width="10" height="18" rx="3"></rect><circle cx="12" cy="9" r="2"></circle></svg>Remote paired</span>
+      <span style="display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 16px; background: #1C2026; border: 1px solid #2C323A; color: #E7E3DC; font-size: 12px; font-weight: 700"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#5FB3C4" stroke-width="2.4"><path d="M3 12h4l2-5 4 10 2-5h6"></path></svg>Watch linked</span>
+    </div>
+  </div>
+
+  <!-- riders on map -->
+  <div style="position: absolute; left: 214px; top: 236px; display: flex; flex-direction: column; align-items: center; gap: 2px">
+    <span style="font-size: 10px; font-weight: 800; letter-spacing: 1px; background: #E9A55B; color: #2A1606; padding: 2px 6px; border-radius: 6px">LEAD</span>
+    <span style="width: 34px; height: 34px; border-radius: 17px; background: #1C2026; border: 3px solid #E9A55B; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 800">KV</span>
+  </div>
+  <div style="position: absolute; left: 160px; top: 350px; width: 30px; height: 30px; border-radius: 15px; background: #1C2026; border: 3px solid #5FB3C4; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 800">AR</div>
+  <div style="position: absolute; left: 178px; top: 400px; width: 30px; height: 30px; border-radius: 15px; background: #1C2026; border: 3px solid #5FB3C4; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 800">MP</div>
+  <!-- me -->
+  <div style="position: absolute; left: 180px; top: 494px; width: 46px; height: 46px; border-radius: 23px; background: rgba(95,179,196,0.25); display: flex; align-items: center; justify-content: center">
+    <svg aria-hidden="true" width="30" height="30" viewBox="0 0 24 24"><path d="M12 2l7 19-7-4-7 4z" fill="#5FB3C4" stroke="#0E2A30" stroke-width="1.5"></path></svg>
+  </div>
+  <div style="position: absolute; left: 130px; top: 600px; width: 30px; height: 30px; border-radius: 15px; background: #1C2026; border: 3px dashed #E9A55B; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 800; opacity: 0.75">RS</div>
+  <div style="position: absolute; left: 96px; top: 660px; display: flex; flex-direction: column; align-items: center; gap: 2px">
+    <span style="width: 30px; height: 30px; border-radius: 15px; background: #1C2026; border: 3px solid #AEB4B9; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 800">DN</span>
+    <span style="font-size: 10px; font-weight: 800; letter-spacing: 1px; background: #AEB4B9; color: #15181C; padding: 2px 6px; border-radius: 6px">SWEEPER</span>
+  </div>
+  <div style="position: absolute; left: 26px; top: 574px; background: #1C2026; border: 1px solid #E9A55B; color: #E9A55B; border-radius: 12px; padding: 4px 8px; font-size: 11px; font-weight: 700">Ravi · 1.2 km gap</div>
+
+  <!-- right column -->
+  <div style="position: absolute; right: 12px; top: 248px; display: flex; flex-direction: column; gap: 10px">
+    <button aria-label="Fuel stations near you" style="width: 56px; height: 56px; border-radius: 18px; background: #1C2026; border: 1px solid #2C323A; color: #E7E3DC; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 21V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v16M3 21h12M4 10h10M14 8l3 3v7a1.5 1.5 0 0 0 3 0V9l-3-3"></path></svg></button>
+    <button aria-label="Report a road hazard" style="width: 56px; height: 56px; border-radius: 18px; background: #1C2026; border: 1px solid #2C323A; color: #E9A55B; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l10 18H2z"></path><path d="M12 10v5M12 18v.5"></path></svg></button>
+    <button aria-label="Show the whole pack" style="width: 56px; height: 56px; border-radius: 18px; background: #1C2026; border: 1px solid #2C323A; color: #E7E3DC; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="8" cy="9" r="3"></circle><circle cx="17" cy="10" r="2.5"></circle><path d="M2 20a6 6 0 0 1 12 0M14 20a4 4 0 0 1 8 0"></path></svg></button>
+    <button aria-label="Recentre on me" style="width: 56px; height: 56px; border-radius: 18px; background: #5FB3C4; border: 0; color: #0E2A30; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M3 11l18-8-8 18-2-8z"></path></svg></button>
+    <button aria-label="Cockpit layout" style="width: 56px; height: 56px; border-radius: 18px; background: #1C2026; border: 1px solid #2C323A; color: #AEB4B9; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"></path><circle cx="16" cy="6" r="2"></circle><circle cx="10" cy="12" r="2"></circle><circle cx="18" cy="18" r="2"></circle></svg></button>
+  </div>
+
+  <!-- bottom dock -->
+  <div style="position: absolute; left: 0; right: 0; bottom: 0; padding: 12px 12px 16px; background: linear-gradient(180deg, rgba(21,24,28,0) 0%, #15181C 28%); display: flex; flex-direction: column; gap: 10px">
+    <div style="display: flex; gap: 10px; align-items: stretch">
+      <button aria-label="Chat, 2 unread" style="position: relative; width: 64px; height: 64px; border-radius: 20px; background: #1C2026; border: 1px solid #2C323A; color: #E7E3DC; display: flex; align-items: center; justify-content: center">
+        <svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h16v11H9l-5 4z"></path></svg>
+        <span style="position: absolute; top: -4px; right: -4px; min-width: 22px; height: 22px; border-radius: 11px; background: #E9A55B; color: #2A1606; font-size: 12px; font-weight: 800; display: flex; align-items: center; justify-content: center">2</span>
+      </button>
+      <button style="flex: 1; height: 64px; border-radius: 20px; background: #1C2026; border: 2px solid #5FB3C4; color: #E7E3DC; display: flex; align-items: center; gap: 12px; padding: 0 16px; font-family: inherit; text-align: left">
+        <svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#5FB3C4" stroke-width="2.2"><rect x="9" y="3" width="6" height="11" rx="3"></rect><path d="M5 11a7 7 0 0 0 14 0M12 18v3"></path></svg>
+        <span style="display: flex; flex-direction: column">
+          <span style="font-size: 17px; font-weight: 800">Mic off · tap to turn on</span>
+          <span style="font-size: 12px; color: #AEB4B9">Pack channel · Data</span>
+        </span>
+      </button>
+    </div>
+    <div style="display: flex; gap: 10px; align-items: center">
+      <button aria-label="Emergency SOS, press and hold" style="flex: 1; height: 72px; border-radius: 22px; background: #B3261E; border: 3px solid #E57368; color: #FFFFFF; display: flex; align-items: center; justify-content: center; gap: 12px; font-family: inherit">
+        <svg aria-hidden="true" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v6M12 16.5v.5"></path></svg>
+        <span style="display: flex; flex-direction: column; text-align: left">
+          <span style="font-size: 22px; font-weight: 800; letter-spacing: 1px">SOS</span>
+          <span style="font-size: 12px; font-weight: 600">Press and hold to send SOS to your group</span>
+        </span>
+      </button>
+      <button aria-label="End ride" style="width: 72px; height: 72px; border-radius: 22px; background: #1C2026; border: 1px solid #2C323A; color: #E7E3DC; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-family: inherit; font-size: 11px; font-weight: 700">
+        <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 21V4M5 4h11l-2 4 2 4H5"></path></svg>End ride
+      </button>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

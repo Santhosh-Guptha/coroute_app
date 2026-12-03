@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Stop review nudge</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#2B7A8C}a:hover{color:#1F5F6E}
+</style>
+</helmet>
+<div style="width: 860px; height: 844px; box-sizing: border-box; background: #F6F4F0; font-family: Manrope, system-ui, sans-serif; color: #1F2328; overflow: hidden; padding: 18px 20px">
+<h1 style="margin: 0; font-size: 22px; font-weight: 800">Stop nudge: one card, only when the bike is still</h1>
+<div style="font-size: 13px; color: #4A5A58; margin-top: 2px">Leaving a stop, or after the ride. Never while moving faster than walking pace.</div>
+<div style="display: flex; gap: 16px; margin-top: 12px">
+
+<div style="width: 390px; height: 752px; flex: none; border-radius: 26px; overflow: hidden; position: relative; border: 1px solid #E4E9E8; background: #E8EEE9; background-image: linear-gradient(#DDE6E2 1px,transparent 1px),linear-gradient(90deg,#DDE6E2 1px,transparent 1px); background-size: 26px 26px">
+<svg width="390" height="360" viewBox="0 0 390 360" aria-hidden="true" style="position: absolute; left: 0; top: 0"><path d="M-10 330 C80 280 120 200 200 190 S320 120 400 60" fill="none" stroke="#FFFFFF" stroke-width="14"></path><path d="M-10 330 C80 280 120 200 200 190 S320 120 400 60" fill="none" stroke="#2B7A8C" stroke-width="6"></path><circle cx="200" cy="190" r="16" fill="#D9822B" stroke="#FFFFFF" stroke-width="4"></circle><path d="M193 186h11v5a4 4 0 01-4 4h-3a4 4 0 01-4-4z" fill="#FFFFFF"></path></svg>
+<div style="position: absolute; top: 14px; left: 14px; background: #FFFFFF; border-radius: 22px; padding: 8px 14px; font-size: 13px; font-weight: 800; display: flex; gap: 8px; align-items: center; box-shadow: 0 2px 6px rgba(0,0,0,.12)"><span style="width: 10px; height: 10px; border-radius: 5px; background: #2E7D4F"></span>Stopped · 0 km/h</div>
+<div style="position: absolute; top: 14px; right: 14px; background: #B3261E; color: #FFFFFF; border-radius: 22px; padding: 10px 14px; font-size: 12px; font-weight: 800">Emergency SOS, press and hold</div>
+
+<section aria-label="Rate this stop" style="position: absolute; left: 0; right: 0; bottom: 0; background: #FFFFFF; border-radius: 24px 24px 0 0; padding: 10px 18px 18px; box-shadow: 0 -6px 20px rgba(15,20,24,.18)">
+<div aria-hidden="true" style="width: 40px; height: 4px; border-radius: 2px; background: #CBD5D3; margin: 0 auto 8px"></div>
+<span style="position: absolute; right: 18px; top: -16px; background: #FBEBD8; color: #6B3A0E; font-size: 14px; font-weight: 800; padding: 8px 14px; border-radius: 999px; transform: rotate(4deg); box-shadow: 0 2px 0 #D9822B">+15 RP</span>
+<div style="display: flex; gap: 12px; align-items: center">
+<span style="width: 48px; height: 48px; flex: none; border-radius: 14px; background: #FBEBD8; color: #D9822B; display: flex; align-items: center; justify-content: center"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 9h11v5a5 5 0 01-5 5H10a5 5 0 01-5-5zM16 10h2a2 2 0 010 4h-2M8 3v3M12 3v3"></path></svg></span>
+<div><h2 style="margin: 0; font-size: 21px; font-weight: 800; line-height: 1.2">Spill the chai: how was this stop?</h2><div style="font-size: 13px; color: #4A5A58">Ananthagiri chai point · you stopped 22 min</div></div>
+</div>
+<div style="margin-top: 10px; background: #E2EFF2; color: #1F5F6E; border-radius: 12px; padding: 8px 12px; font-size: 13px; font-weight: 700; display: flex; gap: 8px; align-items: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg>10 seconds, helps the next rider</div>
+<div role="radiogroup" aria-label="How was it" style="display: flex; justify-content: space-between; margin-top: 14px">
+<button role="radio" aria-label="1 of 5, Not good" aria-checked="false" style="width: 66px; height: 78px; border: 0; background: none; display: flex; flex-direction: column; align-items: center; gap: 4px; font: 700 12px Manrope, sans-serif; color: #4A5A58"><svg width="50" height="50" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21" fill="#F6E3E1" stroke="#B3261E" stroke-width="2"></circle><circle cx="17" cy="20" r="2.5" fill="#1F2328"></circle><circle cx="31" cy="20" r="2.5" fill="#1F2328"></circle><path d="M15 34c5-6 13-6 18 0" fill="none" stroke="#1F2328" stroke-width="2.5" stroke-linecap="round"></path></svg>Not good</button>
+<button role="radio" aria-label="2 of 5, Meh" aria-checked="false" style="width: 66px; height: 78px; border: 0; background: none; display: flex; flex-direction: column; align-items: center; gap: 4px; font: 700 12px Manrope, sans-serif; color: #4A5A58"><svg width="50" height="50" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21" fill="#FBEBD8" stroke="#D9822B" stroke-width="2"></circle><circle cx="17" cy="20" r="2.5" fill="#1F2328"></circle><circle cx="31" cy="20" r="2.5" fill="#1F2328"></circle><path d="M16 32c5-3 11-3 16 0" fill="none" stroke="#1F2328" stroke-width="2.5" stroke-linecap="round"></path></svg>Meh</button>
+<button role="radio" aria-label="3 of 5, Okay" aria-checked="false" style="width: 66px; height: 78px; border: 0; background: none; display: flex; flex-direction: column; align-items: center; gap: 4px; font: 700 12px Manrope, sans-serif; color: #4A5A58"><svg width="50" height="50" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21" fill="#FBEBD8" stroke="#D9822B" stroke-width="2"></circle><circle cx="17" cy="20" r="2.5" fill="#1F2328"></circle><circle cx="31" cy="20" r="2.5" fill="#1F2328"></circle><path d="M16 31h16" stroke="#1F2328" stroke-width="2.5" stroke-linecap="round"></path></svg>Okay</button>
+<button role="radio" aria-label="4 of 5, Good" aria-checked="false" style="width: 66px; height: 78px; border: 0; background: none; display: flex; flex-direction: column; align-items: center; gap: 4px; font: 700 12px Manrope, sans-serif; color: #4A5A58"><svg width="50" height="50" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21" fill="#E2EFF2" stroke="#2B7A8C" stroke-width="2"></circle><circle cx="17" cy="20" r="2.5" fill="#1F2328"></circle><circle cx="31" cy="20" r="2.5" fill="#1F2328"></circle><path d="M16 29c5 4 11 4 16 0" fill="none" stroke="#1F2328" stroke-width="2.5" stroke-linecap="round"></path></svg>Good</button>
+<button role="radio" aria-label="5 of 5, Loved it" aria-checked="false" style="width: 66px; height: 78px; border: 0; background: none; display: flex; flex-direction: column; align-items: center; gap: 4px; font: 700 12px Manrope, sans-serif; color: #4A5A58"><svg width="50" height="50" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21" fill="#DDEFE3" stroke="#2E7D4F" stroke-width="2"></circle><path d="M13 20q4-5 8 0M27 20q4-5 8 0" fill="none" stroke="#1F2328" stroke-width="2.5" stroke-linecap="round"></path><path d="M14 28q10 10 20 0z" fill="#1F2328"></path></svg>Loved it</button>
+</div>
+<div style="text-align: center; font-size: 12px; color: #4A5A58; margin-top: 2px">One tap is enough. Chips and a photo are optional.</div>
+<div style="display: flex; gap: 10px; margin-top: 14px">
+<button style="flex: 1; height: 52px; border: 1.5px solid #2B7A8C; border-radius: 16px; background: #FFFFFF; color: #2B7A8C; font: 800 15px Manrope, sans-serif">Later</button>
+<button disabled style="flex: 1.4; height: 52px; border: 0; border-radius: 16px; background: #CBD5D3; color: #4A5A58; font: 800 14px Manrope, sans-serif">Tap a face to rate</button>
+</div>
+<div style="font-size: 12px; color: #4A5A58; text-align: center; margin-top: 8px">Later keeps it in Places waiting for your word.</div>
+</section>
+</div>
+
+<div style="flex: 1; display: flex; flex-direction: column; gap: 10px">
+<div style="background: #FFFFFF; border: 1px solid #E4E9E8; border-radius: 16px; padding: 12px 14px">
+<div style="font-size: 11px; font-weight: 800; letter-spacing: 1px; color: #1F5F6E">AFTER ONE TAP · "GOOD"</div>
+<div style="display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px">
+<button style="height: 40px; padding: 0 12px; border-radius: 20px; border: 1px solid #2B7A8C; background: #E2EFF2; color: #1F5F6E; font: 700 12px Manrope, sans-serif">&#10003; Safe bike parking</button>
+<button style="height: 40px; padding: 0 12px; border-radius: 20px; border: 1px solid #CBD5D3; background: #FFFFFF; font: 600 12px Manrope, sans-serif">Food</button>
+<button style="height: 40px; padding: 0 12px; border-radius: 20px; border: 1px solid #2B7A8C; background: #E2EFF2; color: #1F5F6E; font: 700 12px Manrope, sans-serif">&#10003; Rider friendly</button>
+<button style="height: 40px; padding: 0 12px; border-radius: 20px; border: 1px solid #CBD5D3; background: #FFFFFF; font: 600 12px Manrope, sans-serif">Clean toilets</button>
+<button style="height: 40px; padding: 0 12px; border-radius: 20px; border: 1px solid #CBD5D3; background: #FFFFFF; font: 600 12px Manrope, sans-serif">More chips</button>
+</div>
+<button style="width: 100%; height: 48px; margin-top: 10px; border: 0; border-radius: 14px; background: #2B7A8C; color: #FFFFFF; font: 800 14px Manrope, sans-serif">Send rating · +15 RP</button>
+</div>
+
+<div style="background: #FFFFFF; border: 1px solid #E4E9E8; border-radius: 16px; padding: 12px 14px">
+<div style="font-size: 11px; font-weight: 800; letter-spacing: 1px; color: #1F5F6E">A STOP THE MAP DOES NOT KNOW</div>
+<div style="font-weight: 800; font-size: 16px; margin-top: 4px">Why did you stop here?</div>
+<div style="font-size: 12px; color: #4A5A58">You stopped 18 min. One tap helps us suggest good stops to the riders coming after you.</div>
+<div style="display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px">
+<button style="height: 40px; padding: 0 12px; border-radius: 20px; border: 1px solid #CBD5D3; background: #FFFFFF; font: 600 12px Manrope, sans-serif">Food</button>
+<button style="height: 40px; padding: 0 12px; border-radius: 20px; border: 1px solid #CBD5D3; background: #FFFFFF; font: 600 12px Manrope, sans-serif">Stay</button>
+<button style="height: 40px; padding: 0 12px; border-radius: 20px; border: 1px solid #CBD5D3; background: #FFFFFF; font: 600 12px Manrope, sans-serif">Fuel</button>
+<button style="height: 40px; padding: 0 12px; border-radius: 20px; border: 1px solid #CBD5D3; background: #FFFFFF; font: 600 12px Manrope, sans-serif">Break</button>
+<button style="height: 40px; padding: 0 12px; border-radius: 20px; border: 1px solid #CBD5D3; background: #FFFFFF; font: 600 12px Manrope, sans-serif">Repair</button>
+<button style="height: 40px; padding: 0 12px; border-radius: 20px; border: 1px solid #CBD5D3; background: #FFFFFF; font: 600 12px Manrope, sans-serif">Sightseeing</button>
+<button style="height: 40px; padding: 0 12px; border-radius: 20px; border: 1px solid #CBD5D3; background: #FFFFFF; font: 600 12px Manrope, sans-serif">Other</button>
+<span style="align-self: center; font-size: 12px; font-weight: 800; color: #6B3A0E; background: #FBEBD8; padding: 6px 10px; border-radius: 12px">+2 RP</span>
+</div>
+<div style="font-size: 12px; color: #4A5A58; margin-top: 6px">Food or Stay opens the rating, with "Name of the place (optional)".</div>
+</div>
+
+<div style="background: #1F2328; color: #FFFFFF; border-radius: 12px; padding: 4px 6px 4px 14px; display: flex; align-items: center; gap: 8px; font-size: 13px"><span style="flex: 1">Saved for later. 1 place is waiting for your word.</span><button style="height: 44px; padding: 0 12px; border: 0; background: none; color: #E9A55B; font: 800 13px Manrope, sans-serif">Undo</button></div>
+
+<div style="background: #FBEBD8; color: #6B3A0E; border-radius: 16px; padding: 12px 14px; font-size: 12px; line-height: 1.5">
+<b style="font-size: 13px">When the card may open</b>
+<div>· Only under 5 km/h, or after the ride ends. Riding off at 15 km/h closes it.</div>
+<div>· One card at a time. Once per place a day. Gone after 30 min, then it waits in the list.</div>
+<div>· Never during SOS, a crash alarm or "Was this a real crash?". Never for hospitals or police.</div>
+<div>· Points only for a real stop of 10 min or more, near the place.</div>
+</div>
+</div>
+
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":860,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

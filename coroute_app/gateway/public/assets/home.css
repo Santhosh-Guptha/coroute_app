@@ -600,3 +600,14 @@
   .st__box { position: relative; height: 0; padding-top: 83.333%; }
   .st__box img, .st__box svg { position: absolute; top: 0; left: 0; }
 }
+/* v3.62 hero: a Road cred sticker under the free line. The amber stamp lands once on load (motion allowed only). */
+.hx__cred { display: inline-flex; align-items: center; gap: 12px; margin-top: var(--sp-16); max-width: 34rem; padding: 8px 16px 8px 8px; border-radius: 18px; background: var(--c-surface); border: 1px dashed #E0B47F; box-shadow: var(--shadow-sm); color: var(--c-text-2); font-size: var(--fs-small); line-height: 1.35; text-decoration: none; transform: rotate(-1.2deg); transition: transform .25s ease, box-shadow .25s ease; }
+.hx__cred b { color: var(--c-text); }
+.hx__cred:hover, .hx__cred:focus-visible { transform: rotate(0deg) translateY(-2px); box-shadow: var(--shadow-md, 0 10px 24px -12px rgba(0,0,0,.3)); }
+.hx__cred .rc-stamp { width: 52px; height: 52px; }
+.hx__cred-go { flex: none; width: 18px; height: 18px; color: var(--c-brand); }
+:root[data-theme="dark"] .hx__cred { border-color: #7A5A33; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .hx__cred { border-color: #7A5A33; } }
+@media (max-width: 420px) { .hx__cred { gap: 10px; padding-right: 12px; } .hx__cred .rc-stamp { width: 44px; height: 44px; } .hx__cred-go { display: none; } }
+@keyframes hx-stamp { 0% { opacity: 0; transform: scale(1.9) rotate(-24deg); } 60% { opacity: 1; transform: scale(.9) rotate(10deg); } 100% { opacity: 1; transform: scale(1) rotate(6deg); } }
+@media (prefers-reduced-motion: no-preference) { .hx__stamp { animation: hx-stamp .7s cubic-bezier(.2,.9,.3,1.2) .9s both; } }

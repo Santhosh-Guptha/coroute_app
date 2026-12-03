@@ -21,6 +21,7 @@ import '../garage/garage_screen.dart';
 import '../home/device_safety_facts.dart';
 import '../onboarding/welcome_screen.dart';
 import '../report/trip_report_screen.dart';
+import '../road_cred/profile_road_cred.dart';
 import '../rider/rider_home_screen.dart';
 import '../rider/trip_history_screen.dart';
 import '../score/rider_score_card.dart';
@@ -35,6 +36,13 @@ import '../privacy/privacy_zones_screen.dart';
 import 'privacy_terms_sheet.dart';
 import 'sign_out_flow.dart';
 import '../explore/share_route_card.dart' show MySharedRoutesScreen;
+// v3.62 wave 6 Profile_Main (switch redesignV362): the rider-card layout lives in a part so it shares this State.
+import '../onboarding_settings_v362/os_widgets_v362.dart';
+import '../onboarding_settings_v362/profile_privacy_v362_screen.dart';
+import '../onboarding_settings_v362/profile_widgets_v362.dart';
+import '../social/people_screen.dart';
+
+part 'account_v362.dart';
 
 /// The Profile (v3.58, docs/design/REDESIGN_v3.58.md), opened from the avatar on Home:
 ///  * cover photo (new: owner-only original + public cover, same pipeline as the picture) behind the avatar,
@@ -202,6 +210,8 @@ class _AccountScreenState extends State<AccountScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // v3.62 wave 6: the Profile_Main layout while redesignV362 is on; the v3.58 body below is unchanged.
+    if (osV362On(context)) return _buildV362(context);
     final auth = context.watch<AuthService>();
     final meta = context.watch<MetaService>().meta;
     final social = context.watch<FriendsService?>();
@@ -263,6 +273,9 @@ class _AccountScreenState extends State<AccountScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    // v3.62 level ring, Road points chip and pinned patches (boards Profile_Main, Profile_Badges); a tap
+                    // opens the Road cred hub. Nothing at all unless `roadCred` and `redesignV362` are both on.
+                    const ProfileRoadCredStrip(),
                     if (!checklist.complete) ...[
                       _ChecklistCard(result: checklist, onTap: _actOn),
                       const SizedBox(height: Space.s16),

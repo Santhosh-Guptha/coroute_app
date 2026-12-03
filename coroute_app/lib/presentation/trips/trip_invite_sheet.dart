@@ -7,6 +7,8 @@ import '../../data/services/crews_service.dart';
 import '../../data/services/friends_service.dart';
 import '../../data/services/trip_plans_service.dart';
 import '../../domain/trips/trip_plan.dart';
+import '../invite_share_v362/inv_widgets_v362.dart'; // v3.62 wave 4
+import '../invite_share_v362/invite_screens_v362.dart';
 import 'trip_widgets.dart';
 
 /// v3.64 design screen 3: invite friends (multi-select) or a whole crew, share the link or copy the code.
@@ -16,6 +18,8 @@ class TripInviteSheet extends StatefulWidget {
   const TripInviteSheet({super.key, required this.trip});
 
   static Future<void> show(BuildContext context, TripSummary trip) {
+    // v3.62 wave 4: Invite_Main ("Round up the pack") with `redesignV362` on; off, this sheet unchanged.
+    if (invV362OnNow(context)) return InviteMainScreen.open(context, trip);
     context.read<FriendsService?>()?.refreshFriends().ignore();
     context.read<CrewsService?>()?.refresh().ignore();
     return showAppSheet<void>(context, isScrollControlled: true, builder: (_) => TripInviteSheet(trip: trip));

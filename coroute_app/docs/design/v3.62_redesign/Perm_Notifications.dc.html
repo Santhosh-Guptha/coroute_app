@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Notifications permission</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#2B7A8C}a:hover{color:#1F5F6E}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #F6F4F0; font-family: Manrope, system-ui, sans-serif; color: #1F2328; overflow: hidden; display: flex; flex-direction: column; padding: 0 20px 20px">
+<div style="height: 32px; display: flex; align-items: center; justify-content: space-between; font-size: 13px; font-weight: 700; color: #4A5A58"><span>9:41</span><span>5G</span></div>
+<div style="display: flex; justify-content: space-between; font-size: 13px; font-weight: 700; color: #1F5F6E; margin-top: 4px"><span>Step 3 of 8</span><span style="color: #4A5A58">Gear up</span></div>
+<svg aria-hidden="true" width="350" height="30" viewBox="0 0 350 30"><rect x="4" y="9" width="342" height="12" rx="6" fill="#DCE3E1"></rect><rect x="4" y="9" width="103" height="12" rx="6" fill="#2B7A8C"></rect><path d="M116 15h226" stroke="#FFFFFF" stroke-width="2" stroke-dasharray="6 7"></path><g fill="#2B7A8C" stroke="#FFFFFF" stroke-width="2"><circle cx="16" cy="15" r="7"></circle><circle cx="61" cy="15" r="7"></circle></g><g fill="#FFFFFF" stroke="#4A5A58" stroke-width="2"><circle cx="152" cy="15" r="6"></circle><circle cx="197" cy="15" r="6"></circle><circle cx="242" cy="15" r="6"></circle><circle cx="288" cy="15" r="6"></circle></g><path d="M333 6v18M333 6h12v7h-12" fill="#D9822B" stroke="#1F2328" stroke-width="2"></path><circle cx="106" cy="15" r="10" fill="#D9822B" stroke="#FFFFFF" stroke-width="3"></circle></svg>
+<div style="margin-top: 10px; height: 200px; border-radius: 24px; background: #D9822B; overflow: hidden">
+<svg aria-hidden="true" width="350" height="200" viewBox="0 0 350 200"><circle cx="60" cy="170" r="70" fill="#E89A4E"></circle><circle cx="310" cy="20" r="50" fill="#E89A4E"></circle><g transform="translate(90 60)"><path d="M0 70a70 70 0 0 1 140 0v20H0z" fill="#2B7A8C"></path><path d="M40 70a40 30 0 0 1 80 0v20H40z" fill="#1F2328"></path><path d="M48 66a32 22 0 0 1 64 0" fill="#3E6E7A"></path><rect x="-6" y="86" width="152" height="14" rx="7" fill="#1F5F6E"></rect><path d="M30 30l-14-20" stroke="#FBEBD8" stroke-width="5" stroke-linecap="round"></path></g><g transform="translate(232 30)"><path d="M30 0a6 6 0 0 1 6 6v2a22 22 0 0 1 16 21v18l8 8H0l8-8V29A22 22 0 0 1 24 8V6a6 6 0 0 1 6-6z" fill="#FFFFFF"></path><circle cx="30" cy="62" r="7" fill="#FFFFFF"></circle><circle cx="56" cy="4" r="11" fill="#B3261E"></circle><path d="M56 -1v6M56 9v.5" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round"></path></g><path d="M222 80a30 30 0 0 1-8-24M210 92a44 44 0 0 1-12-36" stroke="#FFFFFF" stroke-width="4" fill="none" stroke-linecap="round"></path></svg>
+</div>
+<div style="display: flex; gap: 8px; margin-top: 16px"><span style="font-size: 12px; font-weight: 700; color: #6B3A0E; background: #FBEBD8; border-radius: 999px; padding: 3px 10px">Needed</span><span style="font-size: 12px; font-weight: 600; color: #4A5A58; padding: 3px 0">on Android 13 and newer</span></div>
+<h1 style="font-size: 26px; line-height: 32px; font-weight: 800; margin: 8px 0 6px">Don't ride blind, keep the alerts on</h1>
+<p style="font-size: 15px; line-height: 22px; color: #1F2328; margin: 0">Required to keep background ride tracking alive and show SOS or crash alerts immediately.</p>
+<div style="margin-top: 14px; background: #FFFFFF; border: 1px solid #E4E9E8; border-radius: 16px; padding: 12px 14px">
+<div style="font-size: 12px; font-weight: 700; color: #4A5A58; margin-bottom: 6px">Android will ask next. Pick one:</div>
+<div style="display: flex; flex-direction: column; gap: 6px; font-size: 14px">
+<div style="display: flex; gap: 8px; align-items: center; font-weight: 700; color: #1F5F6E"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18"><circle cx="9" cy="9" r="8" fill="#2B7A8C"></circle><path d="M5 9l3 3 5-6" stroke="#FFFFFF" stroke-width="2" fill="none"></path></svg>Allow</div>
+<div style="display: flex; gap: 8px; align-items: center; color: #4A5A58"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18"><circle cx="9" cy="9" r="7" stroke="#4A5A58" stroke-width="2" fill="none"></circle></svg>Don't allow</div>
+</div></div>
+<div style="flex: 1"></div>
+<div style="display: flex; flex-direction: column; gap: 8px">
+<button type="button" style="height: 52px; border: 0; border-radius: 14px; background: #2B7A8C; color: #FFFFFF; font: 700 16px Manrope, sans-serif">Allow</button>
+<button type="button" style="height: 48px; border: 1px solid #E4E9E8; border-radius: 14px; background: #FFFFFF; color: #1F5F6E; font: 700 15px Manrope, sans-serif">Not now</button>
+<div style="font-size: 12px; line-height: 17px; color: #4A5A58; text-align: center">If you say no: you can't start a ride until notifications are on. Ride tracking can stop and SOS or crash alerts may not show.</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

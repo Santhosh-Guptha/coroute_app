@@ -17,6 +17,9 @@ import '../map_places/place_review_sheet.dart';
 import '../map_places/place_style.dart';
 import '../trip/trip_feedback_sheet.dart';
 import '../../domain/engagement/ride_end_prompt_gate.dart';
+import '../../domain/places/review_v2.dart';
+import '../../domain/places/reviews_after_v362.dart';
+import '../reviews_after_v362/rev_kit_v362.dart';
 
 /// What happened in one wrap-up.
 class WrapUpResult {
@@ -71,7 +74,10 @@ class RideWrapUpSheet extends StatefulWidget {
     final prompts = <String, PlaceReviewPrompt>{};
     final wrapPlaces = <WrapUpPlace>[];
     if (places != null && placesEnabled) {
-      for (final p in places.afterRidePrompts(enabled: true, rideId: rideId)) {
+      // v3.62 wave 5 (board Rev_PendingReviews): with reviewsV2 on, the "Later" places join the after-ride ones
+      // ("Places waiting for your word"); the same SOS / crash rule applies (empty while an alarm is open).
+      final v2 = context.revV2Now;
+      for (final p in v2 ? places.waitingForYourWord(enabled: true, rideId: rideId) : places.afterRidePrompts(enabled: true, rideId: rideId)) {
         prompts[p.placeId] = p;
         wrapPlaces.add(WrapUpPlace(placeId: p.placeId, name: p.place.displayName, category: p.place.category.name, dwellMin: p.dwellMin, atMs: p.atMs));
       }
@@ -128,6 +134,10 @@ class _RideWrapUpSheetState extends State<RideWrapUpSheet> {
   TripReview? _tripReview;
   int _placesRated = 0;
 
+  /// v3.62 wave 5: the switches as the last build read them (redesignV362; with reviewsV2 the v2 place chips).
+  bool _v362 = false;
+  bool _v2Chips = false;
+
   String get _lang => L10n.current;
 
   @override
@@ -172,7 +182,8 @@ class _RideWrapUpSheetState extends State<RideWrapUpSheet> {
             rating: c.rating,
             text: RideWrapUpFlow.cleanNote(c.note.text),
             dwellMin: prompt.dwellMin,
-            chips: RideWrapUpFlow.cleanChips(c.chips, offered),
+            // v3.62 wave 5: the v2 rider chips of this place type while both switches are on.
+            chips: _v2Chips ? ReviewChipsV2.toSend(c.chips, prompt.place.category.name) : RideWrapUpFlow.cleanChips(c.chips, offered),
           );
           svc.answerAfterRide(item.id);
           final photo = c.photo, mime = c.photoMime;
@@ -239,12 +250,25 @@ class _RideWrapUpSheetState extends State<RideWrapUpSheet> {
   Widget build(BuildContext context) {
     final n = widget.items.length;
     final height = (MediaQuery.sizeOf(context).height * 0.62).clamp(380.0, 560.0);
+    // v3.62 wave 5 (boards After_Wrapup, Rev_PendingReviews): "Wheels down!", "Card N of n", the places' own voice and
+    // the v2 chips. Read once per build; the old layout is unchanged while redesignV362 is off.
+    _v362 = context.revRedesign;
+    _v2Chips = _v362 && context.revV2;
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (_v362 && widget.items.any((i) => i.kind == WrapUpKind.trip))
+          Padding(
+            padding: const EdgeInsets.only(bottom: Space.s4),
+            child: Semantics(header: true, child: Text(revT('v362.after.wrap.title'), key: const Key('wrapup_v362_title'), style: AppText.headline.copyWith(fontWeight: FontWeight.w800))),
+          ),
         Row(children: [
-          if (n > 1)
+          if (_v362 && n > 1)
+            Flexible(
+              child: Text(wrapUpCardLabel(_index, n), key: const Key('wrapup_card_n'), maxLines: 2, style: AppText.label.copyWith(fontWeight: FontWeight.w800, color: AppTheme.text)),
+            )
+          else if (n > 1)
             Semantics(
               label: 'Card ${_index + 1} of $n',
               child: Row(children: [
@@ -267,7 +291,8 @@ class _RideWrapUpSheetState extends State<RideWrapUpSheet> {
           ),
         ]),
         SizedBox(
-          height: height,
+          // v3.62 wave 5: the cards give up the room of the "Wheels down!" line, so the sheet keeps its height.
+          height: _v362 && widget.items.any((i) => i.kind == WrapUpKind.trip) ? height - 56 : height,
           child: PageView.builder(
             controller: _pages,
             itemCount: n,
@@ -285,7 +310,8 @@ class _RideWrapUpSheetState extends State<RideWrapUpSheet> {
           ),
         FitRow(gap: Space.s12, children: [DsButton(
               key: const ValueKey('wrapup_skip'),
-              label: RideWrapUpSheet.skipLabel,
+              // v3.62 wave 5: on a place card "Later" (it keeps waiting in the list for 7 days, as "Skip" did).
+              label: _v2Chips && widget.items[_index].kind != WrapUpKind.trip ? revT('v362.rev.later') : RideWrapUpSheet.skipLabel,
               tone: DsButtonTone.outline,
               onPressed: _sending ? null : _next,
             ), DsButton(
@@ -313,7 +339,15 @@ class _RideWrapUpSheetState extends State<RideWrapUpSheet> {
           const SizedBox(height: Space.s4),
           Text(cfg.text('tripSubtitle', _lang), style: AppText.caption),
         ] else ...[
-          Text(cfg.text('placesTitle', _lang), style: AppText.overline),
+          if (_v362) ...[
+            RevHeading(revT('v362.rev.pending.title'), sub: revT('v362.rev.wrap.placesSub')),
+            Text(
+              reviewedLine(_placesRated, widget.items.where((i) => i.kind != WrapUpKind.trip).length),
+              key: const Key('wrapup_reviewed_line'),
+              style: AppText.caption.copyWith(color: AppTheme.text2),
+            ),
+          ] else
+            Text(cfg.text('placesTitle', _lang), style: AppText.overline),
           const SizedBox(height: Space.s8),
           Row(children: [
             if (place != null)
@@ -334,7 +368,16 @@ class _RideWrapUpSheetState extends State<RideWrapUpSheet> {
         ],
         const SizedBox(height: Space.s16),
         _Stars(value: c.rating, enabled: !c.saved, onChanged: (v) => setState(() => c.rating = v)),
-        if (chips.isNotEmpty) ...[
+        if (_v2Chips && !isTrip && place != null) ...[
+          const SizedBox(height: Space.s12),
+          RevChips(
+            chips: RevChips.v2For(place.category.name),
+            selected: c.chips,
+            enabled: !c.saved,
+            keyPrefix: 'wrapup_chip',
+            onToggle: (id, on) => setState(() => on ? c.chips.add(id) : c.chips.remove(id)),
+          ),
+        ] else if (chips.isNotEmpty) ...[
           const SizedBox(height: Space.s12),
           Wrap(
             spacing: Space.s8,

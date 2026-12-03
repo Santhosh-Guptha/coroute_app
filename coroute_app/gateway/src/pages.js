@@ -24,6 +24,7 @@ const SITE_PAGES = {
   '/safety': 'safety.html',
   '/how-it-works': 'how-it-works.html',
   '/leaderboard': 'leaderboard.html', // 3.55b public leaderboards (usernames only)
+  '/rewards': 'rewards.html', // v3.62 Road cred: Road points, rider and club levels, patches, who sees what (no prices)
   '/updates': 'updates.html', // 3.56 marketing board: updates, offers, safety tips, events (src/board.js)
   '/about': 'about.html',
   '/guide': 'guide.html', // 3.57 quick start guide (from docs/handbook/users/quick_start.md; linked from the welcome e-mail)
@@ -48,7 +49,7 @@ const SPECIAL_PAGES = ['404.html', 'join.html', 'join_friend.html', 'live.html',
 /** Special pages a deployment may still lack (the server then answers with a built-in plain page). */
 const OPTIONAL_PAGES = new Set(['live.html', 'live_expired.html', 'join_friend.html']); // 3.55: friend invite page (social_routes.js)
 /** Sitemap entries: path and priority. */
-const SITEMAP = [['/', '1.0'], ['/features', '0.8'], ['/safety', '0.8'], ['/how-it-works', '0.7'], ['/leaderboard', '0.6'], ['/updates', '0.6'], ['/get', '0.8'], ['/plans', '0.8'], ['/about', '0.5'], ['/guide', '0.6'], ['/privacy-and-security', '0.6'], ['/privacy', '0.3'], ['/terms', '0.3'], ['/refunds', '0.3'], ['/security', '0.2'], ['/delete-account', '0.3']];
+const SITEMAP = [['/', '1.0'], ['/features', '0.8'], ['/safety', '0.8'], ['/how-it-works', '0.7'], ['/leaderboard', '0.6'], ['/rewards', '0.6'], ['/updates', '0.6'], ['/get', '0.8'], ['/plans', '0.8'], ['/about', '0.5'], ['/guide', '0.6'], ['/privacy-and-security', '0.6'], ['/privacy', '0.3'], ['/terms', '0.3'], ['/refunds', '0.3'], ['/security', '0.2'], ['/delete-account', '0.3']];
 
 const INCLUDE = /<!--#include ([a-z0-9-]+)-->/g;
 /** An /assets/ file reference in a page (attribute, inline style or url()), with an optional old ?v= query. */

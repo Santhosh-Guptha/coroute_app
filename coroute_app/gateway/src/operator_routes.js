@@ -1030,6 +1030,18 @@ function attachOperators({ app, repo, gate, convoys, hub = null, tracks = null, 
     const op = await OP.operatorByInviteCode(soda, String((req.body && req.body.code) || ''));
     if (!op || OP.effectiveStatus(op) !== OP.STATUS.APPROVED) return res.status(404).json({ error: 'This club link does not work any more.', code: 'LINK_GONE' });
     if (await F.blockedEither(soda, op.ownerId, req.user.userId)) return res.status(404).json({ error: 'This club link does not work any more.', code: 'LINK_GONE' });
+    // v3.62 club join conditions (switch clubJoinRules) also apply to joining by code / link.
+    const rc = convoys && convoys.roadCred;
+    const clubCrew = rc && op.crewId ? await CR.getCrew(soda, op.crewId).catch(() => null) : null;
+    if (clubCrew && !(await CR.memberOf(soda, clubCrew.crewId, req.user.userId))) {
+      const gate = await rc.checkJoin(clubCrew, req.user.userId);
+      if (gate && !gate.qualifies) {
+        if (!gate.allowApprovalOverride) return res.status(403).json({ error: 'You do not meet the join conditions of this club yet.', code: 'not_eligible', missing: gate.missing });
+        let rq;
+        try { rq = await CR.requestJoin(soda, clubCrew, req.user.userId); } catch (e) { return fail(res, e); }
+        return res.status(rq.status === 'REQUESTED' ? 202 : 200).json({ status: rq.status === 'ALREADY_MEMBER' ? 'ALREADY_MEMBER' : 'REQUESTED', operatorId: op.operatorId, name: op.name, reason: 'not_eligible', missing: gate.missing });
+      }
+    }
     let out;
     try { out = await OP.joinByLink(soda, op, req.user.userId); } catch (e) { return fail(res, e); }
     res.status(out.status === 'JOINED' ? 201 : 200).json({ status: out.status, operatorId: op.operatorId, name: op.name });

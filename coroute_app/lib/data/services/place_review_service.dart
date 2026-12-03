@@ -11,8 +11,12 @@ import '../../domain/places/place_suggestion.dart';
 import '../../domain/places/poi_category.dart';
 import '../../domain/places/stop_dwell.dart';
 import '../../domain/places/ride_end_reviews.dart';
+import '../../domain/places/review_later.dart';
+import '../../domain/places/review_v2.dart';
+import '../../domain/net/offline_policy.dart';
 import '../../domain/tracking/track_point.dart';
 import 'api_client.dart';
+import 'feature_flags_service.dart';
 
 /// "★ 4.3 · 12 CoRoute riders" for one place.
 class PlaceRatingSummary {
@@ -43,7 +47,19 @@ class PlaceReviewItem {
     this.dwellMin = 0,
     this.authorUsername = '',
     this.authorAvatar,
+    this.helpfulCount = 0,
+    this.chips = const [],
+    this.votedHelpful = false,
+    this.stay,
   });
+
+  /// v3.62 reviewsV2: "12 helpful", the rider chips, and whether I already said it was helpful.
+  final int helpfulCount;
+  final List<String> chips;
+  final bool votedHelpful;
+
+  /// v3.62 reviewsV2 (gateway build notes, round 2): a stay review's answers, when the gateway sends them.
+  final StayFields? stay;
 
   final String reviewId;
   final String firstName;
@@ -85,6 +101,10 @@ class PlaceReviewItem {
       dwellMin: (j['dwellMin'] as num?)?.toInt() ?? 0,
       authorUsername: j['author'] is Map ? ((j['author'] as Map)['username']?.toString() ?? '') : '',
       authorAvatar: j['author'] is Map && ((j['author'] as Map)['avatarUrl']?.toString() ?? '').startsWith('/api/avatars/') ? (j['author'] as Map)['avatarUrl'].toString() : null,
+      helpfulCount: (j['helpfulCount'] is num && (j['helpfulCount'] as num) > 0) ? (j['helpfulCount'] as num).toInt() : 0,
+      chips: [if (j['chips'] is List) for (final c in j['chips'] as List) if (c is String && c.isNotEmpty) c],
+      votedHelpful: j['votedHelpful'] == true,
+      stay: StayFields.fromJson(j['stay']),
     );
   }
 }
@@ -123,10 +143,13 @@ class PlaceReviewsPage {
 /// * Errors (offline) are silent for the background fetches; [submit] and [uploadPhoto] throw
 ///   [ApiException] with the gateway's friendly message.
 class PlaceReviewService extends ChangeNotifier {
-  PlaceReviewService(this._api, {int Function()? clock, bool loadPrefs = true}) : _clock = clock ?? _wall {
+  PlaceReviewService(this._api, {int Function()? clock, bool loadPrefs = true, bool Function(String id)? featureOn})
+      : _clock = clock ?? _wall,
+        _featureOn = featureOn ?? FeatureFlagsService.on {
     if (loadPrefs) {
       unawaited(_loadAsked());
       unawaited(_loadRecent());
+      unawaited(_loadLater());
       restored = _loadPending();
     } else {
       restored = Future<void>.value();
@@ -152,6 +175,9 @@ class PlaceReviewService extends ChangeNotifier {
 
   final ApiClient _api;
   final int Function() _clock;
+
+  /// v3.62: admin switches (`reviewsV2`); [FeatureFlagsService.on] unless a test injects one.
+  final bool Function(String id) _featureOn;
   final PlaceDwellTracker _tracker = PlaceDwellTracker();
 
   /// The mapped places the phone has (set by the ride map).
@@ -255,6 +281,8 @@ class PlaceReviewService extends ChangeNotifier {
     _tracker.markAsked(placeId, _clock());
     unawaited(_saveAsked());
     if (_pending.remove(placeId)) unawaited(_savePending());
+    // v3.62: the same place saved with "Later" is answered too.
+    if (_later.remove(placeId)) unawaited(_saveLater());
     notifyListeners();
   }
 
@@ -263,6 +291,8 @@ class PlaceReviewService extends ChangeNotifier {
   void skipAfterRide({String? rideId}) {
     if (rideId == null || rideId == _currentRideId) _rideEnd.skipAll();
     if (_pending.skip(rideId: rideId)) unawaited(_savePending());
+    // v3.62: "Skip all" also clears that ride's "Later" places.
+    if (_later.skip(rideId: rideId)) unawaited(_saveLater());
     notifyListeners();
   }
 
@@ -467,6 +497,7 @@ class PlaceReviewService extends ChangeNotifier {
     int dwellMin = 0,
     List<String> chips = const [],
     String? placeName,
+    StayFields? stay,
   }) async {
     final now = _clock();
     // v3.64: the stop that proves I was there (review points), and whether CoRoute suggested this place.
@@ -486,8 +517,12 @@ class PlaceReviewService extends ChangeNotifier {
       'dwellMin': dwellMin,
       // 3.55 quick chips of the place's category (engagement config ids).
       if (chips.isNotEmpty) 'chips': chips,
+      // v3.62 reviewsV2: the stay fields ("Where did the bikes sleep?"), only on a stay (the gateway answers 400
+      // BAD_STAY for `stay` on any other category).
+      if (stay != null && !stay.isEmpty && reviewsV2On && place.category == PoiCategory.stay) 'stay': stay.toJson(),
     });
     _pages.remove(place.id);
+    if (_later.remove(place.id)) unawaited(_saveLater());
     if (_prompt?.placeId == place.id) _prompt = null;
     final item = res is Map ? PlaceReviewItem.fromJson(res['review']) : null;
     lastAward = 0;
@@ -706,8 +741,10 @@ class PlaceReviewService extends ChangeNotifier {
 
   /// Good food / stays other riders reviewed along a route (from -> to, or a ride's route with [groupId]).
   /// [kind]: 'auto' (by the hour), 'food', 'stay' or 'both'. Empty when offline or nothing is known.
-  Future<List<PlaceSuggestion>> suggest({double? lat, double? lng, double? toLat, double? toLng, String? groupId, String kind = 'auto'}) async {
+  Future<List<PlaceSuggestion>> suggest({double? lat, double? lng, double? toLat, double? toLng, String? groupId, String kind = 'auto', SuggestFilters filters = const SuggestFilters()}) async {
     final q = <String, String>{
+      // v3.62 reviewsV2 route filters (bike parking, toilets, open late, stays).
+      if (reviewsV2On) ...filters.toQuery(),
       if (lat != null && lng != null) ...{'lat': lat.toStringAsFixed(5), 'lng': lng.toStringAsFixed(5)},
       if (toLat != null && toLng != null) ...{'toLat': toLat.toStringAsFixed(5), 'toLng': toLng.toStringAsFixed(5)},
       if (groupId != null && groupId.isNotEmpty) 'groupId': groupId,
@@ -753,6 +790,142 @@ class PlaceReviewService extends ChangeNotifier {
 
   bool _wasSuggested(PlacePoi place, int now) => _suggested.any((e) =>
       now - e.$2 <= const Duration(hours: 24).inMilliseconds && (e.$1.placeId == place.id || _dist(e.$1.lat, e.$1.lng, place.lat, place.lng) <= 150));
+
+  // ------------------------------------------------------------------ v3.62 reviews (switch reviewsV2)
+
+  bool get reviewsV2On => _featureOn(FeatureFlagsService.reviewsV2Flag);
+
+  /// POST /places/reviews/:id/helpful (one per rider per review; may wait offline). True when taken or queued.
+  Future<bool> markHelpful(String reviewId) async {
+    if (!reviewsV2On || reviewId.isEmpty) return false;
+    try {
+      await _api.post('/places/reviews/${Uri.encodeComponent(reviewId)}/helpful', const {});
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// DELETE /places/reviews/:id (soft delete). Returns when it was deleted (pass to [restoreReview] for the 10 s
+  /// undo), or null when refused. Never queued offline.
+  Future<int?> deleteReview(String reviewId) async {
+    if (!reviewsV2On || reviewId.isEmpty) return null;
+    // The undo window starts before the request, so the phone's 10 s never outlasts the gateway's.
+    final at = _clock();
+    try {
+      await _api.delete('/places/reviews/${Uri.encodeComponent(reviewId)}');
+      _pages.clear();
+      notifyListeners();
+      return at;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// POST /places/reviews/:id/restore, only within [ReviewUndo.window] of [deletedAtMs].
+  Future<bool> restoreReview(String reviewId, {required int deletedAtMs}) async {
+    if (!reviewsV2On || !ReviewUndo.canRestore(deletedAtMs: deletedAtMs, nowMs: _clock())) return false;
+    try {
+      await _api.post('/places/reviews/${Uri.encodeComponent(reviewId)}/restore', const {});
+      _pages.clear();
+      notifyListeners();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// GET /me/place-reviews: my reviews with their helpful counts (empty when off, or offline with nothing saved).
+  Future<List<MyPlaceReview>> myReviews() async {
+    if (!reviewsV2On) return const [];
+    try {
+      return MyPlaceReview.listFrom(await _api.get('/me/place-reviews'));
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  /// POST /places/reviews/:id/report. The reason (and a short note) is sent with the switch `reviewsV2` on.
+  /// Throws [ApiException] with the gateway's friendly message (never queued offline).
+  Future<void> reportReview(String reviewId, {ReviewReportReason? reason, String note = ''}) async {
+    final n = note.trim();
+    await _api.post('/places/reviews/${Uri.encodeComponent(reviewId)}/report', {
+      if (reviewsV2On && reason != null) 'reason': reason.wire,
+      if (reviewsV2On && n.isNotEmpty) 'note': n.length > maxTextChars ? n.substring(0, maxTextChars) : n,
+    });
+  }
+
+  /// True for an answer the offline layer queued (callers say "saved on your phone").
+  static bool wasQueued(Object? res) => OfflinePolicy.isQueued(res);
+
+  // ------------------------------------------------------------------ v3.62 "Later" (Places waiting for your word)
+
+  static const String laterKey = 'place_review_later_v362';
+  LaterPlaces _later = LaterPlaces();
+
+  /// The places saved with "Later" (7 days, at most 3, newest first).
+  List<PendingPlaceReview> get laterPlaces => _later.live(nowMs: _clock());
+
+  /// v3.62 "Places waiting for your word": one list for the screens, the after-ride questions ([afterRidePrompts])
+  /// first, then the "Later" places, no place twice, at most [LaterPlaces.maxItems]. Empty when [enabled] is false or
+  /// while an SOS / crash alarm is open.
+  List<PlaceReviewPrompt> waitingForYourWord({required bool enabled, String? rideId}) {
+    if (!enabled || (emergencyOpen?.call() ?? false)) return const [];
+    final out = <PlaceReviewPrompt>[...afterRidePrompts(enabled: true, rideId: rideId)];
+    for (final e in laterPlaces) {
+      if (rideId != null && e.rideId != rideId) continue;
+      if (out.any((p) => p.placeId == e.placeId)) continue;
+      out.add(e.toPrompt());
+    }
+    return out.length <= LaterPlaces.maxItems ? out : out.sublist(0, LaterPlaces.maxItems);
+  }
+
+  /// v3.62 wave 5: the last known speed (NaN before the first fix), read-only, so the stop nudge card can check
+  /// [StopNudgeGate.mayShow] again before it draws. The gate rules above are unchanged.
+  double get lastSpeedKmh => _lastSpeed;
+
+  /// "Later" on the stop nudge: the question closes and the place waits in the list. Returns the snackbar line.
+  String saveForLater(PlaceReviewPrompt p) {
+    final now = _clock();
+    _later.add(PendingPlaceReview.fromPrompt(p, rideId: _currentRideId), nowMs: now);
+    if (_prompt?.placeId == p.placeId) _prompt = null;
+    _tracker.markAsked(p.placeId, now);
+    unawaited(_saveAsked());
+    unawaited(_saveLater());
+    notifyListeners();
+    return LaterPlaces.savedLine(_later.length);
+  }
+
+  /// Undo of "Later", or the place was rated / skipped from the list.
+  void removeLater(String placeId) {
+    if (!_later.remove(placeId)) return;
+    unawaited(_saveLater());
+    notifyListeners();
+  }
+
+  Future<void> _loadLater() async {
+    try {
+      final raw = (await SharedPreferences.getInstance()).getString(laterKey);
+      final loaded = LaterPlaces.decode(raw, nowMs: _clock());
+      // Anything saved before the read finished stays too (newest first).
+      for (final e in _later.items.reversed) {
+        loaded.add(e, nowMs: e.atMs);
+      }
+      _later = loaded;
+      if (!_disposed && !loaded.isEmpty) notifyListeners();
+    } catch (_) {}
+  }
+
+  Future<void> _saveLater() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (_later.isEmpty) {
+        await prefs.remove(laterKey);
+      } else {
+        await prefs.setString(laterKey, _later.encode());
+      }
+    } catch (_) {}
+  }
 
   @visibleForTesting
   StopDwellDetector get stops => _stops;

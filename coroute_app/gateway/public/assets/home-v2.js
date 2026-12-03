@@ -1,4 +1,4 @@
-/* CoRoute home v2: hero parallax, scroll reveals, the pinned 3D "how it works" phone and the safety story
+/* CoRoute home v2: hero parallax, scroll reveals, the "how it works" scroll story with its pinned 3D phone and the safety story
    screen sequences. No inline script (MARKETING_CSP). Everything degrades: without JS the HTML shows each block's
    finished state; with prefers-reduced-motion nothing moves on its own and steps follow scroll only. */
 (function () {
@@ -34,7 +34,7 @@
 
   /* ---- how it works: 7 steps ---- */
   var how = doc.querySelector('.v2-how');
-  var STEPS = 7, step = -1, pauseUntil = 0, joinTimer = null, clearTimer = null;
+  var step = -1, joinTimer = null, clearTimer = null;
   var texts = how ? how.querySelectorAll('.v2-how__text') : [];
   var screens = how ? how.querySelectorAll('.v2-scr') : [];
   var dots = how ? how.querySelectorAll('.v2-how__dot') : [];
@@ -51,7 +51,6 @@
     for (var i = 0; i < list.length; i++) {
       list[i].classList.toggle('is-active', i === s);
       list[i].classList.toggle('is-past', i < s);
-      if (list[i].hasAttribute('aria-hidden') || list[i].classList.contains('v2-how__text')) list[i].setAttribute('aria-hidden', i === s ? 'false' : 'true');
     }
   }
   function go(s) {
@@ -68,24 +67,29 @@
     else { var n = 0; setJoined(0); joinTimer = setInterval(function () { n += 1; setJoined(n); if (n >= 7) clearInterval(joinTimer); }, 300); }
     if (s === 5 && clearCard) { if (reduce) clearCard.classList.add('is-in'); else clearTimer = setTimeout(function () { clearCard.classList.add('is-in'); }, 1600); }
   }
+  /* v3.62 scroll story: the chapter nearest the middle of the free part of the screen is the step; --p fills the road. */
+  var copy = how ? how.querySelector('.v2-how__copy') : null;
+  var visual = how ? how.querySelector('.v2-how__visual') : null;
+  var stacked = win.matchMedia ? win.matchMedia('(max-width: 900px)') : { matches: false };
   function howFromScroll() {
-    if (!how) return;
-    var r = how.getBoundingClientRect();
-    var stage = how.querySelector('.v2-how__stage');
-    var sh = stage ? stage.offsetHeight : 780;
-    var top = 64, span = how.offsetHeight - sh;
-    if (r.top <= top && r.bottom >= sh + top && span > 0) {
-      var p = Math.min(0.999, Math.max(0, (top - r.top) / span));
-      pauseUntil = Date.now() + 6000;
-      go(Math.floor(p * STEPS));
+    if (!how || !copy || !texts.length) return;
+    var vh = win.innerHeight, zoneTop = 64;
+    if (stacked.matches && visual) zoneTop = Math.min(vh * 0.6, Math.max(64, visual.getBoundingClientRect().bottom));
+    var focus = (zoneTop + vh) / 2, best = 0, bd = Infinity;
+    for (var i = 0; i < texts.length; i++) {
+      var r = texts[i].getBoundingClientRect(), dist = Math.abs((r.top + r.bottom) / 2 - focus);
+      if (dist < bd) { bd = dist; best = i; }
     }
+    var cr = copy.getBoundingClientRect();
+    how.style.setProperty('--p', Math.min(1, Math.max(0, (focus - cr.top) / (cr.height || 1))).toFixed(3));
+    go(best);
   }
   if (how) {
     for (var d = 0; d < dots.length; d++) {
-      (function (i) { dots[i].addEventListener('click', function () { pauseUntil = Date.now() + 9000; go(i); }); })(d);
+      (function (i) { dots[i].addEventListener('click', function () { if (texts[i] && texts[i].scrollIntoView) texts[i].scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' }); else go(i); }); })(d);
     }
     go(0);
-    if (!reduce) setInterval(function () { if (Date.now() < pauseUntil) return; var rr = how.getBoundingClientRect(); if (rr.bottom < 0 || rr.top > win.innerHeight) return; go((step + 1) % STEPS); }, 4200);
+    win.addEventListener('resize', function () { if (!ticking) { ticking = true; win.requestAnimationFrame(onScrollFrame); } }, { passive: true });
   }
 
   /* ---- safety story: one phone, four real screens, steps highlighted ---- */

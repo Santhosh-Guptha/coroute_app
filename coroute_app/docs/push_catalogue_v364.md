@@ -46,11 +46,15 @@ Legend: E = existed, N = new now. Q = quiet-exempt, L = sent even when the categ
 | CREW_ROLE_CHANGED | the member | made admin / role changed | Community | - | Friends | | N |
 | CREW_REMOVED | the member | removed from a community | Communities | - | Friends | | N |
 | CREW_DELETED | members | community closed | Communities | - | Friends | | N |
+| CLUB_ELIGIBLE | a rider who asked "remind me when I qualify" (v3.62) | a finished ride makes the rider meet the club's join conditions | Club page | - | Friends | | N |
 | POLL_CREATED | members | new poll | Community | - | Community rides | | E |
 | CREW_RIDE_NEW | members | new community ride | Community | - | Community rides | | E |
 | CREW_RIDE_ANSWER | organiser | a rider is interested | Community | - | Community rides | digest 30 min | N |
 | CREW_RIDE_CANCELLED | riders who were interested | ride cancelled | Community | - | Community rides | | N |
 | REVIEW_MODERATED | review writer | review hidden / shown again (points taken back / returned) | My profile | - | Reviews and points | | N |
+| PATCH_EARNED | the rider (v3.62 road cred) | a new patch is earned | Patch reveal | - | Reviews and points | | N |
+| LEVEL_UP | the rider (v3.62) | a new rider level | Levels | - | Reviews and points | | N |
+| AWARD_WON | the winner (v3.62) | a club month closes and the rider won a monthly award | Awards | - | Reviews and points | | N |
 | SECURITY_NEW_DEVICE | account owner | sign-in on a new device (not the first) | Account (sessions) | - | Account and security | Q L | N |
 | SECURITY_PASSWORD_CHANGED / _EMAIL_CHANGED | account owner | changed | Account | - | Account and security | Q L | N |
 | SECURITY_MFA_CHANGED | account owner | 2-step on / off | Account | - | Account and security | Q L | N |

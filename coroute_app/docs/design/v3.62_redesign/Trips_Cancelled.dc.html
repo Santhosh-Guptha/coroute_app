@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Cancelled and changed trips</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#2B7A8C}a:hover{color:#1F5F6E}
+</style>
+</helmet>
+<div style="width:860px;height:844px;box-sizing:border-box;background:#E9E6E0;font-family:Manrope,system-ui,sans-serif;color:#1F2328;overflow:hidden;position:relative;display:flex;gap:80px">
+<div style="width:390px;height:844px;flex:none;background:#F6F4F0;position:relative;overflow:hidden">
+<header style="height:220px;position:relative;color:#fff;background:linear-gradient(160deg,#5A6664,#7D8A88);overflow:hidden">
+<div style="height:56px;display:flex;align-items:center;padding:0 4px"><button aria-label="Back" style="width:48px;height:48px;border:0;background:none;color:#fff;display:flex;align-items:center;justify-content:center"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M15 5l-7 7 7 7"></path></svg></button></div>
+<svg width="170" height="80" viewBox="0 0 170 80" style="position:absolute;right:14px;top:58px;transform:rotate(-10deg)" role="img" aria-label="Cancelled stamp"><rect x="3" y="3" width="164" height="74" rx="12" fill="none" stroke="#F4B4AE" stroke-width="4" stroke-dasharray="30 3 12 2"></rect><text x="85" y="50" text-anchor="middle" font-size="24" font-weight="800" fill="#F4B4AE" letter-spacing="3">CANCELLED</text></svg>
+<div style="position:absolute;left:16px;bottom:16px;right:16px"><span style="font-size:12px;font-weight:800;background:#B3261E;border-radius:10px;padding:4px 10px">Cancelled</span><h1 style="margin:8px 0 0;font-size:24px;text-decoration:line-through;text-decoration-thickness:2px;opacity:.9">Sunday ride to Ananthagiri</h1></div>
+</header>
+<div style="margin:14px 16px 0;background:#fff;border:1px solid #E4E9E8;border-radius:16px;padding:14px;display:flex;gap:12px">
+<span style="width:40px;height:40px;border-radius:20px;background:#D9822B;color:#fff;font-weight:800;display:flex;align-items:center;justify-content:center;flex:none">A</span>
+<span style="font-size:14px"><b>Arjun cancelled this trip</b><div style="color:#4A5A58;font-size:12px">Sat 22 Nov · 7:40 PM</div><div style="margin-top:8px;background:#F6F4F0;border-radius:12px;padding:10px 12px">Heavy rain on the ghat road. Next Sunday instead?</div></span></div>
+<div style="margin:10px 16px 0;background:#fff;border:1px solid #E4E9E8;border-radius:16px;padding:12px 14px;display:flex;gap:10px;align-items:center;opacity:.8"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#4A5A58" stroke-width="2"><path d="M4 5h16v11H9l-5 4z"></path></svg><span style="flex:1"><b>Trip chat</b><div style="font-size:13px;color:#4A5A58">Read only: the trip is over</div></span></div>
+<div style="margin:10px 16px 0;font-size:13px;color:#4A5A58">Your calendar entry was removed. Nothing to undo: road points you earned stay yours.</div>
+<div style="position:absolute;left:0;right:0;bottom:0;background:#fff;border-top:1px solid #E4E9E8;padding:12px 16px 18px;display:flex;gap:10px">
+<button style="flex:1;height:56px;border:1px solid #CBD5D3;border-radius:16px;background:#fff;font:800 15px Manrope;color:#1F2328">My trips</button>
+<button style="flex:1;height:56px;border:0;border-radius:16px;background:#2B7A8C;color:#fff;font:800 15px Manrope">Plan a trip</button></div>
+</div>
+<div style="width:390px;height:844px;flex:none;background:#F6F4F0;position:relative;overflow:hidden;padding:0 16px;box-sizing:border-box;display:flex;flex-direction:column;gap:10px">
+<div style="height:46px;display:flex;align-items:flex-end;font-size:12px;font-weight:800;color:#4A5A58">Time changed (rider)</div>
+<div style="background:#fff;border:1px solid #E4E9E8;border-radius:16px;border-left:5px solid #D9822B;padding:12px 14px">
+<b style="font-size:16px">Arjun moved the wheels-up time</b>
+<div style="font-size:14px;margin-top:6px"><span style="text-decoration:line-through;color:#4A5A58">Sun 23 Nov · 6:00 AM</span> <b style="color:#6B3A0E">Sun 23 Nov · 7:00 AM</b></div>
+<div style="display:flex;gap:8px;margin-top:10px"><button style="flex:1;height:44px;border:0;border-radius:12px;background:#2B7A8C;color:#fff;font:800 14px Manrope">Still in</button><button style="flex:1;height:44px;border:1px solid #CBD5D3;border-radius:12px;background:#fff;font:800 14px Manrope;color:#1F2328">Not this time</button></div></div>
+<div style="font-size:12px;font-weight:800;color:#4A5A58">Time passed (host)</div>
+<div style="background:#fff;border:1px solid #E4E9E8;border-radius:16px;padding:12px 14px"><b style="font-size:15px">Planned for Sun 23 Nov · 6:00 AM</b><div style="font-size:13px;color:#4A5A58">That time has passed. What would you like to do?</div>
+<div style="display:flex;gap:8px;margin-top:10px"><button style="flex:1;height:44px;border:0;border-radius:12px;background:#2B7A8C;color:#fff;font:800 14px Manrope">Start now</button><button style="flex:1;height:44px;border:1px solid #CBD5D3;border-radius:12px;background:#fff;font:800 14px Manrope;color:#1F2328">New time</button><button style="flex:1;height:44px;border:0;border-radius:12px;background:none;font:800 14px Manrope;color:#B3261E">Cancel</button></div></div>
+<div style="font-size:12px;font-weight:800;color:#4A5A58">Past tab</div>
+<div style="background:#fff;border:1px solid #E4E9E8;border-radius:16px;padding:10px 12px;display:flex;align-items:center;gap:10px"><span style="flex:1"><span style="font-size:11px;font-weight:800;border-radius:8px;padding:2px 8px;background:#E2EFF2;color:#1F5F6E">Ridden</span><div style="font-size:15px;font-weight:800;margin-top:3px">Srisailam dam run</div><div style="font-size:12px;color:#4A5A58">Sat 6 Dec · 212 km · 9 riders</div><div style="font-size:12px;font-weight:800;color:#6B3A0E;margin-top:4px">+80 RP · Patch earned: Ghat road regular</div></span></div>
+<div style="background:#fff;border:1px solid #E4E9E8;border-radius:16px;padding:10px 12px;display:flex;align-items:center;gap:10px"><span style="flex:1"><span style="font-size:11px;font-weight:800;border-radius:8px;padding:2px 8px;background:#F9DEDC;color:#8C1D18">Cancelled</span><div style="font-size:15px;font-weight:800;margin-top:3px">Sunday ride to Ananthagiri</div><div style="font-size:12px;color:#4A5A58">Cancelled by Arjun</div></span></div>
+<div style="background:#fff;border:1px solid #E4E9E8;border-radius:16px;padding:10px 12px;display:flex;align-items:center;gap:10px"><span style="flex:1"><span style="font-size:11px;font-weight:800;border-radius:8px;padding:2px 8px;background:#EEF2F1;color:#4A5A58">Not started</span><div style="font-size:15px;font-weight:800;margin-top:3px">Evening chai loop</div><div style="font-size:12px;color:#4A5A58">Nobody started this ride</div></span></div>
+<div style="background:#fff;border:1px solid #E4E9E8;border-radius:16px;padding:14px;text-align:center"><b>This trip is not available</b><div style="font-size:13px;color:#4A5A58">It may have been cancelled, or you are no longer part of it.</div></div>
+<div role="status" style="background:#1F2328;color:#fff;border-radius:14px;padding:4px 6px 4px 14px;display:flex;align-items:center;font-size:14px"><span style="flex:1">You left the trip.</span><button style="height:44px;padding:0 12px;border:0;background:none;color:#F2B272;font:800 14px Manrope">Undo</button></div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":860,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

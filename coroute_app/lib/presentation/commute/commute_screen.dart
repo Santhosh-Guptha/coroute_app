@@ -16,7 +16,10 @@ import '../../domain/ride/ride_kind.dart';
 import '../diagnostics/pre_ride_compat_gate.dart';
 import '../garage/complete_bike_sheet.dart';
 import '../home/ride_start_view.dart' show RideStartView;
+import '../home_trips_v362/ht_widgets_v362.dart';
 import '../map_picker/map_picker_screen.dart';
+
+part 'commute_v362.dart';
 
 /// v3.57.7 daily commute (design board 3): saved places with a one-tap Start. Ridden alone and quietly: no group
 /// alerts; crash detection, SOS and emergency texts ride along as in every ride. The places stay on this phone.
@@ -112,6 +115,7 @@ class _CommuteScreenState extends State<CommuteScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (htV362On(context)) return buildV362(context);
     final store = context.watch<SavedPlacesStore>();
     final places = store.places;
     final first = SavedPlaces.suggest(places, DateTime.now(), lat: _lat, lng: _lng);

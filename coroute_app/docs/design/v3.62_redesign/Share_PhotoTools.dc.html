@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Photo tools</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#2B7A8C}a:hover{color:#1F5F6E}
+</style>
+</helmet>
+<div style="width: 860px; height: 844px; box-sizing: border-box; background: #ECE9E3; font-family: Manrope, system-ui, sans-serif; color: #1F2328; overflow: hidden; display: flex">
+  <div style="width: 390px; height: 844px; background: #F6F4F0; display: flex; flex-direction: column; flex: none">
+    <div style="display: flex; align-items: center; gap: 8px; padding: 10px 8px 4px">
+      <button aria-label="Back" style="width: 44px; height: 44px; border: 0; background: transparent"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1F2328" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></button>
+      <div style="font-weight: 800; font-size: 18px; flex: 1">Share card</div>
+      <button style="min-height: 44px; padding: 0 14px; border: 0; border-radius: 12px; background: #2B7A8C; color: #fff; font: 800 14px Manrope">Share</button>
+    </div>
+    <div style="display: flex; justify-content: center; padding: 6px 0 10px">
+      <div style="width: 168px; height: 299px; border-radius: 12px; overflow: hidden; position: relative; box-shadow: 0 8px 20px rgba(0,0,0,.2); background: linear-gradient(180deg,#F5C08A,#EB9A5B 35%,#9C6A86 62%,#3A4A68); filter: saturate(1.15)">
+        <svg width="168" height="299" viewBox="0 0 168 299" style="position: absolute; inset: 0" aria-hidden="true"><circle cx="120" cy="90" r="20" fill="#FBE3B0"></circle><path d="M0 160L30 120L60 150L95 105L130 145L168 115V299H0Z" fill="#4E4466"></path><path d="M0 185L45 155L90 180L168 155V299H0Z" fill="#2F3350"></path><path d="M70 299L80 190H86L115 299Z" fill="#1E2236"></path></svg>
+        <div style="position: absolute; inset: 0; border: 2px dashed rgba(255,255,255,.8); border-radius: 12px"></div>
+        <div style="position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%); background: rgba(31,35,40,.6); color: #fff; border-radius: 999px; padding: 6px 10px; font-size: 11px; font-weight: 700; display: flex; gap: 6px; align-items: center"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 3v18M3 12h18M8 7l4-4 4 4M8 17l4 4 4-4"></path></svg>Drag · pinch to zoom</div>
+        <div style="position: absolute; left: 10px; right: 10px; bottom: 26px; color: #fff; font-weight: 800; font-size: 16px; opacity: .9">Miles conquered</div>
+        <div style="position: absolute; right: 8px; bottom: 8px; color: #fff; font-size: 8px; font-weight: 800">CoRoute</div>
+      </div>
+    </div>
+    <div style="flex: 1; background: #fff; border-radius: 20px 20px 0 0; border-top: 1px solid #E4E9E8; padding: 0 16px; display: flex; flex-direction: column; gap: 12px">
+      <div style="display: flex; gap: 4px; border-bottom: 1px solid #E4E9E8; margin: 0 -16px; padding: 0 8px; font-size: 12px; font-weight: 600; color: #4A5A58">
+        <span style="padding: 12px 8px">Template</span><span style="padding: 12px 8px; border-bottom: 3px solid #2B7A8C; color: #1F5F6E; font-weight: 800">Photo</span><span style="padding: 12px 8px">Text</span><span style="padding: 12px 8px">Stats</span><span style="padding: 12px 8px">Colours</span><span style="padding: 12px 8px">Stickers</span><span style="padding: 12px 8px">Size</span>
+      </div>
+      <div style="display: flex; gap: 8px">
+        <button style="flex: 1; min-height: 44px; border-radius: 12px; border: 1px solid #CBD5D3; background: #fff; font: 700 13px Manrope; display: flex; align-items: center; justify-content: center; gap: 6px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#1F2328" stroke-width="2" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"></rect><path d="M3 16l5-5 4 4 3-3 6 6"></path></svg>Replace photo</button>
+        <button style="min-height: 44px; padding: 0 12px; border-radius: 12px; border: 1px solid #CBD5D3; background: #fff; font: 700 13px Manrope">Camera</button>
+        <button style="min-height: 44px; padding: 0 12px; border-radius: 12px; border: 1px solid #CBD5D3; background: #fff; font: 700 13px Manrope">Reset</button>
+      </div>
+      <div>
+        <div style="font-size: 13px; font-weight: 700; margin-bottom: 8px">Filter</div>
+        <div style="display: flex; gap: 8px">
+          <button aria-pressed="false" style="border: 0; background: transparent; padding: 0; font: 600 11px Manrope; color: #4A5A58; display: flex; flex-direction: column; align-items: center; gap: 4px"><span style="width: 46px; height: 46px; border-radius: 10px; background: linear-gradient(180deg,#F2B272,#8C5A7A 60%,#2E3E5C)"></span>None</button>
+          <button aria-pressed="true" style="border: 0; background: transparent; padding: 0; font: 800 11px Manrope; color: #1F5F6E; display: flex; flex-direction: column; align-items: center; gap: 4px"><span style="width: 42px; height: 42px; border-radius: 10px; border: 2px solid #fff; outline: 2px solid #2B7A8C; background: linear-gradient(180deg,#F7C88C,#EB9A5B 50%,#7A4A4A)"></span>Warm</button>
+          <button aria-pressed="false" style="border: 0; background: transparent; padding: 0; font: 600 11px Manrope; color: #4A5A58; display: flex; flex-direction: column; align-items: center; gap: 4px"><span style="width: 46px; height: 46px; border-radius: 10px; background: linear-gradient(180deg,#CFCFCF,#7A7A7A 60%,#2E2E2E)"></span>Mono</button>
+          <button aria-pressed="false" style="border: 0; background: transparent; padding: 0; font: 600 11px Manrope; color: #4A5A58; display: flex; flex-direction: column; align-items: center; gap: 4px"><span style="width: 46px; height: 46px; border-radius: 10px; background: linear-gradient(180deg,#FFA94D,#E0447A 60%,#2B2E8C)"></span>Vivid</button>
+          <button aria-pressed="false" style="border: 0; background: transparent; padding: 0; font: 600 11px Manrope; color: #4A5A58; display: flex; flex-direction: column; align-items: center; gap: 4px"><span style="width: 46px; height: 46px; border-radius: 10px; background: linear-gradient(180deg,#F3D9C0,#C9A9B8 60%,#8A93A8)"></span>Fade</button>
+          <button aria-pressed="false" style="border: 0; background: transparent; padding: 0; font: 600 11px Manrope; color: #4A5A58; display: flex; flex-direction: column; align-items: center; gap: 4px"><span style="width: 46px; height: 46px; border-radius: 10px; background: linear-gradient(180deg,#8C5A9A,#3A3F78 60%,#141A33)"></span>Dusk</button>
+        </div>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 10px">
+        <label style="display: grid; grid-template-columns: 100px 1fr 36px; align-items: center; gap: 8px; font-size: 13px; font-weight: 600">Brightness<input type="range" min="-50" max="50" value="10" style="accent-color: #2B7A8C; min-height: 44px"><span style="color: #4A5A58; text-align: right">+10</span></label>
+        <label style="display: grid; grid-template-columns: 100px 1fr 36px; align-items: center; gap: 8px; font-size: 13px; font-weight: 600">Contrast<input type="range" min="-50" max="50" value="5" style="accent-color: #2B7A8C; min-height: 44px"><span style="color: #4A5A58; text-align: right">+5</span></label>
+        <label style="display: grid; grid-template-columns: 100px 1fr 36px; align-items: center; gap: 8px; font-size: 13px; font-weight: 600">Photo behind text<input type="range" min="20" max="100" value="80" style="accent-color: #2B7A8C; min-height: 44px"><span style="color: #4A5A58; text-align: right">80%</span></label>
+      </div>
+    </div>
+  </div>
+
+  <div style="flex: 1; padding: 32px 28px; display: flex; flex-direction: column; gap: 16px">
+    <div><div style="font-size: 12px; font-weight: 800; letter-spacing: .08em; color: #2B7A8C">PHOTO TAB</div><div style="font-size: 24px; font-weight: 800; margin-top: 4px">Your photo, your way</div></div>
+    <div style="background: #fff; border: 1px solid #E4E9E8; border-radius: 16px; padding: 16px">
+      <div style="font-weight: 800; font-size: 15px">Pick a photo</div>
+      <div style="display: grid; grid-template-columns: repeat(4,1fr); gap: 6px; margin-top: 10px">
+        <div style="height: 64px; border-radius: 8px; background: linear-gradient(180deg,#F2B272,#8C5A7A 60%,#2E3E5C); outline: 3px solid #2B7A8C"></div>
+        <div style="height: 64px; border-radius: 8px; background: linear-gradient(160deg,#A6D1C4,#3D6B5C)"></div>
+        <div style="height: 64px; border-radius: 8px; background: linear-gradient(160deg,#9CC9D3,#2E5E68)"></div>
+        <div style="height: 64px; border-radius: 8px; border: 1px dashed #CBD5D3; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; color: #4A5A58">Gallery</div>
+      </div>
+      <div style="font-size: 12px; color: #4A5A58; margin-top: 8px">Top row: photos taken during this ride. Group photo template takes up to 4.</div>
+    </div>
+    <div style="background: #fff; border: 1px solid #E4E9E8; border-radius: 16px; padding: 16px">
+      <div style="font-weight: 800; font-size: 15px">Adjust</div>
+      <div style="font-size: 13px; color: #4A5A58; margin-top: 4px">Drag to move, pinch to zoom (1× to 4×), double tap to fit. Reset puts it back to centre. Same as today's Adjust photo, now right on the card.</div>
+      <div style="display: flex; gap: 8px; margin-top: 10px">
+        <button style="min-height: 44px; padding: 0 12px; border-radius: 12px; border: 1px solid #CBD5D3; background: #fff; font: 700 13px Manrope">Fit</button>
+        <button style="min-height: 44px; padding: 0 12px; border-radius: 12px; border: 1px solid #CBD5D3; background: #fff; font: 700 13px Manrope">Fill</button>
+        <button aria-label="Rotate 90 degrees" style="width: 44px; min-height: 44px; border-radius: 12px; border: 1px solid #CBD5D3; background: #fff"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1F2328" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M20 12a8 8 0 11-3-6.2"></path><path d="M20 4v5h-5"></path></svg></button>
+        <button aria-label="Flip" style="width: 44px; min-height: 44px; border-radius: 12px; border: 1px solid #CBD5D3; background: #fff"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1F2328" stroke-width="2" aria-hidden="true"><path d="M12 3v18"></path><path d="M9 7L4 17h5zM15 7l5 10h-5z"></path></svg></button>
+      </div>
+    </div>
+    <div style="background: #E2EFF2; border-radius: 16px; padding: 16px; color: #1F5F6E; font-size: 13px">
+      <div style="font-weight: 800; font-size: 15px">Text stays readable</div>
+      <div style="margin-top: 4px">Lowering "Photo behind text" darkens or lightens the photo under the words. Filters are applied when the card is saved; the original photo is never changed.</div>
+    </div>
+    <div style="background: #FBEBD8; border-radius: 16px; padding: 16px; color: #6B3A0E; font-size: 13px">
+      <div style="font-weight: 800; font-size: 15px">No photo? No problem</div>
+      <div style="margin-top: 4px">Templates without a photo (Map only, Odometer, Minimal) hide this tab's sliders.</div>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":860,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

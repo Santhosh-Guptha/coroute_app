@@ -29,6 +29,11 @@ import '../garage/garage_screen.dart';
 import '../garage/complete_bike_sheet.dart'; // 3.55 mandatory bike details
 import '../checklist/pre_ride_checklist_screen.dart'; // v3.63 trip planning lite
 import '../account/email_verify_banner.dart';
+import '../../domain/invites/invites_v362.dart'; // v3.62 wave 4
+import '../home_trips_v362/ht_widgets_v362.dart';
+import '../invite_share_v362/inv_widgets_v362.dart';
+
+part 'join_code_v362.dart';
 
 /// The Home tab when no ride is active: greeting, the "No active ride" hero
 /// card with [Start Ride], the "Plan a route" / "Join Ride" tiles, the bike
@@ -69,7 +74,9 @@ class RideStartView extends StatelessWidget {
   }
 
   /// [Start Ride]: safety details first (when missing), then the trip planner.
-  static Future<void> startRide(BuildContext context) async {
+  /// v3.62 wave 3: [loneWolfNow] (the Ride key's "Lone wolf ride") opens the one-page planner ready to start alone, after
+  /// the same gates.
+  static Future<void> startRide(BuildContext context, {bool loneWolfNow = false}) async {
     if (_isStartingRide) return;
     _isStartingRide = true;
     try {
@@ -99,7 +106,7 @@ class RideStartView extends StatelessWidget {
 
       if (!context.mounted) return;
       // v3.57.7 ride kinds: first "What kind of ride is it?", then that kind's planner (or the commute screen).
-      await RideKindPickerScreen.open(context);
+      await RideKindPickerScreen.open(context, loneWolfNow: loneWolfNow);
     } finally {
       _isStartingRide = false;
     }
@@ -855,6 +862,8 @@ class _JoinRideSheetState extends State<JoinRideSheet> {
 
   @override
   Widget build(BuildContext context) {
+    // v3.62 wave 4: Invite_JoinWithCode with `redesignV362` on (same controller, same [_join]); off, unchanged.
+    if (invV362On(context)) return buildV362(context);
     final auth = context.watch<AuthService>();
     final needsProfile = RideStartView._needsProfile(auth);
     final err = _error;

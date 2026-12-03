@@ -5,6 +5,7 @@ import '../../core/ui/ui.dart';
 import '../../data/services/auth_service.dart';
 import '../account/profile_form.dart';
 import 'access_gate_screen.dart';
+import '../onboarding_settings_v362/os_widgets_v362.dart';
 
 /// Safety details that must be filled in before riding with a group.
 /// With [forced] (after a Google sign-in) the screen cannot be left except by
@@ -29,8 +30,56 @@ class CompleteProfileScreen extends StatelessWidget {
     );
   }
 
+  /// v3.62 Start_Emergency / Start_Profile (switch `redesignV362`): a new header over the SAME [ProfileForm] (emergency
+  /// contact, Medical ID, safety card and emergency texts, word for word, same save), same sign-out and back rules.
+  Widget _buildV362(BuildContext context) {
+    return PopScope(
+      canPop: !forced,
+      child: Scaffold(
+        key: const Key('complete_profile_v362'),
+        resizeToAvoidBottomInset: true,
+        backgroundColor: AppTheme.bg,
+        body: SafeArea(
+          bottom: false,
+          child: ContentWidth(
+            maxWidth: 600,
+            child: Column(children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
+                child: DsScreenHeader(
+                  title: 'Your safety details',
+                  subtitle: 'Needed to ride with a group',
+                  onBack: forced ? null : () => Navigator.maybePop(context),
+                  trailing: forced
+                      ? TextButton(onPressed: () => _signOut(context), style: TextButton.styleFrom(minimumSize: const Size(48, 48)), child: const Text('Sign out'))
+                      : null,
+                ),
+              ),
+              Expanded(
+                child: ProfileForm(
+                  saveLabel: 'Save and continue',
+                  header: Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: OsHero(
+                      title: 'Your safety details',
+                      sub: isGoogleUser ? 'One more step: who to call in an emergency.' : 'Who to call in an emergency.',
+                      icon: Icons.health_and_safety_outlined,
+                    ),
+                  ),
+                  onSaved: () => Navigator.of(context).pop(true),
+                ),
+              ),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    // v3.62 wave 6: the new header while redesignV362 is on; the form and its rules are the same either way.
+    if (osV362On(context)) return _buildV362(context);
     return PopScope(
       canPop: !forced,
       child: Scaffold(

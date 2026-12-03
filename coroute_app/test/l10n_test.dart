@@ -2,6 +2,7 @@ import 'package:coroute_app/core/l10n/l10n.dart';
 import 'package:coroute_app/core/l10n/strings_core.dart';
 import 'package:coroute_app/core/l10n/strings_safety.dart';
 import 'package:coroute_app/core/l10n/strings_screens.dart';
+import 'package:coroute_app/core/l10n/strings_v362.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// English words allowed inside Hindi and Telugu strings (plus the weather attribution name).
@@ -89,8 +90,10 @@ void main() {
       expect(L10n.t('lang.title', const {}, 'en'), 'Language');
     });
 
-    test('tables are the three owners in order', () {
-      expect(L10n.tables.length, 3);
+    // v3.62: the riding-voice table is fourth (last), so it never shadows the three owners.
+    test('tables are the three owners in order, then the v3.62 riding voice', () {
+      expect(L10n.tables.length, 4);
+      expect(identical(L10n.tables[3], v362Strings), isTrue);
       expect(identical(L10n.tables[0], coreStrings), isTrue);
       expect(identical(L10n.tables[1], safetyStrings), isTrue);
       expect(identical(L10n.tables[2], screenStrings), isTrue);

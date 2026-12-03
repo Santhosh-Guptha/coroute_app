@@ -23,6 +23,13 @@ import '../widgets/offline_status.dart';
 import 'avatar_crop_screen.dart';
 import 'people_screen.dart';
 import 'user_avatar.dart';
+// v3.62 wave 6 Profile_EditInPlace (switch redesignV362): the edit-card layout lives in a part so it shares this State.
+import '../garage/garage_screen.dart';
+import '../onboarding_settings_v362/os_widgets_v362.dart';
+import '../onboarding_settings_v362/profile_privacy_v362_screen.dart';
+import '../onboarding_settings_v362/profile_widgets_v362.dart';
+
+part 'profile_edit_v362.dart';
 
 /// 3.55 my profile: picture, username (changeable once per 30 days), full name and ride analytics
 /// (trips, km, riding hours, longest trip, largest group, member since, bikes) and the rider score card.
@@ -168,6 +175,8 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // v3.62 wave 6: the Profile_EditInPlace layout while redesignV362 is on; the body below is unchanged.
+    if (osV362On(context)) return _buildV362(context);
     final svc = context.watch<FriendsService>();
     final p = svc.profile;
     final s = svc.stats;

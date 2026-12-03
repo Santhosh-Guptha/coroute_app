@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Road points hub</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#2B7A8C}a:hover{color:#1F5F6E}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #F6F4F0; font-family: Manrope, system-ui, sans-serif; color: #1F2328; overflow: hidden; position: relative">
+<div style="display: flex; align-items: center; gap: 4px; padding: 10px 8px 0 4px; height: 56px">
+<button aria-label="Back" style="width: 48px; height: 48px; border: 0; background: transparent"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1F2328" stroke-width="2" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></button>
+<div style="flex: 1"><div style="font-weight: 800; font-size: 20px">Road cred</div><div style="font-size: 12px; color: #4A5A58">Your Road points, level and patches</div></div>
+<button style="min-height: 44px; padding: 0 12px; border: 1px solid #E4E9E8; border-radius: 22px; background: #FFFFFF; color: #1F5F6E; font: 700 13px Manrope, sans-serif; display: flex; align-items: center; gap: 6px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"></path><circle cx="16" cy="7" r="2"></circle><circle cx="10" cy="17" r="2"></circle></svg>Who sees it</button>
+</div>
+
+<div style="padding: 8px 16px 0; display: flex; flex-direction: column; gap: 12px">
+<section aria-label="Your Road points and level" style="position: relative; border-radius: 22px; overflow: hidden; background: linear-gradient(160deg,#1F5F6E 0%,#2B7A8C 60%,#3B8E9F 100%); color: #FFFFFF; padding: 12px 16px; display: flex; gap: 14px; align-items: center">
+<svg width="390" height="190" viewBox="0 0 390 190" aria-hidden="true" style="position: absolute; left: 0; top: 0; opacity: .18"><path d="M250 190L300 0H330L320 190z" fill="#0E2A30"></path><path d="M312 10v18M309 50v18M306 90v18M303 130v18M300 170v18" stroke="#F2C14E" stroke-width="3"></path></svg>
+<svg width="132" height="132" viewBox="0 0 132 132" role="img" aria-label="Level ring, 3,660 of 5,000 verified km to Road captain" style="flex: none; position: relative"><circle cx="66" cy="66" r="56" fill="none" stroke="rgba(255,255,255,.18)" stroke-width="12"></circle><circle cx="66" cy="66" r="56" fill="none" stroke="#E9A55B" stroke-width="12" stroke-linecap="round" stroke-dasharray="257 352" transform="rotate(-90 66 66)"></circle><circle cx="66" cy="66" r="44" fill="none" stroke="rgba(255,255,255,.35)" stroke-width="1.5" stroke-dasharray="3 3"></circle><text x="66" y="62" text-anchor="middle" font-family="Manrope" font-size="28" font-weight="800" fill="#FFFFFF">3,660</text><text x="66" y="80" text-anchor="middle" font-family="Manrope" font-size="11" font-weight="800" fill="#FBEBD8" letter-spacing="1">VERIFIED KM</text></svg>
+<div style="position: relative; flex: 1; display: flex; flex-direction: column; gap: 6px">
+<span style="align-self: flex-start; background: #FBEBD8; color: #6B3A0E; font-size: 11px; font-weight: 800; padding: 4px 10px; border-radius: 999px; transform: rotate(-3deg); box-shadow: 0 2px 0 #D9822B">Level 3 · Pack rider</span>
+<div style="font-size: 20px; font-weight: 800; line-height: 1.15">1,340 km to Road captain</div>
+<div style="font-size: 12px; color: #E2EFF2">Plus 9 rides and 2 led or swept</div>
+<span style="align-self: flex-start; font-size: 11px; font-weight: 800; background: rgba(255,255,255,.16); padding: 3px 8px; border-radius: 10px">2,140 Road points · for patches</span>
+</div>
+</section>
+
+<a href="#" aria-label="Levels: 3 of 6, Pack rider. See all levels" style="display: flex; align-items: center; gap: 4px; min-height: 44px; text-decoration: none; font-size: 11px; font-weight: 800; color: #4A5A58">
+<span style="color: #1F5F6E; background: #E2EFF2; padding: 4px 8px; border-radius: 10px">L3 Pack rider</span><i style="flex: 1; height: 4px; border-radius: 2px; background: #2E7D4F"></i><i style="flex: 1; height: 4px; border-radius: 2px; background: #2E7D4F"></i><i style="flex: 1; height: 4px; border-radius: 2px; background: linear-gradient(90deg,#D9822B 73%,#E4E9E8 73%)"></i><i style="flex: 1; height: 4px; border-radius: 2px; background: #E4E9E8"></i><i style="flex: 1; height: 4px; border-radius: 2px; background: #E4E9E8"></i><span>Legend</span><span style="color: #2B7A8C; padding-left: 6px">All levels</span>
+</a>
+
+<section aria-label="This week's streak" style="background: #FFFFFF; border: 1px solid #E4E9E8; border-radius: 16px; padding: 12px 14px; display: flex; gap: 12px; align-items: center">
+<svg width="48" height="48" viewBox="0 0 48 48" aria-hidden="true" style="flex: none"><circle cx="24" cy="26" r="20" fill="#FBEBD8"></circle><path d="M8 30a16 16 0 0 1 32 0" fill="none" stroke="#D9822B" stroke-width="3" stroke-linecap="round"></path><path d="M12 30h2M34 30h2M24 14v2M16 18l1.5 1.5M32 18l-1.5 1.5" stroke="#6B3A0E" stroke-width="2" stroke-linecap="round"></path><path d="M24 30l7-8" stroke="#1F2328" stroke-width="3" stroke-linecap="round"></path><circle cx="24" cy="30" r="3" fill="#1F2328"></circle></svg>
+<div style="flex: 1">
+<div style="font-size: 15px; font-weight: 800">5 weeks on the road</div>
+<div style="font-size: 12px; color: #4A5A58">One ride a week keeps the odometer rolling</div>
+<div aria-label="This week: rode Tuesday and Saturday" style="display: flex; gap: 4px; margin-top: 6px">
+<i style="flex: 1; height: 6px; border-radius: 3px; background: #E4E9E8"></i><i style="flex: 1; height: 6px; border-radius: 3px; background: #D9822B"></i><i style="flex: 1; height: 6px; border-radius: 3px; background: #E4E9E8"></i><i style="flex: 1; height: 6px; border-radius: 3px; background: #E4E9E8"></i><i style="flex: 1; height: 6px; border-radius: 3px; background: #E4E9E8"></i><i style="flex: 1; height: 6px; border-radius: 3px; background: #D9822B"></i><i style="flex: 1; height: 6px; border-radius: 3px; background: #E4E9E8"></i>
+</div>
+</div>
+</section>
+
+<section aria-label="Next to earn" style="display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; align-items: center; justify-content: space-between"><h2 style="margin: 0; font-size: 17px; font-weight: 800">Up next on the road</h2><a href="#" style="font-size: 14px; font-weight: 700; padding: 12px 0">How points work</a></div>
+<a href="#" style="text-decoration: none; color: #1F2328; background: #FFFFFF; border: 1px solid #E4E9E8; border-radius: 16px; padding: 10px 12px; display: flex; gap: 10px; align-items: center; min-height: 56px">
+<svg width="40" height="44" viewBox="0 0 56 62" aria-hidden="true" style="flex: none"><path d="M28 3 L52 15 L52 45 L28 59 L4 45 L4 15 Z" fill="#F6E3D3" stroke="#B5651D" stroke-width="3" stroke-dasharray="3 3"></path><text x="28" y="37" text-anchor="middle" font-family="Manrope" font-size="15" font-weight="800" fill="#B5651D">???</text></svg>
+<span style="flex: 1"><b style="display: block; font-size: 14px">Mystery patch · Epic</b><span style="font-size: 12px; color: #4A5A58">Something waits past 5,000 km</span></span>
+<span style="font-size: 12px; font-weight: 800; color: #6B3A0E; background: #FBEBD8; padding: 4px 8px; border-radius: 10px">Surprise</span>
+</a>
+<a href="#" style="text-decoration: none; color: #1F2328; background: #FFFFFF; border: 1px solid #E4E9E8; border-radius: 16px; padding: 10px 12px; display: flex; gap: 10px; align-items: center; min-height: 56px">
+<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#2B7A8C" stroke-width="2" stroke-linecap="round" aria-hidden="true" style="flex: none"><circle cx="9" cy="8" r="3"></circle><circle cx="17" cy="9" r="2.5"></circle><path d="M3 19c0-3 3-5 6-5s6 2 6 5M15 14c3 0 6 1.5 6 4.5"></path></svg>
+<span style="flex: 1"><b style="display: block; font-size: 14px">Keep the pack together</b><span style="font-size: 12px; color: #4A5A58">Sat ride, Srisailam · no missing-rider alerts</span></span>
+<span style="font-size: 12px; font-weight: 800; color: #6B3A0E; background: #FBEBD8; padding: 4px 8px; border-radius: 10px">+40 RP</span>
+</a>
+<a href="#" style="text-decoration: none; color: #1F2328; background: #FFFFFF; border: 1px solid #E4E9E8; border-radius: 16px; padding: 10px 12px; display: flex; gap: 10px; align-items: center; min-height: 56px">
+<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#2B7A8C" stroke-width="2" stroke-linecap="round" aria-hidden="true" style="flex: none"><path d="M12 21s-7-6-7-11a7 7 0 0 1 14 0c0 5-7 11-7 11z"></path><path d="M9 10l2 2 4-4"></path></svg>
+<span style="flex: 1"><b style="display: block; font-size: 14px">Check in on time</b><span style="font-size: 12px; color: #4A5A58">3 more on-time check-ins this week</span></span>
+<span style="font-size: 12px; font-weight: 800; color: #6B3A0E; background: #FBEBD8; padding: 4px 8px; border-radius: 10px">+30 RP</span>
+</a>
+</section>
+
+<nav aria-label="Rewards sections" style="display: grid; grid-template-columns: repeat(4,1fr); gap: 8px">
+<a href="#" style="min-height: 64px; border-radius: 14px; background: #E2EFF2; color: #1F5F6E; text-decoration: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 12px; font-weight: 800"><b style="font-size: 18px">6</b>Patch vault</a>
+<a href="#" style="min-height: 64px; border-radius: 14px; background: #E2EFF2; color: #1F5F6E; text-decoration: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 12px; font-weight: 800"><b style="font-size: 18px">2</b>Awards</a>
+<a href="#" style="min-height: 64px; border-radius: 14px; background: #E2EFF2; color: #1F5F6E; text-decoration: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 12px; font-weight: 800"><b style="font-size: 18px">3</b>Challenges</a>
+<a href="#" style="min-height: 64px; border-radius: 14px; background: #E2EFF2; color: #1F5F6E; text-decoration: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 12px; font-weight: 800"><b style="font-size: 18px">#4</b>Club board</a>
+</nav>
+
+<button style="height: 56px; border: 0; border-radius: 16px; background: #2B7A8C; color: #FFFFFF; font: 800 16px Manrope, sans-serif">See this week's challenges</button>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

@@ -9,6 +9,10 @@ import '../../domain/score/rider_score.dart';
 import '../widgets/feature_switch.dart';
 import 'leaderboard_screen.dart';
 import 'rider_score_card.dart';
+// v3.62 wave 6 Profile_Score (switch redesignV362): the hero layout lives in a part so it shares this State.
+import '../onboarding_settings_v362/os_widgets_v362.dart';
+
+part 'rider_score_v362.dart';
 
 /// 3.55 "Your rider score": the score ring and level, the four components with plain explanations,
 /// tips, the setting "Use my ride safety report for my rider score" and a way to the leaderboard.
@@ -57,6 +61,8 @@ class _RiderScoreScreenState extends State<RiderScoreScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // v3.62 wave 6: the Profile_Score layout while redesignV362 is on; the body below is unchanged.
+    if (osV362On(context)) return _buildV362(context);
     final leaderboardOn = context.featureOn('leaderboard');
     return Scaffold(
       backgroundColor: AppTheme.bg,

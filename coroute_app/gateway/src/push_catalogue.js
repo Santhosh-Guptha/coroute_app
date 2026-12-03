@@ -85,6 +85,7 @@ const CATALOGUE = Object.freeze({
   CREW_ROLE_CHANGED: t('social', 'normal', 3 * DAY),
   CREW_REMOVED: t('social', 'normal', 3 * DAY),
   CREW_DELETED: t('social', 'normal', 3 * DAY),
+  CLUB_ELIGIBLE: t('social', 'normal', 7 * DAY), // v3.62 "remind me when I qualify" for a club's join conditions
 
   // ---- community (crew rides, polls, club broadcasts)
   POLL_CREATED: t('community', 'normal', DAY),
@@ -94,6 +95,10 @@ const CATALOGUE = Object.freeze({
 
   // ---- reviews and points
   REVIEW_MODERATED: t('reviews', 'normal', 3 * DAY),
+  // v3.62 road cred (src/road_cred.js): bragging rights only, never money or prizes.
+  PATCH_EARNED: t('reviews', 'normal', 3 * DAY),
+  LEVEL_UP: t('reviews', 'normal', 3 * DAY),
+  AWARD_WON: t('reviews', 'normal', 3 * DAY),
 
   // ---- account and security
   SECURITY_NEW_DEVICE: t('account', 'high', DAY, { quietExempt: true, lockOn: true }),

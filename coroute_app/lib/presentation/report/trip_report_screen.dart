@@ -57,6 +57,8 @@ import '../journey/journey_story_card.dart';
 import '../journey/journey_story_screen.dart';
 import '../journey/journey_summary_view.dart';
 import '../../domain/ride/ride_kind.dart';
+import '../reviews_after_v362/after_journey_v362.dart';
+import '../reviews_after_v362/rev_kit_v362.dart';
 
 /// Full report of a finished trip, in two tabs:
 ///  * Summary: the key numbers first (shown at once from the saved trip, no
@@ -644,7 +646,11 @@ class _TripReportScreenState extends State<TripReportScreen> with SingleTickerPr
       onRate: _openReview,
       onStory: (f) => _openStory(d, f),
       onCrew: d.crew.isEmpty ? null : () => _openCrew(d, myId),
-      footer: [
+      footer: context.revRedesign && !widget.adminView
+          // v3.62 wave 5 (boards After_Journey, After_Customise): the rider's own sections; the detail cards are the
+          // same widgets. The admin view keeps the old layout.
+          ? [JourneyExtrasV362(rideId: t.groupId, rideName: t.tripName, details: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: details))]
+          : [
         // v3.57.6: a normal app section (the detail cards are the app's own cards on the page background).
         const JourneyHeader('Ride details'),
         Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: details),

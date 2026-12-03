@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Friends and Nearby channels</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#2B7A8C}a:hover{color:#1F5F6E}
+</style>
+</helmet>
+<div style="width: 860px; height: 844px; box-sizing: border-box; background: #E9E6E0; font-family: Manrope, system-ui, sans-serif; color: #1F2328; overflow: hidden; display: flex; gap: 40px; padding: 0 20px">
+<div style="width: 390px; height: 844px; background: #F6F4F0; display: flex; flex-direction: column">
+<header style="height: 56px; display: flex; align-items: center; gap: 4px; padding: 0 8px; background: #fff">
+<button aria-label="Back" style="width: 48px; height: 48px; border: 0; background: none; display: grid; place-items: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"></path></svg></button>
+<div style="font-size: 18px; font-weight: 800">Channels</div>
+</header>
+<div style="padding: 16px; display: flex; flex-direction: column; gap: 12px">
+<div style="background: linear-gradient(150deg,#1F5F6E,#2B7A8C); color: #fff; border-radius: 16px; padding: 14px; position: relative; overflow: hidden">
+<div aria-hidden="true" style="position: absolute; left: 0; right: 0; bottom: 8px; height: 3px; background: repeating-linear-gradient(90deg,#E9A55B 0 16px,transparent 16px 30px)"></div>
+<div style="font-size: 20px; font-weight: 800">Talk on the move</div>
+<div style="font-size: 13px; opacity: .9">Push to talk. Pick a channel on the ride screen.</div>
+<div style="display: flex; gap: 8px; margin: 12px 0 10px">
+<span style="height: 36px; padding: 0 14px; border-radius: 18px; background: #fff; color: #1F5F6E; font-weight: 800; font-size: 13px; display: flex; align-items: center">Ride</span>
+<span style="height: 36px; padding: 0 14px; border-radius: 18px; background: rgba(255,255,255,.18); font-weight: 800; font-size: 13px; display: flex; align-items: center">Friends</span>
+<span style="height: 36px; padding: 0 14px; border-radius: 18px; background: rgba(255,255,255,.18); font-weight: 800; font-size: 13px; display: flex; align-items: center">Nearby</span>
+</div>
+</div>
+<div style="background: #fff; border: 1px solid #E4E9E8; border-radius: 16px; padding: 4px 14px">
+<label style="display: flex; gap: 12px; align-items: center; min-height: 72px; border-bottom: 1px solid #EEF2F1"><span style="flex: 1"><b>Friends channel</b><br><span style="font-size: 13px; color: #4A5A58">Talk with riding friends who also turned this on (30s PTT, no location shared).</span></span><input type="checkbox" role="switch" checked style="width: 44px; height: 26px; accent-color: #2B7A8C"></label>
+<label style="display: flex; gap: 12px; align-items: center; min-height: 72px"><span style="flex: 1"><b>Nearby riders (this ride)</b><br><span style="font-size: 13px; color: #4A5A58">Opt-in ~2 km voice &amp; quick safety cards (starts off each ride).</span></span><input type="checkbox" role="switch" style="width: 44px; height: 26px; accent-color: #2B7A8C"></label>
+</div>
+<div style="font-size: 12px; font-weight: 800; color: #4A5A58">WHEN NEARBY IS PAUSED</div>
+<div style="background: #fff; border: 1px solid #E4E9E8; border-radius: 16px; padding: 4px 14px; opacity: .8">
+<label style="display: flex; gap: 12px; align-items: center; min-height: 64px"><span style="flex: 1"><b>Nearby riders (this ride)</b><br><span style="font-size: 13px; color: #4A5A58">Paused for moderation review.</span></span><input type="checkbox" role="switch" disabled style="width: 44px; height: 26px"></label>
+</div>
+<a href="#" style="min-height: 48px; display: flex; align-items: center; font-weight: 700">What can I say?</a>
+</div>
+</div>
+<div style="width: 390px; height: 844px; background: #15181C; position: relative; color: #E7E3DC">
+<div aria-hidden="true" style="position: absolute; inset: 0; background: linear-gradient(#1C2026 1px,transparent 1px) 0 0/28px 28px, linear-gradient(90deg,#1C2026 1px,transparent 1px) 0 0/28px 28px"></div>
+<div style="position: absolute; left: 12px; right: 12px; top: 16px; display: flex; gap: 8px">
+<span style="height: 40px; padding: 0 14px; border-radius: 20px; background: #1C2026; border: 1px solid #2C323A; font-weight: 800; font-size: 13px; display: flex; align-items: center">Ride</span>
+<span style="height: 40px; padding: 0 14px; border-radius: 20px; background: #1C2026; border: 1px solid #2C323A; font-weight: 800; font-size: 13px; display: flex; align-items: center">Friends</span>
+<span style="height: 40px; padding: 0 14px; border-radius: 20px; background: #5FB3C4; color: #0E2A30; font-weight: 800; font-size: 13px; display: flex; align-items: center">Nearby</span>
+</div>
+<div style="position: absolute; inset: 0; background: rgba(15,20,24,.55)"></div>
+<div role="dialog" aria-label="Nearby riders (18+)" style="position: absolute; left: 20px; right: 20px; top: 90px; background: #1C2026; border: 1px solid #2C323A; border-radius: 20px; padding: 18px">
+<div style="font-size: 18px; font-weight: 800">Nearby riders (18+)</div>
+<p style="font-size: 14px; line-height: 1.5; color: #E7E3DC; margin: 10px 0 16px">Confirm you are 18 or older to join the opt-in Nearby voice channel. Only your first name, bike type and coarse distance are shown while opted in. It resets at ride end.</p>
+<div style="display: flex; gap: 8px; justify-content: flex-end">
+<button style="height: 48px; padding: 0 16px; border-radius: 12px; border: 0; background: none; color: #5FB3C4; font: 700 15px Manrope, sans-serif">Cancel</button>
+<button style="height: 48px; padding: 0 16px; border-radius: 12px; border: 0; background: #5FB3C4; color: #0E2A30; font: 800 15px Manrope, sans-serif">I confirm I am 18+</button>
+</div>
+</div>
+<div style="position: absolute; left: 12px; right: 12px; bottom: 20px; background: #1C2026; border: 1px solid #2C323A; border-radius: 20px; padding: 14px">
+<div style="font-size: 12px; font-weight: 800; color: #AEB4B9">AFTER OPT-IN · LAST HEARD</div>
+<div style="display: flex; align-items: center; gap: 10px; margin-top: 8px">
+<span style="width: 40px; height: 40px; border-radius: 20px; background: #2C323A; display: grid; place-items: center; font-weight: 800">R</span>
+<span style="flex: 1; font-weight: 700">Ravi · cruiser · nearby</span>
+</div>
+<div style="display: flex; gap: 8px; margin-top: 8px"><button style="flex: 1; height: 44px; border-radius: 12px; border: 1px solid #2C323A; background: none; color: #E7E3DC; font: 700 13px Manrope, sans-serif">Block / Report Ravi</button><button style="height: 44px; padding: 0 14px; border-radius: 12px; border: 0; background: none; color: #AEB4B9; font: 700 13px Manrope, sans-serif">Dismiss</button></div>
+<div style="font-size: 12px; font-weight: 800; color: #AEB4B9; margin: 12px 0 8px">QUICK CARDS</div>
+<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px">
+<button style="height: 48px; border-radius: 12px; border: 0; background: #E9A55B; color: #1F2328; font: 800 14px Manrope, sans-serif">Need help?</button>
+<button style="height: 48px; border-radius: 12px; border: 1px solid #2C323A; background: #15181C; color: #E7E3DC; font: 700 14px Manrope, sans-serif">Fuel nearby?</button>
+<button style="height: 48px; border-radius: 12px; border: 1px solid #2C323A; background: #15181C; color: #E7E3DC; font: 700 14px Manrope, sans-serif">Road ahead OK?</button>
+<button style="height: 48px; border-radius: 12px; border: 1px solid #2C323A; background: #15181C; color: #E7E3DC; font: 700 14px Manrope, sans-serif">Thanks</button>
+</div>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":860,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

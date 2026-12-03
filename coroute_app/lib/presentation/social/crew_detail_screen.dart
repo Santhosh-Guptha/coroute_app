@@ -18,6 +18,8 @@ import '../widgets/offline_status.dart';
 import '../../data/services/ride_invites_service.dart';
 import '../../domain/social/ride_invite_rules.dart';
 import '../chat/chat_thread_screen.dart';
+import '../clubs_v362/club_page_screen.dart';
+import '../clubs_v362/club_widgets_v362.dart';
 import 'community_widgets.dart';
 import 'crew_create_flow.dart';
 import 'people_screen.dart';
@@ -32,8 +34,14 @@ class CrewDetailScreen extends StatefulWidget {
   final String crewId;
   const CrewDetailScreen({super.key, required this.crewId});
 
-  static Future<void> open(BuildContext context, String crewId) =>
-      Navigator.push(context, MaterialPageRoute(builder: (_) => CrewDetailScreen(crewId: crewId)));
+  /// v3.62 wave 2: with `redesignV362` on, the new club page (Club_Page) opens instead; off, nothing changes.
+  static Future<void> open(BuildContext context, String crewId) => clubsV362OnNow(context)
+      ? ClubPageScreen.open(context, crewId)
+      : Navigator.push(context, MaterialPageRoute(builder: (_) => CrewDetailScreen(crewId: crewId)));
+
+  /// The crew page for [crewId]: the v3.62 club page with `redesignV362` on, else this screen.
+  static Widget screenFor(BuildContext context, String crewId) =>
+      clubsV362OnNow(context) ? ClubPageScreen(crewId: crewId) : CrewDetailScreen(crewId: crewId);
 
   @override
   State<CrewDetailScreen> createState() => _CrewDetailScreenState();
@@ -142,7 +150,7 @@ class _CrewDetailScreenState extends State<CrewDetailScreen> {
       context,
       title: 'Invite friends',
       isScrollControlled: true,
-      builder: (_) => _InvitePicker(service: _svc, crewId: c.crewId),
+      builder: (_) => CrewInvitePicker(service: _svc, crewId: c.crewId),
     );
     if (n != null && n > 0) _say(n == 1 ? 'Invite sent' : '$n invites sent');
     await _load();
@@ -153,7 +161,7 @@ class _CrewDetailScreenState extends State<CrewDetailScreen> {
       context,
       title: 'Crew settings',
       isScrollControlled: true,
-      builder: (_) => _SettingsForm(service: _svc, crew: c),
+      builder: (_) => CrewSettingsForm(service: _svc, crew: c),
     );
     if (changed == true) await _load();
   }
@@ -963,16 +971,16 @@ class _CreatePollFormState extends State<CreatePollForm> {
 }
 
 /// Invite picker: only my friends; members and already-invited friends are shown but not pickable.
-class _InvitePicker extends StatefulWidget {
+class CrewInvitePicker extends StatefulWidget {
   final CrewsService service;
   final String crewId;
-  const _InvitePicker({required this.service, required this.crewId});
+  const CrewInvitePicker({super.key, required this.service, required this.crewId});
 
   @override
-  State<_InvitePicker> createState() => _InvitePickerState();
+  State<CrewInvitePicker> createState() => CrewInvitePickerState();
 }
 
-class _InvitePickerState extends State<_InvitePicker> {
+class CrewInvitePickerState extends State<CrewInvitePicker> {
   List<InvitableFriend>? _friends;
   final Set<String> _picked = {};
   String? _error;
@@ -1059,16 +1067,16 @@ class _InvitePickerState extends State<_InvitePicker> {
   }
 }
 
-class _SettingsForm extends StatefulWidget {
+class CrewSettingsForm extends StatefulWidget {
   final CrewsService service;
   final CrewDetail crew;
-  const _SettingsForm({required this.service, required this.crew});
+  const CrewSettingsForm({super.key, required this.service, required this.crew});
 
   @override
-  State<_SettingsForm> createState() => _SettingsFormState();
+  State<CrewSettingsForm> createState() => CrewSettingsFormState();
 }
 
-class _SettingsFormState extends State<_SettingsForm> {
+class CrewSettingsFormState extends State<CrewSettingsForm> {
   late final _name = TextEditingController(text: widget.crew.name);
   late final _desc = TextEditingController(text: widget.crew.description);
   late bool _membersPolls = widget.crew.membersCanCreatePolls;

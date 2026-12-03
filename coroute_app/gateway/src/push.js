@@ -188,6 +188,11 @@ const SOCKET_EVENTS = Object.freeze({
     : null),
   CREW_REMOVED: (p) => ({ title: p.crewName || 'Community', body: 'You are no longer a member of this community', data: { crewId: p.crewId }, collapse: `crew_${p.crewId || ''}` }),
   CREW_DELETED: (p) => ({ title: p.crewName || 'Community', body: 'This community was closed by its admin', data: { crewId: p.crewId }, collapse: `crew_${p.crewId || ''}` }),
+  // v3.62 road cred (src/road_cred.js): ids and names only; always pushed (the app shows one notice per eventId).
+  PATCH_EARNED: (p) => ({ title: 'New patch', body: `You earned the ${p.badgeName || 'new'} patch`, data: { badgeId: p.badgeId }, collapse: `patch_${p.badgeId || ''}`, always: true }),
+  LEVEL_UP: (p) => ({ title: 'Level up', body: `You are now level ${p.level || ''}${p.levelName ? `, ${p.levelName}` : ''}`.trim(), data: {}, collapse: 'level_up', always: true }),
+  AWARD_WON: (p) => ({ title: p.crewName ? `${p.crewName} awards` : 'Club award', body: `You are ${p.awardName || 'a winner'} for ${p.month || 'last month'}`, data: { crewId: p.crewId, awardId: p.awardId }, collapse: `award_${p.crewId || ''}`, always: true }),
+  CLUB_ELIGIBLE: (p) => ({ title: p.crewName || 'Club', body: 'You now meet the join conditions. Ask to join when you are ready.', data: { crewId: p.crewId }, collapse: `eligible_${p.crewId || ''}`, always: true }),
   SUBSCRIPTION_ACTIVATED: planEvent,
   SUBSCRIPTION_EXPIRING: planEvent,
   SUBSCRIPTION_EXPIRED: planEvent,

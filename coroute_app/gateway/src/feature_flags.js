@@ -145,6 +145,13 @@ const CATALOG = Object.freeze([
   f('riderScore', 'Community', 'Rider score', 'A private 0-100 score of safe riding (speed discipline, smoothness, safety habits, regular riding) with tips.'),
   // 3.59 Explore rider routes (src/explore.js): off = sharing refused, no rider routes listed.
   f('exploreRoutes', 'Community', 'Explore rider routes', 'Riders can share the route of a finished ride (opt-in, first and last km left out) to guide others to a destination. Off: nothing is shared or shown.'),
+  // v3.62 redesign (docs/design/v3.62_redesign/CONTRACT_v3.62.md): all off until field QA. Speed never earns anything
+  // and SOS, crashes and missing-rider checks never lower anything.
+  f('roadCred', 'Community', 'Road cred', 'Road points, rider and club levels, patches, monthly club awards, challenges and unlocks from verified riding. Bragging rights only.', { defaultOn: false }),
+  f('ridingPrivacy', 'Community', 'Who sees my riding', 'Riders pick who sees their level, points, patches, awards and ride stats: everyone, club, friends or only them.', { defaultOn: false }),
+  f('clubJoinRules', 'Community', 'Club join conditions', 'Club admins can ask for a level, verified km, finished rides or a patch to join. Safety, medical details and speed are never conditions.', { defaultOn: false }),
+  f('reviewsV2', 'Places', 'Place reviews, new features', 'Rider chips, helpful votes, delete with undo, my reviews, a reason when reporting, and route filters for stops.', { defaultOn: false }),
+  f('redesignV362', 'Platform', 'New app screens (v3.62)', 'The redesigned app screens and riding voice. Off: the current screens stay.', { defaultOn: false }),
   f('leaderboard', 'Community', 'Public leaderboard', 'Top riders by score, distance, hours and rides, by username only. Off: the lists are empty.'),
   // ---- Platform ----
   f('offlineMesh', 'Platform', 'No-internet link', 'Phone-to-phone link for positions when there is no network.'),

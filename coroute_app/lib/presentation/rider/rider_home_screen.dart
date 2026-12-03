@@ -28,6 +28,10 @@ import '../shell/coroute_nav_bar.dart'; // v3.58 shell
 import '../shell/quick_actions_sheet.dart'; // v3.58 shell
 import '../shell/shell_badges.dart'; // v3.58 shell
 import '../social/community_screen.dart'; // v3.58 shell
+import '../clubs_v362/club_widgets_v362.dart';
+import '../clubs_v362/com_hub_screen.dart';
+import '../home_trips_v362/home_v362_screen.dart' show homeTabFor;
+import '../home_trips_v362/explore_v362_screen.dart' show exploreTabFor;
 import 'live_cockpit_map_screen.dart';
 import 'trip_history_screen.dart';
 import '../engagement/ride_wrapup_sheet.dart';
@@ -373,22 +377,33 @@ class _RiderHomeScreenState extends State<RiderHomeScreen> {
     if (groupId != null) {
       return LiveCockpitMapScreen(key: ValueKey(groupId), convoyId: groupId, embedded: true, focus: _mapFocus, isVisible: _tab == HomeTab.ride);
     }
-    return HomeScreen(
+    // v3.62 wave 3: the new Home with `redesignV362` on; off, the v3.58 Home unchanged. The cockpit above is untouched.
+    void viewSummary() {
+      setState(() => _rideSaved = false);
+      _select(HomeTab.trips);
+    }
+
+    return homeTabFor(
+      context,
       showRideSaved: _rideSaved,
-      onViewSummary: () {
-        setState(() => _rideSaved = false);
-        _select(HomeTab.trips);
-      },
+      onViewSummary: viewSummary,
       onDismissRideSaved: () => setState(() => _rideSaved = false),
+      legacy: () => HomeScreen(
+        showRideSaved: _rideSaved,
+        onViewSummary: viewSummary,
+        onDismissRideSaved: () => setState(() => _rideSaved = false),
+      ),
     );
   }
 
   Widget _body(HomeTab tab, String? groupId) => switch (tab) {
         HomeTab.ride => _rideTab(groupId),
-        HomeTab.explore => const ExploreScreen(),
+        // v3.62 wave 3: Explore (Exp_Main) with `redesignV362` on; off, the v3.58 Explore tab.
+        HomeTab.explore => exploreTabFor(context, legacy: () => const ExploreScreen()),
         HomeTab.chat => const ChatListScreen(),
         HomeTab.trips => TripHistoryScreen(embedded: true),
-        HomeTab.people => const CommunityScreen(),
+        // v3.62 wave 2: the Community hub (Com_Hub) with `redesignV362` on; off, the v3.58 Community tab.
+        HomeTab.people => clubsV362On(context) ? const ComHubScreen() : const CommunityScreen(),
         HomeTab.alerts => const AlertsScreen(),
         HomeTab.profile => const AccountScreen(embedded: true),
       };

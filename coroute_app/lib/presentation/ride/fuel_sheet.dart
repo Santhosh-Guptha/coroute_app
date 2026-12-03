@@ -10,6 +10,8 @@ import '../../data/services/garage_service.dart';
 import '../../data/services/settings_service.dart';
 import '../../data/services/safety_service.dart';
 import 'fuel_level_sheets.dart';
+// v3.62 wave 7 (board Ride_Stops): the "Pit stop" head with `redesignV362` on; off, unchanged.
+import '../ride_v362/ride_v362_kit.dart';
 
 bool _isFuelSheetShowing = false;
 
@@ -19,7 +21,7 @@ Future<void> showFuelSheet(BuildContext context, {bool configure = false}) async
   try {
     await showAppSheet<void>(
       context,
-      title: 'Fuel',
+      title: rideV362OnNow(context) ? null : 'Fuel', // v3.62 wave 7: the sheet draws its own head instead.
       isScrollControlled: true,
       builder: (_) => _FuelSheet(
         settings: context.read<SettingsService>(),
@@ -330,6 +332,15 @@ class _FuelSheetState extends State<_FuelSheet> {
       return ListView(
         shrinkWrap: true,
         children: [
+          if (rideV362On(context))
+            RideSheetHeadV362(
+              key: const Key('ride_v362_stops_head'),
+              kicker: rideT('v362.ride.stops.kicker'),
+              title: rideT('v362.ride.stops.title'),
+              sub: 'Range and stops on your route',
+              onClose: () => Navigator.of(context).maybePop(),
+            )
+          else
           Padding(
             padding: const EdgeInsets.only(bottom: Space.s16),
             child: Text('Range and stops on your route', style: AppText.label),

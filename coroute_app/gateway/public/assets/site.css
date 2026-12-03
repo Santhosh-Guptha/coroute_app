@@ -932,3 +932,73 @@ h3, h4, .t-h3, .t-h4 { letter-spacing: -0.01em; }
 .dev__shot img { border-radius: 12% / 5.5%; background: #F6F4F0; aspect-ratio: 636 / 1386; }
 :root[data-theme="dark"] .dev { box-shadow: 0 0 0 1px #3E4652, 0 24px 48px -12px rgba(0, 0, 0, 0.6); }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .dev { box-shadow: 0 0 0 1px #3E4652, 0 24px 48px -12px rgba(0, 0, 0, 0.6); } }
+
+/* ==========================================================================
+   v3.62 motion layer: the page rides along with the scroll.
+   Everything here is scroll-driven CSS (no script), inside "motion allowed" and @supports, so without support, with
+   reduced motion or in a still capture every element sits finished in its normal place. Safety screens only get the
+   same calm entry as any other picture: nothing spins or bounces on SOS or crash content.
+   ========================================================================== */
+@keyframes mo-grow { from { transform: scaleX(0); } }
+@keyframes mo-growy { from { transform: scaleY(0); } }
+@keyframes mo-rise { from { opacity: 0; translate: 0 34px; } }
+@keyframes mo-slide { from { opacity: 0; translate: -28px 0; } }
+@keyframes mo-swing { from { opacity: 0; rotate: y -42deg; translate: -48px 70px; scale: .84; } }
+@keyframes mo-swing-r { from { opacity: 0; rotate: y 42deg; translate: 48px 70px; scale: .84; } }
+@keyframes mo-leave { to { rotate: x 16deg; scale: .93; opacity: .35; } }
+@keyframes mo-tip { from { opacity: 0; rotate: x -38deg; translate: 0 46px; scale: .94; } }
+@keyframes mo-flip { from { opacity: 0; rotate: y 92deg; scale: .7; } }
+@keyframes mo-cover { 0% { rotate: y 52deg; scale: .8; opacity: .45; } 32%, 68% { rotate: y 0deg; scale: 1; opacity: 1; } 100% { rotate: y -52deg; scale: .8; opacity: .45; } }
+@keyframes mo-far { to { translate: 0 46px; } }
+@keyframes mo-near { to { translate: 0 18px; } }
+@keyframes mo-hero { to { translate: 0 -42px; opacity: .15; } }
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    /* Tilting cards and drifting hills must never widen the page: clip (not hidden, so sticky stages still stick). */
+    .site-main { overflow-x: clip; }
+    /* The road so far: a lane-marked bar across the top that fills as the page scrolls. */
+    body::after {
+      content: ""; position: fixed; top: 0; left: 0; right: 0; height: 3px; z-index: 300; pointer-events: none; transform-origin: 0 50%;
+      background: repeating-linear-gradient(90deg, #D9822B 0 28px, #F2C14E 28px 40px);
+      animation: mo-grow linear both; animation-timeline: scroll(root block);
+    }
+    /* Inner page heroes: hills, road and words drift apart in depth while the hero scrolls away. */
+    .hm-hero--page .rm-hill--far { animation: mo-far linear both; animation-timeline: scroll(root block); animation-range: 0 640px; }
+    .hm-hero--page .rm-hill--near { animation: mo-near linear both; animation-timeline: scroll(root block); animation-range: 0 640px; }
+    .hm-hero--page .hm-hero__inner { animation: mo-hero linear both; animation-timeline: scroll(root block); animation-range: 120px 620px; }
+    /* Section headings rise into place. */
+    .section .hm-head, .section .hp-head, .ft__main > .eyebrow, .ft__main > h2, .ft__lead { animation: mo-rise linear both; animation-timeline: view(); animation-range: entry 0% cover 24%; }
+    /* Phones swing in from their side in 3D, and tip back a little as they leave. */
+    .pg-shot, .ft__shot, .rc-phones, .guide-shots, .pg-split > figure { perspective: 1400px; }
+    .pg-shot .dev, .ft__shot .dev, .ft__shot > .rc-place, .rc-phone {
+      animation: mo-swing linear both, mo-leave linear both; animation-timeline: view(); animation-range: entry 0% cover 34%, exit 15% exit 100%;
+    }
+    .ft--rev .ft__shot .dev, .pg-shots-row > .pg-shot:nth-child(even) .dev, .rc-phones > .rc-phone:nth-child(n+2) { animation-name: mo-swing-r, mo-leave; }
+    .rc-phones > .rc-phone:nth-child(2) { animation-range: entry 10% cover 40%, exit 15% exit 100%; }
+    .rc-phones > .rc-phone:nth-child(3) { animation-range: entry 20% cover 46%, exit 15% exit 100%; }
+    /* The screen tour is a cover flow: each phone turns to face you as it passes the middle. */
+    .shots__list > li { perspective: 900px; }
+    .shots__item { animation: mo-cover linear both; animation-timeline: view(inline); }
+    /* Cards tip up from the road; list rows slide in from the lane. */
+    .sx-grid, .rc-grid, .rc-patches { perspective: 1200px; }
+    .sx-card, .rc-card, .cmp__wrap, .px-solo, .hp-final__box { animation: mo-tip linear both; animation-timeline: view(); animation-range: entry 0% cover 26%; transform-origin: 50% 100%; }
+    .ft-item, .rc-ladder > li { animation: mo-slide linear both; animation-timeline: view(); animation-range: entry 0% cover 20%; }
+    .rc-patches > li { animation: mo-flip linear both; animation-timeline: view(); animation-range: entry 20% cover 30%; }
+    .rc-patches > li:nth-child(2) { animation-range: entry 45% cover 34%; }
+    .rc-patches > li:nth-child(3) { animation-range: entry 70% cover 38%; }
+    .rc-patches > li:nth-child(4) { animation-range: entry 95% cover 42%; }
+    .rc-patches > li:nth-child(5) { animation-range: cover 12% cover 46%; }
+    /* Level ladders: the dashed road fills solid as you climb. */
+    .rc-ladder { view-timeline: --mo-ladder block; }
+    .rc-ladder::after { content: ""; position: absolute; left: 23px; top: 24px; bottom: 24px; width: 3px; border-radius: 2px; background: #D9822B; transform-origin: 50% 0; animation: mo-growy linear both; animation-timeline: --mo-ladder; animation-range: cover 18% cover 72%; }
+  }
+  /* A phone leans toward the pointer (site.js sets --mx / --my between -1 and 1 on devices with a mouse). */
+  .dev, .rc-phone { --mx: 0; --my: 0; }
+  .dev { transform: perspective(900px) rotateX(calc(var(--my) * -7deg)) rotateY(calc(var(--mx) * 9deg)); transition: transform .25s var(--ease); }
+  .rc-phone.rc-phone { transform: perspective(900px) translateY(var(--rc-lift, 0)) rotate(var(--rc-tilt, 0deg)) rotateX(calc(var(--my) * -7deg)) rotateY(calc(var(--mx) * 9deg)); }
+  /* Page to page: the old page sinks back, the new one rolls up. */
+  ::view-transition-old(root) { animation: vt-out2 220ms var(--ease) both; }
+  ::view-transition-new(root) { animation: vt-in2 420ms var(--ease) both; }
+  @keyframes vt-out2 { to { opacity: 0; transform: scale(.965) translateY(-14px); } }
+  @keyframes vt-in2 { from { opacity: 0; transform: translateY(34px) scale(1.012); } }
+}

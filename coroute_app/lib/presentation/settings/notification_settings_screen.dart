@@ -8,6 +8,10 @@ import '../../data/services/notification_prefs_service.dart';
 import '../../data/services/push_service.dart';
 import '../../domain/notify/notification_categories.dart';
 import '../widgets/offline_status.dart';
+import '../onboarding_settings_v362/os_widgets_v362.dart';
+
+// v3.62 wave 6: the Set_Notifications layout shares this State (same switches and calls).
+part 'notification_settings_v362.dart';
 
 /// v3.64 Settings > Notifications: one switch per category (Safety alerts locked on), quiet hours, and a prompt
 /// when Android notifications are off for CoRoute. The gateway applies the choices to every push
@@ -75,6 +79,8 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
     final push = context.watch<PushService?>();
     final prefs = svc?.prefs ?? const NotificationPrefsModel();
     final q = prefs.quiet;
+    // v3.62 wave 6 (board Set_Notifications): the new look while redesignV362 is on; the body below is unchanged.
+    if (osV362On(context)) return _buildV362(context, svc, push, prefs, q);
     return Scaffold(
       appBar: AppBar(title: const Text(NotificationSettingsScreen.title)),
       body: SafeArea(

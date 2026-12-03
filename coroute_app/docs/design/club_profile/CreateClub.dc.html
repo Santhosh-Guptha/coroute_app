@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Create a club</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#2B7A8C}a:hover{color:#1F5F6E}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #F6F4F0; font-family: Manrope, system-ui, sans-serif; color: #1F2328; display: flex; flex-direction: column; overflow: hidden">
+  <header style="height: 56px; flex-shrink: 0; display: flex; align-items: center; gap: 4px; padding: 0 8px; background: #fff">
+    <button aria-label="Back" style="width: 44px; height: 44px; border: 0; background: none; color: #1F2328; display: flex; align-items: center; justify-content: center">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"></path></svg>
+    </button>
+    <h1 style="margin: 0; flex: 1; font-size: 18px; font-weight: 700">New club</h1>
+    <button style="height: 40px; padding: 0 12px; border: 0; background: none; color: #2B7A8C; font: 700 15px Manrope, sans-serif">Skip</button>
+  </header>
+  <div style="background: #fff; padding: 0 16px 12px; border-bottom: 1px solid #E4E9E8">
+    <div style="display: flex; gap: 6px" aria-hidden="true">
+      <div style="flex: 1; height: 4px; border-radius: 2px; background: #2B7A8C"></div>
+      <div style="flex: 1; height: 4px; border-radius: 2px; background: #2B7A8C"></div>
+      <div style="flex: 1; height: 4px; border-radius: 2px; background: #DDE3E2"></div>
+    </div>
+    <div style="margin-top: 8px; font-size: 13px; color: #4A5A58">Step 2 of 3 · Look and rules (you can add these later)</div>
+  </div>
+  <div style="flex: 1; padding: 16px; display: flex; flex-direction: column; gap: 14px">
+    <section style="position: relative; height: 150px">
+      <button style="position: absolute; inset: 0 0 34px 0; border: 2px dashed #9FB4B8; border-radius: 16px; background: #EAF1F2; color: #1F5F6E; font: 700 14px Manrope, sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"></rect><path d="M3 16l5-5 4 4 3-3 6 6"></path></svg>
+        Add a cover photo
+      </button>
+      <button aria-label="Add a club picture" style="position: absolute; left: 14px; bottom: 0; width: 72px; height: 72px; border-radius: 20px; border: 3px solid #F6F4F0; background: #2B7A8C; color: #fff; display: flex; align-items: center; justify-content: center">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h3l2-3h6l2 3h3v13H4z"></path><circle cx="12" cy="13" r="4"></circle></svg>
+      </button>
+    </section>
+    <section style="background: #fff; border: 1px solid #E4E9E8; border-radius: 16px; padding: 14px; display: flex; flex-direction: column; gap: 10px">
+      <div style="display: flex; justify-content: space-between; align-items: baseline">
+        <h2 style="margin: 0; font-size: 16px; font-weight: 700">Rules</h2>
+        <span style="font-size: 12px; color: #4A5A58">Optional</span>
+      </div>
+      <div style="font-size: 14px; color: #4A5A58; line-height: 1.45">Start from a common rule, or write your own.</div>
+      <div style="display: flex; flex-wrap: wrap; gap: 8px">
+        <button style="min-height: 40px; padding: 6px 12px; border-radius: 20px; border: 1px solid #2B7A8C; background: #E2EFF2; color: #1F5F6E; font: 600 13px Manrope, sans-serif">✓ Full riding gear</button>
+        <button style="min-height: 40px; padding: 6px 12px; border-radius: 20px; border: 1px solid #CBD5D3; background: #fff; color: #1F2328; font: 600 13px Manrope, sans-serif">+ Follow the lead rider</button>
+        <button style="min-height: 40px; padding: 6px 12px; border-radius: 20px; border: 1px solid #CBD5D3; background: #fff; color: #1F2328; font: 600 13px Manrope, sans-serif">+ No racing</button>
+        <button style="min-height: 40px; padding: 6px 12px; border-radius: 20px; border: 1px solid #CBD5D3; background: #fff; color: #1F2328; font: 600 13px Manrope, sans-serif">+ Be kind in chat</button>
+      </div>
+      <button style="height: 44px; border: 0; background: none; color: #2B7A8C; font: 700 14px Manrope, sans-serif; display: flex; align-items: center; gap: 8px; padding: 0">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>
+        Write your own rule
+      </button>
+    </section>
+  </div>
+  <div style="padding: 12px 16px 20px; background: #fff; border-top: 1px solid #E4E9E8">
+    <button style="width: 100%; height: 52px; border: 0; border-radius: 14px; background: #2B7A8C; color: #fff; font: 700 16px Manrope, sans-serif">Next: invite riders</button>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

@@ -13,6 +13,7 @@ import '../../data/services/settings_service.dart';
 import '../account/edit_profile_screen.dart';
 import '../checklist/pre_ride_checklist_screen.dart';
 import '../diagnostics/pre_ride_phone_check_screen.dart';
+import '../home_trips_v362/ht_widgets_v362.dart' show htV362On;
 import '../ride/network_consent_sheet.dart';
 import '../safety/oem_battery_guide.dart';
 import '../safety/safety_settings_sheet.dart';
@@ -334,6 +335,7 @@ class _PreRideChecklistSheetState extends State<PreRideChecklistSheet> with Widg
   @override
   Widget build(BuildContext context) {
     final maxHeight = MediaQuery.sizeOf(context).height * 0.9;
+    if (htV362On(context)) return _buildV362(maxHeight);
     return ConstrainedBox(
       constraints: BoxConstraints(maxHeight: maxHeight),
       child: Column(
@@ -411,6 +413,122 @@ class _PreRideChecklistSheetState extends State<PreRideChecklistSheet> with Widg
           ),
           const SizedBox(height: Space.s12),
           DsButton(label: 'Start the ride', icon: Icons.play_arrow_rounded, onPressed: _start),
+        ],
+      ),
+    );
+  }
+
+  /// v3.62 wave 3 Trips_StartCheck ("Before you ride"): a layout restyle only. Every text is the same, word for word
+  /// (the same constants), the same checks, fixes, ticks, 24-hour skip and Start. No slang and no points here.
+  Widget _buildV362(double maxHeight) {
+    Widget group(List<Widget> children, {Key? key}) => Padding(
+          padding: const EdgeInsets.only(bottom: Space.s12),
+          child: DsCard(key: key, padding: const EdgeInsets.symmetric(horizontal: Space.s12, vertical: Space.s4), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children)),
+        );
+    CheckboxListTile tick({required bool value, required String text, required ValueChanged<bool?> onChanged, bool muted = false}) => CheckboxListTile(
+          contentPadding: EdgeInsets.zero,
+          value: value,
+          activeColor: AppTheme.brand,
+          checkboxShape: const RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(6))),
+          side: BorderSide(color: AppTheme.border2, width: 2),
+          controlAffinity: ListTileControlAffinity.leading,
+          title: Text(text, style: muted ? AppText.body.copyWith(color: AppTheme.text2) : AppText.body.copyWith(fontWeight: FontWeight.w700)),
+          onChanged: onChanged,
+        );
+    final safety = _safetyRows();
+    return ConstrainedBox(
+      key: const Key('start_check_v362'),
+      constraints: BoxConstraints(maxHeight: maxHeight),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const AppSheetHeader(title: 'Before you ride', subtitle: 'A quick check. Nothing here is sent anywhere.'),
+          Flexible(
+            child: ListView(
+              shrinkWrap: true,
+              padding: const EdgeInsets.only(top: Space.s4),
+              children: [
+                Container(
+                  margin: const EdgeInsets.only(bottom: Space.s12),
+                  padding: const EdgeInsets.all(Space.s12),
+                  decoration: BoxDecoration(color: AppTheme.tint, borderRadius: BorderRadius.circular(16)),
+                  child: Row(children: [
+                    Icon(Icons.sports_motorsports_rounded, size: 28, color: AppTheme.accentText),
+                    const SizedBox(width: Space.s12),
+                    Expanded(child: Text(PreRideChecklistSheet.documentsLine, maxLines: 3, overflow: TextOverflow.ellipsis, style: AppText.body.copyWith(fontWeight: FontWeight.w700))),
+                  ]),
+                ),
+                group([for (var i = 0; i < _checks.length; i++) _autoRowV362(i, last: i == _checks.length - 1)], key: const Key('start_check_auto')),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: Space.s12),
+                  child: OutlinedButton.icon(
+                    key: const Key('start_check_phone'),
+                    style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+                    icon: const Icon(Icons.phonelink_setup_rounded, size: 18),
+                    label: const Text('Full phone check (GPS, sensors, sound)'),
+                    onPressed: _openPhoneCheck,
+                  ),
+                ),
+                // The crash detection rows, unchanged (the divider before them is dropped inside the card).
+                if (safety.isNotEmpty) group(safety.skip(1).toList(), key: const Key('start_check_safety')),
+                group([
+                  for (var i = 0; i < PreRideChecklist.manualItems.length; i++)
+                    tick(
+                      value: _ticked.contains(i),
+                      text: PreRideChecklist.manualItems[i],
+                      onChanged: (v) => setState(() {
+                        if (v == true) {
+                          _ticked.add(i);
+                        } else {
+                          _ticked.remove(i);
+                        }
+                      }),
+                    ),
+                ], key: const Key('start_check_manual')),
+                tick(value: _skip24h, text: 'Do not show for 24 hours', muted: true, onChanged: (v) => setState(() => _skip24h = v == true)),
+              ],
+            ),
+          ),
+          const SizedBox(height: Space.s12),
+          DsButton(label: 'Start the ride', icon: Icons.play_arrow_rounded, onPressed: _start),
+        ],
+      ),
+    );
+  }
+
+  /// v3.62 one automatic check: the same title, lines and fix as [_autoRow], with a 48 dp "Fix it" button.
+  Widget _autoRowV362(int i, {bool last = false}) {
+    final c = _checks[i];
+    final attention = !c.ok && !c.infoOnly;
+    final color = c.ok ? AppTheme.accentText : (attention ? AppTheme.warnText : AppTheme.muted);
+    return Container(
+      constraints: const BoxConstraints(minHeight: 56),
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      decoration: BoxDecoration(border: last ? null : Border(bottom: BorderSide(color: AppTheme.border))),
+      child: Row(
+        children: [
+          Icon(c.ok ? Icons.check_circle_rounded : (attention ? Icons.error_outline_rounded : Icons.info_outline_rounded), size: 24, color: color),
+          const SizedBox(width: Space.s12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(c.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppText.body.copyWith(fontWeight: FontWeight.w700)),
+                const SizedBox(height: 1),
+                Text(c.ok ? c.okText : c.problemText, style: AppText.caption.copyWith(color: attention ? AppTheme.warnText : AppTheme.muted)),
+              ],
+            ),
+          ),
+          if (!c.ok && c.fix != null) ...[
+            const SizedBox(width: Space.s8),
+            FilledButton(
+              key: ValueKey('start_check_fix_$i'),
+              style: FilledButton.styleFrom(backgroundColor: AppTheme.brand, foregroundColor: Colors.white, minimumSize: const Size(64, 48), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+              onPressed: () => _fix(i),
+              child: const Text('Fix it', style: TextStyle(fontWeight: FontWeight.w700)),
+            ),
+          ],
         ],
       ),
     );

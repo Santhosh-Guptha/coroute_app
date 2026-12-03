@@ -1,0 +1,2045 @@
+{
+ "v": 3,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-12-03T11:00:00Z"
+ },
+ "title": "CoRoute v3.62 Redesign",
+ "launch": {
+  "view": "canvas",
+  "page": "kit"
+ },
+ "pages": [
+  {
+   "id": "kit",
+   "name": "Start here: stamp and voice"
+  },
+  {
+   "id": "trip",
+   "name": "Trip creation"
+  },
+  {
+   "id": "invite",
+   "name": "Invites"
+  },
+  {
+   "id": "share",
+   "name": "Share cards"
+  },
+  {
+   "id": "perms",
+   "name": "Permissions"
+  },
+  {
+   "id": "home",
+   "name": "Home"
+  },
+  {
+   "id": "profile",
+   "name": "Profile"
+  },
+  {
+   "id": "club",
+   "name": "Club page"
+  },
+  {
+   "id": "explore",
+   "name": "Explore"
+  },
+  {
+   "id": "ride",
+   "name": "Live ride"
+  },
+  {
+   "id": "after",
+   "name": "After the ride"
+  },
+  {
+   "id": "rewards",
+   "name": "Rewards"
+  },
+  {
+   "id": "community",
+   "name": "Community and chat"
+  },
+  {
+   "id": "safety",
+   "name": "Safety centre"
+  },
+  {
+   "id": "start",
+   "name": "Sign-in and setup"
+  },
+  {
+   "id": "trips",
+   "name": "My trips and trip page"
+  },
+  {
+   "id": "settings",
+   "name": "Settings"
+  },
+  {
+   "id": "reviews",
+   "name": "Reviews and feedback"
+  }
+ ],
+ "boards": {
+  "Main.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1280,
+   "h": 900,
+   "title": "Club stamp and riding voice",
+   "page": "kit"
+  },
+  "Invite_Main.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Invite riders",
+   "page": "invite"
+  },
+  "Invite_Methods.dc.html": {
+   "x": 470,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Code, link and QR",
+   "page": "invite"
+  },
+  "Invite_Status.dc.html": {
+   "x": 940,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Who is riding",
+   "page": "invite"
+  },
+  "Invite_Received.dc.html": {
+   "x": 1410,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "You are invited",
+   "page": "invite"
+  },
+  "Invite_JoinWithCode.dc.html": {
+   "x": 1880,
+   "y": 0,
+   "w": 860,
+   "h": 844,
+   "title": "Join with a code + errors",
+   "page": "invite"
+  },
+  "Invite_ClubInvite.dc.html": {
+   "x": 2820,
+   "y": 0,
+   "w": 860,
+   "h": 844,
+   "title": "Crew and club invite",
+   "page": "invite"
+  },
+  "Invite_RowMenu.dc.html": {
+   "x": 3760,
+   "y": 0,
+   "w": 860,
+   "h": 844,
+   "title": "Rider options",
+   "page": "invite"
+  },
+  "Home_Default.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 390,
+   "h": 1200,
+   "title": "Home (full scroll)",
+   "page": "home"
+  },
+  "Home_NewRider.dc.html": {
+   "x": 470,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "New rider",
+   "page": "home"
+  },
+  "Home_RideToday.dc.html": {
+   "x": 940,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Ride today",
+   "page": "home"
+  },
+  "Home_RideActive.dc.html": {
+   "x": 1410,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Ride in progress",
+   "page": "home"
+  },
+  "Home_QuickActions.dc.html": {
+   "x": 1880,
+   "y": 0,
+   "w": 860,
+   "h": 844,
+   "title": "Ride key sheet",
+   "page": "home"
+  },
+  "Home_CardMenus.dc.html": {
+   "x": 2820,
+   "y": 0,
+   "w": 860,
+   "h": 844,
+   "title": "Card menus + Customise Home",
+   "page": "home"
+  },
+  "Home_Dark.dc.html": {
+   "x": 3760,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Home, dark",
+   "page": "home"
+  },
+  "Home_LargeText.dc.html": {
+   "x": 4230,
+   "y": 0,
+   "w": 860,
+   "h": 844,
+   "title": "Large text x1.3 / x2",
+   "page": "home"
+  },
+  "Trip_OnePage.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 390,
+   "h": 1880,
+   "title": "New ride, one page",
+   "page": "trip"
+  },
+  "Trip_KindOptions.dc.html": {
+   "x": 470,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Ride kind",
+   "page": "trip"
+  },
+  "Trip_WhereOptions.dc.html": {
+   "x": 940,
+   "y": 0,
+   "w": 860,
+   "h": 844,
+   "title": "Where options",
+   "page": "trip"
+  },
+  "Trip_WhenOptions.dc.html": {
+   "x": 1880,
+   "y": 0,
+   "w": 860,
+   "h": 844,
+   "title": "When options",
+   "page": "trip"
+  },
+  "Trip_WhoOptions.dc.html": {
+   "x": 2820,
+   "y": 0,
+   "w": 860,
+   "h": 844,
+   "title": "Who options + club stamps",
+   "page": "trip"
+  },
+  "Trip_MoreOptions.dc.html": {
+   "x": 3760,
+   "y": 0,
+   "w": 860,
+   "h": 844,
+   "title": "More options",
+   "page": "trip"
+  },
+  "Trip_Created.dc.html": {
+   "x": 4700,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Trip created",
+   "page": "trip"
+  },
+  "Trip_RideAloneNow.dc.html": {
+   "x": 5170,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Lone wolf, right now",
+   "page": "trip"
+  },
+  "Share_Editor.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Share card editor",
+   "page": "share"
+  },
+  "Share_PhotoTools.dc.html": {
+   "x": 470,
+   "y": 0,
+   "w": 860,
+   "h": 844,
+   "title": "Photo tools",
+   "page": "share"
+  },
+  "Share_TextTools.dc.html": {
+   "x": 1410,
+   "y": 0,
+   "w": 860,
+   "h": 844,
+   "title": "Text tools + caption ideas",
+   "page": "share"
+  },
+  "Share_StatsColours.dc.html": {
+   "x": 2350,
+   "y": 0,
+   "w": 860,
+   "h": 844,
+   "title": "Stats and colours",
+   "page": "share"
+  },
+  "Share_ClubStamp.dc.html": {
+   "x": 3290,
+   "y": 0,
+   "w": 860,
+   "h": 844,
+   "title": "Club stamp sticker",
+   "page": "share"
+  },
+  "Share_SizeExport.dc.html": {
+   "x": 4230,
+   "y": 0,
+   "w": 860,
+   "h": 844,
+   "title": "Size and share",
+   "page": "share"
+  },
+  "Share_SavedStyles.dc.html": {
+   "x": 5170,
+   "y": 0,
+   "w": 860,
+   "h": 844,
+   "title": "My style + club style",
+   "page": "share"
+  },
+  "Share_Templates.dc.html": {
+   "x": 0,
+   "y": 1230,
+   "w": 1300,
+   "h": 900,
+   "title": "Ride templates",
+   "page": "share"
+  },
+  "Share_FunTemplates.dc.html": {
+   "x": 1380,
+   "y": 1230,
+   "w": 1300,
+   "h": 900,
+   "title": "Fun ride templates",
+   "page": "share"
+  },
+  "Share_ClubTemplates.dc.html": {
+   "x": 2760,
+   "y": 1230,
+   "w": 1300,
+   "h": 900,
+   "title": "Club invite templates",
+   "page": "share"
+  },
+  "Share_InviteTemplates.dc.html": {
+   "x": 4140,
+   "y": 1230,
+   "w": 1300,
+   "h": 900,
+   "title": "Ride invite templates",
+   "page": "share"
+  },
+  "Perm_Welcome.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Welcome: gear up your phone",
+   "page": "perms"
+  },
+  "Perm_Location.dc.html": {
+   "x": 470,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Location",
+   "page": "perms"
+  },
+  "Perm_BackgroundLocation.dc.html": {
+   "x": 940,
+   "y": 0,
+   "w": 390,
+   "h": 980,
+   "title": "Background location (full disclosure)",
+   "page": "perms"
+  },
+  "Perm_Notifications.dc.html": {
+   "x": 1410,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Notifications",
+   "page": "perms"
+  },
+  "Perm_EmergencyTexts.dc.html": {
+   "x": 1880,
+   "y": 0,
+   "w": 390,
+   "h": 960,
+   "title": "Emergency texts (full disclosure)",
+   "page": "perms"
+  },
+  "Perm_LockScreenAlarm.dc.html": {
+   "x": 2350,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Lock screen alarm",
+   "page": "perms"
+  },
+  "Perm_Battery.dc.html": {
+   "x": 2820,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Battery",
+   "page": "perms"
+  },
+  "Perm_Microphone.dc.html": {
+   "x": 3290,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Microphone",
+   "page": "perms"
+  },
+  "Perm_Nearby.dc.html": {
+   "x": 3760,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Nearby devices",
+   "page": "perms"
+  },
+  "Perm_Denied.dc.html": {
+   "x": 4230,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "After Android answers",
+   "page": "perms"
+  },
+  "Perm_Done.dc.html": {
+   "x": 4700,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Ready to roll",
+   "page": "perms"
+  },
+  "Perm_ListLater.dc.html": {
+   "x": 5170,
+   "y": 0,
+   "w": 390,
+   "h": 1800,
+   "title": "Permissions list (later visits)",
+   "page": "perms"
+  },
+  "Profile_Main.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 390,
+   "h": 1200,
+   "title": "My profile (full scroll)",
+   "page": "profile"
+  },
+  "Profile_EditInPlace.dc.html": {
+   "x": 470,
+   "y": 0,
+   "w": 860,
+   "h": 844,
+   "title": "Edit rider card",
+   "page": "profile"
+  },
+  "Profile_Garage.dc.html": {
+   "x": 1410,
+   "y": 0,
+   "w": 860,
+   "h": 844,
+   "title": "Your garage",
+   "page": "profile"
+  },
+  "Profile_Score.dc.html": {
+   "x": 2350,
+   "y": 0,
+   "w": 860,
+   "h": 844,
+   "title": "Road cred",
+   "page": "profile"
+  },
+  "Profile_Badges.dc.html": {
+   "x": 3290,
+   "y": 0,
+   "w": 860,
+   "h": 844,
+   "title": "Patches earned",
+   "page": "profile"
+  },
+  "Profile_Rides.dc.html": {
+   "x": 4230,
+   "y": 0,
+   "w": 860,
+   "h": 844,
+   "title": "Ride log",
+   "page": "profile"
+  },
+  "Profile_Privacy.dc.html": {
+   "x": 5170,
+   "y": 0,
+   "w": 860,
+   "h": 844,
+   "title": "Privacy",
+   "page": "profile"
+  },
+  "Profile_PublicView.dc.html": {
+   "x": 6110,
+   "y": 0,
+   "w": 860,
+   "h": 844,
+   "title": "What other riders see",
+   "page": "profile"
+  },
+  "Profile_Dark.dc.html": {
+   "x": 7050,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "My profile, dark",
+   "page": "profile"
+  },
+  "Club_Page.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Club page (rider view)",
+   "page": "club"
+  },
+  "Club_EditClub.dc.html": {
+   "x": 470,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Edit club (admin)",
+   "page": "club"
+  },
+  "Club_AdjustCover.dc.html": {
+   "x": 940,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Adjust cover photo",
+   "page": "club"
+  },
+  "Club_JoinRules.dc.html": {
+   "x": 1410,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Join: accept the rules",
+   "page": "club"
+  },
+  "Club_AboutRules.dc.html": {
+   "x": 0,
+   "y": 1224,
+   "w": 390,
+   "h": 844,
+   "title": "About and all rules",
+   "page": "club"
+  },
+  "Club_RidesTab.dc.html": {
+   "x": 470,
+   "y": 1224,
+   "w": 390,
+   "h": 844,
+   "title": "Rides tab",
+   "page": "club"
+  },
+  "Club_MembersTab.dc.html": {
+   "x": 940,
+   "y": 1224,
+   "w": 390,
+   "h": 844,
+   "title": "Members tab (admin)",
+   "page": "club"
+  },
+  "Club_ChatTab.dc.html": {
+   "x": 1410,
+   "y": 1224,
+   "w": 390,
+   "h": 844,
+   "title": "Chat tab",
+   "page": "club"
+  },
+  "Club_RuleSheet.dc.html": {
+   "x": 1880,
+   "y": 1224,
+   "w": 390,
+   "h": 844,
+   "title": "Add or edit a rule",
+   "page": "club"
+  },
+  "Club_CreateClub.dc.html": {
+   "x": 2350,
+   "y": 1224,
+   "w": 390,
+   "h": 844,
+   "title": "Create a club",
+   "page": "club"
+  },
+  "Club_PageDark.dc.html": {
+   "x": 2820,
+   "y": 1224,
+   "w": 390,
+   "h": 844,
+   "title": "Club page, dark",
+   "page": "club"
+  },
+  "Exp_Main.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 390,
+   "h": 1480,
+   "title": "Explore main",
+   "page": "explore"
+  },
+  "Exp_Map.dc.html": {
+   "x": 470,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Explore map",
+   "page": "explore"
+  },
+  "Exp_Search.dc.html": {
+   "x": 940,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Explore search results",
+   "page": "explore"
+  },
+  "Exp_Destination.dc.html": {
+   "x": 1410,
+   "y": 0,
+   "w": 390,
+   "h": 1500,
+   "title": "Destination detail",
+   "page": "explore"
+  },
+  "Exp_Dark.dc.html": {
+   "x": 1880,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Explore dark",
+   "page": "explore"
+  },
+  "Exp_Filters.dc.html": {
+   "x": 2350,
+   "y": 0,
+   "w": 860,
+   "h": 844,
+   "title": "Explore filters",
+   "page": "explore"
+  },
+  "Exp_Customise.dc.html": {
+   "x": 3290,
+   "y": 0,
+   "w": 860,
+   "h": 844,
+   "title": "Explore make it yours",
+   "page": "explore"
+  },
+  "Exp_RideDetail.dc.html": {
+   "x": 4230,
+   "y": 0,
+   "w": 860,
+   "h": 844,
+   "title": "Open ride detail",
+   "page": "explore"
+  },
+  "Exp_Suggest.dc.html": {
+   "x": 5170,
+   "y": 0,
+   "w": 860,
+   "h": 844,
+   "title": "Suggest a place",
+   "page": "explore"
+  },
+  "Exp_Empty.dc.html": {
+   "x": 6110,
+   "y": 0,
+   "w": 860,
+   "h": 844,
+   "title": "Explore empty and offline",
+   "page": "explore"
+  },
+  "Ride_Cockpit.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Live cockpit",
+   "page": "ride"
+  },
+  "Ride_Pack.dc.html": {
+   "x": 470,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Pack list",
+   "page": "ride"
+  },
+  "Ride_Offline.dc.html": {
+   "x": 940,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Offline cockpit",
+   "page": "ride"
+  },
+  "Ride_GroupSettings.dc.html": {
+   "x": 1410,
+   "y": 0,
+   "w": 390,
+   "h": 1200,
+   "title": "Group settings",
+   "page": "ride"
+  },
+  "Ride_Pills.dc.html": {
+   "x": 1880,
+   "y": 0,
+   "w": 860,
+   "h": 844,
+   "title": "HUD pills",
+   "page": "ride"
+  },
+  "Ride_RiderMenu.dc.html": {
+   "x": 2820,
+   "y": 0,
+   "w": 860,
+   "h": 844,
+   "title": "Rider options",
+   "page": "ride"
+  },
+  "Ride_Messages.dc.html": {
+   "x": 3760,
+   "y": 0,
+   "w": 860,
+   "h": 844,
+   "title": "Ride chat",
+   "page": "ride"
+  },
+  "Ride_Stops.dc.html": {
+   "x": 4700,
+   "y": 0,
+   "w": 860,
+   "h": 844,
+   "title": "Group stops",
+   "page": "ride"
+  },
+  "Ride_Hazard.dc.html": {
+   "x": 5640,
+   "y": 0,
+   "w": 860,
+   "h": 844,
+   "title": "Road hazard",
+   "page": "ride"
+  },
+  "Ride_Alerts.dc.html": {
+   "x": 6580,
+   "y": 0,
+   "w": 860,
+   "h": 844,
+   "title": "Rider alerts",
+   "page": "ride"
+  },
+  "Ride_EndRide.dc.html": {
+   "x": 7520,
+   "y": 0,
+   "w": 860,
+   "h": 844,
+   "title": "End ride",
+   "page": "ride"
+  },
+  "Ride_Layout.dc.html": {
+   "x": 8460,
+   "y": 0,
+   "w": 860,
+   "h": 844,
+   "title": "Cockpit layout",
+   "page": "ride"
+  },
+  "After_Wrapup.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 860,
+   "h": 844,
+   "title": "Wheels down wrap-up",
+   "page": "after"
+  },
+  "After_Rewards.dc.html": {
+   "x": 940,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Road points earned",
+   "page": "after"
+  },
+  "After_Journey.dc.html": {
+   "x": 1410,
+   "y": 0,
+   "w": 390,
+   "h": 1200,
+   "title": "Journey summary",
+   "page": "after"
+  },
+  "After_Dark.dc.html": {
+   "x": 1880,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Wheels down dark",
+   "page": "after"
+  },
+  "After_Stops.dc.html": {
+   "x": 2350,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Stops timeline",
+   "page": "after"
+  },
+  "After_Crew.dc.html": {
+   "x": 2820,
+   "y": 0,
+   "w": 860,
+   "h": 844,
+   "title": "The crew and kudos",
+   "page": "after"
+  },
+  "After_Replay.dc.html": {
+   "x": 3760,
+   "y": 0,
+   "w": 860,
+   "h": 844,
+   "title": "Replay and playback",
+   "page": "after"
+  },
+  "After_Expenses.dc.html": {
+   "x": 4700,
+   "y": 0,
+   "w": 860,
+   "h": 844,
+   "title": "Ride expenses split",
+   "page": "after"
+  },
+  "After_Report.dc.html": {
+   "x": 5640,
+   "y": 0,
+   "w": 860,
+   "h": 844,
+   "title": "Ride report and sharing",
+   "page": "after"
+  },
+  "After_Prompts.dc.html": {
+   "x": 6580,
+   "y": 0,
+   "w": 860,
+   "h": 844,
+   "title": "One end-of-ride prompt",
+   "page": "after"
+  },
+  "After_Customise.dc.html": {
+   "x": 7520,
+   "y": 0,
+   "w": 860,
+   "h": 844,
+   "title": "Make the journey yours",
+   "page": "after"
+  },
+  "Rew_Hub.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Road points hub",
+   "page": "rewards"
+  },
+  "Rew_HowItWorks.dc.html": {
+   "x": 1410,
+   "y": 0,
+   "w": 390,
+   "h": 1200,
+   "title": "How Road points work",
+   "page": "rewards"
+  },
+  "Rew_Patches.dc.html": {
+   "x": 2820,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Patch catalogue",
+   "page": "rewards"
+  },
+  "Rew_PatchDetail.dc.html": {
+   "x": 3290,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Patch detail sheet",
+   "page": "rewards"
+  },
+  "Rew_Awards.dc.html": {
+   "x": 5170,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Monthly awards",
+   "page": "rewards"
+  },
+  "Rew_Challenges.dc.html": {
+   "x": 5640,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Challenges",
+   "page": "rewards"
+  },
+  "Rew_Leaderboard.dc.html": {
+   "x": 4230,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Club leaderboard",
+   "page": "rewards"
+  },
+  "Rew_Unlocks.dc.html": {
+   "x": 1880,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Patch vault",
+   "page": "rewards"
+  },
+  "Rew_History.dc.html": {
+   "x": 6110,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Points history",
+   "page": "rewards"
+  },
+  "Rew_LevelUp.dc.html": {
+   "x": 6580,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Level up",
+   "page": "rewards"
+  },
+  "Rew_Customise.dc.html": {
+   "x": 4700,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Who sees my riding",
+   "page": "rewards"
+  },
+  "Com_Hub.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 390,
+   "h": 1200,
+   "title": "Community hub",
+   "page": "community"
+  },
+  "Com_Friends.dc.html": {
+   "x": 470,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Friends",
+   "page": "community"
+  },
+  "Com_ChatList.dc.html": {
+   "x": 940,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Chat list",
+   "page": "community"
+  },
+  "Com_Alerts.dc.html": {
+   "x": 1410,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Alerts inbox",
+   "page": "community"
+  },
+  "Com_Dark.dc.html": {
+   "x": 1880,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Community dark",
+   "page": "community"
+  },
+  "Com_Find.dc.html": {
+   "x": 2350,
+   "y": 0,
+   "w": 860,
+   "h": 844,
+   "title": "Find communities",
+   "page": "community"
+  },
+  "Com_HubCustomise.dc.html": {
+   "x": 3290,
+   "y": 0,
+   "w": 860,
+   "h": 844,
+   "title": "Make it yours",
+   "page": "community"
+  },
+  "Com_CreateCrew.dc.html": {
+   "x": 4230,
+   "y": 0,
+   "w": 860,
+   "h": 844,
+   "title": "Create a crew",
+   "page": "community"
+  },
+  "Com_Conversation.dc.html": {
+   "x": 5170,
+   "y": 0,
+   "w": 860,
+   "h": 844,
+   "title": "Trip chat",
+   "page": "community"
+  },
+  "Com_ChatMenu.dc.html": {
+   "x": 6110,
+   "y": 0,
+   "w": 860,
+   "h": 844,
+   "title": "Message and chat options",
+   "page": "community"
+  },
+  "Com_Channels.dc.html": {
+   "x": 7050,
+   "y": 0,
+   "w": 860,
+   "h": 844,
+   "title": "Friends and Nearby channels",
+   "page": "community"
+  },
+  "Com_Polls.dc.html": {
+   "x": 7990,
+   "y": 0,
+   "w": 860,
+   "h": 844,
+   "title": "Polls",
+   "page": "community"
+  },
+  "Safe_Centre.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 390,
+   "h": 1500,
+   "title": "Safety centre",
+   "page": "safety"
+  },
+  "Safe_EmergencySheet.dc.html": {
+   "x": 470,
+   "y": 0,
+   "w": 390,
+   "h": 1120,
+   "title": "Emergency help",
+   "page": "safety"
+  },
+  "Safe_SOSHold.dc.html": {
+   "x": 940,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Hold to send SOS",
+   "page": "safety"
+  },
+  "Safe_SOSSent.dc.html": {
+   "x": 1410,
+   "y": 0,
+   "w": 860,
+   "h": 844,
+   "title": "SOS sent",
+   "page": "safety"
+  },
+  "Safe_Crash.dc.html": {
+   "x": 2350,
+   "y": 0,
+   "w": 860,
+   "h": 844,
+   "title": "Crash countdown",
+   "page": "safety"
+  },
+  "Safe_Checking.dc.html": {
+   "x": 3290,
+   "y": 0,
+   "w": 1300,
+   "h": 844,
+   "title": "Calm Alerts states",
+   "page": "safety"
+  },
+  "Safe_MedicalID.dc.html": {
+   "x": 4670,
+   "y": 0,
+   "w": 860,
+   "h": 844,
+   "title": "Medical ID",
+   "page": "safety"
+  },
+  "Safe_LockScreen.dc.html": {
+   "x": 5610,
+   "y": 0,
+   "w": 1300,
+   "h": 844,
+   "title": "Lock-screen cockpit",
+   "page": "safety"
+  },
+  "Safe_Contacts.dc.html": {
+   "x": 6990,
+   "y": 0,
+   "w": 860,
+   "h": 844,
+   "title": "Emergency contact",
+   "page": "safety"
+  },
+  "Safe_Guardian.dc.html": {
+   "x": 7930,
+   "y": 0,
+   "w": 860,
+   "h": 1040,
+   "title": "Ride Guardian",
+   "page": "safety"
+  },
+  "Start_Splash.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Splash",
+   "page": "start"
+  },
+  "Start_Welcome.dc.html": {
+   "x": 470,
+   "y": 0,
+   "w": 1300,
+   "h": 844,
+   "title": "Welcome carousel",
+   "page": "start"
+  },
+  "Start_Points.dc.html": {
+   "x": 1850,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "How Road points work",
+   "page": "start"
+  },
+  "Start_SignIn.dc.html": {
+   "x": 2320,
+   "y": 0,
+   "w": 860,
+   "h": 844,
+   "title": "Sign in",
+   "page": "start"
+  },
+  "Start_Dark.dc.html": {
+   "x": 3260,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Sign in dark",
+   "page": "start"
+  },
+  "Start_SignUp.dc.html": {
+   "x": 3730,
+   "y": 0,
+   "w": 860,
+   "h": 844,
+   "title": "Create account",
+   "page": "start"
+  },
+  "Start_Verify.dc.html": {
+   "x": 4670,
+   "y": 0,
+   "w": 860,
+   "h": 844,
+   "title": "Verify e-mail and codes",
+   "page": "start"
+  },
+  "Start_Profile.dc.html": {
+   "x": 5610,
+   "y": 0,
+   "w": 860,
+   "h": 844,
+   "title": "Who's riding",
+   "page": "start"
+  },
+  "Start_Bike.dc.html": {
+   "x": 6550,
+   "y": 0,
+   "w": 860,
+   "h": 844,
+   "title": "Your iron horse",
+   "page": "start"
+  },
+  "Start_Emergency.dc.html": {
+   "x": 7490,
+   "y": 0,
+   "w": 390,
+   "h": 1340,
+   "title": "Emergency contact",
+   "page": "start"
+  },
+  "Start_Theme.dc.html": {
+   "x": 7960,
+   "y": 0,
+   "w": 860,
+   "h": 844,
+   "title": "Make it yours",
+   "page": "start"
+  },
+  "Start_Ready.dc.html": {
+   "x": 8900,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Ready to roll",
+   "page": "start"
+  },
+  "Trips_List.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 860,
+   "h": 844,
+   "title": "My trips",
+   "page": "trips"
+  },
+  "Trips_Page.dc.html": {
+   "x": 940,
+   "y": 0,
+   "w": 390,
+   "h": 1200,
+   "title": "Trip page",
+   "page": "trips"
+  },
+  "Trips_Dark.dc.html": {
+   "x": 1410,
+   "y": 0,
+   "w": 860,
+   "h": 844,
+   "title": "Trip page dark",
+   "page": "trips"
+  },
+  "Trips_RSVP.dc.html": {
+   "x": 2350,
+   "y": 0,
+   "w": 860,
+   "h": 844,
+   "title": "Trip RSVP",
+   "page": "trips"
+  },
+  "Trips_Checklist.dc.html": {
+   "x": 3290,
+   "y": 0,
+   "w": 860,
+   "h": 844,
+   "title": "Trip checklist",
+   "page": "trips"
+  },
+  "Trips_Route.dc.html": {
+   "x": 4230,
+   "y": 0,
+   "w": 860,
+   "h": 844,
+   "title": "Trip route",
+   "page": "trips"
+  },
+  "Trips_HostMenu.dc.html": {
+   "x": 5170,
+   "y": 0,
+   "w": 860,
+   "h": 844,
+   "title": "Trip host tools",
+   "page": "trips"
+  },
+  "Trips_Commute.dc.html": {
+   "x": 6110,
+   "y": 0,
+   "w": 860,
+   "h": 844,
+   "title": "Daily commute",
+   "page": "trips"
+  },
+  "Trips_StartCheck.dc.html": {
+   "x": 7050,
+   "y": 0,
+   "w": 860,
+   "h": 844,
+   "title": "Before you ride",
+   "page": "trips"
+  },
+  "Trips_Cancelled.dc.html": {
+   "x": 7990,
+   "y": 0,
+   "w": 860,
+   "h": 844,
+   "title": "Cancelled and changed trips",
+   "page": "trips"
+  },
+  "Set_Home.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 390,
+   "h": 1740,
+   "title": "Settings",
+   "page": "settings"
+  },
+  "Set_Dark.dc.html": {
+   "x": 470,
+   "y": 0,
+   "w": 390,
+   "h": 1740,
+   "title": "Settings dark",
+   "page": "settings"
+  },
+  "Set_Search.dc.html": {
+   "x": 940,
+   "y": 0,
+   "w": 860,
+   "h": 844,
+   "title": "Settings search",
+   "page": "settings"
+  },
+  "Set_RideSafety.dc.html": {
+   "x": 1880,
+   "y": 0,
+   "w": 860,
+   "h": 844,
+   "title": "Road safety",
+   "page": "settings"
+  },
+  "Set_Notifications.dc.html": {
+   "x": 2820,
+   "y": 0,
+   "w": 860,
+   "h": 844,
+   "title": "Notifications",
+   "page": "settings"
+  },
+  "Set_Privacy.dc.html": {
+   "x": 3760,
+   "y": 0,
+   "w": 860,
+   "h": 844,
+   "title": "Privacy and location",
+   "page": "settings"
+  },
+  "Set_AppLock.dc.html": {
+   "x": 4700,
+   "y": 0,
+   "w": 860,
+   "h": 844,
+   "title": "App lock",
+   "page": "settings"
+  },
+  "Set_LanguageUnits.dc.html": {
+   "x": 5640,
+   "y": 0,
+   "w": 860,
+   "h": 844,
+   "title": "Appearance and language",
+   "page": "settings"
+  },
+  "Set_Devices.dc.html": {
+   "x": 6580,
+   "y": 0,
+   "w": 860,
+   "h": 844,
+   "title": "Devices",
+   "page": "settings"
+  },
+  "Set_OfflineMaps.dc.html": {
+   "x": 7520,
+   "y": 0,
+   "w": 860,
+   "h": 844,
+   "title": "Offline maps",
+   "page": "settings"
+  },
+  "Set_Account.dc.html": {
+   "x": 8460,
+   "y": 0,
+   "w": 860,
+   "h": 844,
+   "title": "Account and sign out",
+   "page": "settings"
+  },
+  "Set_Rewards.dc.html": {
+   "x": 9400,
+   "y": 0,
+   "w": 860,
+   "h": 844,
+   "title": "Rewards and patches",
+   "page": "settings"
+  },
+  "Rev_StopNudge.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 860,
+   "h": 844,
+   "title": "Stop review nudge",
+   "page": "reviews"
+  },
+  "Rev_QuickReview.dc.html": {
+   "x": 940,
+   "y": 0,
+   "w": 860,
+   "h": 844,
+   "title": "Quick review chips",
+   "page": "reviews"
+  },
+  "Rev_PendingReviews.dc.html": {
+   "x": 1880,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Places waiting for your word",
+   "page": "reviews"
+  },
+  "Rev_StayReview.dc.html": {
+   "x": 2350,
+   "y": 0,
+   "w": 390,
+   "h": 1400,
+   "title": "Stay review",
+   "page": "reviews"
+  },
+  "Rev_Dark.dc.html": {
+   "x": 2820,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Stay nudge, dark",
+   "page": "reviews"
+  },
+  "Rev_PlaceCard.dc.html": {
+   "x": 3290,
+   "y": 0,
+   "w": 860,
+   "h": 844,
+   "title": "Place reviews card",
+   "page": "reviews"
+  },
+  "Rev_OnRoute.dc.html": {
+   "x": 4230,
+   "y": 0,
+   "w": 860,
+   "h": 844,
+   "title": "Rider-approved stops",
+   "page": "reviews"
+  },
+  "Rev_MyReviews.dc.html": {
+   "x": 5170,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "My reviews",
+   "page": "reviews"
+  },
+  "Rev_Report.dc.html": {
+   "x": 5640,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Report a review",
+   "page": "reviews"
+  },
+  "Rev_AppFeedback.dc.html": {
+   "x": 6110,
+   "y": 0,
+   "w": 860,
+   "h": 844,
+   "title": "App feedback",
+   "page": "reviews"
+  },
+  "Rew_Levels.dc.html": {
+   "x": 470,
+   "y": 0,
+   "w": 860,
+   "h": 844,
+   "title": "Rider and club levels",
+   "page": "rewards"
+  },
+  "Rew_Reveal.dc.html": {
+   "x": 2350,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Patch reveal",
+   "page": "rewards"
+  },
+  "Rew_RiderCard.dc.html": {
+   "x": 3760,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Rider card",
+   "page": "rewards"
+  },
+  "Club_Eligibility.dc.html": {
+   "x": 3290,
+   "y": 0,
+   "w": 860,
+   "h": 844,
+   "title": "Who can join editor",
+   "page": "club"
+  },
+  "Club_NotYet.dc.html": {
+   "x": 4230,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Not yet, almost there",
+   "page": "club"
+  }
+ },
+ "order": [
+  "Main.dc.html",
+  "Invite_Main.dc.html",
+  "Invite_Methods.dc.html",
+  "Invite_Status.dc.html",
+  "Invite_Received.dc.html",
+  "Invite_JoinWithCode.dc.html",
+  "Invite_ClubInvite.dc.html",
+  "Invite_RowMenu.dc.html",
+  "Home_Default.dc.html",
+  "Home_NewRider.dc.html",
+  "Home_RideToday.dc.html",
+  "Home_RideActive.dc.html",
+  "Home_QuickActions.dc.html",
+  "Home_CardMenus.dc.html",
+  "Home_Dark.dc.html",
+  "Home_LargeText.dc.html",
+  "Trip_OnePage.dc.html",
+  "Trip_KindOptions.dc.html",
+  "Trip_WhereOptions.dc.html",
+  "Trip_WhenOptions.dc.html",
+  "Trip_WhoOptions.dc.html",
+  "Trip_MoreOptions.dc.html",
+  "Trip_Created.dc.html",
+  "Trip_RideAloneNow.dc.html",
+  "Share_Editor.dc.html",
+  "Share_PhotoTools.dc.html",
+  "Share_TextTools.dc.html",
+  "Share_StatsColours.dc.html",
+  "Share_ClubStamp.dc.html",
+  "Share_SizeExport.dc.html",
+  "Share_SavedStyles.dc.html",
+  "Share_Templates.dc.html",
+  "Share_FunTemplates.dc.html",
+  "Share_ClubTemplates.dc.html",
+  "Share_InviteTemplates.dc.html",
+  "Perm_Welcome.dc.html",
+  "Perm_Location.dc.html",
+  "Perm_BackgroundLocation.dc.html",
+  "Perm_Notifications.dc.html",
+  "Perm_EmergencyTexts.dc.html",
+  "Perm_LockScreenAlarm.dc.html",
+  "Perm_Battery.dc.html",
+  "Perm_Microphone.dc.html",
+  "Perm_Nearby.dc.html",
+  "Perm_Denied.dc.html",
+  "Perm_Done.dc.html",
+  "Perm_ListLater.dc.html",
+  "Profile_Main.dc.html",
+  "Profile_EditInPlace.dc.html",
+  "Profile_Garage.dc.html",
+  "Profile_Score.dc.html",
+  "Profile_Badges.dc.html",
+  "Profile_Rides.dc.html",
+  "Profile_Privacy.dc.html",
+  "Profile_PublicView.dc.html",
+  "Profile_Dark.dc.html",
+  "Club_Page.dc.html",
+  "Club_EditClub.dc.html",
+  "Club_AdjustCover.dc.html",
+  "Club_JoinRules.dc.html",
+  "Club_AboutRules.dc.html",
+  "Club_RidesTab.dc.html",
+  "Club_MembersTab.dc.html",
+  "Club_ChatTab.dc.html",
+  "Club_RuleSheet.dc.html",
+  "Club_CreateClub.dc.html",
+  "Club_PageDark.dc.html",
+  "Exp_Main.dc.html",
+  "Exp_Map.dc.html",
+  "Exp_Search.dc.html",
+  "Exp_Destination.dc.html",
+  "Exp_Dark.dc.html",
+  "Exp_Filters.dc.html",
+  "Exp_Customise.dc.html",
+  "Exp_RideDetail.dc.html",
+  "Exp_Suggest.dc.html",
+  "Exp_Empty.dc.html",
+  "Ride_Cockpit.dc.html",
+  "Ride_Pack.dc.html",
+  "Ride_Offline.dc.html",
+  "Ride_GroupSettings.dc.html",
+  "Ride_Pills.dc.html",
+  "Ride_RiderMenu.dc.html",
+  "Ride_Messages.dc.html",
+  "Ride_Stops.dc.html",
+  "Ride_Hazard.dc.html",
+  "Ride_Alerts.dc.html",
+  "Ride_EndRide.dc.html",
+  "Ride_Layout.dc.html",
+  "After_Wrapup.dc.html",
+  "After_Rewards.dc.html",
+  "After_Journey.dc.html",
+  "After_Dark.dc.html",
+  "After_Stops.dc.html",
+  "After_Crew.dc.html",
+  "After_Replay.dc.html",
+  "After_Expenses.dc.html",
+  "After_Report.dc.html",
+  "After_Prompts.dc.html",
+  "After_Customise.dc.html",
+  "Rew_Hub.dc.html",
+  "Rew_HowItWorks.dc.html",
+  "Rew_Patches.dc.html",
+  "Rew_PatchDetail.dc.html",
+  "Rew_Awards.dc.html",
+  "Rew_Challenges.dc.html",
+  "Rew_Leaderboard.dc.html",
+  "Rew_Unlocks.dc.html",
+  "Rew_History.dc.html",
+  "Rew_LevelUp.dc.html",
+  "Rew_Customise.dc.html",
+  "Com_Hub.dc.html",
+  "Com_Friends.dc.html",
+  "Com_ChatList.dc.html",
+  "Com_Alerts.dc.html",
+  "Com_Dark.dc.html",
+  "Com_Find.dc.html",
+  "Com_HubCustomise.dc.html",
+  "Com_CreateCrew.dc.html",
+  "Com_Conversation.dc.html",
+  "Com_ChatMenu.dc.html",
+  "Com_Channels.dc.html",
+  "Com_Polls.dc.html",
+  "Safe_Centre.dc.html",
+  "Safe_EmergencySheet.dc.html",
+  "Safe_SOSHold.dc.html",
+  "Safe_SOSSent.dc.html",
+  "Safe_Crash.dc.html",
+  "Safe_Checking.dc.html",
+  "Safe_MedicalID.dc.html",
+  "Safe_LockScreen.dc.html",
+  "Safe_Contacts.dc.html",
+  "Safe_Guardian.dc.html",
+  "Start_Splash.dc.html",
+  "Start_Welcome.dc.html",
+  "Start_Points.dc.html",
+  "Start_SignIn.dc.html",
+  "Start_Dark.dc.html",
+  "Start_SignUp.dc.html",
+  "Start_Verify.dc.html",
+  "Start_Profile.dc.html",
+  "Start_Bike.dc.html",
+  "Start_Emergency.dc.html",
+  "Start_Theme.dc.html",
+  "Start_Ready.dc.html",
+  "Trips_List.dc.html",
+  "Trips_Page.dc.html",
+  "Trips_Dark.dc.html",
+  "Trips_RSVP.dc.html",
+  "Trips_Checklist.dc.html",
+  "Trips_Route.dc.html",
+  "Trips_HostMenu.dc.html",
+  "Trips_Commute.dc.html",
+  "Trips_StartCheck.dc.html",
+  "Trips_Cancelled.dc.html",
+  "Set_Home.dc.html",
+  "Set_Dark.dc.html",
+  "Set_Search.dc.html",
+  "Set_RideSafety.dc.html",
+  "Set_Notifications.dc.html",
+  "Set_Privacy.dc.html",
+  "Set_AppLock.dc.html",
+  "Set_LanguageUnits.dc.html",
+  "Set_Devices.dc.html",
+  "Set_OfflineMaps.dc.html",
+  "Set_Account.dc.html",
+  "Set_Rewards.dc.html",
+  "Rev_StopNudge.dc.html",
+  "Rev_QuickReview.dc.html",
+  "Rev_PendingReviews.dc.html",
+  "Rev_StayReview.dc.html",
+  "Rev_Dark.dc.html",
+  "Rev_PlaceCard.dc.html",
+  "Rev_OnRoute.dc.html",
+  "Rev_MyReviews.dc.html",
+  "Rev_Report.dc.html",
+  "Rev_AppFeedback.dc.html",
+  "Rew_Levels.dc.html",
+  "Rew_Reveal.dc.html",
+  "Rew_RiderCard.dc.html",
+  "Club_Eligibility.dc.html",
+  "Club_NotYet.dc.html"
+ ],
+ "notes": {
+  "club": {
+   "x": 1360,
+   "y": 0,
+   "w": 420,
+   "size": "m",
+   "fill": "teal",
+   "page": "kit",
+   "text": "Club page: now on the \"Club page\" page of this canvas (11 screens). The club stamp appears everywhere clubs appear."
+  },
+  "inv_t": {
+   "x": 0,
+   "y": -260,
+   "text": "Invites: round up the pack",
+   "kind": "title1",
+   "maxW": 4620,
+   "page": "invite"
+  },
+  "inv_n": {
+   "x": 0,
+   "y": 964,
+   "w": 640,
+   "size": "m",
+   "fill": "orange",
+   "page": "invite",
+   "text": "New server fields these screens need (owner's OK)\n• Link setting per ride: \"Anyone, straight in\" or \"Ask me first\" (today one global setting)\n• Link expiry: until the ride ends / 24 h / until it starts / until I turn it off; \"Make a new code\"\n• Invite \"Seen\", \"Reminded 3 h ago\", Remind everyone who has not answered (limit: one reminder per rider every 6 h, to confirm)\n• Join requests for planned trips (today: live rides and private communities)\n• \"Make lead rider\" on planned trips\n• Crew invite code + link, crew rules\nKept as is: 6-character codes, going / maybe / not going, co-host, all privacy texts word for word."
+  },
+  "home_t": {
+   "x": 0,
+   "y": -260,
+   "text": "Home: the road is calling",
+   "kind": "title1",
+   "maxW": 5090,
+   "page": "home"
+  },
+  "home_n": {
+   "x": 0,
+   "y": 1320,
+   "w": 640,
+   "size": "m",
+   "fill": "orange",
+   "page": "home",
+   "text": "Home: what changes\n• One hero card replaces four (next steps, safety, trips, next-ride carousel).\n• Emergency: one tap in the greeting row on every state; same Emergency sheet as today; SOS texts word for word. In a ride: press-and-hold SOS.\n• New states: new rider, ride today (countdown, checklist, I'm late), ride in progress.\n• Customise Home: Emergency and Ride now are locked, cannot be hidden.\nServer data needed: club stamp art, RSVP counts, \"I'm late\" status, rider live state on Home, weather line, Customise Home choices per rider."
+  },
+  "trip_t": {
+   "x": 0,
+   "y": -260,
+   "text": "Trip creation: kick-start a ride",
+   "kind": "title1",
+   "maxW": 5560,
+   "page": "trip"
+  },
+  "trip_n": {
+   "x": 470,
+   "y": 964,
+   "w": 640,
+   "size": "m",
+   "fill": "orange",
+   "page": "trip",
+   "text": "Trip creation: what changes\n• Kind → where → when → who on one page, summary pinned at the bottom; \"Throttle up\" (Create trip) or \"Start ride\" when Now.\n• Clubs and crews picked as stamps in Who; the stamp rides on the summary and the Created screen.\n• Kept: the five ride kinds and their texts, the four checklists, stop types, calendar, saved places, speed limit, join code. Safety lines word for word.\nServer fields needed: trip \"Who can join\" + approvals, club/crew on a trip (invite all members), Lead/Sweeper at creation, commute days of the week."
+  },
+  "share_t": {
+   "x": 0,
+   "y": -260,
+   "text": "Share cards: show off the ride",
+   "kind": "title1",
+   "maxW": 6030,
+   "page": "share"
+  },
+  "share_t2": {
+   "x": 0,
+   "y": 970,
+   "text": "Templates: rides, fun, club invites, ride invites",
+   "kind": "title1",
+   "maxW": 5440,
+   "page": "share"
+  },
+  "share_n": {
+   "x": 0,
+   "y": 2250,
+   "w": 700,
+   "size": "m",
+   "fill": "orange",
+   "page": "share",
+   "text": "Share cards: what changes\n• Today: 3 layouts, 3 sizes, light/dark. Now: 14 ride templates, 6 club invite cards, 6 ride invite cards, filters, fonts, text position, colours, 5 sizes, a Stickers tab with the club stamp, caption ideas.\n• Speed is never shown on a shared card (today's rule): drawn as a locked \"Never shared\" row. Changing that needs your decision.\n• Kept: 500 m trim + private places (\"Hide exact start location\", on by default), clock time off, 40/80 character limits, Adjust photo, CoRoute mark rules, share targets, English/Hindi/Telugu.\nServer fields needed: club style per club, saved \"My style\", monthly club totals, public meet-up point, club join code + QR, stop/chai-stop counts."
+  },
+  "perm_t": {
+   "x": 0,
+   "y": -260,
+   "text": "Permissions: one at a time, disclosures word for word",
+   "kind": "title1",
+   "maxW": 5560,
+   "page": "perms"
+  },
+  "perm_n": {
+   "x": 0,
+   "y": 1100,
+   "w": 700,
+   "size": "m",
+   "fill": "red",
+   "page": "perms",
+   "text": "Your decisions on permissions\n1. Two background-location disclosures exist (permissions screen vs pre-ride phone check, \"…stops when the ride ends.\"). Pick one; these pages use the permissions-screen one.\n2. The microphone reason says \"only when you turn Voice mic on for group talk\", but voice commands, voice notes and the mic check also use it. Update the app text?\n3. \"Normal SMS charges from your carrier apply.\" is kept word for word (it is a disclosure).\nNew: one permission per page, road progress, \"Later\" / \"Not now\" to skip. Fun titles only; disclosures and buttons plain."
+  },
+  "prof_t": {
+   "x": 0,
+   "y": -260,
+   "text": "Profile: your rider card",
+   "kind": "title1",
+   "maxW": 7440,
+   "page": "profile"
+  },
+  "prof_n": {
+   "x": 0,
+   "y": 1320,
+   "w": 700,
+   "size": "m",
+   "fill": "orange",
+   "page": "profile",
+   "text": "Profile: what changes\n• Rider card (CoRoute member number, not a real licence), Road cred gauge, patches, packs as stamps, plain Safety row (Medical ID, emergency contact).\n• Road cred stays private; ride totals shown to friends only.\n• Decide: \"Show on my card\" switches in Edit overlap with \"Only me\" in Privacy; keep one.\nServer fields needed: city, bio (120), member number, stored patches (earned, date, 3 pinned), club emblem for stamps, per-field privacy, \"who can invite me\", ride type tag. \"Monsoon rider\" patch is new."
+  },
+  "club_t": {
+   "x": 0,
+   "y": -260,
+   "text": "Club page: picture, cover, about and rules",
+   "kind": "title1",
+   "maxW": 1800,
+   "page": "club"
+  },
+  "club_t2": {
+   "x": 0,
+   "y": 964,
+   "text": "The rest of the club",
+   "kind": "title1",
+   "maxW": 3210,
+   "page": "club"
+  },
+  "club_n": {
+   "x": 1960,
+   "y": 0,
+   "w": 600,
+   "size": "m",
+   "fill": "orange",
+   "page": "club",
+   "text": "Club page (restyled): stamp is the club identity; club Road points, level, challenges, Sweeper of the month, members board by Road points (never speed), \"Club look\" (stamp ink, ring text, accent).\nNew server fields: rules (≤10 × 140, order, updated at), requireRulesAccept + rulesAcceptedAt, cover + crop, club look, club points/level/challenges/awards, member monthly points, pinned chat message.\nDecisions: club level names and thresholds; which inks/themes start locked; awards automatic or picked by admins; members see everyone's points or top 3 only?"
+  },
+  "explore_t": {
+   "x": 0,
+   "y": -260,
+   "text": "Explore: where to next?",
+   "kind": "title1",
+   "maxW": 7050,
+   "page": "explore"
+  },
+  "explore_n": {
+   "x": 0,
+   "y": 1620,
+   "w": 640,
+   "size": "m",
+   "fill": "orange",
+   "page": "explore",
+   "text": "Explore: new server fields (owner's OK)\n• Destination best time (months, time of day) and road type\n• Open rides you can join: time, seats, pack rules, host club, \"Ask to ride along\" (today public rides have no join flow; names stay hidden until you're in)\n• Difficulty from road intel (never speed)\n• \"Suggest a place\" endpoint (today it opens feedback)\n• Saved feed choices, challenges, patches, Road points\nMoods can reuse the admin's Explore categories.\nDecisions: keep \"Plan group ride\" or use \"Plan a ride here\"? Ship \"Which day\" / \"How hard\" filters before their data exists?"
+  },
+  "ride_t": {
+   "x": 0,
+   "y": -260,
+   "text": "Live ride: eyes on the road",
+   "kind": "title1",
+   "maxW": 9400,
+   "page": "ride"
+  },
+  "ride_n": {
+   "x": 0,
+   "y": 1320,
+   "w": 640,
+   "size": "m",
+   "fill": "orange",
+   "page": "ride",
+   "text": "Live ride: safety texts copied word for word (SOS hold, missing-rider card, behind/stopped alerts, End/Leave ride). Crash and SOS flow not changed.\nRewards stay quiet: nothing while moving, nothing on alerts; small +RP only when stopped; full summary after the ride.\nNew server fields: saved cockpit layout + theme, point balance, hazard report count and time.\nDecisions: max 3 pills (extra fold into \"+2\", red never folds)? New copy (\"Spot it, drop it\", \"Tight-ish\", \"Keep riding\")? Undo instead of confirm for hazard / group settings? Change places and swap bikes greyed while moving?"
+  },
+  "after_t": {
+   "x": 0,
+   "y": -260,
+   "text": "After the ride: wheels down",
+   "kind": "title1",
+   "maxW": 8460,
+   "page": "after"
+  },
+  "after_n": {
+   "x": 0,
+   "y": 1320,
+   "w": 640,
+   "size": "m",
+   "fill": "orange",
+   "page": "after",
+   "text": "After the ride: the main rewards moment\n• Points: finished +50, kept the pack together +20, check-ins +10, hosted chai stop +5. No points for speed, ratings, reviews or expenses; no \"no SOS\" bonus. \"Using SOS or having a crash never lowers your score.\"\n• Kept word for word: road-data consent, rating sheet, expenses (\"CoRoute does not send or collect money.\"), report privacy lines, replay speeds.\n• One prompt per ride end (rating / road data / store review).\nNew server fields: per-ride points record, level + total, streak, patch progress, unlocks, chai-stop host, kudos (+5, capped), Sweeper of the month tallies.\nDecisions: hide first/last part of the route on share cards? New kudos + \"Show rider names on the card\"? Make \"Under the stars\" a real patch?"
+  },
+  "rewards_t": {
+   "x": 0,
+   "y": -260,
+   "text": "Rewards: road cred, patches and awards",
+   "kind": "title1",
+   "maxW": 7050,
+   "page": "rewards"
+  },
+  "rewards_n": {
+   "x": 0,
+   "y": 1320,
+   "w": 640,
+   "size": "m",
+   "fill": "red",
+   "page": "rewards",
+   "text": "Rewards (owner decisions 3 Dec)\n• Levels from real riding only: Rookie → Road rider (500 km, 5 rides) → Pack rider (2,000 km, 20 group rides) → Road captain (5,000 km, 50 rides, led/swept 5) → Tour master (15,000 km, 3 multi-day) → Legend (40,000 km, 150 rides, led/swept 25). Club: Garage crew → Weekend pack → Highway crew → Touring club → Iron brigade → Legends club, plus 90% rides all home (SOS/crash rides left out).\n• Surprise badges: Common / Rare / Epic / Legendary; unearned show as \"???\"; \"Can't be bought. Only ridden.\"\n• Everyone visible; each rider sets level, points, badges, awards, ride stats to Everyone / Club / Friends / Only me (default Club); hidden shows \"Hidden by rider\".\nDecisions: \"Premium\" or \"Legendary\" name; can hidden-points riders see their own rank; do missing-rider alerts count against 90% all home; keep Rew_Patches or retire it for the vault."
+  },
+  "community_t": {
+   "x": 0,
+   "y": -260,
+   "text": "Community: the pack hangout",
+   "kind": "title1",
+   "maxW": 8930,
+   "page": "community"
+  },
+  "community_n": {
+   "x": 0,
+   "y": 1320,
+   "w": 640,
+   "size": "m",
+   "fill": "orange",
+   "page": "community",
+   "text": "Community: new server work (owner's OK)\n• RP ledger + monthly club leaderboard, awards, kudos (+5 RP, daily cap)\n• Chat attachments: voice note, one-time pin, photo, ride invite card; mute 1 h / 8 h / until the ride / always\n• Grouped alerts inbox (rides, invites, safety, club news) with archive + mute\n• Saved hub prefs (pins, order, sections, stamp ink); search filters (city, pack size, sort)\nKept word for word: Nearby 18+ dialog, channel rows, \"Are you OK?\" check (no points, can't swipe away), poll limits, crew texts.\nDecisions: new lines \"Safety alerts stay at the top and cannot be swiped away.\" and the one-time pin line; make \"Muting never hides ride alerts or SOS\" a requirement. Remove the plan/upgrade line in crew_create_flow.dart (Play policy)."
+  },
+  "safety_t": {
+   "x": 0,
+   "y": -260,
+   "text": "Safety centre (plain words, no rewards)",
+   "kind": "title1",
+   "maxW": 8870,
+   "page": "safety"
+  },
+  "safety_n": {
+   "x": 0,
+   "y": 1620,
+   "w": 640,
+   "size": "m",
+   "fill": "red",
+   "page": "safety",
+   "text": "Safety centre: every SOS, crash, Calm Alerts, Medical ID, lock-screen and Guardian text is copied word for word from the code. Behaviour unchanged: SOS hold 3 s, crash countdown 30 s, confirm on Help reached me / False alarm, lock screen opens nothing private. No points, rewards or playful copy.\nNew: the Safety centre screen (existing rows only) with \"Safety set up: 4 of 4\".\nDecisions: what the Guardian row does outside a ride (today: cockpit only); more than one emergency contact needs a new profile field; SOS red #B3261E (brief) vs #D93A2F (code); the score line in the code is \"…Speed is never rewarded, and using SOS never lowers your score.\": pick one wording for all pages; the crash bystander siren text has emoji and needs an icon."
+  },
+  "start_t": {
+   "x": 0,
+   "y": -260,
+   "text": "Sign-in and setup: gear up",
+   "kind": "title1",
+   "maxW": 9370,
+   "page": "start"
+  },
+  "start_n": {
+   "x": 0,
+   "y": 1460,
+   "w": 640,
+   "size": "m",
+   "fill": "orange",
+   "page": "start",
+   "text": "Sign-in and setup: real methods only (e-mail or callsign + password, Google). Consent, legal footer, errors, safety and verify texts word for word; \"Emergency? Call 112\" on every signed-out screen.\nRewards: +RP per setup step (55 total), Rookie patch at the end; never for accepting Terms.\nBiggest API change (decision): sign-up takes only e-mail + password, then profile, bike and emergency contact in steps; rides stay blocked until the profile is complete (as Google sign-up already works).\nNew server fields: profile photo / helmet avatar, home town (town only), app accent, cockpit theme, points and patches."
+  },
+  "trips_t": {
+   "x": 0,
+   "y": -260,
+   "text": "My trips: wheels up soon",
+   "kind": "title1",
+   "maxW": 8930,
+   "page": "trips"
+  },
+  "trips_n": {
+   "x": 0,
+   "y": 1320,
+   "w": 640,
+   "size": "m",
+   "fill": "orange",
+   "page": "trips",
+   "text": "My trips: club stamps on trips need clubId / clubName / clubPicture on the trip summary (no club link today).\nRewards: +40 RP hosting, +25 full pack, +15 finished checklist, \"First 500 km trip\" patch, commute streak; nothing on Before you ride.\nNew: pillion / friend in RSVP, trip cover (photo, template, club theme), section order, list filters, \"Hand over the host role\", \"Ride it again\", open all stops in maps, copy route as text.\nMoved: reminders into the RSVP sheet, Change time into host menu; leaving uses Undo, cancelling keeps its confirm dialog."
+  },
+  "settings_t": {
+   "x": 0,
+   "y": -260,
+   "text": "Settings: tune the machine",
+   "kind": "title1",
+   "maxW": 10340,
+   "page": "settings"
+  },
+  "settings_n": {
+   "x": 0,
+   "y": 1860,
+   "w": 640,
+   "size": "m",
+   "fill": "orange",
+   "page": "settings",
+   "text": "Settings: search-based layout (settingsSearch); warning switches, road-data consent, check-in timer, \"Safety is always on\", private places, quiet hours, App lock, sign-out and two-step delete copied word for word. Crash detection and SOS have no switch: always on.\nNew: Devices (helmet remote, watch, airbag), text size + units, offline trip maps with storage bar, per-type notification sound, private-place hide distance, \"Make it yours\" (Safety always first), Rewards and patches section.\nServer: \"Patches and rewards\" push type in push_catalogue.js; rider settings for points, patch alerts, monthly awards.\nDecisions: \"Your plan / Membership\" row and \"Plan\" notification left out (Play policy): bring back with neutral wording? Check the locked-screen SOS works with press and hold."
+  },
+  "reviews_t": {
+   "x": 0,
+   "y": -260,
+   "text": "Reviews: spill the chai",
+   "kind": "title1",
+   "maxW": 7050,
+   "page": "reviews"
+  },
+  "reviews_n": {
+   "x": 0,
+   "y": 1520,
+   "w": 640,
+   "size": "m",
+   "fill": "orange",
+   "page": "reviews",
+   "text": "Reviews: builds on what exists (place_review_service.dart: asks only under 5 km/h, never during SOS; place_review_sheet.dart chips; stop_intel.js points; report endpoint exists with no app screen; rate_and_feedback.dart).\nNew: faces, Later list, stops in the wrap-up, rider chips (covered parking, gear drying, open late…), stay review, Helpful votes, author level + club stamp, per-review privacy, freshness, rider picks on route + one cockpit pin, My reviews with undo, Trusted reviewer patch, report screen, safety-concern / place-data / screenshot / ride-log feedback.\nServer: new chip ids, summary chip counts + lastReviewAt, author level/club/visibility, helpfulCount, stay fields, POST helpful, DELETE review, GET my reviews, route filters, report reason, safety topic.\nDecisions: rename \"good_value\" chip to \"Worth the stop\"; Later keeps the place instead of dropping it; 3 places after a ride (maxPlaces is 2); merge review points into Road points?; safety-concern wording."
+  }
+ },
+ "designSystems": []
+}

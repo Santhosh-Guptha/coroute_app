@@ -15,6 +15,8 @@ import '../../data/models/safety_wire.dart';
 import '../../data/services/convoy_service.dart';
 import '../../data/services/group_safety_service.dart';
 import 'group_safety_cards.dart';
+// v3.62 wave 7 (board Ride_GroupSettings): the new head and blocks with `redesignV362` on; off, unchanged.
+import '../ride_v362/ride_v362_kit.dart';
 
 bool _isGroupSettingsShowing = false;
 
@@ -84,7 +86,8 @@ Future<void> showGroupSettings(BuildContext context, {required String convoyId})
   try {
     await showAppSheet<void>(
       context,
-      title: 'Group settings',
+      // v3.62 wave 7: the view draws its own "Pack rules" head instead.
+      title: rideV362OnNow(context) ? null : 'Group settings',
       isScrollControlled: true,
       builder: (_) => GroupSettingsView(convoyId: convoyId),
     );
@@ -119,6 +122,7 @@ class GroupSettingsView extends StatelessWidget {
     final lead = service.canChangeGroupSettings;
     final roleRights = service.canEditRoute;
     final featureControls = lead && service.isOnline && service.supports(ProtocolFeatures.featurePolicy);
+    final v362 = rideV362On(context); // v3.62 wave 7: look only, the same controls and calls.
 
     Widget section({required String title, required String value, required String help, required Widget control}) {
       return Padding(
@@ -144,8 +148,10 @@ class GroupSettingsView extends StatelessWidget {
     /// The canvas settings group: a `bg` filled block with 18 dp corners.
     Widget group(List<Widget> children) {
       return Material(
-        color: AppTheme.bg,
-        borderRadius: BorderRadius.circular(Radii.lg),
+        color: v362 ? AppTheme.card : AppTheme.bg,
+        shape: v362
+            ? RoundedRectangleBorder(borderRadius: Radii.xlAll, side: BorderSide(color: AppTheme.border))
+            : RoundedRectangleBorder(borderRadius: BorderRadius.circular(Radii.lg)),
         clipBehavior: Clip.antiAlias,
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
@@ -173,6 +179,13 @@ class GroupSettingsView extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (v362)
+            RideSheetHeadV362(
+              key: const Key('ride_v362_group_head'),
+              kicker: rideT('v362.ride.group.kicker'),
+              title: rideT('v362.ride.group.title'),
+              onClose: () => Navigator.of(context).maybePop(),
+            ),
           // 1. Ride Guardian Live Link Banner
           if (context.featureOn('guardianLink'))
             Padding(

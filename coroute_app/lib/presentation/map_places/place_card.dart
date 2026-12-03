@@ -15,6 +15,8 @@ import '../ride/navigate_to.dart';
 import 'place_review_sheet.dart';
 import '../widgets/feature_switch.dart';
 import 'place_style.dart';
+import '../reviews_after_v362/rev_kit_v362.dart';
+import '../reviews_after_v362/rev_place_card_v362.dart';
 
 String _km(double km) => km < 1 ? '${(km * 1000).round()} m' : km < 10 ? '${km.toStringAsFixed(1)} km' : '${km.round()} km';
 
@@ -191,6 +193,11 @@ class _PlaceRiderReviewsState extends State<PlaceRiderReviews> {
 
   @override
   Widget build(BuildContext context) {
+    // v3.62 wave 5 (board Rev_PlaceCard): the new layout while redesignV362 is on, with the same loading; this body is
+    // unchanged.
+    if (context.revRedesign) {
+      return PlaceReviewsV362(poi: widget.poi, reviews: widget.reviews, page: _page, loading: _loading, failed: _failed, onRate: _rate);
+    }
     final page = _page;
     final s = page?.summary;
     final photos = <String>[for (final r in page?.reviews ?? const <PlaceReviewItem>[]) ...r.photos].take(6).toList();

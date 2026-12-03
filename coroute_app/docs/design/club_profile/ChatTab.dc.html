@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Club chat</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#2B7A8C}a:hover{color:#1F5F6E}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #F6F4F0; font-family: Manrope, system-ui, sans-serif; color: #1F2328; display: flex; flex-direction: column; overflow: hidden">
+  <header style="height: 64px; flex-shrink: 0; display: flex; align-items: center; gap: 8px; padding: 0 8px; background: #fff; border-bottom: 1px solid #E4E9E8">
+    <button aria-label="Back" style="width: 44px; height: 44px; border: 0; background: none; color: #1F2328; display: flex; align-items: center; justify-content: center">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"></path></svg>
+    </button>
+    <div style="width: 40px; height: 40px; border-radius: 12px; background: #2B7A8C; color: #fff; display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 800">DR</div>
+    <div style="flex: 1; min-width: 0">
+      <div style="font-size: 16px; font-weight: 700">Deccan Riders Club</div>
+      <div style="font-size: 12px; color: #4A5A58">248 members</div>
+    </div>
+    <button style="height: 40px; padding: 0 12px; border-radius: 12px; border: 1px solid #CBD5D3; background: #fff; color: #1F2328; font: 700 13px Manrope, sans-serif; display: flex; align-items: center; gap: 6px">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"></path></svg>
+      Rules
+    </button>
+  </header>
+  <div style="flex: 1; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; justify-content: flex-end">
+    <div style="align-self: center; font-size: 12px; color: #4A5A58; background: #EEF0EF; padding: 4px 10px; border-radius: 10px">Today</div>
+    <div style="align-self: center; max-width: 300px; text-align: center; font-size: 13px; color: #1F5F6E; background: #E2EFF2; padding: 8px 12px; border-radius: 12px">Sai R updated the club rules. <a href="#" style="font-weight: 700">See rules</a></div>
+    <div style="display: flex; gap: 8px; align-items: flex-end">
+      <div style="width: 32px; height: 32px; border-radius: 16px; background: #D7C6E6; color: #4B2E6B; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; flex-shrink: 0">MP</div>
+      <div style="background: #fff; border: 1px solid #E4E9E8; border-radius: 16px 16px 16px 4px; padding: 8px 12px; max-width: 260px">
+        <div style="font-size: 12px; font-weight: 700; color: #4B2E6B">Meera P</div>
+        <div style="font-size: 14px; line-height: 1.45">Saturday: meet at 5:15 at the Gachibowli fuel station. Full tank please.</div>
+      </div>
+    </div>
+    <div style="align-self: flex-end; background: #2B7A8C; color: #fff; border-radius: 16px 16px 4px 16px; padding: 8px 12px; max-width: 260px; font-size: 14px; line-height: 1.45">I'm in. Bringing one friend, she joined yesterday.</div>
+  </div>
+  <div style="flex-shrink: 0; display: flex; gap: 8px; align-items: center; padding: 10px 12px 18px; background: #fff; border-top: 1px solid #E4E9E8">
+    <label for="msg" style="position: absolute; left: -9999px">Message</label>
+    <input id="msg" placeholder="Message the club" style="flex: 1; height: 48px; box-sizing: border-box; border: 1px solid #CBD5D3; border-radius: 24px; padding: 0 16px; font: 500 15px Manrope, sans-serif">
+    <button aria-label="Send" style="width: 48px; height: 48px; border-radius: 24px; border: 0; background: #2B7A8C; color: #fff; display: flex; align-items: center; justify-content: center">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12l16-8-6 16-2-7z"></path></svg>
+    </button>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

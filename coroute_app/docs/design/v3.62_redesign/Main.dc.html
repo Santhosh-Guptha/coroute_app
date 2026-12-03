@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Club stamp and riding voice</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#2B7A8C}a:hover{color:#1F5F6E}
+</style>
+</helmet>
+<div style="width: 1280px; height: 900px; box-sizing: border-box; background: #F6F4F0; font-family: Manrope, system-ui, sans-serif; color: #1F2328; padding: 56px; display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 48px; position: relative; overflow: hidden">
+  <svg width="1280" height="900" viewBox="0 0 1280 900" aria-hidden="true" style="position: absolute; inset: 0"><path d="M-20 860 C 300 760, 520 900, 900 780 S 1300 700, 1320 720" stroke="#E7DFD2" stroke-width="70" fill="none"></path><path d="M-20 860 C 300 760, 520 900, 900 780 S 1300 700, 1320 720" stroke="#D9822B" stroke-width="4" stroke-dasharray="26 22" fill="none"></path></svg>
+  <div style="position: relative; display: flex; flex-direction: column; gap: 22px">
+    <div style="font-size: 14px; font-weight: 800; letter-spacing: 2px; color: #D9822B">COROUTE v3.62 · DESIGN KIT</div>
+    <h1 style="margin: 0; font-size: 54px; line-height: 1.05; font-weight: 800">Stamp your pack<br>on every ride.</h1>
+    <p style="margin: 0; font-size: 18px; line-height: 1.5; color: #4A5A58; max-width: 520px">Every club and crew gets a round stamp. Riders pick a club by tapping its stamp, and the stamp rides along on the trip, the invite, the share card and the ride history.</p>
+    <div style="display: flex; gap: 28px; align-items: center; margin-top: 8px">
+      <button aria-label="Deccan Riders Club, selected" style="width: 150px; height: 150px; border: 0; background: none; padding: 0; transform: rotate(-8deg); position: relative">
+        <svg width="150" height="150" viewBox="0 0 150 150" aria-hidden="true">
+          <defs><path id="ring1" d="M75 75 m-56 0 a56 56 0 1 1 112 0 a56 56 0 1 1 -112 0"></path></defs>
+          <circle cx="75" cy="75" r="70" fill="none" stroke="#1F5F6E" stroke-width="5"></circle>
+          <circle cx="75" cy="75" r="44" fill="none" stroke="#1F5F6E" stroke-width="2" stroke-dasharray="3 3"></circle>
+          <text font-family="Manrope" font-size="13" font-weight="800" letter-spacing="3" fill="#1F5F6E"><textPath href="#ring1">DECCAN RIDERS CLUB · HYDERABAD ·</textPath></text>
+          <rect x="47" y="47" width="56" height="56" rx="15" fill="#2B7A8C"></rect>
+          <text x="75" y="83" text-anchor="middle" font-family="Manrope" font-size="22" font-weight="800" fill="#fff">DR</text>
+        </svg>
+        <span style="position: absolute; right: 4px; bottom: 10px; width: 34px; height: 34px; border-radius: 17px; background: #D9822B; color: #fff; display: flex; align-items: center; justify-content: center; transform: rotate(8deg)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg></span>
+      </button>
+      <button aria-label="Night Owls Crew" style="width: 120px; height: 120px; border: 0; background: none; padding: 0; transform: rotate(6deg); opacity: 0.55">
+        <svg width="120" height="120" viewBox="0 0 120 120" aria-hidden="true">
+          <defs><path id="ring2" d="M60 60 m-44 0 a44 44 0 1 1 88 0 a44 44 0 1 1 -88 0"></path></defs>
+          <circle cx="60" cy="60" r="56" fill="none" stroke="#4A5A58" stroke-width="4" stroke-dasharray="2 2"></circle>
+          <text font-family="Manrope" font-size="11" font-weight="800" letter-spacing="2.5" fill="#4A5A58"><textPath href="#ring2">NIGHT OWLS CREW · SINCE 2024 ·</textPath></text>
+          <rect x="38" y="38" width="44" height="44" rx="12" fill="#4A5A58"></rect>
+          <text x="60" y="66" text-anchor="middle" font-family="Manrope" font-size="17" font-weight="800" fill="#fff">NO</text>
+        </svg>
+      </button>
+      <button aria-label="Add a club" style="width: 110px; height: 110px; border-radius: 55px; border: 3px dashed #9FB4B8; background: none; color: #1F5F6E; font: 700 13px Manrope, sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>
+        No club
+      </button>
+    </div>
+    <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; font-size: 13px; color: #4A5A58; max-width: 560px">
+      <div><b style="color: #1F2328">Picked</b><br>full ink, tilted, amber check</div>
+      <div><b style="color: #1F2328">Not picked</b><br>faded ink, dotted ring</div>
+      <div><b style="color: #1F2328">Solo ride</b><br>"No club": lone wolf mode</div>
+    </div>
+  </div>
+  <div style="position: relative; display: flex; flex-direction: column; gap: 16px">
+    <h2 style="margin: 0; font-size: 26px; font-weight: 800">The riding voice</h2>
+    <p style="margin: 0; font-size: 15px; line-height: 1.5; color: #4A5A58">Fun line on top, plain line under it. Safety, SOS and consent texts never joke: they stay plain and exact.</p>
+    <div style="background: #fff; border: 1px solid #E4E9E8; border-radius: 18px; overflow: hidden">
+      <div style="display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); font-size: 14px">
+        <div style="padding: 10px 14px; background: #1F2328; color: #fff; font-weight: 700">Plain today</div>
+        <div style="padding: 10px 14px; background: #D9822B; color: #1F2328; font-weight: 800">Riding voice</div>
+        <div style="padding: 10px 14px; border-bottom: 1px solid #EEF2F1">Create trip</div><div style="padding: 10px 14px; border-bottom: 1px solid #EEF2F1; font-weight: 700">Kick-start a ride</div>
+        <div style="padding: 10px 14px; border-bottom: 1px solid #EEF2F1">Ride alone</div><div style="padding: 10px 14px; border-bottom: 1px solid #EEF2F1; font-weight: 700">Lone wolf ride</div>
+        <div style="padding: 10px 14px; border-bottom: 1px solid #EEF2F1">Invite riders</div><div style="padding: 10px 14px; border-bottom: 1px solid #EEF2F1; font-weight: 700">Round up the pack</div>
+        <div style="padding: 10px 14px; border-bottom: 1px solid #EEF2F1">Starts in 2 h</div><div style="padding: 10px 14px; border-bottom: 1px solid #EEF2F1; font-weight: 700">T-minus 2 h to wheels up</div>
+        <div style="padding: 10px 14px; border-bottom: 1px solid #EEF2F1">Going / Maybe / No</div><div style="padding: 10px 14px; border-bottom: 1px solid #EEF2F1; font-weight: 700">Count me in / If the weather plays nice / Not this time</div>
+        <div style="padding: 10px 14px; border-bottom: 1px solid #EEF2F1">Stops</div><div style="padding: 10px 14px; border-bottom: 1px solid #EEF2F1; font-weight: 700">Fuel, chai, repeat</div>
+        <div style="padding: 10px 14px; border-bottom: 1px solid #EEF2F1">Rider score</div><div style="padding: 10px 14px; border-bottom: 1px solid #EEF2F1; font-weight: 700">Road cred</div>
+        <div style="padding: 10px 14px">Emergency: press and hold</div><div style="padding: 10px 14px; color: #B3261E; font-weight: 700">Emergency: press and hold (never changed)</div>
+      </div>
+    </div>
+    <nav aria-label="Pages" style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px">
+      <a href="#page-start" style="min-height: 44px; padding: 6px 10px; border-radius: 12px; background: #2B7A8C; color: #fff; font-weight: 700; font-size: 13px; text-decoration: none; display: flex; align-items: center">Sign-in and setup</a>
+      <a href="#page-perms" style="min-height: 44px; padding: 6px 10px; border-radius: 12px; background: #2B7A8C; color: #fff; font-weight: 700; font-size: 13px; text-decoration: none; display: flex; align-items: center">Permissions</a>
+      <a href="#page-home" style="min-height: 44px; padding: 6px 10px; border-radius: 12px; background: #2B7A8C; color: #fff; font-weight: 700; font-size: 13px; text-decoration: none; display: flex; align-items: center">Home</a>
+      <a href="#page-explore" style="min-height: 44px; padding: 6px 10px; border-radius: 12px; background: #2B7A8C; color: #fff; font-weight: 700; font-size: 13px; text-decoration: none; display: flex; align-items: center">Explore</a>
+      <a href="#page-trip" style="min-height: 44px; padding: 6px 10px; border-radius: 12px; background: #2B7A8C; color: #fff; font-weight: 700; font-size: 13px; text-decoration: none; display: flex; align-items: center">Trip creation</a>
+      <a href="#page-trips" style="min-height: 44px; padding: 6px 10px; border-radius: 12px; background: #2B7A8C; color: #fff; font-weight: 700; font-size: 13px; text-decoration: none; display: flex; align-items: center">My trips</a>
+      <a href="#page-invite" style="min-height: 44px; padding: 6px 10px; border-radius: 12px; background: #2B7A8C; color: #fff; font-weight: 700; font-size: 13px; text-decoration: none; display: flex; align-items: center">Invites</a>
+      <a href="#page-ride" style="min-height: 44px; padding: 6px 10px; border-radius: 12px; background: #2B7A8C; color: #fff; font-weight: 700; font-size: 13px; text-decoration: none; display: flex; align-items: center">Live ride</a>
+      <a href="#page-after" style="min-height: 44px; padding: 6px 10px; border-radius: 12px; background: #2B7A8C; color: #fff; font-weight: 700; font-size: 13px; text-decoration: none; display: flex; align-items: center">After the ride</a>
+      <a href="#page-share" style="min-height: 44px; padding: 6px 10px; border-radius: 12px; background: #2B7A8C; color: #fff; font-weight: 700; font-size: 13px; text-decoration: none; display: flex; align-items: center">Share cards</a>
+      <a href="#page-club" style="min-height: 44px; padding: 6px 10px; border-radius: 12px; background: #2B7A8C; color: #fff; font-weight: 700; font-size: 13px; text-decoration: none; display: flex; align-items: center">Clubs</a>
+      <a href="#page-community" style="min-height: 44px; padding: 6px 10px; border-radius: 12px; background: #2B7A8C; color: #fff; font-weight: 700; font-size: 13px; text-decoration: none; display: flex; align-items: center">Community and chat</a>
+      <a href="#page-rewards" style="min-height: 44px; padding: 6px 10px; border-radius: 12px; background: #D9822B; color: #fff; font-weight: 700; font-size: 13px; text-decoration: none; display: flex; align-items: center">Rewards</a>
+      <a href="#page-profile" style="min-height: 44px; padding: 6px 10px; border-radius: 12px; background: #2B7A8C; color: #fff; font-weight: 700; font-size: 13px; text-decoration: none; display: flex; align-items: center">Profile</a>
+      <a href="#page-reviews" style="min-height: 44px; padding: 6px 10px; border-radius: 12px; background: #2B7A8C; color: #fff; font-weight: 700; font-size: 13px; text-decoration: none; display: flex; align-items: center">Reviews</a>
+      <a href="#page-settings" style="min-height: 44px; padding: 6px 10px; border-radius: 12px; background: #2B7A8C; color: #fff; font-weight: 700; font-size: 13px; text-decoration: none; display: flex; align-items: center">Settings</a>
+      <a href="#page-safety" style="min-height: 44px; padding: 6px 10px; border-radius: 12px; background: #B3261E; color: #fff; font-weight: 700; font-size: 13px; text-decoration: none; display: flex; align-items: center">Safety centre</a>
+      </nav>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

@@ -57,7 +57,28 @@ class FeatureFlagsService extends ChangeNotifier {
     'settingsSearch',
     // v3.60.0 review: rider switches for the advisory road warnings (AdvisoryAlerts).
     'advisoryAlertToggles',
+    // v3.62 redesign (docs/design/v3.62_redesign/CONTRACT_v3.62.md): every switch off until field QA.
+    roadCredFlag,
+    ridingPrivacyFlag,
+    clubJoinRulesFlag,
+    reviewsV2Flag,
+    redesignV362Flag,
   };
+
+  /// v3.62: Road points, levels, patches, awards, challenges, unlocks, club levels.
+  static const String roadCredFlag = 'roadCred';
+
+  /// v3.62: per-item "who sees my riding".
+  static const String ridingPrivacyFlag = 'ridingPrivacy';
+
+  /// v3.62: club join conditions and the eligibility check.
+  static const String clubJoinRulesFlag = 'clubJoinRules';
+
+  /// v3.62: rider chips, helpful votes, delete with undo, my reviews, stay fields, route filters, report reason.
+  static const String reviewsV2Flag = 'reviewsV2';
+
+  /// v3.62: the new screens and the riding voice (old screens stay when off).
+  static const String redesignV362Flag = 'redesignV362';
 
   /// The live instance, for code without a BuildContext (services). Null in tests without it.
   static FeatureFlagsService? instance;

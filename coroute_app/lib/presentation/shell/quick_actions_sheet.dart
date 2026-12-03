@@ -7,6 +7,8 @@ import '../../data/services/convoy_service.dart';
 import '../../data/services/safety_service.dart';
 import '../../data/services/trip_plans_service.dart';
 import '../engagement/rate_and_feedback.dart';
+import '../home_trips_v362/ht_widgets_v362.dart' show htV362OnNow;
+import '../home_trips_v362/ride_key_sheet.dart';
 import '../home/ride_start_view.dart';
 import '../trips/my_trips_screen.dart';
 import '../widgets/emergency_sos_sheet.dart';
@@ -36,6 +38,8 @@ class QuickActionsSheet extends StatelessWidget {
       : olderPlan ? 'An older plan is waiting: start or cancel it' : 'Planned rides and invitations';
 
   static Future<void> show(BuildContext context, {required VoidCallback onExplore}) async {
+    // v3.62 wave 3 Home_QuickActions: the Ride key sheet with `redesignV362` on; off, this sheet unchanged.
+    if (htV362OnNow(context)) return RideKeySheet.show(context);
     final action = await showAppSheet<String>(
       context,
       title: title,

@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>When options</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#2B7A8C}a:hover{color:#1F5F6E}
+</style>
+</helmet>
+<div style="width:860px;height:844px;box-sizing:border-box;background:#E4E9E8;font-family:Manrope,system-ui,sans-serif;color:#1F2328;overflow:hidden;display:flex;gap:40px;padding:0 20px">
+<div style="width:390px;height:844px;background:#F6F4F0;position:relative;overflow:hidden;flex:none">
+<header style="background:#1F5F6E;color:#fff;padding:4px 8px 20px;position:relative">
+<div style="display:flex;align-items:center;height:56px"><button aria-label="Back" style="width:48px;height:48px;border:0;background:none;color:#fff;display:flex;align-items:center;justify-content:center"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M15 18l-6-6 6-6"></path></svg></button><span style="font-size:13px;font-weight:700;opacity:.85">Step 3 of 4 · When</span></div>
+<h1 style="margin:0 12px;font-size:28px;font-weight:800">Wheels down at 6:00 am</h1>
+<div style="position:absolute;left:0;right:0;bottom:6px;height:4px;background:repeating-linear-gradient(90deg,#D9822B 0 22px,transparent 22px 40px)"></div>
+</header>
+<div style="padding:14px 16px;display:flex;flex-direction:column;gap:12px">
+<div role="radiogroup" aria-label="When" style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px">
+<button role="radio" aria-checked="false" style="height:60px;border:1px solid #CBD5D3;border-radius:14px;background:#fff;font-family:Manrope"><b style="font-size:15px">Now</b><div style="font-size:11px;color:#4A5A58">Start right away</div></button>
+<button role="radio" aria-checked="true" style="height:60px;border:2px solid #2B7A8C;border-radius:14px;background:#E2EFF2;color:#1F5F6E;font-family:Manrope"><b style="font-size:15px">Later</b><div style="font-size:11px">Plan for later</div></button>
+<button role="radio" aria-checked="false" style="height:60px;border:1px solid #CBD5D3;border-radius:14px;background:#fff;font-family:Manrope"><b style="font-size:15px">Repeat</b><div style="font-size:11px;color:#4A5A58">Commute days</div></button>
+</div>
+<b style="font-size:14px">Day</b>
+<div style="display:flex;gap:8px">
+<button style="width:60px;height:68px;border:1px solid #CBD5D3;border-radius:14px;background:#fff;font-family:Manrope"><div style="font-size:11px;color:#4A5A58">Today</div><b style="font-size:20px">3</b></button>
+<button style="width:60px;height:68px;border:1px solid #CBD5D3;border-radius:14px;background:#fff;font-family:Manrope"><div style="font-size:11px;color:#4A5A58">Sat</div><b style="font-size:20px">5</b></button>
+<button aria-pressed="true" style="width:60px;height:68px;border:0;border-radius:14px;background:#2B7A8C;color:#fff;font-family:Manrope"><div style="font-size:11px">Sun</div><b style="font-size:20px">6</b></button>
+<button style="width:60px;height:68px;border:1px solid #CBD5D3;border-radius:14px;background:#fff;font-family:Manrope"><div style="font-size:11px;color:#4A5A58">Mon</div><b style="font-size:20px">7</b></button>
+<button aria-label="Pick another date" style="width:60px;height:68px;border:1px dashed #CBD5D3;border-radius:14px;background:#fff;display:flex;align-items:center;justify-content:center"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#2B7A8C" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"></rect><path d="M3 10h18M8 3v4M16 3v4"></path></svg></button>
+</div>
+<b style="font-size:14px">Time</b>
+<div style="display:flex;flex-wrap:wrap;gap:8px">
+<button style="height:40px;padding:0 14px;border-radius:20px;border:1px solid #CBD5D3;background:#fff;font:600 14px Manrope">5:30 am</button>
+<button style="height:40px;padding:0 14px;border-radius:20px;border:2px solid #2B7A8C;background:#E2EFF2;color:#1F5F6E;font:800 14px Manrope">6:00 am</button>
+<button style="height:40px;padding:0 14px;border-radius:20px;border:1px solid #CBD5D3;background:#fff;font:600 14px Manrope">6:30 am</button>
+<button style="height:40px;padding:0 14px;border-radius:20px;border:1px solid #CBD5D3;background:#fff;font:600 14px Manrope">7:00 am</button>
+<button style="height:40px;padding:0 14px;border-radius:20px;border:1px dashed #2B7A8C;background:#fff;color:#1F5F6E;font:700 14px Manrope">Other time</button>
+</div>
+<div style="background:#fff;border:1px solid #E4E9E8;border-radius:16px;padding:4px 14px">
+<div style="font-size:12px;font-weight:800;color:#4A5A58;padding-top:8px">Reminders</div>
+<label style="min-height:48px;display:flex;align-items:center;gap:10px;font-size:14px;font-weight:600;border-bottom:1px solid #EEF2F1"><input type="checkbox" checked style="width:20px;height:20px;accent-color:#2B7A8C">Remind me the evening before</label>
+<label style="min-height:48px;display:flex;align-items:center;gap:10px;font-size:14px;font-weight:600;border-bottom:1px solid #EEF2F1"><input type="checkbox" checked style="width:20px;height:20px;accent-color:#2B7A8C">Remind me 1 hour before</label>
+<label style="min-height:52px;display:flex;align-items:center;gap:10px;font-size:14px;font-weight:700"><span style="flex:1">Add to calendar<div style="font-size:12px;font-weight:500;color:#4A5A58">Moves if the time changes</div></span><input type="checkbox" role="switch" checked style="width:22px;height:22px;accent-color:#2B7A8C"></label>
+</div>
+</div>
+<div style="position:absolute;left:0;right:0;bottom:0;padding:12px 16px 18px;background:#fff;border-top:1px solid #E4E9E8">
+<button style="width:100%;height:52px;border:0;border-radius:16px;background:#2B7A8C;color:#fff;font:800 16px Manrope">Sun, 6 Dec at 6:00 am</button>
+</div>
+</div>
+
+<div style="width:390px;height:844px;background:#F6F4F0;position:relative;overflow:hidden;flex:none">
+<header style="background:#1F5F6E;color:#fff;padding:4px 8px 20px;position:relative">
+<div style="display:flex;align-items:center;height:56px"><button aria-label="Back" style="width:48px;height:48px;border:0;background:none;color:#fff;display:flex;align-items:center;justify-content:center"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M15 18l-6-6 6-6"></path></svg></button><span style="font-size:13px;font-weight:700;opacity:.85">Daily commute · When</span></div>
+<h1 style="margin:0 12px;font-size:28px;font-weight:800">Same road, every day</h1>
+<div style="position:absolute;left:0;right:0;bottom:6px;height:4px;background:repeating-linear-gradient(90deg,#D9822B 0 22px,transparent 22px 40px)"></div>
+<span style="position:absolute;right:14px;top:16px;transform:rotate(7deg);background:#FBEBD8;color:#6B3A0E;font-size:12px;font-weight:800;padding:5px 10px;border-radius:10px">Repeat</span>
+</header>
+<div style="padding:14px 16px;display:flex;flex-direction:column;gap:12px">
+<b style="font-size:14px">Ride days</b>
+<div role="group" aria-label="Ride days" style="display:grid;grid-template-columns:repeat(7,1fr);gap:6px">
+<button aria-pressed="true" aria-label="Monday" style="height:48px;border:0;border-radius:24px;background:#2B7A8C;color:#fff;font:800 14px Manrope">M</button>
+<button aria-pressed="true" aria-label="Tuesday" style="height:48px;border:0;border-radius:24px;background:#2B7A8C;color:#fff;font:800 14px Manrope">T</button>
+<button aria-pressed="true" aria-label="Wednesday" style="height:48px;border:0;border-radius:24px;background:#2B7A8C;color:#fff;font:800 14px Manrope">W</button>
+<button aria-pressed="true" aria-label="Thursday" style="height:48px;border:0;border-radius:24px;background:#2B7A8C;color:#fff;font:800 14px Manrope">T</button>
+<button aria-pressed="true" aria-label="Friday" style="height:48px;border:0;border-radius:24px;background:#2B7A8C;color:#fff;font:800 14px Manrope">F</button>
+<button aria-pressed="false" aria-label="Saturday" style="height:48px;border:1px solid #CBD5D3;border-radius:24px;background:#fff;font:700 14px Manrope">S</button>
+<button aria-pressed="false" aria-label="Sunday" style="height:48px;border:1px solid #CBD5D3;border-radius:24px;background:#fff;font:700 14px Manrope">S</button>
+</div>
+<div style="display:flex;gap:8px"><button style="height:40px;padding:0 12px;border-radius:20px;border:2px solid #2B7A8C;background:#E2EFF2;color:#1F5F6E;font:800 13px Manrope">Weekdays</button><button style="height:40px;padding:0 12px;border-radius:20px;border:1px solid #CBD5D3;background:#fff;font:600 13px Manrope">Every day</button><button style="height:40px;padding:0 12px;border-radius:20px;border:1px solid #CBD5D3;background:#fff;font:600 13px Manrope">Pick days</button></div>
+<div style="background:#fff;border:1px solid #E4E9E8;border-radius:16px;padding:12px 14px;display:flex;flex-direction:column;gap:8px">
+<div style="display:flex;align-items:center;gap:10px"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1F5F6E" stroke-width="2"><path d="M3 11l9-7 9 7v9h-6v-6H9v6H3z"></path></svg><b style="flex:1;font-size:15px">Home to Office</b><a href="#" style="font-size:13px;font-weight:700">Return trip</a></div>
+<div style="font-size:13px;color:#4A5A58">Kondapur to HITEC City · 7 km</div>
+</div>
+<label style="display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:700;color:#4A5A58">Usual time (optional)<input value="8:30 am" style="height:48px;border:1px solid #CBD5D3;border-radius:12px;padding:0 12px;font:700 16px Manrope;color:#1F2328"></label>
+<div style="background:#fff;border:1px solid #E4E9E8;border-radius:16px;padding:4px 14px">
+<label style="min-height:52px;display:flex;align-items:center;gap:10px;font-size:14px;font-weight:700;border-bottom:1px solid #EEF2F1"><span style="flex:1">Remind me on weekdays</span><input type="checkbox" role="switch" checked style="width:22px;height:22px;accent-color:#2B7A8C"></label>
+<label style="min-height:52px;display:flex;align-items:center;gap:10px;font-size:14px;font-weight:700"><span style="flex:1">Add to calendar</span><input type="checkbox" role="switch" style="width:22px;height:22px;accent-color:#2B7A8C"></label>
+</div>
+<p style="margin:0;font-size:13px;color:#4A5A58">Solo and quiet: no group alerts. Crash detection and SOS stay on.</p>
+</div>
+<div style="position:absolute;left:0;right:0;bottom:0;padding:12px 16px 18px;background:#fff;border-top:1px solid #E4E9E8">
+<button style="width:100%;height:52px;border:0;border-radius:16px;background:#2B7A8C;color:#fff;font:800 16px Manrope">Mon to Fri at 8:30 am</button>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":860,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

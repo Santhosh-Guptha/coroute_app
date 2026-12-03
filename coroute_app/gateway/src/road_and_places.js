@@ -116,7 +116,33 @@ function firstName(name) {
   return f.slice(0, 20);
 }
 
-function reviewView(r, { mine = false } = {}) {
+/**
+ * v3.62 stay review fields (reviewsV2, category stay only): fixed values from the Rev_StayReview board.
+ *   roomForRiders  plenty | tight | none            (space for helmets, jackets and wet boots)
+ *   bikesSlept     inside_covered | open_watched | street
+ *   stayAgain      yes | maybe | no
+ */
+const STAY_FIELDS = Object.freeze({
+  roomForRiders: Object.freeze(['plenty', 'tight', 'none']),
+  bikesSlept: Object.freeze(['inside_covered', 'open_watched', 'street']),
+  stayAgain: Object.freeze(['yes', 'maybe', 'no']),
+});
+
+/** { ok, stay } (stay null = none) or { ok:false, error }. Every key optional, at least one; unknown keys refused. */
+function cleanStay(raw) {
+  if (raw === null) return { ok: true, stay: null };
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { ok: false, error: 'Send the stay answers.' };
+  const out = {};
+  for (const [k, v] of Object.entries(raw)) {
+    if (!STAY_FIELDS[k]) return { ok: false, error: `Unknown stay answer: ${String(k).slice(0, 30)}.`, key: String(k).slice(0, 30) };
+    if (v === null || v === undefined) continue;
+    if (!STAY_FIELDS[k].includes(v)) return { ok: false, error: `${k} is one of ${STAY_FIELDS[k].join(', ')}.`, key: k };
+    out[k] = v;
+  }
+  return { ok: true, stay: Object.keys(out).length ? out : null };
+}
+
+function reviewView(r, { mine = false, v2 = false } = {}) {
   const approved = (Array.isArray(r.uploads) ? r.uploads : []).filter((u) => u && u.approved === true);
   // v3.64: text flagged for moderation is shown to its writer and admins only (the stars still count).
   const text = r.flagged && !mine ? '' : (r.text || '');
@@ -125,6 +151,8 @@ function reviewView(r, { mine = false } = {}) {
     chips: Array.isArray(r.chips) ? r.chips : [],
     firstName: firstName(r.userName), createdAt: r.createdAt, dwellMin: r.dwellMin || 0,
     photos: approved.map((u) => `/api/places/reviews/${r.reviewId}/photo/${u.id}`),
+    // v3.62 stay answers, only while reviewsV2 is on.
+    ...(v2 && r.stay ? { stay: r.stay } : {}),
     ...(mine ? { photosPending: (Array.isArray(r.uploads) ? r.uploads : []).filter((u) => u && u.approved !== true).length, status: r.status, flagged: r.flagged === true } : {}),
   };
 }
@@ -140,7 +168,11 @@ function registerRoadAndPlaceRoutes({ r, repo, convoys, wrap, requireAdmin, trac
   stopIntel.attachErase(repo, intel);
   const purge = setInterval(() => { intel.purgeOld().catch(() => {}); }, 6 * 3600 * 1000);
   if (purge.unref) purge.unref();
-  stopIntel.registerStopIntelRoutes({ r, repo, wrap, requireAdmin, intel, reporterKeyOf, intelEngine });
+  // v3.62 switches (reviewsV2, roadCred) are read per request from the live flags (no DB read).
+  const flagsOf = () => (convoys && convoys.featureFlags) || null;
+  const flagOn = (id) => { const fl = flagsOf(); return !!fl && fl.isOn(id); };
+  const roadCred = () => (flagOn('roadCred') && convoys && convoys.roadCred) || null;
+  stopIntel.registerStopIntelRoutes({ r, repo, wrap, requireAdmin, intel, reporterKeyOf, intelEngine, flagsOf });
   const photoStore = reviewPhotos.createPhotoStore(config.reviewPhotoDir);
   const limit = (windowMs, n) => rateLimit({ windowMs, limit: n, standardHeaders: 'draft-7', legacyHeaders: false, keyGenerator: (req) => req.user?.userId || req.ip, validate: false, message: { error: 'Too many requests. Try again later.', code: 'RATE_LIMITED' } });
   const readLimiter = limit(60 * 1000, 120);
@@ -207,6 +239,15 @@ function registerRoadAndPlaceRoutes({ r, repo, convoys, wrap, requireAdmin, trac
     const cellPlace = placeId === '' || placeId.startsWith('cell:');
     if (cellPlace) placeId = stopIntel.cellOf(lat, lng);
     const category = PLACE_CATEGORIES.includes(String(b.category || '').toLowerCase()) ? String(b.category).toLowerCase() : 'other';
+    // v3.62 stay answers (reviewsV2; ignored while off, as before). Missing = keep the stored ones, null = remove.
+    const v2 = flagOn('reviewsV2');
+    let stay;
+    if (v2 && b.stay !== undefined) {
+      if (b.stay !== null && category !== 'stay') return res.status(400).json({ error: 'Stay answers are for stays.', code: 'BAD_STAY', key: 'category' });
+      const st = cleanStay(b.stay);
+      if (!st.ok) return res.status(400).json({ error: st.error, code: 'BAD_STAY', ...(st.key ? { key: st.key } : {}) });
+      stay = st.stay;
+    }
     const now = Date.now();
     const user = req.dbUser || (await repo.findUserById(req.user.userId));
     const prev = await repo.findPlaceReviewBy(req.user.userId, placeId);
@@ -222,16 +263,34 @@ function registerRoadAndPlaceRoutes({ r, repo, convoys, wrap, requireAdmin, trac
       status: prev && prev.status === 'HIDDEN' ? 'HIDDEN' : 'PUBLISHED', uploads: prev && Array.isArray(prev.uploads) ? prev.uploads : [],
       flagged: stopIntel.needsModeration(t.text) || (prev?.flagged === true && prev?.text === t.text),
       reports: prev?.reports || 0, reportKeys: prev?.reportKeys || [],
+      // v3.62 reviews v2: an edit keeps its helpful votes and report reasons.
+      ...(prev?.helpfulCount ? { helpfulCount: prev.helpfulCount } : {}),
+      ...(prev?.reportReasons ? { reportReasons: prev.reportReasons } : {}),
       ...(cellPlace ? { cellPlace: true } : {}),
       createdAt: prev?.createdAt || now, updatedAt: now,
     };
+    if (stay !== undefined) { if (stay) doc.stay = stay; } else if (prev?.stay && category === 'stay') doc.stay = prev.stay;
     if (cellPlace && (!name || name === 'Place')) doc.placeName = category === 'stay' ? 'A stay' : category === 'food' ? 'A food stop' : 'A stop';
     await repo.savePlaceReview(doc);
     // v3.64 review points: only for a review backed by a real stop (stopId), once per stop / place / day.
     let points = { awarded: [], points: 0, reason: 'NO_STOP' };
     try { points = await intel.awardReview(req.user.userId, doc, { stopId: b.stopId, suggested: b.suggested === true }); } catch { /* points never block a review */ }
     const total = await intel.pointsOf(req.user.userId).then((x) => x.total).catch(() => null);
-    res.status(prev ? 200 : 201).json({ ok: true, review: reviewView(doc, { mine: true }), points: { ...points, total } });
+    // v3.62 road points for a review (switch roadCred): once per review id, inside the daily review cap.
+    let roadPoints = null;
+    const rc = roadCred();
+    if (rc && doc.status === 'PUBLISHED') {
+      try {
+        const e = await rc.award(req.user.userId, 'review', { ref: doc.reviewId });
+        if (e) {
+          roadPoints = e.delta;
+          const RC = require('./road_cred');
+          await rc.bumpExtra(req.user.userId, 'reviews', 1, { month: RC.monthKey(Date.now()) });
+          if (doc.category === 'food') await rc.bumpExtra(req.user.userId, 'foodReviews', 1);
+        }
+      } catch { /* points never block a review */ }
+    }
+    res.status(prev ? 200 : 201).json({ ok: true, review: reviewView(doc, { mine: true, v2 }), points: { ...points, total }, ...(roadPoints ? { roadPoints } : {}) });
   }));
 
   const rawPhoto = express.raw({ type: () => true, limit: reviewPhotos.MAX_BYTES });
@@ -261,7 +320,9 @@ function registerRoadAndPlaceRoutes({ r, repo, convoys, wrap, requireAdmin, trac
     // Photos are shown once an admin checked them (text and stars are shown at once).
     const next = { ...clean, uploads: [...uploads, { ...meta, approved: false, at: Date.now() }], updatedAt: Date.now() };
     await repo.savePlaceReview(next);
-    res.status(201).json({ ok: true, photo: { id: meta.id }, review: reviewView(next, { mine: true }) });
+    // v3.62 road points for the first photo of a review (switch roadCred).
+    if (roadCred()) await roadCred().award(req.user.userId, 'review_photo', { ref: rev.reviewId }).catch(() => null);
+    res.status(201).json({ ok: true, photo: { id: meta.id }, review: reviewView(next, { mine: true, v2: flagOn('reviewsV2') }) });
   }));
 
   r.get('/places/reviews', readLimiter, wrap(async (req, res) => {
@@ -279,11 +340,11 @@ function registerRoadAndPlaceRoutes({ r, repo, convoys, wrap, requireAdmin, trac
     res.set('Cache-Control', 'private, max-age=30').json({
       ok: true, summary: summaryOf(list),
       reviews: shown.map((x) => {
-        const v = reviewView(x);
+        const v = reviewView(x, { v2: flagOn('reviewsV2') });
         const a = authors.get(x.userId);
         return a && a.username && x.userId !== req.user.userId ? { ...v, author: { username: a.username, avatarUrl: a.avatarUrl } } : v;
       }),
-      mine: mine ? reviewView(mine, { mine: true }) : null,
+      mine: mine ? reviewView(mine, { mine: true, v2: flagOn('reviewsV2') }) : null,
     });
   }));
 
@@ -356,6 +417,11 @@ function registerRoadAndPlaceRoutes({ r, repo, convoys, wrap, requireAdmin, trac
     let pointsChanged = 0;
     if (action === 'hide' && rev.status !== 'HIDDEN') pointsChanged = await intel.reverseFor(rev.reviewId).catch(() => 0);
     if (action === 'publish' && rev.status === 'HIDDEN') pointsChanged = await intel.restoreFor(rev.reviewId).catch(() => 0);
+    // v3.62 road points follow the same rule: a hidden review's points are taken back (shown in the logbook).
+    if (convoys && convoys.roadCred) {
+      if (action === 'hide' && rev.status !== 'HIDDEN') await convoys.roadCred.takeback(rev.userId, rev.reviewId, { text: 'Fair play: a review was hidden' }).catch(() => null);
+      if (action === 'publish' && rev.status === 'HIDDEN') await convoys.roadCred.undoTakeback(rev.userId, rev.reviewId).catch(() => 0);
+    }
     // v3.64 push (src/push_events.js): the writer hears when a review is hidden or shown again (status changes only).
     if ((action === 'hide' && rev.status !== 'HIDDEN') || (action === 'publish' && rev.status === 'HIDDEN')) {
       try { require('./push_events').bus.emit('reviewModerated', { userId: rev.userId, reviewId: rev.reviewId, placeName: rev.placeName || '', action, pointsChanged: !!pointsChanged }); } catch { /* never in the way */ }
@@ -366,7 +432,132 @@ function registerRoadAndPlaceRoutes({ r, repo, convoys, wrap, requireAdmin, trac
     }
     res.json({ ok: true, review: reviewView(next, { mine: true }) });
   }));
+  registerReviewsV2Routes({ r, repo, wrap, intel, photoStore, flagOn, roadCred, readLimiter });
   return { intel };
 }
 
-module.exports = { reviewView, registerRoadAndPlaceRoutes, roadRecordOf, publicRoad, spokenWarningFor, reporterKeyOf, KINDS, TTL_DAYS, nearLine };
+// ------------------------------------------------------------------ v3.62 reviews v2 (switch reviewsV2)
+const HELPFUL = 'place_review_helpful';
+const HELPFUL_DAY_MAX = 30; // helpful votes a rider can give in a day
+const UNDO_MS = 10 * 1000;
+
+/**
+ * Helpful votes (one per rider per review, never on your own; no voter id on the review), delete with a 10 s undo,
+ * and the rider's own reviews. Off = 404.
+ */
+function registerReviewsV2Routes({ r, repo, wrap, intel, photoStore, flagOn, roadCred, readLimiter }) {
+  const soda = repo.soda;
+  const limit = (windowMs, n) => rateLimit({ windowMs, limit: n, standardHeaders: 'draft-7', legacyHeaders: false, keyGenerator: (req) => req.user?.userId || req.ip, validate: false, message: { error: 'Too many requests. Try again later.', code: 'RATE_LIMITED' } });
+  const voteLimiter = limit(60 * 1000, 60); // bursts; the real cap is HELPFUL_DAY_MAX a day
+  const writeLimiter = limit(60 * 1000, 30);
+  const gate = (...ids) => (req, res, next) => {
+    const off = ids.find((id) => !flagOn(id));
+    if (off) return res.status(404).set('Cache-Control', 'no-store').json({ error: 'This feature is turned off for now.', code: 'FEATURE_OFF', feature: off });
+    return next();
+  };
+  const v2 = gate('reviewsV2');
+  let ready = null;
+  const ensure = () => {
+    if (!ready) {
+      ready = (async () => {
+        await soda.ensureCollection(HELPFUL);
+        await soda.ensureIndex(HELPFUL, { name: 'place_review_helpful_ux', unique: true, fields: [{ path: 'voteKey' }] });
+        await soda.ensureIndex(HELPFUL, { name: 'place_review_helpful_user_ix', fields: [{ path: 'userId' }] });
+      })().catch((e) => { ready = null; throw e; });
+    }
+    return ready;
+  };
+  if (typeof repo.deleteUserCascade === 'function' && !repo.__reviewsV2Erase) {
+    const cascade = repo.deleteUserCascade.bind(repo);
+    repo.deleteUserCascade = async (user, opts) => {
+      const out = await cascade(user, opts);
+      if (user && user.userId) { await ensure().catch(() => {}); await soda.removeWhere(HELPFUL, { userId: String(user.userId) }).catch(() => {}); }
+      return out;
+    };
+    repo.__reviewsV2Erase = true;
+  }
+  const strip = (rev) => { const { key, ...clean } = rev; void key; return clean; };
+  const findRev = async (id) => (REVIEW_ID.test(String(id || '')) ? repo.findPlaceReview(String(id)) : null);
+
+  /** Hard-removes a review deleted more than 10 s ago (and its photos and votes). */
+  const purgeDeleted = async (rev) => {
+    if (!rev || rev.status !== 'DELETED' || Date.now() - (Number(rev.deletedAt) || 0) < UNDO_MS) return false;
+    for (const u of rev.uploads || []) await photoStore.remove(u).catch(() => {});
+    await soda.removeWhere('place_reviews', { reviewId: rev.reviewId }).catch(() => {});
+    await ensure().catch(() => {});
+    await soda.removeWhere(HELPFUL, { reviewId: rev.reviewId }).catch(() => {});
+    return true;
+  };
+
+  r.post('/places/reviews/:reviewId/helpful', v2, voteLimiter, wrap(async (req, res) => {
+    const rev = await findRev(req.params.reviewId);
+    if (!rev || rev.status !== 'PUBLISHED') return res.status(404).json({ error: 'Review not found.', code: 'NOT_FOUND' });
+    if (rev.userId === req.user.userId) return res.status(400).json({ error: 'This is your own review.', code: 'OWN_REVIEW' });
+    await ensure();
+    const now = Date.now();
+    const day = new Date(now + 5.5 * 3600e3).toISOString().slice(0, 10);
+    const voteKey = `${rev.reviewId}|${req.user.userId}`;
+    if (await soda.findOne(HELPFUL, { voteKey })) return res.json({ ok: true, already: true, helpfulCount: rev.helpfulCount || 0 });
+    const today = await soda.query(HELPFUL, { userId: req.user.userId, day }, { limit: HELPFUL_DAY_MAX + 1 });
+    if (today.length >= HELPFUL_DAY_MAX) return res.status(429).json({ error: 'That is enough helpful votes for today.', code: 'HELPFUL_DAY_CAP' });
+    try { await soda.insert(HELPFUL, { voteKey, reviewId: rev.reviewId, userId: req.user.userId, day, at: now }); } catch (e) {
+      if (e.status === 409) return res.json({ ok: true, already: true, helpfulCount: rev.helpfulCount || 0 });
+      throw e;
+    }
+    const fresh = await repo.findPlaceReview(rev.reviewId);
+    const helpfulCount = (Number(fresh && fresh.helpfulCount) || 0) + 1;
+    if (fresh) await repo.savePlaceReview({ ...strip(fresh), helpfulCount });
+    // The writer: +1 road point (max 10 a day, inside the 300 a day review cap) and a step towards Trusted reviewer.
+    const rc = roadCred();
+    if (rc) {
+      await rc.award(rev.userId, 'review_helpful', { ref: `${rev.reviewId}#${helpfulCount}` }).catch(() => null);
+      await rc.bumpExtra(rev.userId, 'helpfulReceived', 1).catch(() => null);
+    }
+    res.status(201).json({ ok: true, helpfulCount });
+  }));
+
+  r.delete('/places/reviews/:reviewId', v2, writeLimiter, wrap(async (req, res) => {
+    const rev = await findRev(req.params.reviewId);
+    if (!rev || rev.userId !== req.user.userId || rev.status === 'DELETED') return res.status(404).json({ error: 'Review not found.', code: 'NOT_FOUND' });
+    const now = Date.now();
+    await repo.savePlaceReview({ ...strip(rev), status: 'DELETED', statusBefore: rev.status, deletedAt: now, updatedAt: now });
+    await intel.reverseFor(rev.reviewId).catch(() => 0);
+    const rc = roadCred();
+    if (rc) await rc.takeback(rev.userId, rev.reviewId, { text: 'Review deleted' }).catch(() => null);
+    const t = setTimeout(() => { repo.findPlaceReview(rev.reviewId).then(purgeDeleted).catch(() => {}); }, UNDO_MS + 1000);
+    if (t.unref) t.unref();
+    res.json({ ok: true, deleted: true, undoUntil: now + UNDO_MS });
+  }));
+
+  r.post('/places/reviews/:reviewId/restore', v2, writeLimiter, wrap(async (req, res) => {
+    const rev = await findRev(req.params.reviewId);
+    if (!rev || rev.userId !== req.user.userId || rev.status !== 'DELETED') return res.status(404).json({ error: 'Review not found.', code: 'NOT_FOUND' });
+    if (Date.now() - (Number(rev.deletedAt) || 0) > UNDO_MS) {
+      await purgeDeleted(rev);
+      return res.status(410).json({ error: 'Too late to undo.', code: 'UNDO_EXPIRED' });
+    }
+    const { statusBefore, deletedAt, ...rest } = strip(rev); // eslint-disable-line no-unused-vars
+    const next = { ...rest, status: statusBefore === 'HIDDEN' ? 'HIDDEN' : 'PUBLISHED', updatedAt: Date.now() };
+    await repo.savePlaceReview(next);
+    if (next.status === 'PUBLISHED') await intel.restoreFor(rev.reviewId).catch(() => 0);
+    const rc = roadCred();
+    if (rc) await rc.undoTakeback(rev.userId, rev.reviewId).catch(() => 0);
+    res.json({ ok: true, restored: true, review: reviewView(next, { mine: true, v2: true }) });
+  }));
+
+  r.get('/me/place-reviews', gate('placeReviews', 'reviewsV2'), readLimiter, wrap(async (req, res) => {
+    const rows = (await soda.query('place_reviews', { userId: String(req.user.userId) }, { limit: 500 })).map((x) => x.value);
+    const out = [];
+    for (const x of rows) {
+      if (x.status === 'DELETED') {
+        if (!(await purgeDeleted(x))) out.push({ ...reviewView(x, { mine: true, v2: true }), helpfulCount: x.helpfulCount || 0, undoUntil: Number(x.deletedAt) + UNDO_MS });
+        continue;
+      }
+      out.push({ ...reviewView(x, { mine: true, v2: true }), helpfulCount: x.helpfulCount || 0 });
+    }
+    out.sort((a, b) => b.createdAt - a.createdAt);
+    res.set('Cache-Control', 'no-store').json({ ok: true, reviews: out, chips: stopIntel.REVIEW_CHIPS_V2 });
+  }));
+}
+
+module.exports = { STAY_FIELDS, cleanStay, reviewView, registerRoadAndPlaceRoutes, roadRecordOf, publicRoad, spokenWarningFor, reporterKeyOf, KINDS, TTL_DAYS, nearLine };

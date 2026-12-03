@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Your clubs | CoRoute</title>
-<meta name="description" content="Clubs and tour operators you ride with on CoRoute: invites, upcoming rides and messages.">
+<meta name="description" content="Clubs and tour operators you ride with on CoRoute: invites, upcoming rides and messages, club stamps and levels, join conditions and house rules.">
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
 <link rel="canonical" href="__ORIGIN__/clubs">
@@ -20,6 +20,7 @@
 <link rel="stylesheet" href="/assets/pages.css">
 <link rel="stylesheet" href="/assets/shop.css">
 <link rel="stylesheet" href="/assets/operators.css">
+<link rel="stylesheet" href="/assets/cred.css">
 <!-- Strict CSP on this page: no inline script (src/operator_routes.js). -->
 <script src="/assets/theme-init.js"></script>
 <script src="/assets/site.js" defer></script>
@@ -32,16 +33,23 @@
   <noscript><div class="noscript-note container" role="note"><strong>JavaScript is turned off.</strong> This page needs it to load your account, rides and live information. Turn on JavaScript in your browser settings, or use the CoRoute app.</div></noscript>
 
   <section class="page-hero topo sh-hero">
-    <div class="container">
+    <div class="container rc-hero">
       <div class="sh-acc-head">
         <div class="page-hero__inner">
           <p class="eyebrow">Clubs</p>
-          <h1>Your clubs.</h1>
+          <h1>Your clubs. <span class="hm-hero__accent">Your pack.</span></h1>
           <p class="t-lead" id="cl-who">Clubs, tour operators and fleets you ride with.</p>
         </div>
         <div class="sh-acc-head__actions">
           <a class="btn btn--secondary" href="/operators/apply">Run a club</a>
         </div>
+      </div>
+      <div class="rc-hero__art" aria-hidden="true">
+        <span class="rc-sticker">Club level 3 · Highway crew</span>
+        <span class="rc-stamp rc-stamp--lg rc-land"><svg viewBox="0 0 64 64" focusable="false"><defs><path id="cl-st-a" d="M32 32m-23 0a23 23 0 1 1 46 0a23 23 0 1 1-46 0"/></defs><circle class="st-bg" cx="32" cy="32" r="31"/><circle class="st-ring" cx="32" cy="32" r="29.5"/><circle class="st-inner" cx="32" cy="32" r="17"/><text class="st-text"><textPath href="#cl-st-a">DECCAN RIDERS · HYDERABAD ·</textPath></text><rect class="st-pic" x="21" y="21" width="22" height="22" rx="6"/><text class="st-init" x="32" y="35.5" text-anchor="middle">DR</text></svg><span class="rc-stamp__check"><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg></span></span>
+        <span class="rc-stamp rc-stamp--amber"><svg viewBox="0 0 64 64" focusable="false"><defs><path id="cl-st-b" d="M32 32m-23 0a23 23 0 1 1 46 0a23 23 0 1 1-46 0"/></defs><circle class="st-bg" cx="32" cy="32" r="31"/><circle class="st-ring" cx="32" cy="32" r="29.5"/><circle class="st-inner" cx="32" cy="32" r="17"/><text class="st-text"><textPath href="#cl-st-b">GHAT OWLS · ANANTHAGIRI ·</textPath></text><rect class="st-pic" x="21" y="21" width="22" height="22" rx="6"/><text class="st-init" x="32" y="35.5" text-anchor="middle">GO</text></svg></span>
+        <span class="rc-stamp rc-stamp--faded rc-stamp--sm"><svg viewBox="0 0 64 64" focusable="false"><defs><path id="cl-st-c" d="M32 32m-23 0a23 23 0 1 1 46 0a23 23 0 1 1-46 0"/></defs><circle class="st-bg" cx="32" cy="32" r="31"/><circle class="st-ring" cx="32" cy="32" r="29.5"/><circle class="st-inner" cx="32" cy="32" r="17"/><text class="st-text"><textPath href="#cl-st-c">MONSOON PACK · SRISAILAM ·</textPath></text><rect class="st-pic" x="21" y="21" width="22" height="22" rx="6"/><text class="st-init" x="32" y="35.5" text-anchor="middle">MP</text></svg></span>
+        <span class="rc-lane rc-hero__lane"></span>
       </div>
     </div>
   </section>
@@ -60,6 +68,81 @@
       <h2 class="t-h3 op-h">Clubs you are in</h2>
       <div id="cl-clubs" class="op-list"><p class="t-muted">Loading&hellip;</p></div>
       <p class="t-xs t-faint op-privacy" id="cl-privacy"></p>
+    </div>
+  </section>
+
+  <!-- v3.62 clubs in the app (docs/design/v3.62_redesign: Club_Page, Club_JoinRules, Club_EditClub, Club_AboutRules).
+       Join conditions follow CONTRACT_v3.62.md: level, verified km, finished rides, Common or Rare patches, and the
+       level to lead; never safety history, speed or medical data. Example stamps use made-up clubs. -->
+  <section class="section section--surface" aria-labelledby="cl-how-title">
+    <div class="container">
+      <div class="rc-head">
+        <div class="hm-head">
+          <p class="eyebrow">Clubs in the app</p>
+          <h2 id="cl-how-title">Every club wears a stamp.</h2>
+          <p>A round rubber stamp with the club picture inside and the name around the ring. It shows on the club page, on rides, on reviews and on every member's rider card.</p>
+        </div>
+        <span class="rc-sticker rc-sticker--teal">Rolling out with app 3.62</span>
+      </div>
+      <div class="rc-grid rc-grid--3">
+        <div class="rc-card">
+          <p class="rc-card__kick">Club levels</p>
+          <h3>Climb the club ladder.</h3>
+          <p>Group rides, club kilometres and multi-day trips move the club up, and at least 90% of rides must end with every rider "all home". SOS and crash rides are left out.</p>
+          <ol class="rc-clubrow" aria-label="Club levels">
+            <li>Garage crew</li><li>Weekend pack</li><li>Highway crew</li><li>Touring club</li><li>Iron brigade</li><li>Legends club</li>
+          </ol>
+          <p class="rc-more"><a class="link-arrow" href="/rewards#clubs"><span>What each level needs</span><svg class="icon" aria-hidden="true" focusable="false"><use href="/assets/icons.svg#i-arrow-right"/></svg></a></p>
+        </div>
+        <div class="rc-card">
+          <p class="rc-card__kick">Club look</p>
+          <h3>Make it yours.</h3>
+          <p>Admins pick the stamp ink, the ring text and an accent for the club's cards and trips. Every ink is open to every club.</p>
+          <ul class="rc-inks" role="list" aria-label="Stamp inks">
+            <li class="rc-ink rc-ink--teal"><i aria-hidden="true"></i>Teal</li>
+            <li class="rc-ink rc-ink--rust"><i aria-hidden="true"></i>Rust</li>
+            <li class="rc-ink rc-ink--plum"><i aria-hidden="true"></i>Plum</li>
+            <li class="rc-ink rc-ink--night"><i aria-hidden="true"></i>Night</li>
+          </ul>
+          <div class="rc-themes" aria-label="Accent themes">
+            <span class="rc-theme rc-theme--sunrise">Sunrise</span>
+            <span class="rc-theme rc-theme--monsoon">Monsoon</span>
+            <span class="rc-theme rc-theme--night">Night</span>
+          </div>
+        </div>
+        <div class="rc-card rc-card--amber">
+          <p class="rc-card__kick">Who can join</p>
+          <h3>Join conditions, fair and plain.</h3>
+          <p>A club can ask for a level, verified kilometres, finished rides or a Common or Rare patch, and set the level needed to lead club rides. The app shows each rider what they meet and what is left, and can remind them when they qualify.</p>
+          <p class="rc-more"><span class="rc-chip">Road rider and up</span><span class="rc-chip">1,000 km</span><span class="rc-chip">10 rides</span></p>
+        </div>
+      </div>
+      <div class="rc-phones"><div class="rc-phone"><picture><source type="image/avif" srcset="/assets/screens/club-320.avif 320w, /assets/screens/club-480.avif 480w, /assets/screens/club-636.avif 636w" sizes="(min-width: 900px) 250px, 44vw"><source type="image/webp" srcset="/assets/screens/club-320.webp 320w, /assets/screens/club-480.webp 480w, /assets/screens/club-636.webp 636w" sizes="(min-width: 900px) 250px, 44vw"><img src="/assets/screens/club-480.png" width="636" height="1386" alt="CoRoute club page: the Deccan Riders Club stamp, 248 riders, the Highway crew level, Join the pack and the next ride" loading="lazy" decoding="async"></picture></div><div class="rc-phone"><picture><source type="image/avif" srcset="/assets/screens/ranks-320.avif 320w, /assets/screens/ranks-480.avif 480w, /assets/screens/ranks-636.avif 636w" sizes="(min-width: 900px) 250px, 44vw"><source type="image/webp" srcset="/assets/screens/ranks-320.webp 320w, /assets/screens/ranks-480.webp 480w, /assets/screens/ranks-636.webp 636w" sizes="(min-width: 900px) 250px, 44vw"><img src="/assets/screens/ranks-480.png" width="636" height="1386" alt="CoRoute club board: this week's Road points in a made-up club, with one rider shown as Hidden by rider" loading="lazy" decoding="async"></picture></div></div>
+<p class="rc-phones__cap">A club page and its Road points board in app 3.62. Made-up club and riders.</p>
+      <div class="rc-grid rc-grid--2" style="margin-top:20px">
+        <div class="rc-card">
+          <p class="rc-card__kick">Never a condition</p>
+          <h3>Safety stays out of it.</h3>
+          <ul class="rc-list" role="list">
+            <li><span class="rc-list__ico rc-list__ico--ok"><svg class="icon" aria-hidden="true" focusable="false"><use href="/assets/icons.svg#i-sos"/></svg></span><span><b>Never safety history.</b> An SOS, a crash alert or a missing-rider check never counts against joining.</span></li>
+            <li><span class="rc-list__ico rc-list__ico--ok"><svg class="icon" aria-hidden="true" focusable="false"><use href="/assets/icons.svg#i-speed"/></svg></span><span><b>Never speed.</b> No condition, level or board uses it.</span></li>
+            <li><span class="rc-list__ico rc-list__ico--ok"><svg class="icon" aria-hidden="true" focusable="false"><use href="/assets/icons.svg#i-lock"/></svg></span><span><b>Never medical data.</b> Your Medical ID stays yours.</span></li>
+            <li><span class="rc-list__ico"><svg class="icon" aria-hidden="true" focusable="false"><use href="/assets/icons.svg#i-users"/></svg></span><span><b>Admins can still let anyone in</b> by approval, so new riders are never shut out.</span></li>
+          </ul>
+        </div>
+        <div class="rc-card">
+          <p class="rc-card__kick">House rules of the road</p>
+          <h3>Ride as one.</h3>
+          <p>Each club can write up to ten house rules. A club can ask riders to read and accept them before they join. For example:</p>
+          <ol class="rc-rules" style="margin-top:14px">
+            <li>Full gear on every ride: helmet, jacket, gloves.</li>
+            <li>No overtaking the lead rider.</li>
+            <li>Keep CoRoute on during club rides, so the group can see you.</li>
+            <li>Be kind in the club chat. No selling.</li>
+          </ol>
+        </div>
+      </div>
+      <p class="rc-demo" style="margin-top:16px">Example stamps and rules, made-up clubs.</p>
     </div>
   </section>
 

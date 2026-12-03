@@ -23,6 +23,8 @@ import '../ride/fuel_sheet.dart';
 import '../ride/messages_sheet.dart' show QuickActionOrderView, showQuickActionOrderSheet;
 import '../safety/safety_settings_sheet.dart';
 import '../widgets/feature_switch.dart';
+import '../road_cred/set_rewards_screen.dart';
+import '../../data/services/feature_flags_service.dart';
 import '../../domain/safety/advisory_alerts.dart';
 import 'features_guide_screen.dart';
 import 'map_around_me_sheet.dart';
@@ -31,6 +33,7 @@ import '../../data/services/notification_prefs_service.dart';
 import 'road_safety_screen.dart';
 import 'settings_search_body.dart';
 import 'voice_settings_screen.dart';
+import '../onboarding_settings_v362/os_widgets_v362.dart' show osV362On;
 
 /// The one Settings screen, minimal by design (3.55, docs/SETTINGS_MINIMAL_v3.55.md; round 9,
 /// docs/quality/ROUND9_SETTINGS_NOTES.md: the app works with zero configuration).
@@ -239,8 +242,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final push = context.watch<PushService?>();
     final appLock = context.watch<AppLockService?>();
 
-    if (context.featureOn('settingsSearch')) {
+    // v3.62 wave 6 (boards Set_Home, Set_Search): with redesignV362 on, the grouped, searchable Settings in its v3.62
+    // look (same entries and keys), even while `settingsSearch` is off.
+    final v362 = osV362On(context);
+    if (context.featureOn('settingsSearch') || v362) {
       return SettingsSearchBody(
+        v362: v362,
         initialHighlightKey: widget.initialHighlightKey,
         onShowAlwaysOn: _showAlwaysOn,
         onPickLockDelay: _pickLockDelay,
@@ -360,6 +367,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           title: NotificationSettingsScreen.title,
                           subtitle: context.watch<NotificationPrefsService?>()?.prefs.summary ?? 'Safety alerts always on',
                           onTap: () => NotificationSettingsScreen.open(context),
+                        ),
+                      // v3.62 Rewards and patches (board Set_Rewards): only while the admin switch `roadCred` is on.
+                      if (context.featureOn(FeatureFlagsService.roadCredFlag))
+                        _Row(
+                          key: const ValueKey('settings_rewards'),
+                          icon: Icons.military_tech_rounded,
+                          title: SetRewardsScreen.rowTitle,
+                          subtitle: SetRewardsScreen.rowSubtitle,
+                          onTap: () => SetRewardsScreen.open(context),
                         ),
                       if (friends != null && profile != null)
                         _Row(

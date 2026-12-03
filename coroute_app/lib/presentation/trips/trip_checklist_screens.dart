@@ -8,6 +8,7 @@ import '../../data/services/trip_plans_service.dart';
 import '../../domain/ride/ride_kind.dart';
 import '../../domain/trips/trip_checklist.dart';
 import '../../domain/trips/trip_plan.dart';
+import '../home_trips_v362/ht_widgets_v362.dart';
 import 'trip_widgets.dart';
 
 /// v3.57.7 the host builds the trip's pre-ride checklist (design board 5): start from a template or add items, and
@@ -225,6 +226,7 @@ class _TripChecklistScreenState extends State<TripChecklistScreen> {
     final items = d?.checklist ?? const <ChecklistItem>[];
     final checks = d?.myChecks ?? const <String, bool>{};
     final r = TripChecklist.readinessOf(items, checks);
+    if (htV362On(context)) return _buildV362(context, svc, d, items, checks, r);
     return Scaffold(
       backgroundColor: AppTheme.bg,
       body: SafeArea(
@@ -265,6 +267,70 @@ class _TripChecklistScreenState extends State<TripChecklistScreen> {
             child: DsButton(label: 'Done', icon: Icons.check_rounded, onPressed: () => Navigator.of(context).maybePop()),
           ),
         ]),
+      ),
+    );
+  }
+
+  /// v3.62 wave 3 Trips_Checklist ("My pre-ride checklist"): the same items, keys, ticks and auto ticks in the new
+  /// layout. No points and no patch line here: the checklist is safety-adjacent.
+  Widget _buildV362(BuildContext context, TripPlansService svc, TripDetail? d, List<ChecklistItem> items, Map<String, bool> checks, ChecklistReadiness r) {
+    return Scaffold(
+      key: const Key('trip_checklist_v362'),
+      backgroundColor: AppTheme.bg,
+      body: SafeArea(
+        child: ContentWidth(
+          maxWidth: 680,
+          child: Column(children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 8, 4),
+              child: DsScreenHeader(title: htT('v362.trips.check.title'), subtitle: d?.summary.name ?? '', onBack: () => Navigator.of(context).maybePop()),
+            ),
+            Expanded(
+              child: items.isEmpty
+                  ? const EmptyState(icon: Icons.checklist_rounded, title: 'No checklist yet', message: 'The host has not added one for this trip.')
+                  : ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 16), children: [
+                      DsCard(
+                        key: const Key('trip_checklist_v362_head'),
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text('${r.done} of ${r.total} checked', style: AppText.title.copyWith(fontWeight: FontWeight.w800)),
+                          const SizedBox(height: 2),
+                          Text(
+                            r.requiredMissing ? '${r.requiredOpen.length} required ${r.requiredOpen.length == 1 ? 'item' : 'items'} left' : htT('v362.trips.check.sub'),
+                            style: AppText.caption.copyWith(color: AppTheme.text2),
+                          ),
+                          const SizedBox(height: 10),
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(6),
+                            child: LinearProgressIndicator(value: r.total == 0 ? 0 : r.done / r.total, minHeight: 8, backgroundColor: AppTheme.tint, color: AppTheme.accent),
+                          ),
+                        ]),
+                      ),
+                      const SizedBox(height: 12),
+                      for (final it in items)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: DsCard(
+                            padding: EdgeInsets.zero,
+                            child: CheckboxListTile(
+                              key: ValueKey('my_check_${it.id}'),
+                              value: checks[it.id] == true,
+                              onChanged: (v) => svc.setChecks(widget.tripId, {it.id: v == true}),
+                              controlAffinity: ListTileControlAffinity.leading,
+                              title: Text(it.text, style: AppText.body.copyWith(fontWeight: it.required && checks[it.id] != true ? FontWeight.w700 : FontWeight.w400)),
+                              secondary: it.required ? DsChip('Required', warning: checks[it.id] != true) : (it.auto.isNotEmpty ? const DsChip('Auto') : null),
+                            ),
+                          ),
+                        ),
+                      const SizedBox(height: 4),
+                      Text('Emergency contact and Medical ID tick by themselves. Open required items get a reminder an hour before the start.', style: AppText.caption),
+                    ]),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
+              child: DsButton(key: const Key('trip_checklist_done'), label: 'Done', icon: Icons.check_rounded, onPressed: () => Navigator.of(context).maybePop()),
+            ),
+          ]),
+        ),
       ),
     );
   }

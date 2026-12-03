@@ -19,6 +19,8 @@ import 'data/services/helmet_voice_service.dart';
 import 'data/services/voice_command_service.dart';
 import 'data/services/turn_voice_service.dart';
 import 'data/services/ride_together_service.dart';
+import 'data/services/road_cred_service.dart'; // v3.62 Road cred
+import 'data/services/club_join_rules_service.dart'; // v3.62 club join conditions
 import 'dart:async';
 import 'dart:isolate';
 import 'package:app_links/app_links.dart';
@@ -1110,6 +1112,10 @@ class CoRouteApp extends StatelessWidget {
             placesProvider: () => MapPlacesService.shared(ctx.read<ApiClient>()).all,
           ),
         ),
+        // v3.62 Road cred and club join conditions (switches roadCred / ridingPrivacy / clubJoinRules, default OFF).
+        // Lazy and last: nothing here runs at start-up or touches the safety services.
+        ChangeNotifierProvider<RoadCredService>(create: (ctx) => RoadCredService(ctx.read<ApiClient>())),
+        ChangeNotifierProvider<ClubJoinRulesService>(create: (ctx) => ClubJoinRulesService(ctx.read<ApiClient>())),
       ],
       child: const _SessionBinder(
         child: _DeepLinkListener(

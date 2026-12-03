@@ -1,9 +1,10 @@
-import '../../core/ui/app_motion.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../../data/services/auth_service.dart';
+import '../../core/ui/ui.dart';
 import '../auth/access_gate_screen.dart';
+import '../onboarding_settings_v362/os_widgets_v362.dart';
 
 /// What the rider chose in the sign-out dialog.
 class SignOutChoice {
@@ -29,6 +30,8 @@ class SignOutFlow {
 
   /// The dialog. Null when cancelled.
   static Future<SignOutChoice?> ask(BuildContext context) {
+    // v3.62 wave 6 (board Set_Account): a bottom sheet with the same choices, default and keys while redesignV362 is on.
+    if (osV362OnNow(context)) return _askV362(context);
     var keep = true;
     return showAppDialog<SignOutChoice>(
       context, // round 7: app motion (spring scale + fade, reduce-motion aware)
@@ -65,6 +68,59 @@ class SignOutFlow {
               child: const Text(thisPhoneLabel),
             ),
           ],
+        ),
+      ),
+    );
+  }
+
+  /// v3.62 Set_Account: the same three answers as the dialog ([SignOutChoice], "Keep emergency info" on by default,
+  /// the same keys), as a sheet. With `roadCred` on, one line says the Road points stay with the account.
+  static Future<SignOutChoice?> _askV362(BuildContext context) {
+    var keep = true;
+    final cred = osCredOn(context);
+    return showAppSheet<SignOutChoice>(
+      context,
+      title: title,
+      isScrollControlled: true,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setState) => SingleChildScrollView(
+          key: const Key('signout_v362'),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Text('You can sign in again at any time with the same account.', style: AppText.body),
+            const SizedBox(height: 12),
+            DsCard(
+              tinted: true,
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+              child: CheckboxListTile(
+                key: const Key('signout_keep_emergency'),
+                contentPadding: EdgeInsets.zero,
+                value: keep,
+                onChanged: (v) => setState(() => keep = v ?? true),
+                title: const Text(keepLabel),
+                subtitle: const Text(keepHint),
+                controlAffinity: ListTileControlAffinity.leading,
+              ),
+            ),
+            if (cred) ...[
+              const SizedBox(height: 8),
+              Text(osT('v362.set.account.keepCred'), style: AppText.caption),
+            ],
+            const SizedBox(height: 16),
+            DsButton(
+              key: const Key('signout_this_phone'),
+              label: thisPhoneLabel,
+              onPressed: () => Navigator.pop(ctx, SignOutChoice(everywhere: false, keepEmergencyInfo: keep)),
+            ),
+            const SizedBox(height: 8),
+            DsButton(
+              key: const Key('signout_everywhere'),
+              label: everywhereLabel,
+              tone: DsButtonTone.outline,
+              onPressed: () => Navigator.pop(ctx, SignOutChoice(everywhere: true, keepEmergencyInfo: keep)),
+            ),
+            const SizedBox(height: 4),
+            TextButton(onPressed: () => Navigator.pop(ctx), style: TextButton.styleFrom(minimumSize: const Size(48, 48)), child: const Text('Cancel')),
+          ]),
         ),
       ),
     );

@@ -976,6 +976,18 @@
     });
   });
 
+  /* ---------- v3.62: phones lean toward the pointer (mouse only, motion allowed). CSS reads --mx / --my. ---------- */
+  if (!reduce && finePointer) {
+    $$('.dev, .rc-phone').forEach(function (el) {
+      el.addEventListener('pointermove', function (e) {
+        var r = el.getBoundingClientRect();
+        el.style.setProperty('--mx', clamp((e.clientX - r.left) / r.width * 2 - 1, -1, 1).toFixed(2));
+        el.style.setProperty('--my', clamp((e.clientY - r.top) / r.height * 2 - 1, -1, 1).toFixed(2));
+      }, passive);
+      el.addEventListener('pointerleave', function () { el.style.setProperty('--mx', 0); el.style.setProperty('--my', 0); }, passive);
+    });
+  }
+
   /* ---------- Start ---------- */
   measureRoutes(doc);
   updateHeader();

@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Background location</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#2B7A8C}a:hover{color:#1F5F6E}
+</style>
+</helmet>
+<div style="width: 390px; height: 980px; box-sizing: border-box; background: #F6F4F0; font-family: Manrope, system-ui, sans-serif; color: #1F2328; overflow: hidden; display: flex; flex-direction: column; padding: 0 20px 20px">
+<div style="height: 32px; display: flex; align-items: center; justify-content: space-between; font-size: 13px; font-weight: 700; color: #4A5A58"><span>9:41</span><span>5G</span></div>
+<div style="display: flex; justify-content: space-between; font-size: 13px; font-weight: 700; color: #1F5F6E; margin-top: 4px"><span>Step 2 of 8</span><span style="color: #4A5A58">Gear up</span></div>
+<svg aria-hidden="true" width="350" height="30" viewBox="0 0 350 30"><rect x="4" y="9" width="342" height="12" rx="6" fill="#DCE3E1"></rect><rect x="4" y="9" width="58" height="12" rx="6" fill="#2B7A8C"></rect><path d="M70 15h272" stroke="#FFFFFF" stroke-width="2" stroke-dasharray="6 7"></path><circle cx="16" cy="15" r="7" fill="#2B7A8C" stroke="#FFFFFF" stroke-width="2"></circle><g fill="#FFFFFF" stroke="#4A5A58" stroke-width="2"><circle cx="106" cy="15" r="6"></circle><circle cx="152" cy="15" r="6"></circle><circle cx="197" cy="15" r="6"></circle><circle cx="242" cy="15" r="6"></circle><circle cx="288" cy="15" r="6"></circle></g><path d="M333 6v18M333 6h12v7h-12" fill="#D9822B" stroke="#1F2328" stroke-width="2"></path><circle cx="61" cy="15" r="10" fill="#D9822B" stroke="#FFFFFF" stroke-width="3"></circle></svg>
+<div style="margin-top: 10px; height: 170px; border-radius: 24px; background: #1F5F6E; overflow: hidden">
+<svg aria-hidden="true" width="350" height="170" viewBox="0 0 350 170"><g fill="#E2EFF2"><circle cx="40" cy="30" r="2"></circle><circle cx="110" cy="18" r="1.5"></circle><circle cx="200" cy="26" r="2"></circle><circle cx="320" cy="56" r="1.5"></circle></g><path d="M290 22a18 18 0 1 0 14 30 16 16 0 0 1-14-30z" fill="#F3C58A"></path><path d="M0 170c60-50 140-60 200-40s110 10 150-10v50z" fill="#2B7A8C"></path><path d="M0 160c80-40 150-40 210-25s100 5 140-12" stroke="#F6F4F0" stroke-width="3" stroke-dasharray="10 9" fill="none"></path><g transform="translate(120 44)"><rect x="0" y="0" width="56" height="96" rx="10" fill="#1F2328"></rect><rect x="5" y="8" width="46" height="78" rx="5" fill="#33403E"></rect><path d="M21 40a7 7 0 1 1 14 0c0 6-7 13-7 13s-7-7-7-13z" fill="#D9822B"></path><path d="M14 30a20 20 0 0 1 28 0M8 22a30 30 0 0 1 40 0" stroke="#F3C58A" stroke-width="3" fill="none" stroke-linecap="round"></path></g><g transform="translate(210 70)"><circle cx="0" cy="40" r="20" fill="#D9822B"></circle><path d="M-16 40a16 16 0 0 1 32 0" fill="#FBEBD8"></path><rect x="-6" y="30" width="22" height="7" rx="3" fill="#1F2328"></rect><path d="M30 26a16 16 0 0 1 0 24M40 18a28 28 0 0 1 0 40" stroke="#E2EFF2" stroke-width="3" fill="none" stroke-linecap="round"></path></g></svg>
+</div>
+<div style="display: flex; gap: 8px; margin-top: 14px"><span style="font-size: 12px; font-weight: 700; color: #6B3A0E; background: #FBEBD8; border-radius: 999px; padding: 3px 10px">Needed</span></div>
+<h1 style="font-size: 26px; line-height: 32px; font-weight: 800; margin: 8px 0 4px">Stay on the map, screen off</h1>
+<p style="font-size: 15px; line-height: 22px; color: #4A5A58; margin: 0">Phone in your pocket, still with your group.</p>
+<div style="margin-top: 12px; background: #FFFFFF; border: 1px solid #E4E9E8; border-left: 4px solid #2B7A8C; border-radius: 16px; padding: 12px 14px">
+<div style="display: flex; gap: 8px; align-items: center; font-size: 13px; font-weight: 800; color: #1F5F6E; margin-bottom: 6px"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18"><circle cx="9" cy="9" r="8" fill="#2B7A8C"></circle><path d="M9 8v5M9 5v.5" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round"></path></svg>Location in the background</div>
+<p data-verbatim="permissions_service.dart locationAlways reason" style="font-size: 15px; line-height: 22px; color: #1F2328; margin: 0">CoRoute collects your location to share your live position with your riding group and to send it with an SOS or crash alert, even when the app is closed or not in use. Only during an active ride. Choose "Allow all the time".</p>
+</div>
+<div style="margin-top: 12px; background: #FFFFFF; border: 1px solid #E4E9E8; border-radius: 16px; padding: 12px 14px">
+<div style="font-size: 12px; font-weight: 700; color: #4A5A58; margin-bottom: 6px">Android opens a settings page next. Pick:</div>
+<div style="display: flex; flex-direction: column; gap: 6px; font-size: 14px">
+<div style="display: flex; gap: 8px; align-items: center; font-weight: 800; color: #1F5F6E; background: #E2EFF2; border-radius: 10px; padding: 6px 8px"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18"><circle cx="9" cy="9" r="8" fill="#2B7A8C"></circle><path d="M5 9l3 3 5-6" stroke="#FFFFFF" stroke-width="2" fill="none"></path></svg>Allow all the time</div>
+<div style="display: flex; gap: 8px; align-items: center; color: #4A5A58; padding: 0 8px"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18"><circle cx="9" cy="9" r="7" stroke="#4A5A58" stroke-width="2" fill="none"></circle></svg>Allow only while using the app</div>
+<div style="display: flex; gap: 8px; align-items: center; color: #4A5A58; padding: 0 8px"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18"><circle cx="9" cy="9" r="7" stroke="#4A5A58" stroke-width="2" fill="none"></circle></svg>Ask every time</div>
+<div style="display: flex; gap: 8px; align-items: center; color: #4A5A58; padding: 0 8px"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18"><circle cx="9" cy="9" r="7" stroke="#4A5A58" stroke-width="2" fill="none"></circle></svg>Don't allow</div>
+</div>
+<div style="font-size: 12px; color: #4A5A58; margin-top: 6px">Then press back to return to CoRoute.</div>
+</div>
+<div style="flex: 1"></div>
+<div style="display: flex; flex-direction: column; gap: 8px">
+<button type="button" style="height: 52px; border: 0; border-radius: 14px; background: #2B7A8C; color: #FFFFFF; font: 700 16px Manrope, sans-serif">Allow</button>
+<button type="button" style="height: 48px; border: 1px solid #E4E9E8; border-radius: 14px; background: #FFFFFF; color: #1F5F6E; font: 700 15px Manrope, sans-serif">Not now</button>
+<div style="font-size: 12px; line-height: 17px; color: #4A5A58; text-align: center">If you say no: you can't start a ride until this is on. With the screen off, your group and an SOS could lose your position.</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":980}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

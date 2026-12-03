@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Friends</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#2B7A8C}a:hover{color:#1F5F6E}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #F6F4F0; font-family: Manrope, system-ui, sans-serif; color: #1F2328; overflow: hidden; display: flex; flex-direction: column">
+<header style="height: 56px; flex-shrink: 0; display: flex; align-items: center; gap: 4px; padding: 0 8px; background: #fff">
+<button aria-label="Back" style="width: 48px; height: 48px; border: 0; background: none; display: grid; place-items: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"></path></svg></button>
+<div style="flex: 1"><div style="font-size: 18px; font-weight: 800">Riding buddies</div><div style="font-size: 12px; color: #4A5A58">24 friends · 2 requests</div></div>
+</header>
+<div role="tablist" style="display: flex; background: #fff; border-bottom: 1px solid #E4E9E8; padding: 0 8px">
+<button role="tab" aria-selected="true" style="flex: 1; height: 48px; border: 0; background: none; font: 800 14px Manrope, sans-serif; color: #2B7A8C; border-bottom: 3px solid #D9822B">Friends</button>
+<button role="tab" aria-selected="false" style="flex: 1; height: 48px; border: 0; background: none; font: 700 14px Manrope, sans-serif; color: #4A5A58">Requests <span style="background: #D9822B; color: #fff; border-radius: 10px; padding: 1px 7px; font-size: 12px">2</span></button>
+<button role="tab" aria-selected="false" style="flex: 1; height: 48px; border: 0; background: none; font: 700 14px Manrope, sans-serif; color: #4A5A58">Blocked</button>
+</div>
+<div style="flex: 1; overflow: hidden; padding: 12px 16px; display: flex; flex-direction: column; gap: 12px">
+<section aria-label="Add a friend" style="background: linear-gradient(135deg,#1F5F6E,#2B7A8C); color: #fff; border-radius: 16px; padding: 14px">
+<div style="font-size: 18px; font-weight: 800">Grow the pack</div>
+<div style="font-size: 13px; opacity: .85">Add riding friends by username or with your invite link.</div>
+<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px">
+<button style="min-height: 52px; border-radius: 12px; border: 0; background: #fff; color: #1F5F6E; font: 800 13px Manrope, sans-serif; display: flex; align-items: center; gap: 8px; padding: 0 10px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-4-4"></path></svg>Search by username</button>
+<button style="min-height: 52px; border-radius: 12px; border: 0; background: #fff; color: #1F5F6E; font: 800 13px Manrope, sans-serif; display: flex; align-items: center; gap: 8px; padding: 0 10px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M10 14a4 4 0 006 0l3-3a4 4 0 00-6-6l-1 1M14 10a4 4 0 00-6 0l-3 3a4 4 0 006 6l1-1"></path></svg>Share my invite link</button>
+<button style="min-height: 52px; border-radius: 12px; border: 0; background: rgba(255,255,255,.16); color: #fff; font: 800 13px Manrope, sans-serif; display: flex; align-items: center; gap: 8px; padding: 0 10px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="4" width="6" height="6"></rect><rect x="14" y="4" width="6" height="6"></rect><rect x="4" y="14" width="6" height="6"></rect><path d="M14 14h2v2h-2zM18 18h2v2h-2z"></path></svg>Enter an invite code</button>
+<button style="min-height: 52px; border-radius: 12px; border: 0; background: rgba(255,255,255,.16); color: #fff; font: 800 13px Manrope, sans-serif; display: flex; align-items: center; gap: 8px; padding: 0 10px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="6" cy="17" r="3"></circle><circle cx="18" cy="17" r="3"></circle><path d="M6 17l4-6h4l4 6"></path></svg>People you rode with</button>
+</div>
+<div style="margin-top: 10px; display: inline-block; background: #FBEBD8; color: #6B3A0E; border-radius: 20px; padding: 5px 12px; font-size: 12px; font-weight: 800">+50 RP when a friend you invite finishes a first ride</div>
+</section>
+<section aria-label="Requests" style="background: #fff; border: 1px solid #E4E9E8; border-radius: 16px; padding: 4px 12px">
+<div style="font-size: 13px; font-weight: 800; padding: 8px 0 4px">Requests</div>
+<div style="display: flex; align-items: center; gap: 10px; padding: 8px 0">
+<span style="width: 44px; height: 44px; border-radius: 22px; background: #CFE3D6; color: #1E5134; display: grid; place-items: center; font-weight: 800">VR</span>
+<div style="flex: 1; min-width: 0"><div style="font-weight: 700">Vikram R</div><div style="font-size: 12px; color: #4A5A58">@vik_rides · rode with you Sunday</div></div>
+<button aria-label="Decline Vikram R" style="width: 44px; height: 44px; border-radius: 22px; border: 1px solid #CBD5D3; background: #fff; color: #4A5A58; display: grid; place-items: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+<button style="height: 44px; padding: 0 14px; border-radius: 12px; border: 0; background: #2B7A8C; color: #fff; font: 800 14px Manrope, sans-serif">Accept</button>
+</div>
+</section>
+<div style="display: flex; align-items: baseline"><div style="flex: 1; font-size: 15px; font-weight: 800">All friends</div><a href="#" style="font-size: 13px; font-weight: 700">Sort: riding now</a></div>
+<div style="background: #fff; border: 1px solid #E4E9E8; border-radius: 16px">
+<div style="display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-bottom: 1px solid #EEF2F1"><span style="width: 44px; height: 44px; border-radius: 22px; background: #D7C6E6; color: #4B2E6B; display: grid; place-items: center; font-weight: 800; box-shadow: 0 0 0 3px #2E7D4F">MP</span><div style="flex: 1"><div style="font-weight: 700">Meera P</div><div style="font-size: 12px; color: #2E7D4F; font-weight: 700">Riding now</div></div><button aria-label="Message Meera P" style="width: 44px; height: 44px; border-radius: 22px; border: 0; background: #E2EFF2; color: #1F5F6E; display: grid; place-items: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"></path></svg></button><button aria-label="More for Meera P" style="width: 44px; height: 44px; border: 0; background: none; color: #4A5A58"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="2"></circle><circle cx="12" cy="12" r="2"></circle><circle cx="12" cy="19" r="2"></circle></svg></button></div>
+<div style="display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-bottom: 1px solid #EEF2F1"><span style="width: 44px; height: 44px; border-radius: 22px; background: #FBEBD8; color: #6B3A0E; display: grid; place-items: center; font-weight: 800">KS</span><div style="flex: 1"><div style="font-weight: 700">Kiran S <span style="font-size: 11px; background: #FBEBD8; color: #6B3A0E; border-radius: 8px; padding: 1px 6px">Sweeper patch</span></div><div style="font-size: 12px; color: #4A5A58">Last ride 2 days ago</div></div><button aria-label="Message Kiran S" style="width: 44px; height: 44px; border-radius: 22px; border: 0; background: #E2EFF2; color: #1F5F6E; display: grid; place-items: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"></path></svg></button><button aria-label="More for Kiran S" style="width: 44px; height: 44px; border: 0; background: none; color: #4A5A58"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="2"></circle><circle cx="12" cy="12" r="2"></circle><circle cx="12" cy="19" r="2"></circle></svg></button></div>
+<div style="padding: 10px 12px; font-size: 12px; color: #4A5A58">Row menu: View profile · Invite to my ride · Remove friend · Block</div>
+</div>
+</div>
+<div role="status" style="margin: 0 12px 12px; background: #1F2328; color: #fff; border-radius: 12px; padding: 0 8px 0 14px; min-height: 52px; display: flex; align-items: center; font-size: 14px"><span style="flex: 1">Request declined</span><button style="height: 44px; border: 0; background: none; color: #5FB3C4; font: 800 14px Manrope, sans-serif">Undo</button></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

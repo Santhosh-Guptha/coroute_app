@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Road hazard</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#2B7A8C}a:hover{color:#1F5F6E}
+</style>
+</helmet>
+<div style="width: 860px; height: 844px; box-sizing: border-box; background: #101317; font-family: Manrope, system-ui, sans-serif; color: #E7E3DC; overflow: hidden; display: flex; gap: 24px; padding: 0 24px 0 0">
+  <!-- phone: hazard ahead -->
+  <div style="width: 390px; height: 844px; position: relative; background: #15181C; flex: none; overflow: hidden">
+    <svg aria-hidden="true" width="390" height="844" viewBox="0 0 390 844" style="position: absolute; left: 0; top: 0">
+      <defs><pattern id="g" width="32" height="32" patternUnits="userSpaceOnUse"><path d="M32 0H0V32" fill="none" stroke="#1F252C"></path></pattern></defs>
+      <rect width="390" height="844" fill="url(#g)"></rect>
+      <path d="M195 860 C 190 700, 230 560, 200 420 S 170 200, 220 0" fill="none" stroke="#2C323A" stroke-width="34" stroke-linecap="round"></path>
+      <path d="M195 860 C 190 700, 230 560, 200 420 S 170 200, 220 0" fill="none" stroke="#5FB3C4" stroke-width="7"></path>
+      <circle cx="203" cy="430" r="26" fill="rgba(233,165,91,0.25)"></circle>
+      <path d="M203 414l14 26h-28z" fill="#E9A55B" stroke="#2A1606" stroke-width="2"></path>
+      <path d="M203 640l10 24-10-6-10 6z" fill="#5FB3C4" stroke="#0E2A30" stroke-width="1.5"></path>
+    </svg>
+    <div style="position: absolute; left: 12px; right: 12px; top: 14px; background: #2A2016; border: 3px solid #E9A55B; border-radius: 22px; padding: 16px; display: flex; flex-direction: column; gap: 12px">
+      <div style="display: flex; align-items: center; gap: 14px">
+        <div style="width: 64px; height: 64px; border-radius: 18px; background: #E9A55B; display: flex; align-items: center; justify-content: center; flex: none"><svg aria-hidden="true" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#2A1606" stroke-width="2.4"><path d="M12 3l10 18H2z"></path><path d="M12 10v5M12 18v.5"></path></svg></div>
+        <div style="flex: 1">
+          <div style="font-size: 40px; font-weight: 800; line-height: 1; color: #E9A55B">220 m</div>
+          <div style="font-size: 20px; font-weight: 800; margin-top: 4px">Pothole ahead</div>
+        </div>
+      </div>
+      <div style="font-size: 13px; color: #E7E3DC">Reported by 3 riders · 2 h ago · keep left</div>
+      <div style="display: flex; gap: 8px">
+        <button style="flex: 1; height: 52px; border-radius: 14px; border: 1px solid #E9A55B; background: transparent; color: #E9A55B; font-family: inherit; font-size: 15px; font-weight: 800">Fixed?</button>
+        <button style="flex: 1; height: 52px; border-radius: 14px; border: 1px solid #3A424C; background: transparent; color: #E7E3DC; font-family: inherit; font-size: 15px; font-weight: 700">Dismiss</button>
+      </div>
+    </div>
+    <div style="position: absolute; left: 12px; right: 12px; top: 250px; background: #1C2026; border: 1px solid #2C323A; border-radius: 16px; padding: 10px 14px; display: flex; align-items: center; gap: 10px">
+      <span style="font-size: 11px; font-weight: 800; letter-spacing: 1px; color: #AEB4B9">ROAD AHEAD</span>
+      <span style="display: inline-flex; align-items: center; height: 32px; padding: 0 10px; border-radius: 16px; background: #3A2A16; color: #E9A55B; font-size: 12px; font-weight: 700">1.4 km · Speed breaker</span>
+      <span style="display: inline-flex; align-items: center; height: 32px; padding: 0 10px; border-radius: 16px; background: #3A2A16; color: #E9A55B; font-size: 12px; font-weight: 700">3 km · Ghat</span>
+    </div>
+    <div style="position: absolute; left: 12px; right: 12px; bottom: 16px; display: flex; flex-direction: column; gap: 8px">
+      <div style="font-size: 12px; color: #AEB4B9; text-align: center">Voice: "Hazard ahead in 220 meters. Pothole. Ride carefully."</div>
+      <button style="height: 64px; border-radius: 20px; border: 2px solid #E9A55B; background: #1C2026; color: #E9A55B; font-family: inherit; font-size: 18px; font-weight: 800; display: flex; align-items: center; justify-content: center; gap: 10px"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 5v14M5 12h14"></path></svg>Report a hazard</button>
+    </div>
+  </div>
+
+  <!-- right: report sheet -->
+  <div style="flex: 1; display: flex; flex-direction: column; gap: 14px; padding-top: 24px">
+    <div>
+      <div style="font-size: 12px; font-weight: 800; letter-spacing: 2px; color: #E9A55B">REPORT A HAZARD · OPEN SHEET</div>
+      <div style="font-size: 26px; font-weight: 800; margin-top: 4px">Spot it, drop it</div>
+      <div style="font-size: 14px; color: #AEB4B9">One tap pins it where you are now. Riders behind you hear it.</div>
+    </div>
+    <div style="background: #1C2026; border: 1px solid #2C323A; border-radius: 20px; padding: 16px; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px">
+      <button style="height: 64px; border-radius: 16px; border: 2px solid #E9A55B; background: #3A2A16; color: #E9A55B; font-family: inherit; font-size: 14px; font-weight: 800">Pothole</button>
+      <button style="height: 64px; border-radius: 16px; border: 1px solid #2C323A; background: #15181C; color: #E7E3DC; font-family: inherit; font-size: 14px; font-weight: 700">Speed breaker</button>
+      <button style="height: 64px; border-radius: 16px; border: 1px solid #2C323A; background: #15181C; color: #E7E3DC; font-family: inherit; font-size: 14px; font-weight: 700">Loose gravel</button>
+      <button style="height: 64px; border-radius: 16px; border: 1px solid #2C323A; background: #15181C; color: #E7E3DC; font-family: inherit; font-size: 14px; font-weight: 700">Oil spill</button>
+      <button style="height: 64px; border-radius: 16px; border: 1px solid #2C323A; background: #15181C; color: #E7E3DC; font-family: inherit; font-size: 14px; font-weight: 700">Waterlogging</button>
+      <button style="height: 64px; border-radius: 16px; border: 1px solid #2C323A; background: #15181C; color: #E7E3DC; font-family: inherit; font-size: 14px; font-weight: 700">Animals</button>
+      <button style="height: 64px; border-radius: 16px; border: 1px solid #2C323A; background: #15181C; color: #E7E3DC; font-family: inherit; font-size: 14px; font-weight: 700">Rough road</button>
+      <button style="height: 64px; border-radius: 16px; border: 1px solid #2C323A; background: #15181C; color: #E7E3DC; font-family: inherit; font-size: 14px; font-weight: 700">Road joint</button>
+      <button style="height: 64px; border-radius: 16px; border: 1px solid #2C323A; background: #15181C; color: #E7E3DC; font-family: inherit; font-size: 14px; font-weight: 700">Stalled vehicle</button>
+      <button style="height: 64px; border-radius: 16px; border: 1px solid #2C323A; background: #15181C; color: #E7E3DC; font-family: inherit; font-size: 14px; font-weight: 700">Police check</button>
+      <button style="height: 64px; border-radius: 16px; border: 1px solid #B3261E; background: #2A1412; color: #F2A39C; font-family: inherit; font-size: 14px; font-weight: 800">Accident</button>
+      <button style="height: 64px; border-radius: 16px; border: 1px solid #B3261E; background: #2A1412; color: #F2A39C; font-family: inherit; font-size: 14px; font-weight: 800">Road closed</button>
+    </div>
+    <div style="background: #2A1412; border: 1px solid #B3261E; border-radius: 16px; padding: 12px 14px; font-size: 14px; font-weight: 700; color: #F2A39C">Need help asks the group to wait. For an emergency, hold Send SOS.</div>
+    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px">
+      <div style="background: #1C2026; border: 1px solid #2C323A; border-radius: 18px; padding: 14px; display: flex; flex-direction: column; gap: 8px">
+        <div style="font-size: 11px; font-weight: 800; letter-spacing: 1px; color: #8FD3A8">AFTER ONE TAP</div>
+        <div style="font-size: 16px; font-weight: 800">Pothole pinned here</div>
+        <div style="font-size: 12px; color: #AEB4B9">Riders behind hear it. Undo for 5 s.</div>
+        <button style="height: 48px; border-radius: 14px; border: 1px solid #5FB3C4; background: transparent; color: #5FB3C4; font-family: inherit; font-size: 14px; font-weight: 800">Undo</button>
+      </div>
+      <div style="background: #1C2026; border: 1px solid #2C323A; border-radius: 18px; padding: 14px; display: flex; flex-direction: column; gap: 8px">
+        <div style="font-size: 11px; font-weight: 800; letter-spacing: 1px; color: #E9A55B">ROAD CRED · LATER</div>
+        <div style="font-size: 16px; font-weight: 800">Road scout patch</div>
+        <div style="height: 8px; border-radius: 4px; background: #262B33"><div style="width: 60%; height: 8px; border-radius: 4px; background: #E9A55B"></div></div>
+        <div style="font-size: 12px; color: #AEB4B9">6 of 10 confirmed reports. Shown at ride end, never while riding.</div>
+      </div>
+    </div>
+    <div style="font-size: 12px; color: #AEB4B9">"Fixed?" asks: Report this spot as fixed. Only shows when you have stopped or just passed it.</div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":860,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

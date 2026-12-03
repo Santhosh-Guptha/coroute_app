@@ -326,9 +326,12 @@ function buildRouter({ auth, convoys, repo, soda, hub, startedAt, tracks, timeli
   // 3.55 usernames, profiles, friends, blocks, profile pictures (src/social_routes.js).
   require('./social_routes').registerSocialRoutes({ r, repo, auth, hub, wrap, requireAdmin, flagsOf });
   // 3.55 crews and crew polls (src/crews.js, src/crew_routes.js; switches crews / crewPolls).
-  require('./crew_routes').registerCrewRoutes({ r, repo, hub, wrap, requireAdmin, flagsOf });
+  require('./crew_routes').registerCrewRoutes({ r, repo, hub, wrap, requireAdmin, flagsOf, roadCredOf: () => convoys.roadCred || null });
   // v3.60 communities: public/private, join requests, picture, hosted rides with interest answers.
-  require('./community_routes').registerCommunityRoutes({ r, repo, hub, wrap, flagsOf, plans: require('./plans').forRepo(repo) });
+  require('./community_routes').registerCommunityRoutes({ r, repo, hub, wrap, flagsOf, plans: require('./plans').forRepo(repo), roadCredOf: () => convoys.roadCred || null });
+  // v3.62 road cred: /me/road-cred*, /me/challenges*, /riders/:username/card, /crews/:crewId/leaderboard|road-cred
+  // (src/road_cred_routes.js; switches roadCred / ridingPrivacy, off = 404).
+  require('./road_cred_routes').registerRoadCredRoutes({ r, repo, hub, wrap, flagsOf, roadCredOf: () => convoys.roadCred || null });
   // v3.60 chat: friends and communities (<= plan limit, default 50 members), text only, 90 days (src/chat.js).
   // v3.64: trip chat threads follow the planned trip's members (convoys.tripPlans); admins list reported messages.
   require('./chat').registerChatRoutes({ r, repo, hub, wrap, flagsOf, tripPlansOf: () => convoys.tripPlans || null, requireAdmin });

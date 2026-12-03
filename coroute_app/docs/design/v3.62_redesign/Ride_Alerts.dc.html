@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Rider alerts</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#2B7A8C}a:hover{color:#1F5F6E}
+</style>
+</helmet>
+<div style="width: 860px; height: 844px; box-sizing: border-box; background: #15181C; font-family: Manrope, system-ui, sans-serif; color: #E7E3DC; overflow: hidden; padding: 20px 32px; display: flex; flex-direction: column; gap: 12px">
+  <div>
+    <div style="font-size: 12px; font-weight: 800; letter-spacing: 2px; color: #AEB4B9">PACK ALERTS · PLAIN WORDS, NO JOKES</div>
+    <div style="font-size: 28px; font-weight: 800; margin-top: 4px">Separated, stopped, missing</div>
+    <div style="font-size: 14px; color: #AEB4B9">Cards slide in under the top card. Each is read out once. Amber = look, red = act.</div>
+  </div>
+  <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px">
+    <!-- behind (others) -->
+    <div style="background: #2A2016; border: 2px solid #E9A55B; border-radius: 20px; padding: 16px; display: flex; flex-direction: column; gap: 10px">
+      <div style="font-size: 11px; font-weight: 800; letter-spacing: 1px; color: #E9A55B">SEPARATED · YOU ARE LEAD</div>
+      <div style="display: flex; align-items: center; gap: 12px">
+        <span style="width: 48px; height: 48px; border-radius: 24px; border: 3px dashed #E9A55B; display: flex; align-items: center; justify-content: center; font-weight: 800; box-sizing: border-box; flex: none">RS</span>
+        <div><div style="font-size: 19px; font-weight: 800">Ravi is behind you</div><div style="font-size: 14px; color: #E7E3DC">2.4 km behind the sweeper for 6 min.</div></div>
+      </div>
+      <div style="display: flex; gap: 8px">
+        <button style="flex: 1; height: 52px; border-radius: 14px; border: 0; background: #E9A55B; color: #2A1606; font-family: inherit; font-size: 15px; font-weight: 800">Ask group to wait</button>
+        <button style="flex: 1; height: 52px; border-radius: 14px; border: 1px solid #E9A55B; background: transparent; color: #E9A55B; font-family: inherit; font-size: 15px; font-weight: 700">Send a check</button>
+      </div>
+    </div>
+    <!-- behind (self) -->
+    <div style="background: #2A2016; border: 2px solid #E9A55B; border-radius: 20px; padding: 16px; display: flex; flex-direction: column; gap: 10px">
+      <div style="font-size: 11px; font-weight: 800; letter-spacing: 1px; color: #E9A55B">SEPARATED · IT IS YOU</div>
+      <div style="font-size: 19px; font-weight: 800">You are behind the sweeper</div>
+      <div style="font-size: 14px">Stay with the group.</div>
+      <div style="display: flex; gap: 8px">
+        <button style="flex: 1; height: 52px; border-radius: 14px; border: 0; background: #5FB3C4; color: #0E2A30; font-family: inherit; font-size: 15px; font-weight: 800">Rejoin Lead</button>
+        <button style="flex: 1; height: 52px; border-radius: 14px; border: 1px solid #3A424C; background: transparent; color: #E7E3DC; font-family: inherit; font-size: 15px; font-weight: 700">My own route</button>
+      </div>
+    </div>
+    <!-- stopped -->
+    <div style="background: #1C2026; border: 2px solid #E9A55B; border-radius: 20px; padding: 16px; display: flex; flex-direction: column; gap: 10px">
+      <div style="font-size: 11px; font-weight: 800; letter-spacing: 1px; color: #E9A55B">STOPPED</div>
+      <div style="display: flex; align-items: center; gap: 12px">
+        <span style="width: 48px; height: 48px; border-radius: 24px; border: 3px solid #E9A55B; display: flex; align-items: center; justify-content: center; font-weight: 800; box-sizing: border-box; flex: none">MP</span>
+        <div><div style="font-size: 19px; font-weight: 800">Meena has been stopped for 4 min.</div><div style="font-size: 13px; color: #AEB4B9">No update yet · 900 m behind you</div></div>
+      </div>
+      <div style="display: flex; gap: 8px">
+        <button style="flex: 1; height: 52px; border-radius: 14px; border: 0; background: #E9A55B; color: #2A1606; font-family: inherit; font-size: 15px; font-weight: 800">Send a check</button>
+        <button style="flex: 1; height: 52px; border-radius: 14px; border: 1px solid #3A424C; background: transparent; color: #E7E3DC; font-family: inherit; font-size: 15px; font-weight: 700">Show on map</button>
+      </div>
+    </div>
+    <!-- stopped self: why -->
+    <div style="background: #1C2026; border: 1px solid #2C323A; border-radius: 20px; padding: 16px; display: flex; flex-direction: column; gap: 10px">
+      <div style="font-size: 11px; font-weight: 800; letter-spacing: 1px; color: #5FB3C4">YOU STOPPED · ONE TAP</div>
+      <div style="font-size: 19px; font-weight: 800">Add why you stopped</div>
+      <div style="display: flex; gap: 6px; flex-wrap: wrap">
+        <button style="height: 48px; padding: 0 14px; border-radius: 24px; border: 1px solid #3A424C; background: #15181C; color: #E7E3DC; font-family: inherit; font-size: 14px; font-weight: 700">Waiting for fuel</button>
+        <button style="height: 48px; padding: 0 14px; border-radius: 24px; border: 1px solid #3A424C; background: #15181C; color: #E7E3DC; font-family: inherit; font-size: 14px; font-weight: 700">Taking a break</button>
+        <button style="height: 48px; padding: 0 14px; border-radius: 24px; border: 1px solid #3A424C; background: #15181C; color: #E7E3DC; font-family: inherit; font-size: 14px; font-weight: 700">Photo stop</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- missing rider check, full width, red -->
+  <div style="background: #2A1412; border: 3px solid #B3261E; border-radius: 22px; padding: 18px; display: flex; gap: 18px; align-items: stretch">
+    <div style="flex: 1; display: flex; flex-direction: column; gap: 10px">
+      <div style="font-size: 11px; font-weight: 800; letter-spacing: 1px; color: #F2A39C">MISSING RIDER CHECK · ON YOUR PHONE</div>
+      <div style="font-size: 24px; font-weight: 800">Are you OK? The group is moving on.</div>
+      <div style="display: flex; gap: 10px">
+        <button style="flex: 1; height: 60px; border-radius: 16px; border: 0; background: #2E7D4F; color: #FFFFFF; font-family: inherit; font-size: 18px; font-weight: 800">I'm OK</button>
+        <button style="flex: 1; height: 60px; border-radius: 16px; border: 2px solid #E9A55B; background: transparent; color: #E9A55B; font-family: inherit; font-size: 18px; font-weight: 800">Need help</button>
+      </div>
+      <div style="font-size: 14px; font-weight: 600">Need help asks the group to wait. For an emergency, hold Send SOS.</div>
+    </div>
+    <div style="width: 2px; background: #5A2420"></div>
+    <div style="width: 220px; display: flex; flex-direction: column; justify-content: center; gap: 8px">
+      <button aria-label="Send SOS, press and hold" style="height: 96px; border-radius: 20px; border: 3px solid #E57368; background: #B3261E; color: #FFFFFF; font-family: inherit; font-size: 22px; font-weight: 800">Send SOS</button>
+      <div style="font-size: 12px; color: #F2A39C; text-align: center">Press and hold to send</div>
+    </div>
+  </div>
+
+  <!-- what the pack sees when no answer -->
+  <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px">
+    <div style="background: #1C2026; border: 1px solid #2C323A; border-radius: 16px; padding: 12px 14px"><div style="font-size: 11px; font-weight: 800; letter-spacing: 1px; color: #AEB4B9">GROUP CHECK</div><div style="font-size: 15px; font-weight: 700; margin-top: 4px">Your group was asked to check on you</div></div>
+    <div style="background: #1C2026; border: 1px solid #2C323A; border-radius: 16px; padding: 12px 14px"><div style="font-size: 11px; font-weight: 800; letter-spacing: 1px; color: #AEB4B9">LEAD</div><div style="font-size: 15px; font-weight: 700; margin-top: 4px">Your lead was told you did not answer</div></div>
+    <div style="background: #1C2026; border: 1px solid #2C323A; border-radius: 16px; padding: 12px 14px"><div style="font-size: 11px; font-weight: 800; letter-spacing: 1px; color: #AEB4B9">OFFLINE</div><div style="font-size: 15px; font-weight: 700; margin-top: 4px">You rode on while offline. Should we still ask for help?</div></div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":860,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

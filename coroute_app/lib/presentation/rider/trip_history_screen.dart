@@ -20,6 +20,11 @@ import '../score/rider_score_screen.dart';
 import '../widgets/feature_switch.dart';
 import '../../core/theme/map_tiles.dart';
 import 'rider_home_screen.dart';
+// v3.62 wave 6 Profile_Rides (switch redesignV362): the Ride log layout lives in a part so it shares this State.
+import '../../domain/profile/ride_log_v362.dart';
+import '../onboarding_settings_v362/os_widgets_v362.dart';
+
+part 'trip_history_v362.dart';
 
 /// The Trips tab: ride totals on top, then one clean row per trip (name,
 /// date, distance, riding time). Tapping a trip opens its report. Pull down
@@ -37,6 +42,14 @@ class TripHistoryScreen extends StatefulWidget {
 
 class _TripHistoryScreenState extends State<TripHistoryScreen> {
   bool _isSyncing = false;
+
+  // v3.62 wave 6 Ride log filters (kept while the screen is open; the old layout ignores them).
+  RideLogKind _logKind = RideLogKind.all;
+  RideLogPeriod _logPeriod = RideLogPeriod.all;
+  void _setLog(RideLogKind kind, RideLogPeriod period) => setState(() {
+        _logKind = kind;
+        _logPeriod = period;
+      });
 
   @override
   void initState() {
@@ -78,6 +91,8 @@ class _TripHistoryScreenState extends State<TripHistoryScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // v3.62 wave 6: the Ride log layout while redesignV362 is on; the body below is unchanged.
+    if (osV362On(context)) return _buildV362(context);
     final tripStorage = context.watch<TripStorageService>();
     final trips = tripStorage.trips;
 

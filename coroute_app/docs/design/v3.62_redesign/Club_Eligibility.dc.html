@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Who can join editor</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#2B7A8C}a:hover{color:#1F5F6E}
+</style>
+</helmet>
+<div style="width: 860px; height: 844px; box-sizing: border-box; background: #E9E6E0; font-family: Manrope, system-ui, sans-serif; color: #1F2328; overflow: hidden; display: flex; gap: 40px; padding: 0 20px">
+<div style="width: 390px; height: 844px; flex: none; position: relative; background: #F6F4F0; overflow: hidden">
+<div style="padding: 18px 16px; font-size: 18px; font-weight: 800">Tune up the club</div>
+<div style="position: absolute; inset: 0; background: rgba(15,20,24,0.55)"></div>
+<div role="dialog" aria-label="Who can join" style="position: absolute; left: 0; right: 0; bottom: 0; top: 56px; background: #FFFFFF; border-radius: 24px 24px 0 0; padding: 8px 16px 16px; display: flex; flex-direction: column; gap: 12px">
+<div style="width: 40px; height: 4px; border-radius: 2px; background: #CBD5D3; align-self: center"></div>
+<div><div style="font-size: 22px; font-weight: 800">Who can join</div><div style="font-size: 13px; color: #4A5A58">Deccan Riders Club · based on verified riding</div></div>
+
+<fieldset style="border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px">
+<legend style="font-size: 14px; font-weight: 800; padding: 0; margin-bottom: 6px">Minimum rider level</legend>
+<div role="radiogroup" aria-label="Minimum rider level" style="display: grid; grid-template-columns: repeat(3,1fr); gap: 6px">
+<button role="radio" aria-checked="false" style="min-height: 48px; border-radius: 12px; border: 1px solid #CBD5D3; background: #FFFFFF; font: 700 13px Manrope, sans-serif; color: #1F2328">Anyone</button>
+<button role="radio" aria-checked="true" style="min-height: 48px; border-radius: 12px; border: 2px solid #2B7A8C; background: #E2EFF2; font: 800 13px Manrope, sans-serif; color: #1F5F6E; line-height: 1.15">L2 Road rider<br><span style="font-size: 10px; font-weight: 600">500 km · 5 rides</span></button>
+<button role="radio" aria-checked="false" style="min-height: 48px; border-radius: 12px; border: 1px solid #CBD5D3; background: #FFFFFF; font: 700 13px Manrope, sans-serif; color: #1F2328">L3 Pack rider</button>
+<button role="radio" aria-checked="false" style="min-height: 48px; border-radius: 12px; border: 1px solid #CBD5D3; background: #FFFFFF; font: 700 13px Manrope, sans-serif; color: #1F2328">L4 Road captain</button>
+<button role="radio" aria-checked="false" style="min-height: 48px; border-radius: 12px; border: 1px solid #CBD5D3; background: #FFFFFF; font: 700 13px Manrope, sans-serif; color: #1F2328">L5 Tour master</button>
+<button role="radio" aria-checked="false" style="min-height: 48px; border-radius: 12px; border: 1px solid #CBD5D3; background: #FFFFFF; font: 700 13px Manrope, sans-serif; color: #1F2328">L6 Legend</button>
+</div>
+</fieldset>
+
+<fieldset style="border: 0; margin: 0; padding: 0">
+<legend style="font-size: 14px; font-weight: 800; padding: 0; margin-bottom: 6px">Minimum verified km</legend>
+<div role="radiogroup" aria-label="Minimum verified km" style="display: grid; grid-template-columns: repeat(6,auto); gap: 5px">
+<button role="radio" aria-checked="false" style="min-height: 44px; padding: 0 6px; border-radius: 22px; border: 1px solid #CBD5D3; background: #FFFFFF; font: 700 13px Manrope, sans-serif">Any</button>
+<button role="radio" aria-checked="false" style="min-height: 44px; padding: 0 6px; border-radius: 22px; border: 1px solid #CBD5D3; background: #FFFFFF; font: 700 13px Manrope, sans-serif">500</button>
+<button role="radio" aria-checked="true" style="min-height: 44px; padding: 0 6px; border-radius: 22px; border: 2px solid #2B7A8C; background: #E2EFF2; color: #1F5F6E; font: 800 13px Manrope, sans-serif">1,000</button>
+<button role="radio" aria-checked="false" style="min-height: 44px; padding: 0 6px; border-radius: 22px; border: 1px solid #CBD5D3; background: #FFFFFF; font: 700 13px Manrope, sans-serif">2,000</button>
+<button role="radio" aria-checked="false" style="min-height: 44px; padding: 0 6px; border-radius: 22px; border: 1px solid #CBD5D3; background: #FFFFFF; font: 700 13px Manrope, sans-serif">5,000</button>
+<button role="radio" aria-checked="false" style="min-height: 44px; padding: 0 6px; border-radius: 22px; border: 1px dashed #2B7A8C; background: #FFFFFF; color: #1F5F6E; font: 700 13px Manrope, sans-serif">Custom</button>
+</div>
+</fieldset>
+
+<fieldset style="border: 0; margin: 0; padding: 0">
+<legend style="font-size: 14px; font-weight: 800; padding: 0; margin-bottom: 6px">Minimum finished rides</legend>
+<div style="display: flex; align-items: center; gap: 10px; background: #F6F4F0; border-radius: 14px; padding: 4px">
+<button aria-label="Fewer rides" style="width: 48px; height: 48px; border-radius: 12px; border: 1px solid #CBD5D3; background: #FFFFFF; font: 800 20px Manrope, sans-serif; color: #1F5F6E">-</button>
+<label for="minRides" style="flex: 1; text-align: center; font-size: 12px; color: #4A5A58"><input id="minRides" value="10" style="display: block; width: 100%; box-sizing: border-box; border: 0; background: transparent; text-align: center; font: 800 22px Manrope, sans-serif; color: #1F2328">finished rides</label>
+<button aria-label="More rides" style="width: 48px; height: 48px; border-radius: 12px; border: 1px solid #CBD5D3; background: #FFFFFF; font: 800 20px Manrope, sans-serif; color: #1F5F6E">+</button>
+</div>
+</fieldset>
+
+<div style="display: flex; flex-direction: column; gap: 6px"><b style="font-size: 14px">Riders will see</b><div style="display: flex; flex-wrap: wrap; gap: 6px; font-size: 12px; font-weight: 700; color: #1F5F6E"><span style="background: #E2EFF2; padding: 6px 10px; border-radius: 14px">Road rider and up</span><span style="background: #E2EFF2; padding: 6px 10px; border-radius: 14px">1,000 km</span><span style="background: #E2EFF2; padding: 6px 10px; border-radius: 14px">10 finished rides</span><span style="background: #E2EFF2; padding: 6px 10px; border-radius: 14px">Ghats explorer</span></div><span style="font-size: 12px; color: #4A5A58">With "You qualify" ticks, or what's still missing and how to earn it.</span></div>
+<div style="background: #E8F3EC; border-radius: 14px; padding: 10px 12px; display: flex; gap: 10px; font-size: 12px; color: #1F4F33">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2E7D4F" stroke-width="2" aria-hidden="true" style="flex: none"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"></path></svg>
+<span><b style="display: block; font-size: 13px">Safety events never count against a rider.</b>Conditions can't use SOS, crashes, alerts, speed or medical info. Only km, rides, level and patches.</span>
+</div>
+</div>
+</div>
+
+<div style="width: 390px; height: 844px; flex: none; position: relative; background: #FFFFFF; overflow: hidden; padding: 20px 16px 16px; box-sizing: border-box; display: flex; flex-direction: column; gap: 12px">
+<div style="font-size: 12px; font-weight: 700; color: #4A5A58">Who can join · scrolled down</div>
+<fieldset style="border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px">
+<legend style="font-size: 14px; font-weight: 800; padding: 0; margin-bottom: 6px">Required patches <span style="font-weight: 600; color: #4A5A58">· optional</span></legend>
+<label for="patchFind" style="position: absolute; left: -9999px">Search patches</label>
+<input id="patchFind" placeholder="Search the patch list" style="height: 44px; box-sizing: border-box; border: 1px solid #CBD5D3; border-radius: 12px; padding: 0 12px; font: 500 14px Manrope, sans-serif">
+<div style="border: 1px solid #E4E9E8; border-radius: 14px; overflow: hidden">
+<label style="display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 0 12px; background: #E2EFF2"><svg width="28" height="32" viewBox="0 0 56 62" aria-hidden="true"><path d="M28 3 L52 15 L52 45 L28 59 L4 45 L4 15 Z" fill="#1F5F6E" stroke="#9FC6CF" stroke-width="3"></path><path d="M12 42l9-16 6 8 6-7 11 15z" fill="#F7C98B"></path></svg><span style="flex: 1; font-size: 12px; color: #4A5A58"><b style="display: block; font-size: 14px; color: #1F2328">Ghats explorer</b>Rare · 3 ghat roads ridden</span><input type="checkbox" checked style="width: 24px; height: 24px; accent-color: #2B7A8C"></label>
+<label style="display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 0 12px; border-top: 1px solid #EEF2F1"><svg width="28" height="32" viewBox="0 0 56 62" aria-hidden="true"><path d="M6 8 H50 V40 L28 58 L6 40 Z" fill="#1F5F6E" stroke="#E2EFF2" stroke-width="3"></path><path d="M18 34c4-8 16-8 20 0M22 26l6-6 6 6" stroke="#FFFFFF" stroke-width="2.5" fill="none"></path></svg><span style="flex: 1; font-size: 12px; color: #4A5A58"><b style="display: block; font-size: 14px; color: #1F2328">Sweeper</b>Rare · swept a group ride</span><input type="checkbox" style="width: 24px; height: 24px; accent-color: #2B7A8C"></label>
+<label style="display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 0 12px; border-top: 1px solid #EEF2F1"><svg width="28" height="32" viewBox="0 0 56 62" aria-hidden="true"><path d="M28 3 L52 15 L52 45 L28 59 L4 45 L4 15 Z" fill="#2B7A8C" stroke="#E2EFF2" stroke-width="3"></path><text x="28" y="36" text-anchor="middle" font-family="Manrope" font-size="14" font-weight="800" fill="#FFFFFF">100</text></svg><span style="flex: 1; font-size: 12px; color: #4A5A58"><b style="display: block; font-size: 14px; color: #1F2328">100 km club</b>Common · one 100 km ride</span><input type="checkbox" style="width: 24px; height: 24px; accent-color: #2B7A8C"></label>
+<label style="display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 0 12px; border-top: 1px solid #EEF2F1"><svg width="28" height="32" viewBox="0 0 56 62" aria-hidden="true"><circle cx="28" cy="31" r="26" fill="#D9822B" stroke="#FBEBD8" stroke-width="3"></circle><path d="M16 36h24M20 36a8 8 0 0 1 16 0" stroke="#FFFFFF" stroke-width="2.5" fill="none"></path></svg><span style="flex: 1; font-size: 12px; color: #4A5A58"><b style="display: block; font-size: 14px; color: #1F2328">Sunrise</b>Common · a ride before 6 am</span><input type="checkbox" style="width: 24px; height: 24px; accent-color: #2B7A8C"></label>
+</div>
+<div style="font-size: 12px; color: #4A5A58">Epic and Legendary patches stay a surprise, so they can't be required.</div>
+</fieldset>
+
+<div style="border: 1px solid #E4E9E8; border-radius: 14px">
+<label style="display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 0 12px"><span style="flex: 1; font-size: 12px; color: #4A5A58"><b style="display: block; font-size: 14px; color: #1F2328">Road captain or above to lead club rides</b>Others can still join and ride</span><input type="checkbox" role="switch" checked style="width: 44px; height: 28px; accent-color: #2B7A8C"></label>
+<label style="display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 0 12px; border-top: 1px solid #EEF2F1"><span style="flex: 1; font-size: 12px; color: #4A5A58"><b style="display: block; font-size: 14px; color: #1F2328">Admins can still let anyone in by approval</b>Riders who don't qualify can ask</span><input type="checkbox" role="switch" checked style="width: 44px; height: 28px; accent-color: #2B7A8C"></label>
+</div>
+
+<div style="background: #FBEBD8; border-radius: 14px; padding: 10px 12px; font-size: 12px; color: #6B3A0E"><b style="display: block; font-size: 14px">231 of 248 members would qualify today</b>Members already in stay in. New conditions apply to new requests only.</div>
+
+<div style="flex: 1"></div>
+<div style="display: flex; gap: 8px">
+<button style="flex: 1; height: 52px; border-radius: 16px; border: 1px solid #CBD5D3; background: #FFFFFF; font: 700 14px Manrope, sans-serif; color: #1F2328">Clear all</button>
+<button style="flex: 2; height: 52px; border: 0; border-radius: 16px; background: #2B7A8C; color: #FFFFFF; font: 800 16px Manrope, sans-serif">Save conditions</button>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":860,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

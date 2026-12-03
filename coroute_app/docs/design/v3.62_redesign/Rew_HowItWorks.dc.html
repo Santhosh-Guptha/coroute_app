@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>How Road points work</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#2B7A8C}a:hover{color:#1F5F6E}
+</style>
+</helmet>
+<div style="width: 390px; height: 1200px; box-sizing: border-box; background: #F6F4F0; font-family: Manrope, system-ui, sans-serif; color: #1F2328; overflow: hidden">
+<div style="display: flex; align-items: center; gap: 4px; padding: 10px 8px 0 4px; height: 56px">
+<button aria-label="Back" style="width: 48px; height: 48px; border: 0; background: transparent"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1F2328" stroke-width="2" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></button>
+<div style="flex: 1"><div style="font-weight: 800; font-size: 20px">Miles in the bank</div><div style="font-size: 12px; color: #4A5A58">What earns Road points, what never counts</div></div>
+<a href="#" style="min-height: 44px; display: flex; align-items: center; padding: 0 8px; font-size: 14px; font-weight: 700">History</a>
+</div>
+<div style="padding: 0 16px 8px; display: flex; flex-direction: column; gap: 9px">
+<div style="background: #FBEBD8; border-radius: 16px; padding: 12px 14px; display: flex; gap: 10px; align-items: center">
+<svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#6B3A0E" stroke-width="2" stroke-linecap="round" aria-hidden="true" style="flex: none"><path d="M3 20h18M6 20V10l6-5 6 5v10"></path><path d="M10 20v-5h4v5"></path></svg>
+<div style="font-size: 13px; color: #6B3A0E; font-weight: 600">Road points are bragging rights: patches, challenges and looks. Nothing else.</div>
+</div>
+
+<h2 style="margin: 4px 0 0; font-size: 17px; font-weight: 800">Ways to earn</h2>
+<ul style="list-style: none; margin: 0; padding: 0; background: #FFFFFF; border: 1px solid #E4E9E8; border-radius: 16px; overflow: hidden">
+<li style="display: flex; gap: 12px; align-items: center; padding: 6px 14px; border-bottom: 1px solid #EEF2F1"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#2B7A8C" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 21V4M5 4h11l-2 4 2 4H5"></path></svg><span style="flex: 1"><b style="display: block; font-size: 14px">Finish a ride</b><span style="font-size: 12px; color: #4A5A58">Start to finish, 10 km or more</span></span><b style="color: #2E7D4F; font-size: 14px">+50</b></li>
+<li style="display: flex; gap: 12px; align-items: center; padding: 6px 14px; border-bottom: 1px solid #EEF2F1"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#2B7A8C" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="8" r="3"></circle><circle cx="17" cy="9" r="2.5"></circle><path d="M3 19c0-3 3-5 6-5s6 2 6 5M15 14c3 0 6 1.5 6 4.5"></path></svg><span style="flex: 1"><b style="display: block; font-size: 14px">Keep the pack together</b><span style="font-size: 12px; color: #4A5A58">Group ride with no missing-rider alerts</span></span><b style="color: #2E7D4F; font-size: 14px">+40</b></li>
+<li style="display: flex; gap: 12px; align-items: center; padding: 6px 14px; border-bottom: 1px solid #EEF2F1"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#2B7A8C" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 21s-7-6-7-11a7 7 0 0 1 14 0c0 5-7 11-7 11z"></path><path d="M9 10l2 2 4-4"></path></svg><span style="flex: 1"><b style="display: block; font-size: 14px">Check in on time</b><span style="font-size: 12px; color: #4A5A58">At the stops your captain set</span></span><b style="color: #2E7D4F; font-size: 14px">+10</b></li>
+<li style="display: flex; gap: 12px; align-items: center; padding: 6px 14px; border-bottom: 1px solid #EEF2F1"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#2B7A8C" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 21V5h10l-1 4h7v8h-9l1-4"></path></svg><span style="flex: 1"><b style="display: block; font-size: 14px">Host a ride</b><span style="font-size: 12px; color: #4A5A58">You led it and 3 or more finished</span></span><b style="color: #2E7D4F; font-size: 14px">+80</b></li>
+<li style="display: flex; gap: 12px; align-items: center; padding: 6px 14px; border-bottom: 1px solid #EEF2F1"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#2B7A8C" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M14 7l-3 3 3 3M4 20l6-6M14 4h6v6"></path><circle cx="7" cy="7" r="3"></circle></svg><span style="flex: 1"><b style="display: block; font-size: 14px">Help a stuck rider</b><span style="font-size: 12px; color: #4A5A58">They mark you as the helper afterwards</span></span><b style="color: #2E7D4F; font-size: 14px">+60</b></li>
+<li style="display: flex; gap: 12px; align-items: center; padding: 6px 14px; border-bottom: 1px solid #EEF2F1"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#2B7A8C" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="8" r="3"></circle><path d="M3 19c0-3 3-5 6-5s6 2 6 5M18 8v6M15 11h6"></path></svg><span style="flex: 1"><b style="display: block; font-size: 14px">Invite a rider who rides</b><span style="font-size: 12px; color: #4A5A58">Counts after their first finished ride</span></span><b style="color: #2E7D4F; font-size: 14px">+70</b></li>
+<li style="display: flex; gap: 12px; align-items: center; padding: 6px 14px"><svg width="24" height="24" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="14" fill="none" stroke="#1F5F6E" stroke-width="2"></circle><circle cx="16" cy="16" r="8" fill="none" stroke="#1F5F6E" stroke-width="1.5" stroke-dasharray="2 1.5"></circle><path d="M11 19l3-5 2 3 2-2 3 4z" fill="#1F5F6E"></path></svg><span style="flex: 1"><b style="display: block; font-size: 14px">Club ride bonus</b><span style="font-size: 12px; color: #4A5A58">On top, when the ride is your club's</span></span><b style="color: #2E7D4F; font-size: 14px">+20</b></li>
+</ul>
+
+<h2 style="margin: 4px 0 0; font-size: 17px; font-weight: 800">What never counts</h2>
+<div style="background: #FFFFFF; border: 1px solid #E4E9E8; border-radius: 16px; padding: 14px; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; gap: 10px; align-items: flex-start"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#4A5A58" stroke-width="2" stroke-linecap="round" aria-hidden="true" style="flex: none"><circle cx="12" cy="12" r="9"></circle><path d="M6 6l12 12"></path></svg><span style="font-size: 14px"><b>Speed.</b> Riding faster never adds a single point.</span></div>
+<div style="display: flex; gap: 10px; align-items: flex-start"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#4A5A58" stroke-width="2" stroke-linecap="round" aria-hidden="true" style="flex: none"><circle cx="12" cy="12" r="9"></circle><path d="M6 6l12 12"></path></svg><span style="font-size: 14px"><b>Repeat check-ins.</b> One check-in per stop. Doubles are taken back.</span></div>
+<div style="border-top: 1px solid #EEF2F1; padding-top: 10px; display: flex; gap: 10px; align-items: flex-start"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#B3261E" stroke-width="2" stroke-linecap="round" aria-hidden="true" style="flex: none"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"></path></svg><span style="font-size: 15px; font-weight: 700; color: #1F2328">Using SOS or having a crash never lowers your score.</span></div>
+</div>
+
+<div style="display: flex; align-items: center; justify-content: space-between"><h2 style="margin: 4px 0 0; font-size: 17px; font-weight: 800">Levels: real riding only</h2><a href="#" style="font-size: 14px; font-weight: 700; padding: 12px 0">Full ladder</a></div>
+<div style="font-size: 12px; color: #4A5A58; margin-top: -8px">Verified km, rides, and rides you led or swept.</div>
+<ol aria-label="Rider levels" style="list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3,1fr); gap: 6px">
+<li style="background: #FFFFFF; border: 1px solid #BFDCC9; border-radius: 12px; padding: 6px 8px"><b style="display: block; font-size: 12px; color: #2E7D4F">L1</b><b style="display: block; font-size: 13px">Rookie</b><span style="font-size: 11px; color: #4A5A58">Start</span></li>
+<li style="background: #FFFFFF; border: 1px solid #BFDCC9; border-radius: 12px; padding: 6px 8px"><b style="display: block; font-size: 12px; color: #2E7D4F">L2</b><b style="display: block; font-size: 13px">Road rider</b><span style="font-size: 11px; color: #4A5A58">500 km, 5 finished rides</span></li>
+<li style="background: #E2EFF2; border: 2px solid #2B7A8C; border-radius: 12px; padding: 6px 8px"><b style="display: block; font-size: 12px; color: #1F5F6E">L3 · you</b><b style="display: block; font-size: 13px">Pack rider</b><span style="font-size: 11px; color: #4A5A58">2,000 km, 20 group rides</span></li>
+<li style="background: #FFFFFF; border: 1px solid #E4E9E8; border-radius: 12px; padding: 6px 8px"><b style="display: block; font-size: 12px; color: #4A5A58">L4</b><b style="display: block; font-size: 13px">Road captain</b><span style="font-size: 11px; color: #4A5A58">5,000 km, 50 rides, lead 5</span></li>
+<li style="background: #FFFFFF; border: 1px solid #E4E9E8; border-radius: 12px; padding: 6px 8px"><b style="display: block; font-size: 12px; color: #4A5A58">L5</b><b style="display: block; font-size: 13px">Tour master</b><span style="font-size: 11px; color: #4A5A58">15,000 km, 3 multi-day</span></li>
+<li style="background: #FFFFFF; border: 1px solid #E4E9E8; border-radius: 12px; padding: 6px 8px"><b style="display: block; font-size: 12px; color: #4A5A58">L6</b><b style="display: block; font-size: 13px">Legend</b><span style="font-size: 11px; color: #4A5A58">40,000 km, 150 rides, lead 25</span></li>
+</ol>
+<div style="background: #E8F3EC; border-radius: 14px; padding: 8px 12px; font-size: 12px; color: #1F4F33">Clubs climb too, Garage crew to Legends club. Each club level needs 90% of group rides "all home". Rides with an SOS or a crash are left out. Levels never go down.</div>
+
+
+<button style="height: 56px; border: 0; border-radius: 16px; background: #2B7A8C; color: #FFFFFF; font: 800 16px Manrope, sans-serif">Got it, let's ride</button>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1200}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

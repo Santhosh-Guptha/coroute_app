@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>My trips</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#2B7A8C}a:hover{color:#1F5F6E}
+</style>
+</helmet>
+<div style="width:860px;height:844px;box-sizing:border-box;background:#E9E6E0;font-family:Manrope,system-ui,sans-serif;color:#1F2328;overflow:hidden;display:flex;gap:80px">
+<div style="width:390px;height:844px;flex:none;background:#F6F4F0;overflow:hidden;position:relative">
+<svg style="position:absolute;width:0;height:0" aria-hidden="true"><defs><path id="sr" d="M32 32m-22 0a22 22 0 1 1 44 0a22 22 0 1 1-44 0"></path><symbol id="stD" viewBox="0 0 64 64"><circle cx="32" cy="32" r="30" fill="#fff" stroke="currentColor" stroke-width="2.5" stroke-dasharray="40 2 18 1"></circle><rect x="21" y="21" width="22" height="22" rx="6" fill="currentColor" opacity=".2"></rect><path d="M24 39l6-10 4 6 3-4 6 8z" fill="currentColor"></path><text font-size="7" font-weight="800" fill="currentColor" letter-spacing="1.2"><textPath href="#sr">DECCAN THROTTLE · HYD ·</textPath></text></symbol></defs></svg>
+<header style="background:#1F5F6E;color:#fff;padding:0 8px 16px;position:relative;overflow:hidden">
+<div style="display:flex;align-items:center;height:56px;gap:4px"><button aria-label="Back" style="width:48px;height:48px;border:0;background:none;color:#fff;display:flex;align-items:center;justify-content:center"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M15 5l-7 7 7 7"></path></svg></button><span style="flex:1;font-size:18px;font-weight:800">My trips</span><button aria-label="Filter trips" style="width:48px;height:48px;border:0;background:rgba(255,255,255,.12);border-radius:14px;color:#fff;display:flex;align-items:center;justify-content:center"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M7 12h10M10 18h4"></path></svg></button></div>
+<div style="padding:4px 12px 0;display:flex;align-items:flex-end;justify-content:space-between"><div><div style="font-size:24px;font-weight:800;line-height:1.1;white-space:nowrap">Miles on the calendar</div><div style="font-size:13px;opacity:.85;margin-top:4px">3 trips coming up, 1 this weekend</div></div><span style="background:#FBEBD8;color:#6B3A0E;font-size:12px;font-weight:800;padding:5px 10px;border-radius:10px;transform:rotate(-5deg);white-space:nowrap">+60 RP</span></div>
+<div style="position:absolute;left:0;right:0;bottom:4px;height:4px;background:repeating-linear-gradient(90deg,#D9822B 0 22px,transparent 22px 40px)"></div>
+</header>
+<div role="tablist" style="display:flex;gap:6px;padding:12px 16px 4px">
+<button role="tab" aria-selected="true" style="height:40px;padding:0 16px;border-radius:20px;border:0;background:#2B7A8C;color:#fff;font:800 14px Manrope">Upcoming 3</button>
+<button role="tab" aria-selected="false" style="height:40px;padding:0 16px;border-radius:20px;border:1px solid #CBD5D3;background:#fff;color:#1F2328;font:700 14px Manrope">Drafts 1</button>
+<button role="tab" aria-selected="false" style="height:40px;padding:0 16px;border-radius:20px;border:1px solid #CBD5D3;background:#fff;color:#1F2328;font:700 14px Manrope">Past</button>
+</div>
+<div style="padding:6px 16px 0;font-size:12px;color:#1F5F6E;font-weight:800">Filter: I host · Deccan Throttle</div>
+<div style="padding:12px 16px 0;font-size:12px;font-weight:800;color:#4A5A58">This week</div>
+<div style="padding:8px 16px 0;display:flex;flex-direction:column;gap:10px">
+<a href="#" style="color:inherit;text-decoration:none;background:#fff;border:1px solid #E4E9E8;border-left:5px solid #2E7D4F;border-radius:16px;padding:12px 14px;display:flex;gap:12px;align-items:center">
+
+<div style="flex:1;min-width:0"><span style="font-size:11px;font-weight:800;color:#fff;background:#2E7D4F;border-radius:8px;padding:2px 8px">Live now</span><div style="font-size:16px;font-weight:800;margin-top:4px">Evening chai loop</div><div style="font-size:12px;color:#4A5A58">Gachibowli round trip · 4 going</div></div>
+<span style="height:44px;padding:0 14px;border-radius:12px;background:#2E7D4F;color:#fff;font-size:14px;font-weight:800;display:flex;align-items:center">Join ride</span>
+</a>
+<a href="#" style="color:inherit;text-decoration:none;background:#fff;border:1px solid #E4E9E8;border-radius:16px;padding:12px 14px;display:flex;gap:12px;align-items:center;position:relative">
+<div style="width:52px;text-align:center;flex:none;background:#FBEBD8;border-radius:12px;padding:6px 0"><div style="font-size:11px;font-weight:800;color:#6B3A0E">SUN</div><div style="font-size:24px;font-weight:800;line-height:1;color:#6B3A0E">23</div></div>
+<div style="flex:1;min-width:0;padding-right:40px"><span style="font-size:11px;font-weight:800;color:#1F5F6E;background:#E2EFF2;border-radius:8px;padding:2px 8px">Tomorrow</span> <span style="font-size:11px;font-weight:700;color:#4A5A58">Group ride · You host</span><div style="font-size:16px;font-weight:800;margin-top:4px">Sunday ride to Ananthagiri</div><div style="font-size:12px;color:#4A5A58">6:00 AM · 148 km · 8 going · 2 maybe</div><div style="font-size:12px;color:#2E7D4F;font-weight:700;margin-top:2px">5 of 8 ready</div></div>
+<svg width="58" height="58" style="position:absolute;right:8px;top:6px;color:#1F5F6E;transform:rotate(-12deg)" role="img" aria-label="Deccan Throttle club stamp"><use href="#stD"></use></svg>
+<span style="position:absolute;right:12px;bottom:10px;min-width:22px;height:22px;border-radius:11px;background:#D9822B;color:#fff;font-size:11px;font-weight:800;display:flex;align-items:center;justify-content:center" aria-label="3 unread">3</span>
+</a>
+<div style="padding:4px 0 0;font-size:12px;font-weight:800;color:#4A5A58">Later</div>
+<a href="#" style="color:inherit;text-decoration:none;background:#fff;border:1px solid #E4E9E8;border-radius:16px;padding:12px 14px;display:flex;gap:12px;align-items:center">
+<div style="width:52px;text-align:center;flex:none;background:#E2EFF2;border-radius:12px;padding:6px 0"><div style="font-size:11px;font-weight:800;color:#1F5F6E">SAT</div><div style="font-size:24px;font-weight:800;line-height:1;color:#1F5F6E">6</div></div>
+<div style="flex:1;min-width:0"><span style="font-size:11px;font-weight:800;color:#1F5F6E;background:#E2EFF2;border-radius:8px;padding:2px 8px">In 14 days</span> <span style="font-size:11px;font-weight:700;color:#4A5A58">Long trip · Host Arjun</span><div style="font-size:16px;font-weight:800;margin-top:4px">Srisailam dam run</div><div style="font-size:12px;color:#4A5A58">5:30 AM · 212 km · You said maybe</div></div>
+<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#4A5A58" stroke-width="2"><path d="M9 6l6 6-6 6"></path></svg>
+</a>
+</div>
+<div style="margin:12px 16px 0;background:#FBEBD8;border-radius:14px;padding:10px 12px;display:flex;align-items:center;gap:10px">
+<svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#6B3A0E" stroke-width="2"><path d="M4 16a8 8 0 0116 0"></path><path d="M12 16l4-5"></path><circle cx="12" cy="16" r="1.5"></circle></svg>
+<div style="flex:1;font-size:12px;color:#6B3A0E"><b style="font-size:13px">Trip patch: First 500 km trip</b><div style="height:6px;border-radius:3px;background:#fff;margin-top:5px;overflow:hidden"><div style="width:42%;height:100%;background:#D9822B"></div></div>212 of 500 km in one trip</div>
+</div>
+<div style="position:absolute;right:16px;bottom:92px"><button style="height:56px;padding:0 20px;border:0;border-radius:18px;background:#D9822B;color:#fff;font:800 16px Manrope;display:flex;align-items:center;gap:8px;box-shadow:0 8px 18px rgba(217,130,43,.35)"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 5v14M5 12h14"></path></svg>Plan a trip</button></div>
+<nav aria-label="Main" style="position:absolute;left:0;right:0;bottom:0;height:76px;background:#fff;border-top:1px solid #E4E9E8;display:grid;grid-template-columns:repeat(5,1fr);align-items:center;text-align:center;font-size:11px;font-weight:700;color:#4A5A58">
+<a href="#" aria-current="page" style="color:#2B7A8C;text-decoration:none;font-weight:800">Home<span style="display:flex;gap:3px;justify-content:center;margin-top:3px"><span style="width:8px;height:3px;background:#D9822B"></span><span style="width:8px;height:3px;background:#D9822B"></span></span></a><a href="#" style="color:inherit;text-decoration:none">Explore</a>
+<a href="#" aria-label="Ride" style="justify-self:center;width:60px;height:48px;border-radius:16px;background:#2B7A8C;display:flex;align-items:center;justify-content:center"><svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><circle cx="5.5" cy="16" r="3.5"></circle><circle cx="18.5" cy="16" r="3.5"></circle><path d="M5.5 16l4-6h5l4 6M12 10l-1.5-3H8"></path></svg></a>
+<a href="#" style="color:inherit;text-decoration:none">Community</a><a href="#" style="color:inherit;text-decoration:none">Chat</a>
+</nav>
+</div>
+<div style="width:390px;height:844px;flex:none;position:relative;background:#F6F4F0;overflow:hidden"><div style="position:absolute;inset:0;background:rgba(15,20,24,0.55)"></div><div role="dialog" aria-label="Filter trips" style="position:absolute;left:0;right:0;bottom:0;background:#fff;border-radius:24px 24px 0 0;padding:10px 20px 20px"><div style="width:40px;height:4px;border-radius:2px;background:#CBD5D3;margin:0 auto 12px"></div><div style="font-size:20px;font-weight:800">Sort the garage of plans</div><div style="font-size:13px;color:#4A5A58">Filter and sort My trips</div><div style="font-size:12px;font-weight:800;color:#4A5A58;margin-top:14px">Ride kind</div><div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px"><button aria-pressed="true" style="height:40px;padding:0 14px;border-radius:20px;border:0;background:#2B7A8C;color:#fff;font:700 13px Manrope">All kinds</button><button aria-pressed="false" style="height:40px;padding:0 14px;border-radius:20px;border:1px solid #CBD5D3;background:#fff;font:700 13px Manrope">Group ride</button><button aria-pressed="false" style="height:40px;padding:0 14px;border-radius:20px;border:1px solid #CBD5D3;background:#fff;font:700 13px Manrope">Meet up</button><button aria-pressed="false" style="height:40px;padding:0 14px;border-radius:20px;border:1px solid #CBD5D3;background:#fff;font:700 13px Manrope">Meet there</button><button aria-pressed="false" style="height:40px;padding:0 14px;border-radius:20px;border:1px solid #CBD5D3;background:#fff;font:700 13px Manrope">Commute</button><button aria-pressed="false" style="height:40px;padding:0 14px;border-radius:20px;border:1px solid #CBD5D3;background:#fff;font:700 13px Manrope">Long trip</button></div><div style="font-size:12px;font-weight:800;color:#4A5A58;margin-top:14px">My part</div><div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px"><button aria-pressed="false" style="height:40px;padding:0 14px;border-radius:20px;border:1px solid #CBD5D3;background:#fff;font:700 13px Manrope">Any</button><button aria-pressed="true" style="height:40px;padding:0 14px;border-radius:20px;border:0;background:#2B7A8C;color:#fff;font:700 13px Manrope">I host</button><button aria-pressed="false" style="height:40px;padding:0 14px;border-radius:20px;border:1px solid #CBD5D3;background:#fff;font:700 13px Manrope">Co-host</button><button aria-pressed="false" style="height:40px;padding:0 14px;border-radius:20px;border:1px solid #CBD5D3;background:#fff;font:700 13px Manrope">Going</button><button aria-pressed="false" style="height:40px;padding:0 14px;border-radius:20px;border:1px solid #CBD5D3;background:#fff;font:700 13px Manrope">Maybe</button><button aria-pressed="false" style="height:40px;padding:0 14px;border-radius:20px;border:1px solid #CBD5D3;background:#fff;font:700 13px Manrope">Invited</button></div><div style="font-size:12px;font-weight:800;color:#4A5A58;margin-top:14px">Club</div><div style="display:flex;gap:14px;margin-top:8px;align-items:center"><span style="position:relative;display:inline-flex"><svg width="64" height="64" style="color:#1F5F6E;transform:rotate(-10deg)" role="img" aria-label="Deccan Throttle stamp, picked"><use href="#stD"></use></svg><span style="position:absolute;right:0;top:0;width:20px;height:20px;border-radius:10px;background:#D9822B;display:flex;align-items:center;justify-content:center"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.5"><path d="M5 12l5 5 9-10"></path></svg></span></span><svg width="64" height="64" viewBox="0 0 64 64" style="transform:rotate(8deg);opacity:.45" role="img" aria-label="Hill Hoppers stamp, not picked"><path fill="none" id="sr2" d="M32 32m-22 0a22 22 0 1 1 44 0a22 22 0 1 1-44 0"></path><circle cx="32" cy="32" r="30" fill="none" stroke="#4A5A58" stroke-width="2" stroke-dasharray="2 4"></circle><rect x="21" y="21" width="22" height="22" rx="6" fill="#4A5A58" opacity=".2"></rect><text font-size="7" font-weight="800" fill="#4A5A58" letter-spacing="1.2"><textPath href="#sr2">HILL HOPPERS · VKB ·</textPath></text></svg></div><div style="display:flex;gap:10px;margin-top:18px"><button style="flex:1;height:52px;border:1px solid #CBD5D3;border-radius:14px;background:#fff;font:800 15px Manrope;color:#1F2328">Clear</button><button style="flex:2;height:52px;border:0;border-radius:14px;background:#2B7A8C;color:#fff;font:800 15px Manrope">Show 2 trips</button></div></div></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":860,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

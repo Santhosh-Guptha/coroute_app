@@ -16,6 +16,8 @@ import '../rider/rider_home_screen.dart';
 import '../../data/services/app_version_service.dart';
 import '../update/force_update_screen.dart';
 import 'package:coroute_app/core/ui/coroute_logo.dart';
+import '../onboarding_settings_v362/os_widgets_v362.dart' show osV362On;
+import '../onboarding_settings_v362/start_v362_screens.dart';
 
 /// Round 7: the next screen cross-fades in (no slide from a splash).
 /// A static logo while the saved session loads. No animation, no polling,
@@ -109,6 +111,9 @@ class _SplashScreenState extends State<SplashScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // v3.62 wave 6 (board Start_Splash): the new look while redesignV362 is on (from the saved switches); the routing
+    // above is the same either way.
+    if (osV362On(context)) return const StartSplashV362();
     return Scaffold(
       backgroundColor: AppTheme.bg,
       resizeToAvoidBottomInset: true,

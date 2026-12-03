@@ -9,6 +9,10 @@ import '../../domain/garage/bike_type.dart';
 import '../../domain/places/fuel_match.dart';
 import 'bike_silhouette.dart';
 import 'complete_bike_sheet.dart' show BikeTypePicker;
+// v3.62 wave 6 Profile_Garage (switch redesignV362): the hero layout lives in a part so it shares this State.
+import '../onboarding_settings_v362/os_widgets_v362.dart';
+
+part 'garage_v362.dart';
 
 /// Screen managing multiple motorcycles, service reminders, and active ride bike.
 class GarageScreen extends StatefulWidget {
@@ -139,6 +143,8 @@ class _GarageScreenState extends State<GarageScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // v3.62 wave 6: the Profile_Garage layout while redesignV362 is on; the body below is unchanged.
+    if (osV362On(context)) return _buildV362(context);
     return Scaffold(
       backgroundColor: AppTheme.bg,
       appBar: AppBar(

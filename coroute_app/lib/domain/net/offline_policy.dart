@@ -165,6 +165,12 @@ class OfflinePolicy {
     ('POST', RegExp(r'^/places/stops/([^/]+)/reason$'), (m) => OfflineWriteRule('Stop reason', WriteMerge.lastWins, 'stopr:${m[1]}')),
     ('POST', RegExp(r'^/road-risk/brakes$'), (_) => const OfflineWriteRule('Road report', WriteMerge.append)),
     ('POST', RegExp(r'^/road-hazards/([^/]+)/clear$'), (m) => OfflineWriteRule('Hazard cleared', WriteMerge.lastWins, 'hz:${m[1]}')),
+    // v3.62 Road cred and reviews: safe settings and votes only (last answer wins). Deleting / restoring a review is
+    // never queued (a late replay would break the 10 s undo), nor is a review report.
+    ('PUT', RegExp(r'^/me/road-cred/privacy$'), (_) => const OfflineWriteRule('Who sees my riding', WriteMerge.lastWins, 'rc-privacy')),
+    ('PUT', RegExp(r'^/me/road-cred/pins$'), (_) => const OfflineWriteRule('Pinned patches', WriteMerge.lastWins, 'rc-pins')),
+    ('PUT', RegExp(r'^/me/road-cred/equip$'), (_) => const OfflineWriteRule('Looks', WriteMerge.merge, 'rc-equip')),
+    ('POST', RegExp(r'^/places/reviews/([^/]+)/helpful$'), (m) => OfflineWriteRule('Helpful vote', WriteMerge.lastWins, 'helpful:${m[1]}')),
     // Crews and friends
     ('POST', RegExp(r'^/crews/([^/]+)/polls/([^/]+)/vote$'), (m) => OfflineWriteRule('Poll vote', WriteMerge.lastWins, 'vote:${m[1]}:${m[2]}')),
     ('POST', RegExp(r'^/crews/([^/]+)/rides/([^/]+)/answer$'), (m) => OfflineWriteRule('Crew ride answer', WriteMerge.lastWins, 'cra:${m[1]}:${m[2]}')),
@@ -184,7 +190,7 @@ class OfflinePolicy {
 
   static final List<RegExp> _readAllow = [
     RegExp(r'^/me$'),
-    RegExp(r'^/me/(push-prefs|notification-prefs|privacy|ride-invites|warnings|garage|bikes|stats|score|feed|activity)(/.*)?$'),
+    RegExp(r'^/me/(push-prefs|notification-prefs|privacy|ride-invites|warnings|garage|bikes|stats|score|feed|activity|road-cred|challenges|place-reviews)(/.*)?$'),
     RegExp(r'^/trips(/.*)?$'),
     RegExp(r'^/chats(/.*)?$'),
     RegExp(r'^/(friends|crews|communities|clubs|blocks|ride-invites|notifications|leaderboard|leaderboards|score|explore|destinations|places|users)(/.*)?$'),
@@ -197,6 +203,9 @@ class OfflinePolicy {
     RegExp(r'^/(admin|auth|health|sos|v1)(/|$)'),
     RegExp(r'medical|emergency|password|mfa|session|token|coupon|payment|order|receipt', caseSensitive: false),
     RegExp(r'^/convoys/active'),
+    // v3.62: other riders' Road cred is never kept on the phone (a value they hide later must not show offline).
+    RegExp(r'^/crews/[^/]+/(leaderboard|eligibility)$'),
+    RegExp(r'^/riders/'),
   ];
 
   /// True when the answer of this GET may be kept on the phone and shown offline.

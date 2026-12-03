@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Ride chat</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#2B7A8C}a:hover{color:#1F5F6E}
+</style>
+</helmet>
+<div style="width: 860px; height: 844px; box-sizing: border-box; background: #101317; font-family: Manrope, system-ui, sans-serif; color: #E7E3DC; overflow: hidden; display: flex; gap: 24px; padding: 0 24px 0 0">
+  <!-- moving: quick replies -->
+  <div style="width: 390px; height: 844px; position: relative; background: #15181C; flex: none; overflow: hidden">
+    <div style="position: absolute; inset: 0; background: repeating-linear-gradient(0deg,#1F252C 0 1px,transparent 1px 32px),repeating-linear-gradient(90deg,#1F252C 0 1px,transparent 1px 32px)"></div>
+    <div style="position: absolute; inset: 0; background: rgba(15,20,24,0.55)"></div>
+    <div style="position: absolute; left: 12px; top: 16px; display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 14px; border-radius: 18px; background: #10323A; color: #5FB3C4; font-size: 13px; font-weight: 800">MOVING · 48 km/h</div>
+    <div style="position: absolute; left: 0; right: 0; bottom: 0; top: 250px; background: #1C2026; border-radius: 24px 24px 0 0; padding: 10px 16px 16px; display: flex; flex-direction: column; gap: 12px">
+      <div style="align-self: center; width: 44px; height: 5px; border-radius: 3px; background: #3A424C"></div>
+      <div style="display: flex; align-items: center; justify-content: space-between">
+        <div>
+          <div style="font-size: 22px; font-weight: 800">Shout to the pack</div>
+          <div style="font-size: 13px; color: #AEB4B9">Riding: one-tap replies only. Stop to type.</div>
+        </div>
+        <button aria-label="Close" style="width: 48px; height: 48px; border-radius: 24px; border: 1px solid #2C323A; background: #15181C; color: #E7E3DC; font-size: 22px">×</button>
+      </div>
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px">
+        <button style="height: 76px; border-radius: 18px; border: 0; background: #3A2A16; color: #E9A55B; font-family: inherit; font-size: 18px; font-weight: 800">Fuel stop</button>
+        <button style="height: 76px; border-radius: 18px; border: 0; background: #3A2A16; color: #E9A55B; font-family: inherit; font-size: 18px; font-weight: 800">Taking a break</button>
+        <button style="height: 76px; border-radius: 18px; border: 2px solid #5FB3C4; background: #10323A; color: #E7E3DC; font-family: inherit; font-size: 18px; font-weight: 800">Wait for me</button>
+        <button style="height: 76px; border-radius: 18px; border: 0; background: #13302A; color: #8FD3A8; font-family: inherit; font-size: 18px; font-weight: 800">I'm OK</button>
+        <button style="height: 76px; border-radius: 18px; border: 1px solid #2C323A; background: #15181C; color: #E7E3DC; font-family: inherit; font-size: 18px; font-weight: 800">Slow down</button>
+        <button style="height: 76px; border-radius: 18px; border: 1px solid #2C323A; background: #15181C; color: #E7E3DC; font-family: inherit; font-size: 18px; font-weight: 800">Regroup here</button>
+        <button style="height: 76px; border-radius: 18px; border: 1px solid #2C323A; background: #15181C; color: #E7E3DC; font-family: inherit; font-size: 18px; font-weight: 800">On my way</button>
+        <button style="height: 76px; border-radius: 18px; border: 1px solid #2C323A; background: #15181C; color: #E7E3DC; font-family: inherit; font-size: 18px; font-weight: 800">Arrived</button>
+      </div>
+      <div style="display: flex; align-items: center; gap: 10px; background: #13302A; border-radius: 14px; padding: 12px 14px">
+        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#8FD3A8" stroke-width="2.6"><path d="M4 12l5 5L20 6"></path></svg>
+        <span style="font-size: 15px; font-weight: 700; color: #8FD3A8">Sent: Wait for me</span>
+      </div>
+      <div style="font-size: 12px; color: #AEB4B9; margin-top: auto">Hands busy? Say "wait for me" on the talk bar. Reorder these in Chat quick replies.</div>
+    </div>
+  </div>
+
+  <!-- stopped: full chat -->
+  <div style="flex: 1; display: flex; flex-direction: column; gap: 14px; padding-top: 24px">
+    <div style="display: flex; align-items: center; justify-content: space-between">
+      <div>
+        <div style="font-size: 12px; font-weight: 800; letter-spacing: 2px; color: #E9A55B">STOPPED · CHAT OPENS UP</div>
+        <div style="font-size: 26px; font-weight: 800; margin-top: 4px">Ride chat</div>
+      </div>
+      <span style="display: inline-flex; align-items: center; height: 32px; padding: 0 12px; border-radius: 16px; background: #13302A; color: #8FD3A8; font-size: 12px; font-weight: 800">+5 RP · waited for the pack</span>
+    </div>
+    <div style="flex: 1; background: #1C2026; border: 1px solid #2C323A; border-radius: 20px; padding: 16px; display: flex; flex-direction: column; gap: 10px">
+      <div style="align-self: center; font-size: 11px; font-weight: 800; letter-spacing: 1px; color: #AEB4B9; background: #15181C; padding: 4px 10px; border-radius: 10px">SYSTEM · Fuel stop added for the group: HP Petrol, Chevella.</div>
+      <div style="display: flex; gap: 8px; align-items: flex-end">
+        <span style="width: 32px; height: 32px; border-radius: 16px; border: 2px solid #E9A55B; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 800; flex: none">KV</span>
+        <div style="background: #262B33; border-radius: 16px 16px 16px 4px; padding: 10px 12px; max-width: 280px"><div style="font-size: 11px; color: #E9A55B; font-weight: 800">Kiran V · Lead</div><div style="font-size: 15px">Chai at the next dhaba, 10 min. Fill up here.</div></div>
+      </div>
+      <div style="display: flex; gap: 8px; align-items: flex-end">
+        <span style="width: 32px; height: 32px; border-radius: 16px; border: 2px dashed #E9A55B; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 800; flex: none">RS</span>
+        <div style="background: #3A2A16; border-radius: 16px 16px 16px 4px; padding: 10px 12px; display: flex; align-items: center; gap: 8px"><span style="font-size: 10px; font-weight: 800; letter-spacing: 1px; color: #E9A55B">QUICK</span><span style="font-size: 15px; font-weight: 700">Wait for me</span></div>
+      </div>
+      <div style="display: flex; gap: 8px; align-items: flex-end">
+        <span style="width: 32px; height: 32px; border-radius: 16px; border: 2px solid #5FB3C4; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 800; flex: none">MP</span>
+        <div style="background: #2A1C12; border: 1px solid #E9A55B; border-radius: 16px 16px 16px 4px; padding: 10px 12px"><div style="font-size: 11px; color: #E9A55B; font-weight: 800">HAZARD</div><div style="font-size: 15px">Loose gravel after the ghat bend, go slow</div></div>
+      </div>
+      <div style="align-self: flex-end; background: #5FB3C4; color: #0E2A30; border-radius: 16px 16px 4px 16px; padding: 10px 12px; font-size: 15px; font-weight: 600">Got it, waiting at the pump</div>
+      <div style="align-self: flex-end; font-size: 11px; color: #AEB4B9">Waiting for signal: Got it, waiting at the pump</div>
+      <div style="margin-top: auto; display: flex; gap: 6px; flex-wrap: wrap">
+        <button style="height: 40px; padding: 0 14px; border-radius: 20px; border: 1px solid #2C323A; background: #15181C; color: #E7E3DC; font-family: inherit; font-size: 13px; font-weight: 700">I'm OK</button>
+        <button style="height: 40px; padding: 0 14px; border-radius: 20px; border: 1px solid #2C323A; background: #15181C; color: #E7E3DC; font-family: inherit; font-size: 13px; font-weight: 700">On my way</button>
+        <button style="height: 40px; padding: 0 14px; border-radius: 20px; border: 1px solid #2C323A; background: #15181C; color: #E7E3DC; font-family: inherit; font-size: 13px; font-weight: 700">Regroup here</button>
+        <button style="height: 40px; padding: 0 14px; border-radius: 20px; border: 1px dashed #5FB3C4; background: transparent; color: #5FB3C4; font-family: inherit; font-size: 13px; font-weight: 700">Edit quick replies</button>
+      </div>
+      <div style="display: flex; gap: 8px; align-items: center">
+        <label for="msg" style="position: absolute; left: -9999px">Message the group</label>
+        <input id="msg" placeholder="Message the group" style="flex: 1; height: 52px; border-radius: 16px; border: 1px solid #3A424C; background: #15181C; color: #E7E3DC; padding: 0 14px; font-family: inherit; font-size: 15px">
+        <button aria-label="Send message" style="width: 52px; height: 52px; border-radius: 16px; border: 0; background: #5FB3C4; color: #0E2A30; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M4 12l16-8-6 16-2-6z"></path></svg></button>
+      </div>
+    </div>
+    <div style="background: #1C2026; border: 1px solid #2C323A; border-radius: 16px; padding: 12px 14px; display: flex; align-items: center; gap: 10px">
+      <span style="font-size: 13px; color: #AEB4B9; flex: 1">Long-press a rider's message:</span>
+      <button style="height: 44px; padding: 0 12px; border-radius: 12px; border: 1px solid #2C323A; background: #15181C; color: #E7E3DC; font-family: inherit; font-size: 13px; font-weight: 700">Hide messages from Ravi</button>
+      <button style="height: 44px; padding: 0 12px; border-radius: 12px; border: 1px solid #2C323A; background: #15181C; color: #E7E3DC; font-family: inherit; font-size: 13px; font-weight: 700">Report message</button>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":860,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

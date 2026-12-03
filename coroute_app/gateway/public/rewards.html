@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Road cred: points, levels and patches | CoRoute</title>
+<meta name="description" content="How CoRoute Road cred works: Road points for riding together, rider and club levels from verified riding, surprise patches, and who sees what. Speed never counts, and SOS or a crash never lowers your score.">
+<link rel="canonical" href="__ORIGIN__/rewards">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="CoRoute">
+<meta property="og:title" content="Road cred: points, levels and patches | CoRoute">
+<meta property="og:description" content="Road points for riding together, rider and club levels from verified riding, and surprise patches. Bragging rights only, earned on the road.">
+<meta property="og:url" content="__ORIGIN__/rewards">
+<meta property="og:image" content="__ORIGIN__/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="CoRoute logo with the words: keep your group together on every ride">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Road cred: points, levels and patches | CoRoute">
+<meta name="twitter:description" content="Road points for riding together, rider and club levels from verified riding, and surprise patches. Bragging rights only.">
+<meta name="twitter:image" content="__ORIGIN__/og-image.png">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#F6F4F0">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#15181C">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<link rel="preload" href="/fonts/manrope-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/assets/site.css">
+<link rel="stylesheet" href="/assets/pages.css">
+<link rel="stylesheet" href="/assets/cred.css">
+<script src="/assets/theme-init.js"></script>
+<script src="/assets/site.js" defer></script>
+</head>
+<body data-page="rewards">
+<!--#include header-->
+<main id="main" class="site-main" tabindex="-1">
+
+  <!-- v3.62 Road cred (docs/design/v3.62_redesign/CONTRACT_v3.62.md). The thresholds below are the contract's level
+       rules; the point values are the default amounts and the admin can change them. No prices or buying here. -->
+  <section class="hm-hero hm-hero--page topo" aria-labelledby="hero-title">
+    <div class="container rc-hero">
+      <div class="hm-hero__inner">
+        <p class="eyebrow">Rewards</p>
+        <h1 id="hero-title">Road cred. <span class="hm-hero__accent">Earned on the road.</span></h1>
+        <p class="t-lead">Road points, levels and patches in the CoRoute app. You earn them by riding together and looking after the pack. Bragging rights only: earned on the road, never bought.</p>
+        <nav class="pg-jump" aria-label="On this page">
+          <a href="#points"><span class="pg-jump__n">1</span>Road points</a>
+          <a href="#never"><span class="pg-jump__n">2</span>What never counts</a>
+          <a href="#riders"><span class="pg-jump__n">3</span>Rider levels</a>
+          <a href="#clubs"><span class="pg-jump__n">4</span>Club levels</a>
+          <a href="#patches"><span class="pg-jump__n">5</span>Patches</a>
+          <a href="#privacy"><span class="pg-jump__n">6</span>Who sees what</a>
+        </nav>
+      </div>
+      <div class="rc-hero__art" aria-hidden="true">
+        <span class="rc-sticker">Rolling out with app 3.62</span>
+        <span class="rc-stamp rc-stamp--lg rc-land"><svg viewBox="0 0 64 64" focusable="false"><defs><path id="rw-st-a" d="M32 32m-23 0a23 23 0 1 1 46 0a23 23 0 1 1-46 0"/></defs><circle class="st-bg" cx="32" cy="32" r="31"/><circle class="st-ring" cx="32" cy="32" r="29.5"/><circle class="st-inner" cx="32" cy="32" r="17"/><text class="st-text"><textPath href="#rw-st-a">ROAD CRED · EARNED NOT BOUGHT ·</textPath></text><rect class="st-pic" x="21" y="21" width="22" height="22" rx="6"/><path class="st-hill" d="M23 39l6-8 4 5 3-3 5 6z"/></svg></span>
+        <span class="rc-patch rc-patch--rare"><svg viewBox="0 0 24 24"><path d="M3 18h18M6 18a6 6 0 0 1 12 0M12 6v3M5 10l2 2M19 10l-2 2"/></svg></span>
+        <span class="rc-patch rc-patch--legend"><svg viewBox="0 0 24 24"><path d="M12 3l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.3 6.8 19.1l1-5.8L3.5 9.2l5.9-.8z"/></svg></span>
+        <p class="rc-odo" role="img" aria-label="Sample odometer: 3,660 km"><span class="rc-odo__d"><span class="rc-odo__drum" style="--d:0">0123456789</span></span><span class="rc-odo__d"><span class="rc-odo__drum" style="--d:0">0123456789</span></span><span class="rc-odo__d"><span class="rc-odo__drum" style="--d:3">0123456789</span></span><span class="rc-odo__d"><span class="rc-odo__drum" style="--d:6">0123456789</span></span><span class="rc-odo__d"><span class="rc-odo__drum" style="--d:6">0123456789</span></span><span class="rc-odo__d"><span class="rc-odo__drum" style="--d:0">0123456789</span></span><span class="rc-odo__u">km</span></p>
+        <span class="rc-lane rc-hero__lane"></span>
+      </div>
+    </div>
+    <!--#include route-motif-->
+  </section>
+
+  <div class="rc-road" aria-hidden="true"></div>
+
+  <!-- Road points -->
+  <section class="section section--surface" id="points" aria-labelledby="points-title">
+    <div class="container">
+      <div class="rc-head">
+        <div class="hm-head">
+          <p class="eyebrow">Road points</p>
+          <h2 id="points-title">Miles in the bank.</h2>
+          <p>Road points (RP) add up as you ride with the pack, look after each other and help other riders find good stops. They earn patches and move you up the club boards. They do not set your level: levels come from verified riding only.</p>
+        </div>
+        <span class="rc-sticker rc-sticker--teal">+50 RP: ride finished</span>
+      </div>
+      <div class="rc-grid rc-grid--3">
+        <div class="rc-card">
+          <p class="rc-card__kick">On the ride</p>
+          <h3>Ride it, finish it</h3>
+          <ul class="rc-list" role="list">
+            <li><span class="rc-rp">+50</span><span><b>Finish a ride</b> tracked in CoRoute, solo or in a group.</span></li>
+            <li><span class="rc-rp">+20</span><span><b>Ride as a pack</b>: reach the destination with your group.</span></li>
+            <li><span class="rc-rp">+10</span><span><b>Make every stop</b>: reach each planned stop on the route. No clock, no speed.</span></li>
+            <li><span class="rc-rp">+15</span><span><b>Finish the pre-ride checklist</b> before you roll.</span></li>
+          </ul>
+        </div>
+        <div class="rc-card">
+          <p class="rc-card__kick">For the pack</p>
+          <h3>Round up the pack</h3>
+          <ul class="rc-list" role="list">
+            <li><span class="rc-rp">+40</span><span><b>Host a ride</b> for your crew or club.</span></li>
+            <li><span class="rc-rp">+25</span><span><b>Full pack home</b>: you hosted, and every rider reached the destination.</span></li>
+            <li><span class="rc-rp">+60</span><span><b>Help a rider</b> on the road, once they confirm it. <span class="rc-soon">Coming soon</span></span></li>
+            <li><span class="rc-rp">+70</span><span><b>Invite a rider</b>, after their first finished ride. <span class="rc-soon">Coming soon</span></span></li>
+            <li><span class="rc-rp">+20</span><span><b>Ride with your club</b> on a club ride.</span></li>
+          </ul>
+        </div>
+        <div class="rc-card">
+          <p class="rc-card__kick">Off the bike</p>
+          <h3>Fuel, chai, repeat</h3>
+          <ul class="rc-list" role="list">
+            <li><span class="rc-rp">+10</span><span><b>Review a stop or a stay</b> on your route. A photo adds a few more.</span></li>
+            <li><span class="rc-rp">+1</span><span><b>A rider finds your review helpful.</b> Up to ten a day.</span></li>
+            <li><span class="rc-rp">+5</span><span><b>Kudos from a rider</b> you rode with. <span class="rc-soon">Coming soon</span></span></li>
+          </ul>
+          <p class="rc-card__p" style="margin-top:14px">Points from reviews, kudos and helpful votes have a daily cap, so riding always counts most.</p>
+        </div>
+      </div>
+      <div class="rc-phones"><div class="rc-phone"><picture><source type="image/avif" srcset="/assets/screens/wrapup-320.avif 320w, /assets/screens/wrapup-480.avif 480w, /assets/screens/wrapup-636.avif 636w" sizes="(min-width: 900px) 250px, 44vw"><source type="image/webp" srcset="/assets/screens/wrapup-320.webp 320w, /assets/screens/wrapup-480.webp 480w, /assets/screens/wrapup-636.webp 636w" sizes="(min-width: 900px) 250px, 44vw"><img src="/assets/screens/wrapup-480.png" width="636" height="1386" alt="CoRoute ride done: Wheels down! 214 km with 6 riders, everyone home, a club ride stamped, fresh patches and Rate the ride" loading="lazy" decoding="async"></picture></div><div class="rc-phone"><picture><source type="image/avif" srcset="/assets/screens/points-320.avif 320w, /assets/screens/points-480.avif 480w, /assets/screens/points-636.avif 636w" sizes="(min-width: 900px) 250px, 44vw"><source type="image/webp" srcset="/assets/screens/points-320.webp 320w, /assets/screens/points-480.webp 480w, /assets/screens/points-636.webp 636w" sizes="(min-width: 900px) 250px, 44vw"><img src="/assets/screens/points-480.png" width="636" height="1386" alt="CoRoute Miles in the bank: level up to Road captain, the Road points one ride earned, a weekend streak and new unlocks" loading="lazy" decoding="async"></picture></div></div>
+<p class="rc-phones__cap">After the ride: Wheels down, and the Road points that ride earned. App 3.62 design, made-up riders.</p>
+      <p class="rc-note rc-note--amber"><svg class="icon" aria-hidden="true" focusable="false"><use href="/assets/icons.svg#i-trophy"/></svg><span>These are the usual amounts; the app shows exactly what each ride earned. Points taken back for duplicates or hidden reviews always show the reason.</span></p>
+    </div>
+  </section>
+
+  <!-- What never counts -->
+  <section class="section" id="never" aria-labelledby="never-title">
+    <div class="container rc-grid rc-grid--2">
+      <div class="hm-head">
+        <p class="eyebrow eyebrow--safety">What never counts</p>
+        <h2 id="never-title">Safety never costs you a point.</h2>
+        <p>Road cred rewards riding well together. It never rewards riding fast, and it never makes a rider think twice before asking for help.</p>
+      </div>
+      <ul class="rc-list" role="list">
+        <li><span class="rc-list__ico rc-list__ico--no"><svg class="icon" aria-hidden="true" focusable="false"><use href="/assets/icons.svg#i-speed"/></svg></span><span><b>Speed never counts.</b> No point, level, patch or board uses speed.</span></li>
+        <li><span class="rc-list__ico rc-list__ico--ok"><svg class="icon" aria-hidden="true" focusable="false"><use href="/assets/icons.svg#i-sos"/></svg></span><span><b>Using SOS or having a crash never lowers your score.</b> A ride with an SOS or a crash still earns its finish points.</span></li>
+        <li><span class="rc-list__ico rc-list__ico--ok"><svg class="icon" aria-hidden="true" focusable="false"><use href="/assets/icons.svg#i-shield"/></svg></span><span><b>Safety checks are free.</b> Alerts and missing-rider checks never lower points, levels or club records, and are never a condition to join a club.</span></li>
+        <li><span class="rc-list__ico rc-list__ico--ok"><svg class="icon" aria-hidden="true" focusable="false"><use href="/assets/icons.svg#i-lock"/></svg></span><span><b>No medical data, no home address.</b> None of it is ever part of Road cred.</span></li>
+        <li><span class="rc-list__ico rc-list__ico--amber"><svg class="icon" aria-hidden="true" focusable="false"><use href="/assets/icons.svg#i-heart"/></svg></span><span><b>Bragging rights only.</b> Points cannot be bought, sold or swapped, and they never turn into anything else.</span></li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- Rider ladder -->
+  <section class="section section--surface" id="riders" aria-labelledby="riders-title">
+    <div class="container rc-grid rc-grid--2">
+      <div>
+        <div class="hm-head">
+          <p class="eyebrow">The rider ladder</p>
+          <h2 id="riders-title">Rookie to Legend.</h2>
+          <p>Six levels, from verified riding only. Each level also needs everything below it, and levels never go down.</p>
+        </div>
+        <ul class="rc-list" role="list">
+          <li><span class="rc-list__ico"><svg class="icon" aria-hidden="true" focusable="false"><use href="/assets/icons.svg#i-route"/></svg></span><span><b>Verified km</b>: finished rides tracked in CoRoute, with GPS that matches the road.</span></li>
+          <li><span class="rc-list__ico"><svg class="icon" aria-hidden="true" focusable="false"><use href="/assets/icons.svg#i-users"/></svg></span><span><b>Group rides</b>, and rides you <b>led or swept</b> as the Lead or the Sweep.</span></li>
+          <li><span class="rc-list__ico"><svg class="icon" aria-hidden="true" focusable="false"><use href="/assets/icons.svg#i-scenic"/></svg></span><span><b>Multi-day trips</b> you finished.</span></li>
+        </ul>
+        <div class="rc-phone rc-phone--solo"><picture><source type="image/avif" srcset="/assets/screens/levels-320.avif 320w, /assets/screens/levels-480.avif 480w, /assets/screens/levels-636.avif 636w" sizes="(min-width: 900px) 270px, 70vw"><source type="image/webp" srcset="/assets/screens/levels-320.webp 320w, /assets/screens/levels-480.webp 480w, /assets/screens/levels-636.webp 636w" sizes="(min-width: 900px) 270px, 70vw"><img src="/assets/screens/levels-480.png" width="636" height="1386" alt="CoRoute rider ladder: Rookie to Legend, you are a Pack rider, with progress to Road captain in km, rides and sweeps" loading="lazy" decoding="async"></picture></div>
+      </div>
+      <ol class="rc-ladder" aria-label="Rider levels">
+        <li class="rc-step"><span class="rc-step__n" aria-hidden="true">1</span><span class="rc-step__body"><b class="rc-step__name">Rookie</b><span class="rc-step__need">Where every rider starts.</span></span></li>
+        <li class="rc-step"><span class="rc-step__n" aria-hidden="true">2</span><span class="rc-step__body"><b class="rc-step__name">Road rider</b><span class="rc-step__need">500 km and 5 finished rides.</span></span></li>
+        <li class="rc-step"><span class="rc-step__n" aria-hidden="true">3</span><span class="rc-step__body"><b class="rc-step__name">Pack rider</b><span class="rc-step__need">2,000 km and 20 group rides.</span></span></li>
+        <li class="rc-step"><span class="rc-step__n" aria-hidden="true">4</span><span class="rc-step__body"><b class="rc-step__name">Road captain</b><span class="rc-step__need">5,000 km, 50 rides, and led or swept 5 group rides.</span></span></li>
+        <li class="rc-step"><span class="rc-step__n" aria-hidden="true">5</span><span class="rc-step__body"><b class="rc-step__name">Tour master</b><span class="rc-step__need">15,000 km and 3 multi-day trips.</span></span></li>
+        <li class="rc-step"><span class="rc-step__n" aria-hidden="true">6</span><span class="rc-step__body"><b class="rc-step__name">Legend</b><span class="rc-step__need">40,000 km, 150 rides, and led or swept 25.</span></span></li>
+      </ol>
+    </div>
+  </section>
+
+  <!-- Club ladder -->
+  <section class="section" id="clubs" aria-labelledby="clubs-title">
+    <div class="container rc-grid rc-grid--2">
+      <div>
+        <div class="hm-head">
+          <p class="eyebrow">The club ladder</p>
+          <h2 id="clubs-title">Garage crew to Legends club.</h2>
+          <p>Clubs climb together. A club level counts the club's group rides, the kilometres its members rode on them, and its multi-day trips.</p>
+        </div>
+        <div class="rc-card rc-card--amber">
+          <h3>Plus 90% of rides all home.</h3>
+          <p>From Weekend pack up, at least 90% of the club's group rides must end with every rider checked in "all home". SOS and crash rides are left out. They never count against a rider or a club.</p>
+        </div>
+        <div class="rc-stamps" style="margin-top:24px" aria-hidden="true">
+          <span class="rc-stamp rc-land"><svg viewBox="0 0 64 64" focusable="false"><defs><path id="rw-st-b" d="M32 32m-23 0a23 23 0 1 1 46 0a23 23 0 1 1-46 0"/></defs><circle class="st-bg" cx="32" cy="32" r="31"/><circle class="st-ring" cx="32" cy="32" r="29.5"/><circle class="st-inner" cx="32" cy="32" r="17"/><text class="st-text"><textPath href="#rw-st-b">DECCAN RIDERS · HYDERABAD ·</textPath></text><rect class="st-pic" x="21" y="21" width="22" height="22" rx="6"/><text class="st-init" x="32" y="35.5" text-anchor="middle">DR</text></svg></span>
+          <span class="rc-stamp rc-stamp--amber rc-land"><svg viewBox="0 0 64 64" focusable="false"><defs><path id="rw-st-c" d="M32 32m-23 0a23 23 0 1 1 46 0a23 23 0 1 1-46 0"/></defs><circle class="st-bg" cx="32" cy="32" r="31"/><circle class="st-ring" cx="32" cy="32" r="29.5"/><circle class="st-inner" cx="32" cy="32" r="17"/><text class="st-text"><textPath href="#rw-st-c">GHAT OWLS · ANANTHAGIRI ·</textPath></text><rect class="st-pic" x="21" y="21" width="22" height="22" rx="6"/><text class="st-init" x="32" y="35.5" text-anchor="middle">GO</text></svg></span>
+          <span class="rc-demo">Example stamps, made-up clubs.</span>
+        </div>
+      </div>
+      <ol class="rc-ladder" aria-label="Club levels">
+        <li class="rc-step"><span class="rc-step__n" aria-hidden="true">1</span><span class="rc-step__body"><b class="rc-step__name">Garage crew</b><span class="rc-step__need">A new club. Every club starts here.</span></span></li>
+        <li class="rc-step"><span class="rc-step__n" aria-hidden="true">2</span><span class="rc-step__body"><b class="rc-step__name">Weekend pack</b><span class="rc-step__need">10 group rides.</span></span></li>
+        <li class="rc-step"><span class="rc-step__n" aria-hidden="true">3</span><span class="rc-step__body"><b class="rc-step__name">Highway crew</b><span class="rc-step__need">50 rides and 10,000 km.</span></span></li>
+        <li class="rc-step"><span class="rc-step__n" aria-hidden="true">4</span><span class="rc-step__body"><b class="rc-step__name">Touring club</b><span class="rc-step__need">150 rides, 50,000 km and 5 multi-day trips.</span></span></li>
+        <li class="rc-step"><span class="rc-step__n" aria-hidden="true">5</span><span class="rc-step__body"><b class="rc-step__name">Iron brigade</b><span class="rc-step__need">400 rides and 150,000 km.</span></span></li>
+        <li class="rc-step"><span class="rc-step__n" aria-hidden="true">6</span><span class="rc-step__body"><b class="rc-step__name">Legends club</b><span class="rc-step__need">1,000 rides and 500,000 km.</span></span></li>
+      </ol>
+    </div>
+  </section>
+
+  <!-- Patches -->
+  <section class="section section--surface" id="patches" aria-labelledby="patches-title">
+    <div class="container">
+      <div class="rc-head">
+        <div class="hm-head">
+          <p class="eyebrow">The patch vault</p>
+          <h2 id="patches-title">Can't be bought. Only ridden.</h2>
+          <p>Patches are badges stitched like the real thing. Most are a surprise: the rarer ones stay a mystery, with only a hint, until you ride them out. Pin up to three on your rider card.</p>
+        </div>
+      </div>
+      <div class="rc-grid rc-grid--2">
+        <div>
+        <div class="rc-card">
+          <ul class="rc-patches" role="list">
+            <li><span class="rc-patch" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 18h18M6 18a6 6 0 0 1 12 0M12 6v3M5 10l2 2M19 10l-2 2"/></svg></span><span class="rc-patch-name">Sunrise</span><span class="rc-tier">Common</span></li>
+            <li><span class="rc-patch rc-patch--rare" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 19l6-10 4 6 3-4 5 8z"/></svg></span><span class="rc-patch-name">Ghats explorer</span><span class="rc-tier rc-tier--rare">Rare</span></li>
+            <li><span class="rc-patch rc-patch--epic" aria-hidden="true"><span class="rc-patch__q">???</span></span><span class="rc-patch-name">Your 5th sweep</span><span class="rc-tier rc-tier--epic">Epic</span></li>
+            <li><span class="rc-patch rc-patch--legend" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.3 6.8 19.1l1-5.8L3.5 9.2l5.9-.8z"/></svg></span><span class="rc-patch-name">Gold thread</span><span class="rc-tier rc-tier--legend">Legendary</span></li>
+            <li><span class="rc-patch rc-patch--mystery" aria-hidden="true"><span class="rc-patch__q">???</span></span><span class="rc-patch-name">Still on the road</span><span class="rc-tier">Mystery</span></li>
+          </ul>
+        </div>
+        <div class="rc-flip" tabindex="0" role="group" aria-label="Example mystery patch. It turns over to show the patch it hides.">
+            <div class="rc-flip__in">
+              <div class="rc-flip__face rc-flip__front"><span class="rc-patch rc-patch--mystery" aria-hidden="true"><span class="rc-patch__q">???</span></span><div><p class="rc-card__kick">Mystery patch</p><h3>Something waits down the long road.</h3><p>Only a hint until you ride it out.</p></div></div>
+              <div class="rc-flip__face rc-flip__back"><span class="rc-patch rc-patch--legend" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.3 6.8 19.1l1-5.8L3.5 9.2l5.9-.8z"/></svg></span><div><p class="rc-card__kick">Legendary</p><h3>Long road gold.</h3><p>15,000 verified km, stitched in gold thread.</p></div></div>
+            </div>
+          </div>
+          <span class="rc-flip__hint">Hover, tap or tab to it to flip. An example patch.</span>
+        </div>
+        <div>
+        <ul class="rc-list" role="list">
+          <li><span class="rc-list__ico"><svg class="icon" aria-hidden="true" focusable="false"><use href="/assets/icons.svg#i-flag"/></svg></span><span><b>Common</b>: first light rides, distance clubs and the first steps with your crew.</span></li>
+          <li><span class="rc-list__ico"><svg class="icon" aria-hidden="true" focusable="false"><use href="/assets/icons.svg#i-scenic"/></svg></span><span><b>Rare</b>: ghats, dawn rides, sweeping the pack home.</span></li>
+          <li><span class="rc-list__ico rc-list__ico--amber"><svg class="icon" aria-hidden="true" focusable="false"><use href="/assets/icons.svg#i-trophy"/></svg></span><span><b>Epic</b>: kept secret until earned. You only see a hint of what waits.</span></li>
+          <li><span class="rc-list__ico rc-list__ico--amber"><svg class="icon" aria-hidden="true" focusable="false"><use href="/assets/icons.svg#i-trophy"/></svg></span><span><b>Legendary</b>: stitched in gold thread, with a shine. Earned only.</span></li>
+        </ul>
+        <div class="rc-phone rc-phone--solo"><picture><source type="image/avif" srcset="/assets/screens/reveal-320.avif 320w, /assets/screens/reveal-480.avif 480w, /assets/screens/reveal-636.avif 636w" sizes="(min-width: 900px) 270px, 70vw"><source type="image/webp" srcset="/assets/screens/reveal-320.webp 320w, /assets/screens/reveal-480.webp 480w, /assets/screens/reveal-636.webp 636w" sizes="(min-width: 900px) 270px, 70vw"><img src="/assets/screens/reveal-480.png" width="636" height="1386" alt="CoRoute patch reveal: the legendary Long road gold patch for 15,000 verified km. Can't be bought. Only ridden." loading="lazy" decoding="async"></picture></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Privacy per item -->
+  <section class="section" id="privacy" aria-labelledby="privacy-title">
+    <div class="container">
+      <div class="hm-head">
+        <p class="eyebrow">Who sees what</p>
+        <h2 id="privacy-title">Your cred, your call.</h2>
+        <p>Pick who sees each item: your level, Road points, patches, awards and ride stats, one by one. When someone may not see an item, they see "Hidden by rider", never the value.</p>
+      </div>
+      <ul class="rc-who" role="list">
+        <li><b><svg class="rc-ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>Everyone</b>Every CoRoute rider can see it.</li>
+        <li class="rc-who--default"><b><svg class="rc-ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/></svg>Club members</b>Riders in your clubs. <span class="rc-chip rc-chip--teal" style="margin-top:8px">Default</span></li>
+        <li><b><svg class="rc-ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3 20a6 6 0 0 1 12 0M14 20a4 4 0 0 1 7 0"/></svg>Friends</b>Only the riders you added as friends.</li>
+        <li><b><svg class="rc-ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Only me</b>Nobody else. Others see <span class="rc-hidden"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Hidden by rider</span></li>
+      </ul>
+      <div class="rc-phones"><div class="rc-phone"><picture><source type="image/avif" srcset="/assets/screens/cred-320.avif 320w, /assets/screens/cred-480.avif 480w, /assets/screens/cred-636.avif 636w" sizes="(min-width: 900px) 250px, 44vw"><source type="image/webp" srcset="/assets/screens/cred-320.webp 320w, /assets/screens/cred-480.webp 480w, /assets/screens/cred-636.webp 636w" sizes="(min-width: 900px) 250px, 44vw"><img src="/assets/screens/cred-480.png" width="636" height="1386" alt="CoRoute Road cred hub: 3,660 verified km, Level 3 Pack rider, the next mystery patch and what is up next on the road" loading="lazy" decoding="async"></picture></div><div class="rc-phone"><picture><source type="image/avif" srcset="/assets/screens/ranks-320.avif 320w, /assets/screens/ranks-480.avif 480w, /assets/screens/ranks-636.avif 636w" sizes="(min-width: 900px) 250px, 44vw"><source type="image/webp" srcset="/assets/screens/ranks-320.webp 320w, /assets/screens/ranks-480.webp 480w, /assets/screens/ranks-636.webp 636w" sizes="(min-width: 900px) 250px, 44vw"><img src="/assets/screens/ranks-480.png" width="636" height="1386" alt="CoRoute club board: this week's Road points in a made-up club, with one rider shown as Hidden by rider" loading="lazy" decoding="async"></picture></div></div>
+<p class="rc-phones__cap">Your Road cred and a club board in app 3.62. Made-up riders; one keeps their points Hidden by rider.</p>
+      <p class="rc-note"><svg class="icon" aria-hidden="true" focusable="false"><use href="/assets/icons.svg#i-eye-off"/></svg><span>Hide your Road points and you sit unranked on club boards for others; you still see your own place. The public <a class="link" href="/leaderboard">leaderboards</a> on this site show usernames only, and any rider can hide their name.</span></p>
+    </div>
+  </section>
+
+  <div class="rc-road" aria-hidden="true"></div>
+
+  <!-- CTA -->
+  <section class="section section--tight">
+    <div class="container">
+      <div class="hm-cta">
+        <div><h2>Kick-start your first ride.</h2><p>Every finished ride counts from day one. Solo riding and every safety feature are free.</p></div>
+        <div class="cluster cluster--16">
+          <a class="btn btn--primary btn--lg" href="/get">Get the app</a>
+          <a class="link-arrow" href="/leaderboard"><span>See the leaderboards</span><svg class="icon" aria-hidden="true" focusable="false"><use href="/assets/icons.svg#i-arrow-right"/></svg></a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</main>
+<!--#include footer-->
+</body>
+</html>

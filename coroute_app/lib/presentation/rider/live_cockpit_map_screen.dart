@@ -89,6 +89,11 @@ import '../ride/emergency_guidance.dart';
 import '../ride/group_settings_sheet.dart';
 import '../ride/hazard_marker.dart';
 import '../ride/public_ride_widgets.dart';
+// v3.62 wave 7: the live ride re-skin (boards Ride_*), drawn only with `redesignV362` on.
+import '../../domain/ride/ride_v362.dart';
+import '../ride_v362/ride_alerts_v362.dart';
+import '../ride_v362/ride_sheets_v362.dart';
+import '../ride_v362/ride_v362_kit.dart';
 import 'widgets/road_hazard_hud_pill.dart';
 import 'widgets/siren_hud_pill.dart';
 import 'widgets/ble_remote_hud_pill.dart';
@@ -405,6 +410,10 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
   /// (or without a course) the 3D bike keeps its last heading.
   final HeadingHold _headingHold = HeadingHold();
   bool _sosNoticeScheduled = false;
+
+  /// v3.62 wave 7: `redesignV362` as the last build read it (the sheet and the HUD column are built inside the
+  /// LayoutBuilder, where a provider cannot be watched). Look only; nothing here changes what shows or when.
+  bool _v362 = false;
   bool _leaveNoticeScheduled = false;
 
   String? _hudToastMessage;
@@ -2354,7 +2363,17 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
       await confirmAction(context, title: 'SOS still open', message: blocked, confirmLabel: 'OK');
       return;
     }
-    final ok = await confirmAction(
+    // v3.62 wave 7 (Ride_EndRide): the same question as a sheet, same words; the guard above still runs first.
+    final ok = rideV362OnNow(context)
+        ? await showRideConfirmV362(
+            context,
+            icon: Icons.flag_rounded,
+            title: 'End ride?',
+            message: 'Live location sharing for the whole group will stop and the ride is saved.',
+            confirmLabel: 'End ride',
+            confirmKey: const Key('ride_v362_end_confirm'),
+          )
+        : await confirmAction(
       context,
       title: 'End ride?',
       message: 'Live location sharing for the whole group will stop and the ride is saved.',
@@ -2390,7 +2409,17 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
   }
 
   Future<void> _leaveRide(ConvoyService service, String uid) async {
-    final ok = await confirmAction(
+    // v3.62 wave 7 (Ride_EndRide, "Middle or sweeper sees"): the same question as a sheet, same words.
+    final ok = rideV362OnNow(context)
+        ? await showRideConfirmV362(
+            context,
+            icon: Icons.logout_rounded,
+            title: 'Leave ride?',
+            message: 'Your live location sharing with this group will stop. Your ride is saved.',
+            confirmLabel: 'Leave ride',
+            confirmKey: const Key('ride_v362_leave_confirm'),
+          )
+        : await confirmAction(
       context,
       title: 'Leave ride?',
       message: 'Your live location sharing with this group will stop. Your ride is saved.',
@@ -3901,6 +3930,28 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
     return AlertArbiter.arrange<_Slot>(visible, (s) => s.priority, newest: (s) => s.order);
   }
 
+  /// v3.62 wave 7 (board Ride_Alerts): a SEPARATED or STOPPED slot drawn as [RidePackAlertV362], or null to keep
+  /// [RideAlert]. Only the drawing changes: the slot's tier, words, action and dismiss are passed as they are, and
+  /// critical slots (and everything else) keep the old card.
+  Widget? _packAlertV362(_Slot slot, ConvoyModel convoy, RiderModel me, String uid) {
+    if (!_v362 || slot.tier == AlertTier.critical) return null;
+    final kind = packAlertKindOf(slot.key, uid);
+    if (kind == null) return null;
+    final subject = convoy.riders[packAlertSubject(slot.key)];
+    final myTag = rideRoleTag(lead: RideFacts.findLead(convoy)?.userId == uid, sweeper: me.isSweeper);
+    return RidePackAlertV362(
+      kind: kind,
+      tier: slot.tier,
+      title: slot.title,
+      message: slot.message,
+      riderName: subject?.name,
+      myRoleTag: myTag,
+      actionLabel: slot.actionLabel,
+      onAction: slot.onAction,
+      onDismiss: slot.onDismiss ?? (slot.key != 'MY_SOS' ? () => _dismissAlert(slot.key) : null),
+    );
+  }
+
   // ------------------------------------------------------------------ build
 
   @override
@@ -3913,6 +3964,7 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
     final lowData = context.select<SettingsService?, bool>((s) => s?.lowData ?? false);
     // v3.61: the rider's thumb side (talk + map buttons left, SOS right when on).
     final controlsLeft = context.select<SettingsService?, bool>((s) => s?.cockpitControlsLeft ?? false);
+    _v362 = rideV362On(context); // v3.62 wave 7: look only (see [_v362]).
     // This phone's ride safety prompts ("Are you OK?", "Time for a break").
     final prompts = safetyPromptsOf(context);
     // 3.55 engine care: rebuild when the "give your engine a rest" notice comes or goes.
@@ -4631,7 +4683,9 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
                             key: ValueKey<String>(topSlot.key),
                             child: Padding(
                               padding: const EdgeInsets.only(top: Space.s8),
+                              // v3.62 wave 7 (Ride_Alerts): SEPARATED / STOPPED in the new card, same words and taps.
                               child: topSlot.child ??
+                                  _packAlertV362(topSlot, convoy, me, uid) ??
                                   RideAlert(
                                     tier: topSlot.tier,
                                     title: topSlot.title,
@@ -5478,7 +5532,11 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
       // Round 11 HUD (full sheet): the group in ride order: distance / time to me, role, status,
       // falling behind, battery, call (calls ask for the unlock while locked).
       if (!convoy.isSolo && snap.ladder.length > 1) ...[
-        HudSectionTitle('Group', trailing: Text('${convoy.riders.length} riders', style: AppText.caption)),
+        // v3.62 wave 7 (Ride_Pack): the pack head; the rows below are the same rows.
+        if (_v362)
+          RidePackHeadV362(riders: convoy.riders.length)
+        else
+          HudSectionTitle('Group', trailing: Text('${convoy.riders.length} riders', style: AppText.caption)),
         for (final rung in snap.ladder)
           if (!rung.isMe)
             HudRiderRow(
@@ -5714,6 +5772,35 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
   }
 
   Future<void> _showOfflineExplainer(BuildContext context, ConvoyModel convoy, ConvoyService service) {
+    // v3.62 wave 7 (Ride_Offline): the same lines, word for word, in the new layout.
+    if (rideV362OnNow(context)) {
+      return showAppSheet<void>(
+        context,
+        isScrollControlled: true,
+        builder: (ctx) => OfflineExplainerV362(
+          title: 'Offline group status',
+          sub: 'No internet. Your ride is kept on the phone.',
+          stillTitle: 'STILL WORKING',
+          still: const [
+            'Speed, tunnel mode and offline maps',
+            'Last known spots of your group',
+            'Crash alerts and handlebar remote',
+            'Messages and stop reasons: sent once when signal returns',
+            'SOS: calls and texts work with phone signal',
+          ],
+          laterTitle: 'BACK WHEN SIGNAL RETURNS',
+          later: const [
+            'Live voice intercom',
+            'Live spots of other riders',
+            'New stops for the group (sent when signal returns)',
+            'Ending the ride for the group (saved on the phone, sent later)',
+          ],
+          doneLabel: 'Understood',
+          peers: service.p2pMeshPeerCount,
+          onDone: () => Navigator.pop(ctx),
+        ),
+      );
+    }
     return showAppSheet<void>(
       context,
       builder: (ctx) {

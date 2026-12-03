@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Club leaderboard</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#2B7A8C}a:hover{color:#1F5F6E}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #F6F4F0; font-family: Manrope, system-ui, sans-serif; color: #1F2328; overflow: hidden; position: relative">
+<div style="display: flex; align-items: center; gap: 4px; padding: 10px 8px 0 4px; height: 56px">
+<button aria-label="Back" style="width: 48px; height: 48px; border: 0; background: transparent"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1F2328" stroke-width="2" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></button>
+<div style="flex: 1"><div style="font-weight: 800; font-size: 20px">Top of the pack</div><div style="font-size: 12px; color: #4A5A58">Deccan Riders · all 248 members</div></div>
+<svg width="48" height="48" viewBox="0 0 64 64" role="img" aria-label="Deccan Riders club stamp" style="flex: none; transform: rotate(8deg)"><defs><path id="rewLbStamp" d="M32 32m-23 0a23 23 0 1 1 46 0a23 23 0 1 1-46 0"></path></defs><circle cx="32" cy="32" r="30" fill="none" stroke="#1F5F6E" stroke-width="2.5" opacity=".85"></circle><rect x="21" y="21" width="22" height="22" rx="6" fill="#E2EFF2" stroke="#1F5F6E" stroke-width="1.5"></rect><path d="M24 38l5-8 3 4 3-3 5 7z" fill="#1F5F6E"></path><text font-family="Manrope" font-size="7" font-weight="800" letter-spacing="1.2" fill="#1F5F6E" opacity=".85"><textPath href="#rewLbStamp">DECCAN RIDERS · HYDERABAD ·</textPath></text></svg>
+</div>
+<div style="padding: 8px 16px 0; display: flex; flex-direction: column; gap: 10px">
+<div role="tablist" aria-label="Time range" style="display: grid; grid-template-columns: repeat(3,1fr); background: #E4E9E8; border-radius: 22px; padding: 3px">
+<button role="tab" aria-selected="true" style="min-height: 44px; border: 0; border-radius: 20px; background: #FFFFFF; color: #1F5F6E; font: 800 14px Manrope, sans-serif; box-shadow: 0 1px 3px rgba(31,35,40,.12)">This week</button>
+<button role="tab" aria-selected="false" style="min-height: 44px; border: 0; border-radius: 20px; background: transparent; color: #4A5A58; font: 700 14px Manrope, sans-serif">This month</button>
+<button role="tab" aria-selected="false" style="min-height: 44px; border: 0; border-radius: 20px; background: transparent; color: #4A5A58; font: 700 14px Manrope, sans-serif">All time</button>
+</div>
+
+<section aria-label="Top three" style="display: grid; grid-template-columns: 1fr 1.15fr 1fr; gap: 8px; align-items: end; padding-top: 6px">
+<div style="text-align: center"><span style="width: 52px; height: 52px; margin: 0 auto; border-radius: 26px; background: #E2EFF2; color: #1F5F6E; display: grid; place-items: center; font-weight: 800; border: 3px solid #AEB4B9">ms</span><b style="display: block; font-size: 13px; margin-top: 4px">meera.rides</b><span style="font-size: 12px; color: #4A5A58">410 RP · L4</span><div style="height: 36px; margin-top: 4px; border-radius: 12px 12px 0 0; background: #CBD5D3; display: grid; place-items: center; font-weight: 800; font-size: 20px; color: #1F2328">2</div></div>
+<div style="text-align: center"><span style="width: 62px; height: 62px; margin: 0 auto; border-radius: 31px; background: #FBEBD8; color: #6B3A0E; display: grid; place-items: center; font-weight: 800; font-size: 18px; border: 3px solid #D9822B">ar</span><b style="display: block; font-size: 13px; margin-top: 4px">arjun_sweeps</b><span style="font-size: 12px; color: #4A5A58">480 RP · L5</span><div style="height: 52px; margin-top: 4px; border-radius: 12px 12px 0 0; background: linear-gradient(180deg,#E9A55B,#D9822B); display: grid; place-items: center; font-weight: 800; font-size: 24px; color: #FFFFFF; background-image: repeating-linear-gradient(0deg,transparent 0 14px,rgba(255,255,255,.35) 14px 18px),linear-gradient(180deg,#E9A55B,#D9822B)">1</div></div>
+<div style="text-align: center"><span style="width: 52px; height: 52px; margin: 0 auto; border-radius: 26px; background: #E2EFF2; color: #1F5F6E; display: grid; place-items: center; font-weight: 800; border: 3px solid #B5865A">fk</span><b style="display: block; font-size: 13px; margin-top: 4px">farhan.k</b><span style="font-size: 12px; color: #4A5A58">360 RP · L3</span><div style="height: 24px; margin-top: 4px; border-radius: 12px 12px 0 0; background: #E4D3C0; display: grid; place-items: center; font-weight: 800; font-size: 18px; color: #6B3A0E">3</div></div>
+</section>
+
+<ol aria-label="Every member" style="list-style: none; margin: 0; padding: 0; background: #FFFFFF; border: 1px solid #E4E9E8; border-radius: 16px; overflow: hidden">
+<li aria-current="true" style="display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 14px; background: #E2EFF2; border-bottom: 1px solid #EEF2F1"><b style="width: 28px; color: #1F5F6E">#4</b><span style="flex: 1; font-size: 11px; color: #1F5F6E"><b style="display: block; font-size: 14px">You · karthik.rides</b>L3 Pack rider · 6 patches</span><b style="font-size: 14px; color: #1F5F6E">330 RP</b></li>
+<li><a href="#" style="display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 14px; text-decoration: none; color: #1F2328; border-bottom: 1px solid #EEF2F1; "><b style="width: 28px; color: #4A5A58">#5</b><span style="flex: 1; font-size: 11px; color: #4A5A58"><b style="display: block; font-size: 14px; color: #1F2328">lakshmi_r</b>L3 Pack rider · 5 patches</span><b style="font-size: 14px">300 RP</b></a></li>
+<li><a href="#" style="display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 14px; text-decoration: none; color: #1F2328; border-bottom: 1px solid #EEF2F1; "><b style="width: 28px; color: #4A5A58">#6</b><span style="flex: 1; font-size: 11px; color: #4A5A58"><b style="display: block; font-size: 14px; color: #1F2328">ravi.thunder</b>L2 Road rider · 4 patches</span><b style="font-size: 14px">260 RP</b></a></li>
+<li><a href="#" style="display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 14px; text-decoration: none; color: #1F2328; border-bottom: 1px solid #EEF2F1; "><b style="width: 28px; color: #4A5A58">–</b><span style="flex: 1; font-size: 11px; color: #4A5A58"><b style="display: block; font-size: 14px; color: #1F2328">sai.r</b>L5 Tour master · 12 patches</span><span style="display: flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 700; color: #4A5A58; background: #EEF2F1; padding: 4px 8px; border-radius: 10px"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"></rect><path d="M8 11V8a4 4 0 0 1 8 0v3"></path></svg>Hidden by rider</span></a></li>
+<li><a href="#" style="display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 14px; text-decoration: none; color: #1F2328; border-bottom: 1px solid #EEF2F1; "><b style="width: 28px; color: #4A5A58">#7</b><span style="flex: 1; font-size: 11px; color: #4A5A58"><b style="display: block; font-size: 14px; color: #1F2328">priya.on.wheels</b><span style="display: inline-flex; align-items: center; gap: 3px">L2 Road rider · <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"></rect><path d="M8 11V8a4 4 0 0 1 8 0v3"></path></svg> patches hidden by rider</span></span><b style="font-size: 14px">240 RP</b></a></li>
+<li><a href="#" style="display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 14px; text-decoration: none; color: #1F2328; "><b style="width: 28px; color: #4A5A58">#8</b><span style="flex: 1; font-size: 11px; color: #4A5A58"><b style="display: block; font-size: 14px; color: #1F2328">vikram.n</b>L1 Rookie · 1 patch</span><b style="font-size: 14px">120 RP</b></a></li>
+</ol>
+
+<div style="font-size: 12px; color: #4A5A58; display: flex; flex-direction: column; gap: 2px">
+<span>Every member is listed, 248 riders. Each rider picks what shows; a lock means hidden by rider. Hidden points sit unranked.</span>
+<span style="color: #1F2328; font-weight: 700">Speed never counts. Using SOS or having a crash never lowers your score.</span>
+<a href="#" style="font-size: 13px; font-weight: 700; min-height: 44px; display: flex; align-items: center">Choose who sees my points</a>
+</div>
+</div>
+
+<div aria-label="Your place" style="position: absolute; left: 12px; right: 12px; bottom: 16px; background: #1F5F6E; color: #FFFFFF; border-radius: 18px; padding: 10px 14px; display: flex; align-items: center; gap: 10px; box-shadow: 0 8px 20px rgba(31,35,40,.25)">
+<b style="font-size: 18px; width: 34px">#4</b>
+<span style="width: 40px; height: 40px; border-radius: 20px; background: #FBEBD8; color: #6B3A0E; display: grid; place-items: center; font-weight: 800">ka</span>
+<span style="flex: 1"><b style="display: block; font-size: 14px">You · karthik.rides</b><span style="font-size: 12px; color: #E2EFF2">330 RP · 30 behind farhan.k</span></span>
+<span style="font-size: 11px; font-weight: 800; background: #E9A55B; color: #3A2208; padding: 4px 8px; border-radius: 10px">Up 2</span>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

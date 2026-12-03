@@ -39,7 +39,22 @@ const STOP_ID = /^st_[a-zA-Z0-9_-]{6,40}$/;
 const REASONS = Object.freeze(['food', 'stay', 'fuel', 'break', 'repair', 'sightseeing', 'other']);
 const POINT_RULES = Object.freeze({ REVIEW: 10, TAGS: 5, TEXT: 5, SUGGESTED: 5, STOP_REASON: 2 });
 const POINTS_DAY_CAP = 60;
-const BIKE_CHIPS = Object.freeze(['bike_parking', 'safe_parking', 'safe']);
+// v3.62 reviews v2: covered parking also counts as bike friendly.
+const BIKE_CHIPS = Object.freeze(['bike_parking', 'safe_parking', 'safe', 'covered_parking']);
+/** v3.62 rider chips (reviewsV2). `good_value` stays readable; new apps label it "Worth the stop". */
+const REVIEW_CHIPS_V2 = Object.freeze([
+  { id: 'rider_friendly', label: 'Rider friendly' }, { id: 'open_late', label: 'Open late' }, { id: 'covered_parking', label: 'Covered parking' },
+  { id: 'gear_drying', label: 'Gear drying' }, { id: 'hot_water', label: 'Hot water' }, { id: 'quiet', label: 'Quiet' },
+  { id: 'fuel_quality', label: 'Good fuel' }, { id: 'shade', label: 'Shade' }, { id: 'worth_stop', label: 'Worth the stop' },
+  { id: 'good_for_pack', label: 'Good for a pack' }, { id: 'good_value', label: 'Worth the stop', legacy: true },
+]);
+/** v3.62 route filters of /places/suggest (reviewsV2): a place passes when one of its riders used a matching chip. */
+const ROUTE_FILTERS = Object.freeze({
+  bikeParking: Object.freeze(['bike_parking', 'covered_parking', 'safe_parking']),
+  toilets: Object.freeze(['clean_toilets', 'toilets']),
+  openLate: Object.freeze(['open_late']),
+});
+const REPORT_REASONS = Object.freeze(['fake', 'rude', 'contact', 'wrong_place', 'other']);
 const STOP_KEEP_DAYS = 90;
 const MAX_CLAIM_DISTANCE_M = 250;
 const MIN_REVIEW_DWELL_MIN = 10;
@@ -126,7 +141,8 @@ function kindsForHour(hour) {
  *   score = 0.45 * stars (bayesian, prior 3.5 x 3) + 0.2 * riders (log) + 0.15 * recency + 0.15 * bike friendly
  *           - 0.15 * distance from the route (0 at the line, 1 at maxSideM) [+ 0.1 near the destination for stays]
  */
-function rankPlaces(reviews, { line, kinds = ['food'], now = Date.now(), maxSideM = 2000, dest = null, limit = 8 } = {}) {
+function rankPlaces(reviews, { line, kinds = ['food'], now = Date.now(), maxSideM = 2000, dest = null, limit = 8, filters = null } = {}) {
+  const wanted = Object.entries(filters || {}).filter(([k, on]) => on && ROUTE_FILTERS[k]).map(([k]) => ROUTE_FILTERS[k]);
   // Greedy clustering within CLUSTER_M of a cluster's centre (a fixed grid would split a place on a cell edge).
   const clusters = [];
   const rows = (reviews || []).filter((r) => r && r.status === 'PUBLISHED' && kinds.includes(r.category) && validPos(r.lat, r.lng))
@@ -149,6 +165,7 @@ function rankPlaces(reviews, { line, kinds = ['food'], now = Date.now(), maxSide
     const latest = new Map(); // one rating per rider (the newest)
     for (const r of c.list) { const p = latest.get(r.userId); if (!p || r.createdAt > p.createdAt) latest.set(r.userId, r); }
     const list = [...latest.values()];
+    if (wanted.length && !wanted.every((chips) => list.some((r) => (r.chips || []).some((ch) => chips.includes(ch))))) continue;
     const n = list.length;
     const sum = list.reduce((a, r) => a + (Number(r.rating) || 0), 0);
     const avg = Math.round((sum / n) * 10) / 10;
@@ -403,7 +420,8 @@ function thin(line, max = 400) {
 // ------------------------------------------------------------------ routes
 
 /** Mounted from road_and_places.js (inside the /places feature switch). */
-function registerStopIntelRoutes({ r, repo, wrap, requireAdmin, intel, reporterKeyOf, intelEngine = null }) {
+function registerStopIntelRoutes({ r, repo, wrap, requireAdmin, intel, reporterKeyOf, intelEngine = null, flagsOf = () => null }) {
+  const v2On = () => { const fl = flagsOf(); return !!fl && fl.isOn('reviewsV2'); };
   const limit = (windowMs, n) => rateLimit({ windowMs, limit: n, standardHeaders: 'draft-7', legacyHeaders: false, keyGenerator: (req) => req.user?.userId || req.ip, validate: false, message: { error: 'Too many requests. Try again later.', code: 'RATE_LIMITED' } });
   const stopLimiter = limit(60 * 60 * 1000, 40);
   const suggestLimiter = limit(60 * 1000, 30);
@@ -443,10 +461,15 @@ function registerStopIntelRoutes({ r, repo, wrap, requireAdmin, intel, reporterK
     const kindQ = String(q.kind || 'auto');
     const hour = Number.parseInt(q.hour, 10);
     const kinds = kindQ === 'food' || kindQ === 'stay' ? [kindQ] : kindQ === 'both' ? ['food', 'stay'] : kindsForHour(hour);
+    // v3.62 route filters (reviewsV2): bikeParking / toilets / openLate need a matching rider chip; stays adds stays.
+    const on1 = (k) => String(q[k] || '') === '1';
+    const filters = v2On() ? { bikeParking: on1('bikeParking'), toilets: on1('toilets'), openLate: on1('openLate') } : null;
+    if (v2On() && on1('stays') && !kinds.includes('stay')) kinds.push('stay');
+    if (filters && filters.toilets) for (const k of ['fuel', 'toilet']) if (!kinds.includes(k)) kinds.push(k);
     const maxSideM = line.length === 1 ? 15000 : 2000;
     const big = line.length === 1 ? boxOf(line, maxSideM) : box;
     const [reviews, stops] = await Promise.all([repo.placeReviewsIn(big, { limit: 3000 }), intel.stopsNear(big).catch(() => [])]);
-    const places = rankPlaces(reviews, { line, kinds, now: Date.now(), maxSideM, dest });
+    const places = rankPlaces(reviews, { line, kinds, now: Date.now(), maxSideM, dest, filters });
     const signals = stopSignals(stops, { line, maxSideM });
     // Road intelligence (src/intel/engine.js): stops many riders make (k-anonymous cells), e.g. a popular tea break.
     if (intelEngine && typeof intelEngine.stops === 'function') {
@@ -461,7 +484,7 @@ function registerStopIntelRoutes({ r, repo, wrap, requireAdmin, intel, reporterK
         signals.splice(12);
       } catch { /* intelligence is a bonus */ }
     }
-    res.set('Cache-Control', 'private, max-age=120').json({ ok: true, kinds, places, signals, askReview: places.length > 0 });
+    res.set('Cache-Control', 'private, max-age=120').json({ ok: true, kinds, places, signals, askReview: places.length > 0, ...(filters ? { filters } : {}) });
   }));
 
   r.post('/places/reviews/:reviewId/report', reportLimiter, wrap(async (req, res) => {
@@ -469,6 +492,9 @@ function registerStopIntelRoutes({ r, repo, wrap, requireAdmin, intel, reporterK
     const rev = /^pr_[a-f0-9]{24}$/.test(id) ? await repo.findPlaceReview(id) : null;
     if (!rev || rev.status !== 'PUBLISHED') return res.status(404).json({ error: 'Review not found.', code: 'NOT_FOUND' });
     if (rev.userId === req.user.userId) return res.status(400).json({ error: 'This is your own review.', code: 'OWN_REVIEW' });
+    // v3.62 (reviewsV2): an optional reason. Unknown reasons are refused while the switch is on, ignored while off.
+    const reason = req.body && req.body.reason !== undefined ? String(req.body.reason) : null;
+    if (v2On() && reason !== null && !REPORT_REASONS.includes(reason)) return res.status(400).json({ error: 'Pick fake, rude, contact, wrong_place or other.', code: 'BAD_REASON' });
     const k = reporterKeyOf(req.user.userId);
     const keys = Array.isArray(rev.reportKeys) ? rev.reportKeys : [];
     if (keys.includes(k)) return res.json({ ok: true, already: true });
@@ -476,6 +502,7 @@ function registerStopIntelRoutes({ r, repo, wrap, requireAdmin, intel, reporterK
     void key;
     const reportKeys = [...keys, k].slice(-50);
     const next = { ...clean, reportKeys, reports: reportKeys.length, flagged: true, updatedAt: Date.now() };
+    if (v2On() && reason) next.reportReasons = { ...(clean.reportReasons || {}), [reason]: ((clean.reportReasons || {})[reason] || 0) + 1 };
     if (reportKeys.length >= 3) { next.status = 'HIDDEN'; next.hiddenBy = 'REPORTS'; }
     await repo.savePlaceReview(next);
     res.json({ ok: true, hidden: next.status === 'HIDDEN' });
@@ -505,4 +532,5 @@ function attachErase(repo, intel) {
 module.exports = {
   StopIntel, registerStopIntelRoutes, attachErase, classifyDwell, cellOf, cellCentre, rankPlaces, stopSignals, checkTrack,
   reviewPointsFor, needsModeration, kindsForHour, POINT_RULES, POINTS_DAY_CAP, REASONS, STOPS, POINTS, STOP_ID,
+  BIKE_CHIPS, REVIEW_CHIPS_V2, ROUTE_FILTERS, REPORT_REASONS,
 };

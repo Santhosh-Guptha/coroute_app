@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>HUD pills</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#2B7A8C}a:hover{color:#1F5F6E}
+</style>
+</helmet>
+<div style="width: 860px; height: 844px; box-sizing: border-box; background: #15181C; font-family: Manrope, system-ui, sans-serif; color: #E7E3DC; overflow: hidden; padding: 28px 32px; display: flex; flex-direction: column; gap: 18px">
+  <div style="display: flex; align-items: flex-end; justify-content: space-between">
+    <div>
+      <div style="font-size: 12px; font-weight: 800; letter-spacing: 2px; color: #E9A55B">COCKPIT HUD</div>
+      <div style="font-size: 30px; font-weight: 800; margin-top: 4px">Every pill, every mood</div>
+      <div style="font-size: 14px; color: #AEB4B9; margin-top: 2px">One line, one colour, one meaning. Green = fine, amber = look, red = act now.</div>
+    </div>
+    <div style="display: flex; gap: 6px">
+      <span style="width: 28px; height: 6px; border-radius: 3px; background: #E9A55B"></span><span style="width: 28px; height: 6px; border-radius: 3px; background: #E9A55B"></span>
+    </div>
+  </div>
+
+  <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px">
+    <!-- GPS -->
+    <div style="background: #1C2026; border: 1px solid #2C323A; border-radius: 16px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px">
+      <div style="font-size: 12px; font-weight: 800; letter-spacing: 1px; color: #AEB4B9">GPS AND SIGNAL</div>
+      <div style="display: flex; gap: 8px; flex-wrap: wrap">
+        <span style="display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 14px; border-radius: 20px; background: #13302A; color: #8FD3A8; font-size: 14px; font-weight: 700"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="12" cy="12" r="3"></circle><path d="M12 2v3M12 19v3M2 12h3M19 12h3"></path></svg>GPS good</span>
+        <span style="display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 14px; border-radius: 20px; background: #3A2A16; color: #E9A55B; font-size: 14px; font-weight: 700"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="12" cy="12" r="3"></circle><path d="M12 2v3M12 19v3"></path></svg>GPS weak · ±60 m</span>
+        <span style="display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 14px; border-radius: 20px; background: #3A2A16; color: #E9A55B; font-size: 14px; font-weight: 700">Waiting for signal</span>
+        <span style="display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 14px; border-radius: 20px; background: #262B33; color: #E7E3DC; border: 1px dashed #5FB3C4; font-size: 14px; font-weight: 700"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5FB3C4" stroke-width="2.4"><circle cx="6" cy="12" r="2"></circle><circle cx="18" cy="6" r="2"></circle><circle cx="18" cy="18" r="2"></circle><path d="M8 11l8-4M8 13l8 4"></path></svg>Offline · nearby link on</span>
+      </div>
+    </div>
+    <!-- Remote -->
+    <div style="background: #1C2026; border: 1px solid #2C323A; border-radius: 16px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px">
+      <div style="font-size: 12px; font-weight: 800; letter-spacing: 1px; color: #AEB4B9">HANDLEBAR REMOTE</div>
+      <div style="display: flex; gap: 8px; flex-wrap: wrap">
+        <span style="display: inline-flex; align-items: center; height: 40px; padding: 0 14px; border-radius: 20px; background: #13302A; color: #8FD3A8; font-size: 14px; font-weight: 700">Remote paired</span>
+        <span style="display: inline-flex; align-items: center; height: 40px; padding: 0 14px; border-radius: 20px; background: #10323A; color: #5FB3C4; font-size: 14px; font-weight: 700">Remote ready · tap the bar</span>
+        <span style="display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 6px 0 14px; border-radius: 20px; background: #3A2A16; color: #E9A55B; font-size: 14px; font-weight: 700">Remote disconnected<button aria-label="Dismiss" style="width: 32px; height: 32px; border-radius: 16px; border: 0; background: rgba(0,0,0,0.25); color: #E9A55B; font-size: 16px">×</button></span>
+      </div>
+    </div>
+    <!-- Watch -->
+    <div style="background: #1C2026; border: 1px solid #2C323A; border-radius: 16px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px">
+      <div style="font-size: 12px; font-weight: 800; letter-spacing: 1px; color: #AEB4B9">BIOMETRIC PULSE</div>
+      <div style="display: flex; gap: 8px; flex-wrap: wrap">
+        <span style="display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 14px; border-radius: 20px; background: #13302A; color: #8FD3A8; font-size: 14px; font-weight: 700"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M3 12h4l2-5 4 10 2-5h6"></path></svg>Watch linked</span>
+        <span style="display: inline-flex; align-items: center; height: 40px; padding: 0 14px; border-radius: 20px; background: #262B33; color: #AEB4B9; font-size: 14px; font-weight: 700">Watch offline</span>
+        <span style="display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 14px; border-radius: 20px; background: #B3261E; color: #FFFFFF; font-size: 14px; font-weight: 800"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M3 12h4l2-5 4 10 2-5h6"></path></svg>Critical · 0 bpm</span>
+      </div>
+    </div>
+    <!-- Airbag -->
+    <div style="background: #1C2026; border: 1px solid #2C323A; border-radius: 16px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px">
+      <div style="font-size: 12px; font-weight: 800; letter-spacing: 1px; color: #AEB4B9">AIRBAG VEST</div>
+      <div style="display: flex; gap: 8px; flex-wrap: wrap">
+        <span style="display: inline-flex; align-items: center; height: 40px; padding: 0 14px; border-radius: 20px; background: #13302A; color: #8FD3A8; font-size: 14px; font-weight: 700">Airbag</span>
+        <span style="display: inline-flex; align-items: center; height: 40px; padding: 0 14px; border-radius: 20px; background: #10323A; color: #5FB3C4; font-size: 14px; font-weight: 700">Connecting airbag…</span>
+        <span style="display: inline-flex; align-items: center; height: 40px; padding: 0 14px; border-radius: 20px; background: #10323A; color: #5FB3C4; font-size: 14px; font-weight: 700">Looking for the vest…</span>
+        <span style="display: inline-flex; align-items: center; height: 40px; padding: 0 14px; border-radius: 20px; background: #3A2A16; color: #E9A55B; font-size: 14px; font-weight: 700">Airbag disconnected</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Siren -->
+  <div style="background: #2A1412; border: 2px solid #B3261E; border-radius: 16px; padding: 14px 16px; display: flex; align-items: center; gap: 14px">
+    <div style="width: 52px; height: 52px; border-radius: 26px; background: #B3261E; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.2"><path d="M6 18v-6a6 6 0 0 1 12 0v6M4 18h16M12 3V1M4 6L3 5M20 6l1-1"></path></svg></div>
+    <div style="flex: 1">
+      <div style="font-size: 12px; font-weight: 800; letter-spacing: 1px; color: #F2A39C">EMERGENCY SIREN · Wail siren</div>
+      <div style="font-size: 18px; font-weight: 800; margin-top: 2px">Emergency vehicle siren close by. Give way.</div>
+    </div>
+    <span style="font-size: 12px; color: #AEB4B9">Also: Yelp siren · Hi-lo siren · Acoustic siren</span>
+    <button style="height: 48px; padding: 0 16px; border-radius: 24px; border: 1px solid #F2A39C; background: transparent; color: #FFFFFF; font-family: inherit; font-size: 14px; font-weight: 700">Dismiss Alert</button>
+  </div>
+
+  <!-- Hazards -->
+  <div style="background: #1C2026; border: 1px solid #2C323A; border-radius: 16px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px">
+    <div style="display: flex; justify-content: space-between">
+      <div style="font-size: 12px; font-weight: 800; letter-spacing: 1px; color: #AEB4B9">ROAD HAZARD AHEAD (amber; severe = red)</div>
+      <div style="font-size: 12px; color: #AEB4B9">Distance counts down in big digits</div>
+    </div>
+    <div style="display: flex; gap: 8px; flex-wrap: wrap">
+      <span style="display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 14px; border-radius: 20px; background: #3A2A16; color: #E9A55B; font-size: 14px; font-weight: 700"><b style="font-size: 16px">220 m</b>Pothole ahead</span>
+      <span style="display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 14px; border-radius: 20px; background: #3A2A16; color: #E9A55B; font-size: 14px; font-weight: 700"><b style="font-size: 16px">90 m</b>Speed breaker ahead</span>
+      <span style="display: inline-flex; align-items: center; height: 40px; padding: 0 14px; border-radius: 20px; background: #3A2A16; color: #E9A55B; font-size: 14px; font-weight: 700">Loose gravel ahead</span>
+      <span style="display: inline-flex; align-items: center; height: 40px; padding: 0 14px; border-radius: 20px; background: #3A2A16; color: #E9A55B; font-size: 14px; font-weight: 700">Animals ahead</span>
+      <span style="display: inline-flex; align-items: center; height: 40px; padding: 0 14px; border-radius: 20px; background: #3A2A16; color: #E9A55B; font-size: 14px; font-weight: 700">Waterlogging ahead</span>
+      <span style="display: inline-flex; align-items: center; height: 40px; padding: 0 14px; border-radius: 20px; background: #3A2A16; color: #E9A55B; font-size: 14px; font-weight: 700">Police check ahead</span>
+      <span style="display: inline-flex; align-items: center; height: 40px; padding: 0 14px; border-radius: 20px; background: #3A2A16; color: #E9A55B; font-size: 14px; font-weight: 700">Stalled vehicle ahead</span>
+      <span style="display: inline-flex; align-items: center; height: 40px; padding: 0 14px; border-radius: 20px; background: #B3261E; color: #FFFFFF; font-size: 14px; font-weight: 800">Accident ahead</span>
+      <span style="display: inline-flex; align-items: center; height: 40px; padding: 0 14px; border-radius: 20px; background: #B3261E; color: #FFFFFF; font-size: 14px; font-weight: 800">Road closed ahead</span>
+      <span style="display: inline-flex; align-items: center; height: 40px; padding: 0 14px; border-radius: 20px; background: #B3261E; color: #FFFFFF; font-size: 14px; font-weight: 800">Severe road hazard ahead</span>
+    </div>
+  </div>
+
+  <!-- Mic -->
+  <div style="background: #1C2026; border: 1px solid #2C323A; border-radius: 16px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px">
+    <div style="font-size: 12px; font-weight: 800; letter-spacing: 1px; color: #AEB4B9">TALK BAR STATES</div>
+    <div style="display: flex; gap: 8px; flex-wrap: wrap">
+      <span style="display: inline-flex; align-items: center; height: 40px; padding: 0 14px; border-radius: 20px; background: #262B33; color: #E7E3DC; font-size: 14px; font-weight: 700">Mic off · tap to turn on</span>
+      <span style="display: inline-flex; align-items: center; height: 40px; padding: 0 14px; border-radius: 20px; background: #5FB3C4; color: #0E2A30; font-size: 14px; font-weight: 800">Mic on · talking</span>
+      <span style="display: inline-flex; align-items: center; height: 40px; padding: 0 14px; border-radius: 20px; background: #E9A55B; color: #2A1606; font-size: 14px; font-weight: 800">Lead talk on</span>
+      <span style="display: inline-flex; align-items: center; height: 40px; padding: 0 14px; border-radius: 20px; background: #3B2F52; color: #D9CCF5; font-size: 14px; font-weight: 700">Private talk on</span>
+      <span style="display: inline-flex; align-items: center; height: 40px; padding: 0 14px; border-radius: 20px; background: #262B33; color: #AEB4B9; font-size: 14px; font-weight: 700">Intercom mic paused · Safety alerts still play</span>
+    </div>
+  </div>
+  <div style="font-size: 12px; color: #AEB4B9">Max 3 pills on the cockpit at once; extras fold into a "+2" pill. Red pills never fold. Choose which pills show in Cockpit layout.</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":860,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

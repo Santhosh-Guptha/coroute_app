@@ -463,3 +463,46 @@
 .chip .icon { width: 16px; height: 16px; }
 .chip--ok { color: var(--c-success); }
 .chip--warn { background: var(--c-safety-light); border-color: var(--c-safety-line); color: var(--c-safety-ink); }
+/* v3.62 how-it-works: "Gear up your phone", the 8 permissions in the app's order, two columns on wide screens. */
+@media (min-width: 760px) { .hm-facts--perm { grid-template-columns: 1fr 1fr; } }
+.perm-tag { display: inline-block; margin-left: 6px; font-style: normal; font-size: .625rem; letter-spacing: .06em; padding: 2px 7px; border-radius: 999px; border: 1px solid var(--c-border); color: var(--c-text-2); vertical-align: 1px; }
+.perm-tag--need { background: #FBEBD8; border-color: #F1D3AE; color: #6B3A0E; }
+:root[data-theme="dark"] .perm-tag--need { background: #3A2A18; border-color: #5A3E1E; color: #F2C795; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .perm-tag--need { background: #3A2A18; border-color: #5A3E1E; color: #F2C795; } }
+
+/* ==========================================================================
+   v3.62 how-it-works scroll story. Wide screens, motion allowed, scroll-driven CSS with timeline-scope only:
+   the four steps become tall chapters on the left and the four phones stack in one sticky stage on the right.
+   Each chapter's own view timeline (--hw1..4) flips its phone in and out in 3D, so the story scrubs with the scroll
+   and needs no script. Anywhere else the plain list and the row of phones stay as they are.
+   ========================================================================== */
+@keyframes hw-focus { 0% { opacity: .22; translate: 0 26px; } 36%, 64% { opacity: 1; translate: 0 0; } 100% { opacity: .22; translate: 0 -26px; } }
+@keyframes hw-flip { 0%, 24% { opacity: 0; visibility: hidden; rotate: y 80deg; translate: 90px 0; scale: .78; } 34%, 62% { opacity: 1; visibility: visible; rotate: y 0deg; translate: 0 0; scale: 1; } 72%, 100% { opacity: 0; visibility: hidden; rotate: y -80deg; translate: -90px 0; scale: .78; } }
+@keyframes hw-flip-first { 0%, 62% { opacity: 1; visibility: visible; rotate: y 0deg; translate: 0 0; scale: 1; } 72%, 100% { opacity: 0; visibility: hidden; rotate: y -80deg; translate: -90px 0; scale: .78; } }
+@keyframes hw-flip-last { 0%, 24% { opacity: 0; visibility: hidden; rotate: y 80deg; translate: 90px 0; scale: .78; } 34%, 100% { opacity: 1; visibility: visible; rotate: y 0deg; translate: 0 0; scale: 1; } }
+@keyframes hw-road { from { transform: scaleY(0); } }
+@media (min-width: 960px) and (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) and (timeline-scope: --a) {
+    .hw-story { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 400px); gap: 0 clamp(32px, 6vw, 96px); timeline-scope: --hw1, --hw2, --hw3, --hw4; }
+    .hw-story > .hm-steps { display: block; position: relative; padding-left: 44px; view-timeline: --hw-all block; }
+    .hw-story > .hm-steps::before { content: ""; position: absolute; left: 12px; top: 0; bottom: 0; border-left: 3px dashed var(--c-border); }
+    .hw-story > .hm-steps::after { content: ""; position: absolute; left: 12px; top: 0; bottom: 0; width: 3px; background: #D9822B; transform-origin: 50% 0; animation: hw-road linear both; animation-timeline: --hw-all; animation-range: cover 22% cover 78%; }
+    .hw-story .hm-step { min-height: 78vh; display: flex; flex-direction: column; justify-content: center; gap: 14px; padding: 0; background: none; border: 0; box-shadow: none; opacity: 1; transform: none; animation: hw-focus linear both; animation-timeline: view(); animation-range: cover 0% cover 100%; }
+    .hw-story .hm-step:hover { transform: none; box-shadow: none; }
+    .hw-story .hm-step > .icon { width: 44px; height: 44px; padding: 9px; border-radius: 14px; background: var(--c-brand-light); margin: 0; }
+    .hw-story .hm-step h3 { font-size: clamp(2rem, 3.6vw, 3rem); line-height: 1.05; letter-spacing: -0.03em; }
+    .hw-story .hm-step p { max-width: 34rem; font-size: var(--fs-lead); line-height: var(--lh-snug); }
+    .hw-story .hm-step:nth-child(1) { view-timeline: --hw1 block; }
+    .hw-story .hm-step:nth-child(2) { view-timeline: --hw2 block; }
+    .hw-story .hm-step:nth-child(3) { view-timeline: --hw3 block; }
+    .hw-story .hm-step:nth-child(4) { view-timeline: --hw4 block; }
+    .hw-story > .pg-shots-row { position: sticky; top: calc(var(--header-h) + 3vh); align-self: start; height: calc(100vh - var(--header-h) - 6vh); margin: 0; display: grid; place-items: center; perspective: 1500px; }
+    .hw-story > .pg-shots-row > .pg-shot { grid-area: 1 / 1; perspective: none; animation: hw-flip linear both; animation-range: cover 0% cover 100%; }
+    .hw-story > .pg-shots-row > .pg-shot .dev { width: min(290px, 33vh); animation: none; }
+    .hw-story > .pg-shots-row > .pg-shot:nth-child(1) { animation-name: hw-flip-first; animation-timeline: --hw1; }
+    .hw-story > .pg-shots-row > .pg-shot:nth-child(2) { animation-timeline: --hw2; }
+    .hw-story > .pg-shots-row > .pg-shot:nth-child(3) { animation-timeline: --hw3; }
+    .hw-story > .pg-shots-row > .pg-shot:nth-child(4) { animation-name: hw-flip-last; animation-timeline: --hw4; }
+    .hw-story > .pg-shots-row figcaption { font-size: var(--fs-small); font-weight: 700; color: var(--c-text-2); }
+  }
+}

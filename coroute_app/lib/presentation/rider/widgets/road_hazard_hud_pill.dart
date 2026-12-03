@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/ui/ui.dart';
 import '../../../data/models/road_hazard_telemetry.dart';
+// v3.62 wave 7 (board Ride_Hazard): big distance digits with `redesignV362` on; off, unchanged.
+import '../../ride_v362/ride_v362_kit.dart';
 
 /// Floating high-contrast HUD pill for impending road hazard warnings.
 /// Displays prominent alert 300 m before reaching a severe pothole or surface defect.
@@ -69,6 +71,8 @@ class RoadHazardHudPill extends StatelessWidget {
     final subtitle = hazard.fromHistory
         ? '$distanceM m ahead · Reported by CoRoute riders${hazard.reports > 1 ? ' (${hazard.reports})' : ''}'
         : '$distanceM m ahead';
+    // v3.62 wave 7: the same colours, border, words, taps and TalkBack label; only the text is laid out bigger.
+    final v362 = rideV362On(context);
 
     return Semantics(
       liveRegion: true,
@@ -109,7 +113,23 @@ class RoadHazardHudPill extends StatelessWidget {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
+                    children: v362
+                        ? [
+                            // The digits shrink to fit rather than being cut (narrow phones, large text).
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: AlignmentDirectional.centerStart,
+                              child: Text('$distanceM m',
+                                  key: const Key('ride_v362_hazard_distance'),
+                                  maxLines: 1,
+                                  style: TextStyle(color: accent, fontSize: 24, fontWeight: FontWeight.w800, fontFeatures: const [FontFeature.tabularFigures()])),
+                            ),
+                            Text(plainTitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: AppTheme.text, fontSize: 16, fontWeight: FontWeight.w700)),
+                            if (hazard.fromHistory)
+                              Text('Reported by CoRoute riders${hazard.reports > 1 ? ' (${hazard.reports})' : ''}',
+                                  maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: AppTheme.text2, fontSize: 13, fontWeight: FontWeight.w600)),
+                          ]
+                        : [
                       Text(
                         title,
                         maxLines: 1,

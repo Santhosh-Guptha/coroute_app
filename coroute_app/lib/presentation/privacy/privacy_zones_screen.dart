@@ -5,6 +5,7 @@ import '../../core/ui/ui.dart';
 import '../../data/services/private_places_store.dart';
 import '../../domain/privacy/private_places.dart';
 import '../map_picker/map_picker_screen.dart';
+import '../road_cred/rew_customise_sheet.dart';
 
 /// v3.63 privacy zones (Profile > Privacy zones). Up to three places (Home, Work, Other) found by search,
 /// the current location or a tap on the map, each with a 300 m / 500 m / 1 km radius. Kept only on this
@@ -151,6 +152,8 @@ class _PrivacyZonesScreenState extends State<PrivacyZonesScreen> {
           const SizedBox(height: Space.s16),
           Text('Near a saved place your group only sees that your location is hidden, and gets no falling-behind alert.',
               style: AppText.caption),
+          // v3.62 "Who sees my riding" (board Set_Privacy): hides itself unless `roadCred` and `ridingPrivacy` are on.
+          const RidingPrivacyRows(),
         ],
       ),
     );

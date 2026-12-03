@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Invite riders</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#2B7A8C}a:hover{color:#1F5F6E}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #F6F4F0; font-family: Manrope, system-ui, sans-serif; color: #1F2328; overflow: hidden; display: flex; flex-direction: column">
+<header style="height: 56px; display: flex; align-items: center; gap: 4px; padding: 0 8px; flex-shrink: 0">
+<button aria-label="Back" style="width: 48px; height: 48px; border: 0; background: transparent; color: #1F2328; display: flex; align-items: center; justify-content: center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"></path></svg></button>
+<div style="flex: 1; min-width: 0"><div style="font-size: 18px; font-weight: 800">Round up the pack</div><div style="font-size: 12px; color: #4A5A58; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Invite riders · Sunrise run to Ananthagiri</div></div>
+<a href="#" style="height: 44px; display: flex; align-items: center; gap: 6px; padding: 0 10px; font-size: 13px; font-weight: 700; text-decoration: none"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect><path d="M14 14h3v3M21 14v7h-7"></path></svg>Code, link, QR</a>
+</header>
+<div style="padding: 0 16px; display: flex; flex-direction: column; gap: 8px; flex-shrink: 0">
+<label for="q" style="font-size: 12px; font-weight: 700; color: #4A5A58">Search riders, friends, crews and clubs</label>
+<div style="height: 48px; display: flex; align-items: center; gap: 8px; padding: 0 12px; background: #FFFFFF; border: 1px solid #CBD5D3; border-radius: 12px">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#4A5A58" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-4-4"></path></svg>
+<input id="q" type="search" placeholder="Name or @username" style="flex: 1; border: 0; outline: none; font: inherit; font-size: 15px; background: transparent">
+</div>
+<div style="display: flex; gap: 6px; overflow: hidden">
+<span style="height: 36px; display: flex; align-items: center; gap: 4px; padding-left: 4px; background: #E2EFF2; border: 1px solid #2B7A8C; border-radius: 20px; font-size: 13px; font-weight: 700; color: #1F5F6E; white-space: nowrap"><span style="width: 28px; height: 28px; border-radius: 14px; background: #FBEBD8; color: #6B3A0E; display: flex; align-items: center; justify-content: center; font-size: 11px">RK</span>Ravi K<button aria-label="Remove Ravi K" style="width: 32px; height: 32px; border: 0; background: transparent; color: #1F5F6E"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></span>
+<span style="height: 36px; display: flex; align-items: center; gap: 4px; padding-left: 4px; background: #E2EFF2; border: 1px solid #2B7A8C; border-radius: 20px; font-size: 13px; font-weight: 700; color: #1F5F6E; white-space: nowrap"><span style="width: 28px; height: 28px; border-radius: 14px; background: #E8E0F5; color: #4B3A78; display: flex; align-items: center; justify-content: center; font-size: 11px">MS</span>Meera S<button aria-label="Remove Meera S" style="width: 32px; height: 32px; border: 0; background: transparent; color: #1F5F6E"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></span>
+<span style="height: 36px; display: flex; align-items: center; padding: 0 12px; background: #FBEBD8; border: 1px dashed #D9822B; border-radius: 20px; font-size: 13px; font-weight: 700; color: #6B3A0E; white-space: nowrap">Deccan Hawks · 9</span>
+</div>
+<div role="tablist" aria-label="Show" style="display: flex; gap: 6px">
+<button role="tab" aria-selected="true" style="height: 40px; padding: 0 14px; border-radius: 20px; border: 1px solid #2B7A8C; background: #E2EFF2; color: #1F5F6E; font: inherit; font-size: 13px; font-weight: 700">All</button>
+<button role="tab" aria-selected="false" style="height: 40px; padding: 0 12px; border-radius: 20px; border: 1px solid #CBD5D3; background: #FFFFFF; font: inherit; font-size: 13px; font-weight: 600">Recent</button>
+<button role="tab" aria-selected="false" style="height: 40px; padding: 0 12px; border-radius: 20px; border: 1px solid #CBD5D3; background: #FFFFFF; font: inherit; font-size: 13px; font-weight: 600">Friends</button>
+<button role="tab" aria-selected="false" style="height: 40px; padding: 0 12px; border-radius: 20px; border: 1px solid #CBD5D3; background: #FFFFFF; font: inherit; font-size: 13px; font-weight: 600">Crews</button>
+<button role="tab" aria-selected="false" style="height: 40px; padding: 0 12px; border-radius: 20px; border: 1px solid #CBD5D3; background: #FFFFFF; font: inherit; font-size: 13px; font-weight: 600">Clubs</button>
+</div>
+</div>
+<div style="flex: 1; overflow: hidden; padding: 8px 16px 0; display: flex; flex-direction: column; gap: 6px">
+<div style="font-size: 12px; font-weight: 800; color: #4A5A58; letter-spacing: .04em">STAMP A WHOLE CREW OR CLUB</div>
+<div style="display: flex; gap: 10px">
+<button aria-pressed="true" aria-label="Deccan Hawks, crew, picked" style="flex: 1; height: 110px; border: 2px solid #2B7A8C; border-radius: 16px; background: #FFFFFF; position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font: inherit; padding: 4px">
+<svg width="84" height="84" viewBox="0 0 84 84" aria-hidden="true" style="transform: rotate(-9deg); opacity: .92"><defs><path id="sa" d="M42,42 m-30,0 a30,30 0 1,1 60,0 a30,30 0 1,1 -60,0"></path></defs><circle cx="42" cy="42" r="39" fill="none" stroke="#1F5F6E" stroke-width="2.6" stroke-dasharray="7 1.2 2 1.4"></circle><circle cx="42" cy="42" r="21" fill="#DCEFE3" stroke="#1F5F6E" stroke-width="1.6"></circle><path d="M27 50l8-10 5 6 6-9 11 13z" fill="#1E5B36" opacity=".75"></path><text font-size="7.6" font-weight="800" letter-spacing="1.7" fill="#1F5F6E"><textPath href="#sa">DECCAN HAWKS · CREW · HYD ·</textPath></text></svg>
+<span style="font-size: 12px; font-weight: 800; color: #1F5F6E">Stamped · 9 of 11</span>
+<span style="position: absolute; top: 6px; right: 6px; width: 22px; height: 22px; border-radius: 11px; background: #2B7A8C; color: #FFFFFF; display: flex; align-items: center; justify-content: center"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg></span>
+</button>
+<button aria-pressed="false" aria-label="Hyderabad Riders Club, club, not picked" style="flex: 1; height: 110px; border: 1px solid #E4E9E8; border-radius: 16px; background: #FFFFFF; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font: inherit; padding: 4px">
+<svg width="84" height="84" viewBox="0 0 84 84" aria-hidden="true" style="transform: rotate(6deg); opacity: .55"><defs><path id="sb" d="M42,42 m-30,0 a30,30 0 1,1 60,0 a30,30 0 1,1 -60,0"></path></defs><circle cx="42" cy="42" r="39" fill="none" stroke="#B4651C" stroke-width="2.6" stroke-dasharray="9 1.4 3 1"></circle><circle cx="42" cy="42" r="21" fill="#FBEBD8" stroke="#B4651C" stroke-width="1.6"></circle><circle cx="34" cy="47" r="5" fill="none" stroke="#6B3A0E" stroke-width="2"></circle><circle cx="51" cy="47" r="5" fill="none" stroke="#6B3A0E" stroke-width="2"></circle><path d="M34 47l7-9h6l4 9" fill="none" stroke="#6B3A0E" stroke-width="2"></path><text font-size="7.6" font-weight="800" letter-spacing="1.5" fill="#B4651C"><textPath href="#sb">HYDERABAD RIDERS CLUB · 64 ·</textPath></text></svg>
+<span style="font-size: 12px; font-weight: 700; color: #4A5A58">Tap to stamp · 64</span>
+</button>
+<button aria-label="More crews and clubs" style="width: 64px; height: 110px; border: 1px dashed #CBD5D3; border-radius: 16px; background: transparent; font: inherit; font-size: 12px; font-weight: 700; color: #2B7A8C">+3 more</button>
+</div>
+<div style="font-size: 12px; font-weight: 800; color: #4A5A58; letter-spacing: .04em; margin-top: 2px">YOUR USUAL PACK</div>
+<div style="background: #FFFFFF; border: 1px solid #E4E9E8; border-radius: 16px">
+<div style="display: flex; align-items: center; gap: 12px; padding: 6px 8px 6px 12px; border-bottom: 1px solid #EEF2F1"><span style="width: 40px; height: 40px; border-radius: 20px; background: #FBEBD8; color: #6B3A0E; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 14px">RK</span><div style="flex: 1"><div style="font-size: 15px; font-weight: 700">Ravi K</div><div style="font-size: 12px; color: #4A5A58">Rode together 4 times</div></div><button aria-label="Remove Ravi K from invites" aria-pressed="true" style="width: 48px; height: 48px; border-radius: 24px; border: 0; background: #2B7A8C; color: #FFFFFF"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg></button></div>
+<div style="display: flex; align-items: center; gap: 12px; padding: 6px 8px 6px 12px; border-bottom: 1px solid #EEF2F1"><span style="width: 40px; height: 40px; border-radius: 20px; background: #E8E0F5; color: #4B3A78; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 14px">MS</span><div style="flex: 1"><div style="font-size: 15px; font-weight: 700">Meera S</div><div style="font-size: 12px; color: #4A5A58">Srisailam ride, 23 Nov</div></div><button aria-label="Remove Meera S from invites" aria-pressed="true" style="width: 48px; height: 48px; border-radius: 24px; border: 0; background: #2B7A8C; color: #FFFFFF"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg></button></div>
+<div style="display: flex; align-items: center; gap: 12px; padding: 6px 8px 6px 12px; border-bottom: 1px solid #EEF2F1"><span style="width: 40px; height: 40px; border-radius: 20px; background: #DCEFE3; color: #1E5B36; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 14px">PV</span><div style="flex: 1"><div style="font-size: 15px; font-weight: 700">Priya V</div><div style="font-size: 12px; color: #4A5A58">Friend · @priya_rides</div></div><button aria-label="Add Priya V" style="width: 48px; height: 48px; border-radius: 24px; border: 1px solid #CBD5D3; background: #FFFFFF; color: #2B7A8C"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></button></div>
+<div style="display: flex; align-items: center; gap: 12px; padding: 6px 12px; min-height: 48px"><span style="width: 40px; height: 40px; border-radius: 20px; background: #F6E3E1; color: #7A2620; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 14px">SR</span><div style="flex: 1"><div style="font-size: 15px; font-weight: 700">Sameer R</div><div style="font-size: 12px; color: #4A5A58">Friend</div></div><span style="height: 28px; padding: 0 10px; border-radius: 14px; background: #EEF2F1; color: #4A5A58; font-size: 12px; font-weight: 700; display: flex; align-items: center">Already invited</span></div>
+</div>
+</div>
+<footer style="background: #FFFFFF; border-top: 1px solid #E4E9E8; flex-shrink: 0">
+<div aria-hidden="true" style="height: 4px; background: repeating-linear-gradient(90deg, #D9822B 0 22px, transparent 22px 36px)"></div>
+<div style="padding: 10px 16px 16px; display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 700; color: #6B3A0E; background: #FBEBD8; border-radius: 12px; padding: 4px 10px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#D9822B" stroke-width="2.2" stroke-linecap="round" aria-hidden="true" style="flex: none"><path d="M4 17a8 8 0 1 1 16 0"></path><path d="M12 17l4-5"></path></svg><span style="flex: 1">+25 RP when a rider you invite joins and finishes a ride</span><span style="white-space: nowrap; font-weight: 800">Invite streak 3</span></div>
+<div style="display: flex; justify-content: space-between; font-size: 13px; color: #4A5A58"><span><b style="color: #1F2328">11 riders</b> in your pack so far</span><span>14 of 25 seats left</span></div>
+<button style="height: 56px; border: 0; border-radius: 16px; background: #2B7A8C; color: #FFFFFF; font: inherit; font-size: 17px; font-weight: 800; display: flex; align-items: center; justify-content: center; gap: 8px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4z"></path></svg>Send 11 invites</button>
+<div style="font-size: 12px; color: #4A5A58; text-align: center">Invited riders get a notification. Nobody shares location until the ride starts.</div>
+</div>
+</footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

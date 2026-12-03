@@ -95,7 +95,8 @@ const DEFAULT_CONFIG = Object.freeze({
       chip('clean', 'Clean', 'साफ़', 'శుభ్రంగా'),
       chip('bike_parking', 'Bike parking', 'बाइक पार्किंग', 'బైక్ పార్కింగ్'),
       chip('safe', 'Safe', 'सुरक्षित', 'సురక్షితం'),
-      chip('good_value', 'Good value', 'पैसा वसूल', 'విలువైనది'),
+      // v3.62: no money words; the id stays so older reviews keep reading.
+      chip('good_value', 'Worth the stop', 'रुकने लायक', 'ఆగదగిన చోటు'),
     ],
     food: [
       chip('tasty', 'Tasty', 'स्वादिष्ट', 'రుచికరం'),

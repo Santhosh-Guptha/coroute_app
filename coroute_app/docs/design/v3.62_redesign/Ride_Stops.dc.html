@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Group stops</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#2B7A8C}a:hover{color:#1F5F6E}
+</style>
+</helmet>
+<div style="width: 860px; height: 844px; box-sizing: border-box; background: #101317; font-family: Manrope, system-ui, sans-serif; color: #E7E3DC; overflow: hidden; display: flex; gap: 24px; padding: 0 24px 0 0">
+  <!-- phone: pick a stop -->
+  <div style="width: 390px; height: 844px; position: relative; background: #15181C; flex: none; overflow: hidden">
+    <div style="position: absolute; inset: 0; background: repeating-linear-gradient(0deg,#1F252C 0 1px,transparent 1px 32px),repeating-linear-gradient(90deg,#1F252C 0 1px,transparent 1px 32px)"></div>
+    <div style="position: absolute; inset: 0; background: rgba(15,20,24,0.55)"></div>
+    <div style="position: absolute; left: 0; right: 0; bottom: 0; top: 96px; background: #1C2026; border-radius: 24px 24px 0 0; padding: 10px 16px 16px; display: flex; flex-direction: column; gap: 12px">
+      <div style="align-self: center; width: 44px; height: 5px; border-radius: 3px; background: #3A424C"></div>
+      <div>
+        <div style="font-size: 12px; font-weight: 800; letter-spacing: 2px; color: #E9A55B">PIT STOP</div>
+        <div style="font-size: 24px; font-weight: 800">Fuel, chai, repeat</div>
+        <div style="font-size: 13px; color: #AEB4B9">Pick why you are stopping. The pack sees it on the map.</div>
+      </div>
+      <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px">
+        <button style="height: 76px; border-radius: 16px; border: 2px solid #E9A55B; background: #3A2A16; color: #E9A55B; font-family: inherit; font-size: 15px; font-weight: 800; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 21V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v16M3 21h12M4 10h10M14 8l3 3v7a1.5 1.5 0 0 0 3 0V9l-3-3"></path></svg>Fuel</button>
+        <button style="height: 76px; border-radius: 16px; border: 1px solid #2C323A; background: #15181C; color: #E7E3DC; font-family: inherit; font-size: 15px; font-weight: 800; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9h12v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5zM16 10h2a2 2 0 0 1 0 4h-2M8 3v3M12 3v3"></path></svg>Chai and food</button>
+        <button style="height: 76px; border-radius: 16px; border: 1px solid #2C323A; background: #15181C; color: #E7E3DC; font-family: inherit; font-size: 15px; font-weight: 800; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"></circle><path d="M12 8v4l3 2"></path></svg>Rest break</button>
+        <button style="height: 76px; border-radius: 16px; border: 1px solid #2C323A; background: #15181C; color: #E7E3DC; font-family: inherit; font-size: 15px; font-weight: 800; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="7" width="18" height="13" rx="2"></rect><circle cx="12" cy="13" r="3.5"></circle><path d="M8 7l2-3h4l2 3"></path></svg>Photo stop</button>
+        <button style="height: 76px; border-radius: 16px; border: 1px solid #2C323A; background: #15181C; color: #E7E3DC; font-family: inherit; font-size: 15px; font-weight: 800; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s-7-6-7-11a7 7 0 0 1 14 0c0 5-7 11-7 11z"></path><circle cx="12" cy="10" r="2.5"></circle></svg>Regroup</button>
+        <button style="height: 76px; border-radius: 16px; border: 1px solid #2C323A; background: #15181C; color: #E7E3DC; font-family: inherit; font-size: 15px; font-weight: 800; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M13 2L5 14h6l-1 8 8-12h-6z"></path></svg>Charge</button>
+      </div>
+      <div style="font-size: 12px; font-weight: 800; letter-spacing: 1px; color: #AEB4B9">FUEL STATIONS NEAR YOU</div>
+      <div style="display: flex; flex-direction: column; gap: 8px">
+        <div style="background: #15181C; border: 2px solid #5FB3C4; border-radius: 16px; padding: 12px; display: flex; flex-direction: column; gap: 10px">
+          <div style="display: flex; justify-content: space-between"><div><div style="font-size: 16px; font-weight: 800">HP Petrol, Chevella</div><div style="font-size: 12px; color: #AEB4B9">On your route · Petrol pump</div></div><div style="font-size: 22px; font-weight: 800; color: #5FB3C4">3.4<span style="font-size: 11px; color: #AEB4B9"> km</span></div></div>
+          <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px">
+            <button style="height: 48px; border-radius: 12px; border: 1px solid #2C323A; background: transparent; color: #E7E3DC; font-family: inherit; font-size: 13px; font-weight: 700">Route just me</button>
+            <button style="height: 48px; border-radius: 12px; border: 1px solid #5FB3C4; background: transparent; color: #5FB3C4; font-family: inherit; font-size: 13px; font-weight: 700">Suggest to group</button>
+            <button style="height: 48px; border-radius: 12px; border: 0; background: #5FB3C4; color: #0E2A30; font-family: inherit; font-size: 13px; font-weight: 800">Add stop for group</button>
+          </div>
+        </div>
+        <div style="background: #15181C; border: 1px solid #2C323A; border-radius: 16px; padding: 12px; display: flex; justify-content: space-between; align-items: center; min-height: 48px"><div><div style="font-size: 15px; font-weight: 700">Indian Oil, Shankarpally</div><div style="font-size: 12px; color: #AEB4B9">1.2 km off route</div></div><div style="font-size: 18px; font-weight: 800">6.8<span style="font-size: 11px; color: #AEB4B9"> km</span></div></div>
+      </div>
+      <div style="margin-top: auto; font-size: 11px; color: #AEB4B9">Data: OpenStreetMap. Partial results; other places may be missing.</div>
+    </div>
+  </div>
+
+  <!-- right: what the pack sees -->
+  <div style="flex: 1; display: flex; flex-direction: column; gap: 14px; padding-top: 24px">
+    <div>
+      <div style="font-size: 12px; font-weight: 800; letter-spacing: 2px; color: #E9A55B">WHAT HAPPENS NEXT</div>
+      <div style="font-size: 26px; font-weight: 800; margin-top: 4px">The pack pulls in together</div>
+    </div>
+    <!-- 1 lead approval -->
+    <div style="display: flex; gap: 10px; align-items: flex-start">
+      <span style="width: 28px; height: 28px; border-radius: 14px; background: #E9A55B; color: #2A1606; font-weight: 800; display: flex; align-items: center; justify-content: center; flex: none">1</span>
+      <div style="flex: 1; background: #1C2026; border: 2px solid #E9A55B; border-radius: 18px; padding: 14px; display: flex; flex-direction: column; gap: 10px">
+        <div style="font-size: 11px; font-weight: 800; letter-spacing: 1px; color: #E9A55B">LEAD SEES · FUEL STOP REQUESTED</div>
+        <div style="font-size: 17px; font-weight: 800">Ravi suggests HP Petrol, Chevella · 3.4 km</div>
+        <div style="font-size: 13px; color: #AEB4B9">The trip owner or the Lead decides whether to add the stop.</div>
+        <div style="display: flex; gap: 8px">
+          <button style="flex: 1; height: 52px; border-radius: 14px; border: 0; background: #5FB3C4; color: #0E2A30; font-family: inherit; font-size: 15px; font-weight: 800">Fuel stop for the whole group</button>
+          <button style="width: 120px; height: 52px; border-radius: 14px; border: 1px solid #2C323A; background: transparent; color: #E7E3DC; font-family: inherit; font-size: 15px; font-weight: 700">Not now</button>
+        </div>
+      </div>
+    </div>
+    <!-- 2 everyone -->
+    <div style="display: flex; gap: 10px; align-items: flex-start">
+      <span style="width: 28px; height: 28px; border-radius: 14px; background: #5FB3C4; color: #0E2A30; font-weight: 800; display: flex; align-items: center; justify-content: center; flex: none">2</span>
+      <div style="flex: 1; background: #1C2026; border: 1px solid #2C323A; border-radius: 18px; padding: 14px; display: flex; align-items: center; gap: 12px">
+        <div style="flex: 1"><div style="font-size: 11px; font-weight: 800; letter-spacing: 1px; color: #5FB3C4">EVERYONE · FUELING</div><div style="font-size: 16px; font-weight: 800">Fuel stop added for the group: HP Petrol, Chevella.</div></div>
+        <button style="height: 52px; padding: 0 18px; border-radius: 14px; border: 0; background: #5FB3C4; color: #0E2A30; font-family: inherit; font-size: 15px; font-weight: 800">Go there</button>
+      </div>
+    </div>
+    <!-- 3 at the pump -->
+    <div style="display: flex; gap: 10px; align-items: flex-start">
+      <span style="width: 28px; height: 28px; border-radius: 14px; background: #8FD3A8; color: #0F2A1C; font-weight: 800; display: flex; align-items: center; justify-content: center; flex: none">3</span>
+      <div style="flex: 1; background: #1C2026; border: 1px solid #2C323A; border-radius: 18px; padding: 14px; display: flex; flex-direction: column; gap: 10px">
+        <div style="font-size: 11px; font-weight: 800; letter-spacing: 1px; color: #8FD3A8">STOPPED AT THE PUMP</div>
+        <div style="font-size: 17px; font-weight: 800">Filled up?</div>
+        <div style="display: flex; gap: 8px">
+          <button style="flex: 1; height: 52px; border-radius: 14px; border: 0; background: #2E7D4F; color: #FFFFFF; font-family: inherit; font-size: 15px; font-weight: 800">Yes, full</button>
+          <button style="flex: 1; height: 52px; border-radius: 14px; border: 1px solid #2C323A; background: transparent; color: #E7E3DC; font-family: inherit; font-size: 15px; font-weight: 700">Some</button>
+          <button style="flex: 1; height: 52px; border-radius: 14px; border: 1px solid #2C323A; background: transparent; color: #E7E3DC; font-family: inherit; font-size: 15px; font-weight: 700">Not now</button>
+        </div>
+        <div style="display: flex; align-items: center; gap: 8px">
+          <span style="display: inline-flex; align-items: center; height: 28px; padding: 0 10px; border-radius: 14px; background: #13302A; color: #8FD3A8; font-size: 12px; font-weight: 800">+10 RP · regrouped</span>
+          <span style="font-size: 12px; color: #AEB4B9">Tiny toast, only when stopped. Never while moving.</span>
+        </div>
+      </div>
+    </div>
+    <!-- regroup -->
+    <div style="background: #1C2026; border: 1px dashed #5FB3C4; border-radius: 18px; padding: 14px; display: flex; align-items: center; gap: 12px">
+      <svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#5FB3C4" stroke-width="2"><path d="M12 21s-7-6-7-11a7 7 0 0 1 14 0c0 5-7 11-7 11z"></path><circle cx="12" cy="10" r="2.5"></circle></svg>
+      <div style="flex: 1"><div style="font-size: 15px; font-weight: 800">Long-press the map: Meet here</div><div style="font-size: 12px; color: #AEB4B9">Everyone in the group gets an alert with the distance to it.</div></div>
+      <button style="height: 48px; padding: 0 14px; border-radius: 14px; border: 1px solid #5FB3C4; background: transparent; color: #5FB3C4; font-family: inherit; font-size: 14px; font-weight: 700">Suggest a stop here</button>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":860,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

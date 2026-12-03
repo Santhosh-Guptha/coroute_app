@@ -49,6 +49,9 @@ enum PushDestination {
   /// v3.64 app update available (opens the store page through the update service).
   appUpdate,
 
+  /// v3.62 Road cred (PATCH_EARNED, LEVEL_UP, AWARD_WON): the Road cred hub; Profile while `roadCred` is off.
+  roadCred,
+
   /// Unknown type or bad ids: nothing happens.
   none,
 }
@@ -102,7 +105,12 @@ class PushRouting {
     ...TripPush.types,
     // v3.64 push notifications for everything (gateway src/push_events.js, docs/push_catalogue_v364.md)
     ...moreTypes,
+    // v3.62 Road cred and club join conditions (gateway src/road_cred.js, push_catalogue.js; UPPER_CASE ids)
+    ...roadCredTypes,
   };
+
+  /// v3.62 Road cred pushes. Data carries ids and names only (badgeId, level, awardId, crewId).
+  static const Set<String> roadCredTypes = {'PATCH_EARNED', 'LEVEL_UP', 'AWARD_WON', 'CLUB_ELIGIBLE'};
 
   /// v3.64 the rest of the catalogue (ride updates, crews, reviews, security, account, updates).
   static const Set<String> moreTypes = {
@@ -228,6 +236,15 @@ class PushRouting {
         return const PushRoute(PushDestination.home);
       case 'APP_UPDATE':
         return const PushRoute(PushDestination.appUpdate);
+      // v3.62 Road cred: the hub (it shows a patch reveal or the level-up for what is new).
+      case 'PATCH_EARNED':
+      case 'LEVEL_UP':
+      case 'AWARD_WON':
+        return PushRoute(PushDestination.roadCred, crewId: idOf(payload['crewId']), type: type);
+      // v3.62 "remind me when I qualify": the club's page.
+      case 'CLUB_ELIGIBLE':
+        final crewId = idOf(payload['crewId']);
+        return crewId == null ? const PushRoute(PushDestination.crewInvites) : PushRoute(PushDestination.crewPoll, crewId: crewId, type: type);
       // v3.62: back to the ride (the first screen restores the live ride; its re-join brings the SOS card).
       case 'GROUP_SOS':
       case 'GROUP_SOS_RESOLVED':

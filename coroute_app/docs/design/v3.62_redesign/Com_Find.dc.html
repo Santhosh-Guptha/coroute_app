@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Find communities</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#2B7A8C}a:hover{color:#1F5F6E}
+</style>
+</helmet>
+<div style="width: 860px; height: 844px; box-sizing: border-box; background: #E9E6E0; font-family: Manrope, system-ui, sans-serif; color: #1F2328; overflow: hidden; display: flex; gap: 40px; padding: 0 20px">
+<div style="width: 390px; height: 844px; background: #F6F4F0; display: flex; flex-direction: column">
+<header style="height: 56px; display: flex; align-items: center; gap: 4px; padding: 0 8px; background: #fff; border-bottom: 1px solid #E4E9E8">
+<button aria-label="Back" style="width: 48px; height: 48px; border: 0; background: none; display: grid; place-items: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"></path></svg></button>
+<div style="font-size: 18px; font-weight: 800">Find your tribe</div>
+</header>
+<div style="padding: 12px 16px 0">
+<label for="q" style="position: absolute; left: -9999px">Search by name</label>
+<input id="q" value="riders" style="width: 100%; box-sizing: border-box; height: 48px; border: 1px solid #CBD5D3; border-radius: 24px; padding: 0 16px; font: 500 15px Manrope, sans-serif">
+<div style="display: flex; gap: 8px; margin-top: 10px">
+<button style="height: 40px; padding: 0 12px; border-radius: 20px; border: 0; background: #2B7A8C; color: #fff; font: 700 13px Manrope, sans-serif; display: flex; align-items: center; gap: 6px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"></path><circle cx="16" cy="7" r="2"></circle><circle cx="10" cy="17" r="2"></circle></svg>Filters · 2</button>
+<button style="height: 40px; padding: 0 12px; border-radius: 20px; border: 1px solid #2B7A8C; background: #E2EFF2; color: #1F5F6E; font: 700 13px Manrope, sans-serif">Hyderabad</button>
+<button style="height: 40px; padding: 0 12px; border-radius: 20px; border: 1px solid #2B7A8C; background: #E2EFF2; color: #1F5F6E; font: 700 13px Manrope, sans-serif">Open to all</button>
+</div>
+<div style="font-size: 12px; color: #4A5A58; margin: 12px 0 6px">12 communities</div>
+</div>
+<div style="flex: 1; padding: 0 16px; display: flex; flex-direction: column; gap: 10px">
+<div style="background: #fff; border: 1px solid #E4E9E8; border-radius: 16px; padding: 12px; display: flex; gap: 12px; align-items: center">
+<svg width="60" height="60" viewBox="0 0 120 120" aria-hidden="true" style="transform: rotate(-6deg); flex-shrink: 0"><defs><path id="f1" d="M60 60 m-44 0 a44 44 0 1 1 88 0 a44 44 0 1 1 -88 0"></path></defs><circle cx="60" cy="60" r="56" fill="none" stroke="#2B7A8C" stroke-width="5"></circle><text font-family="Manrope" font-size="11" font-weight="800" letter-spacing="2.4" fill="#2B7A8C"><textPath href="#f1">GHAT ROAD GANG &#183; CLUB &#183;</textPath></text><rect x="38" y="38" width="44" height="44" rx="12" fill="#1F5F6E"></rect><text x="60" y="66" text-anchor="middle" font-family="Manrope" font-size="17" font-weight="800" fill="#fff">GR</text></svg>
+<div style="flex: 1; min-width: 0"><div style="font-weight: 800">Ghat Road Gang</div><div style="font-size: 12px; color: #4A5A58">Hyderabad · 86 riders · Public</div><div style="font-size: 12px; color: #6B3A0E; font-weight: 700; margin-top: 2px">4 rides this month · 2 friends here</div></div>
+<button style="height: 44px; padding: 0 16px; border-radius: 12px; border: 0; background: #2B7A8C; color: #fff; font: 800 14px Manrope, sans-serif">Join</button>
+</div>
+<div style="background: #fff; border: 1px solid #E4E9E8; border-radius: 16px; padding: 12px; display: flex; gap: 12px; align-items: center">
+<svg width="60" height="60" viewBox="0 0 120 120" aria-hidden="true" style="transform: rotate(4deg); flex-shrink: 0"><defs><path id="f2" d="M60 60 m-44 0 a44 44 0 1 1 88 0 a44 44 0 1 1 -88 0"></path></defs><circle cx="60" cy="60" r="56" fill="none" stroke="#6B3A0E" stroke-width="5"></circle><text font-family="Manrope" font-size="11" font-weight="800" letter-spacing="2.4" fill="#6B3A0E"><textPath href="#f2">SRISAILAM SOULS &#183; CLUB &#183;</textPath></text><rect x="38" y="38" width="44" height="44" rx="12" fill="#D9822B"></rect><text x="60" y="66" text-anchor="middle" font-family="Manrope" font-size="17" font-weight="800" fill="#fff">SS</text></svg>
+<div style="flex: 1; min-width: 0"><div style="font-weight: 800">Srisailam Souls</div><div style="font-size: 12px; color: #4A5A58">Hyderabad · 240 riders · Private</div><div style="font-size: 12px; color: #4A5A58; margin-top: 2px">Riders ask to join, admins approve</div></div>
+<button style="height: 44px; padding: 0 12px; border-radius: 12px; border: 1px solid #2B7A8C; background: #fff; color: #2B7A8C; font: 800 13px Manrope, sans-serif">Ask to join</button>
+</div>
+<div style="background: #fff; border: 1px solid #E4E9E8; border-radius: 16px; padding: 12px; display: flex; gap: 12px; align-items: center">
+<svg width="60" height="60" viewBox="0 0 120 120" aria-hidden="true" style="flex-shrink: 0; opacity: .55"><defs><path id="f3" d="M60 60 m-44 0 a44 44 0 1 1 88 0 a44 44 0 1 1 -88 0"></path></defs><circle cx="60" cy="60" r="56" fill="none" stroke="#4A5A58" stroke-width="4" stroke-dasharray="2 2"></circle><text font-family="Manrope" font-size="11" font-weight="800" letter-spacing="2.4" fill="#4A5A58"><textPath href="#f3">LAKE LOOP RIDERS &#183; CLUB &#183;</textPath></text><rect x="38" y="38" width="44" height="44" rx="12" fill="#4A5A58"></rect><text x="60" y="66" text-anchor="middle" font-family="Manrope" font-size="17" font-weight="800" fill="#fff">LL</text></svg>
+<div style="flex: 1; min-width: 0"><div style="font-weight: 800">Lake Loop Riders</div><div style="font-size: 12px; color: #4A5A58">Gachibowli · 18 riders · Private</div><div style="font-size: 12px; color: #1F5F6E; font-weight: 700; margin-top: 2px">Request sent. An admin will let you in.</div></div>
+<button style="height: 44px; padding: 0 10px; border-radius: 12px; border: 0; background: none; color: #4A5A58; font: 700 13px Manrope, sans-serif">Cancel request</button>
+</div>
+<div style="border: 2px dashed #CBD5D3; border-radius: 16px; padding: 14px; text-align: center">
+<div style="font-weight: 800">Not your tribe yet?</div>
+<div style="font-size: 13px; color: #4A5A58">Try another name, or start your own community.</div>
+<button style="margin-top: 8px; height: 44px; padding: 0 16px; border-radius: 12px; border: 1px solid #2B7A8C; background: #fff; color: #2B7A8C; font: 800 14px Manrope, sans-serif">Start a crew</button>
+</div>
+</div>
+</div>
+<div style="width: 390px; height: 844px; background: #F6F4F0; position: relative">
+<div style="position: absolute; inset: 0; background: rgba(15,20,24,.55)"></div>
+<section aria-label="Filters" style="position: absolute; left: 0; right: 0; bottom: 0; background: #fff; border-radius: 24px 24px 0 0; padding: 10px 16px 20px">
+<div style="width: 40px; height: 4px; border-radius: 2px; background: #CBD5D3; margin: 0 auto 12px"></div>
+<div style="display: flex; align-items: center"><div style="flex: 1; font-size: 20px; font-weight: 800">Filters</div><button style="height: 44px; border: 0; background: none; color: #2B7A8C; font: 700 14px Manrope, sans-serif">Clear all</button></div>
+<div style="font-size: 13px; font-weight: 800; margin: 12px 0 8px">City or town</div>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<button style="height: 40px; padding: 0 14px; border-radius: 20px; border: 1px solid #2B7A8C; background: #E2EFF2; color: #1F5F6E; font: 700 13px Manrope, sans-serif">Hyderabad</button>
+<button style="height: 40px; padding: 0 14px; border-radius: 20px; border: 1px solid #CBD5D3; background: #fff; font: 700 13px Manrope, sans-serif">Near me</button>
+<button style="height: 40px; padding: 0 14px; border-radius: 20px; border: 1px solid #CBD5D3; background: #fff; font: 700 13px Manrope, sans-serif">Pick a town</button>
+</div>
+<div style="font-size: 13px; font-weight: 800; margin: 16px 0 8px">How to get in</div>
+<div style="display: flex; flex-direction: column; gap: 8px">
+<label style="display: flex; gap: 10px; align-items: center; min-height: 48px; border: 1px solid #2B7A8C; border-radius: 12px; padding: 0 12px; background: #E2EFF2"><input type="radio" name="g" checked><span><b>Open to all</b><br><span style="font-size: 12px; color: #4A5A58">Anyone can find it, see members and rides, and join.</span></span></label>
+<label style="display: flex; gap: 10px; align-items: center; min-height: 48px; border: 1px solid #CBD5D3; border-radius: 12px; padding: 0 12px"><input type="radio" name="g"><span><b>Ask to join</b><br><span style="font-size: 12px; color: #4A5A58">You ask to join; an admin lets you in.</span></span></label>
+<label style="display: flex; gap: 10px; align-items: center; min-height: 48px; border: 1px solid #CBD5D3; border-radius: 12px; padding: 0 12px"><input type="radio" name="g"><span><b>Both</b></span></label>
+</div>
+<div style="font-size: 13px; font-weight: 800; margin: 16px 0 8px">Pack size</div>
+<div style="display: flex; gap: 8px">
+<button style="flex: 1; height: 40px; border-radius: 20px; border: 1px solid #CBD5D3; background: #fff; font: 700 13px Manrope, sans-serif">Small · under 20</button>
+<button style="flex: 1; height: 40px; border-radius: 20px; border: 1px solid #CBD5D3; background: #fff; font: 700 13px Manrope, sans-serif">20 to 100</button>
+<button style="flex: 1; height: 40px; border-radius: 20px; border: 1px solid #CBD5D3; background: #fff; font: 700 13px Manrope, sans-serif">100+</button>
+</div>
+<div style="font-size: 13px; font-weight: 800; margin: 16px 0 8px">Sort by</div>
+<div style="display: flex; gap: 8px">
+<button style="height: 40px; padding: 0 14px; border-radius: 20px; border: 1px solid #2B7A8C; background: #E2EFF2; color: #1F5F6E; font: 700 13px Manrope, sans-serif">Most active</button>
+<button style="height: 40px; padding: 0 14px; border-radius: 20px; border: 1px solid #CBD5D3; background: #fff; font: 700 13px Manrope, sans-serif">Closest</button>
+<button style="height: 40px; padding: 0 14px; border-radius: 20px; border: 1px solid #CBD5D3; background: #fff; font: 700 13px Manrope, sans-serif">Friends in it</button>
+</div>
+<button style="width: 100%; margin-top: 18px; height: 52px; border-radius: 14px; border: 0; background: #2B7A8C; color: #fff; font: 800 16px Manrope, sans-serif">Show 12 communities</button>
+</section>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":860,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

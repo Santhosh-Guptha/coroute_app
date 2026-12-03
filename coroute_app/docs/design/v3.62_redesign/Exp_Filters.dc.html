@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Explore filters</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#2B7A8C}a:hover{color:#1F5F6E}
+</style>
+</helmet>
+<div style="width: 860px; height: 844px; box-sizing: border-box; background: #F6F4F0; font-family: Manrope, system-ui, sans-serif; color: #1F2328; overflow: hidden; display: flex; gap: 24px; padding: 0 24px 0 0">
+<div style="width:390px;height:844px;position:relative;background:linear-gradient(160deg,#1F5F6E,#2B7A8C);flex:none;overflow:hidden">
+<div style="padding:24px 16px;color:#fff;font-size:28px;font-weight:800">Where to next?</div>
+<div style="position:absolute;inset:0;background:rgba(15,20,24,0.55)"></div>
+<div role="dialog" aria-label="Filters" style="position:absolute;left:0;right:0;bottom:0;height:720px;background:#fff;border-radius:24px 24px 0 0;padding:10px 16px 16px;box-sizing:border-box;display:flex;flex-direction:column;gap:14px">
+<div style="width:40px;height:4px;border-radius:2px;background:#CBD5D3;align-self:center"></div>
+<div style="display:flex;justify-content:space-between;align-items:center"><div><div style="font-size:20px;font-weight:800">Dial in your ride</div><div style="font-size:13px;color:#4A5A58">Filters for places and open rides</div></div><button style="height:44px;border:0;background:none;color:#2B7A8C;font:700 14px Manrope">Reset</button></div>
+<div><div style="display:flex;justify-content:space-between;font-weight:800;font-size:14px"><span>How far from you</span><span style="color:#D9822B">Up to ~150 km</span></div>
+<div style="position:relative;height:44px;margin-top:4px"><div style="position:absolute;top:20px;left:0;right:0;height:4px;background:#EEF2F1;border-radius:2px"></div><div style="position:absolute;top:20px;left:0;width:50%;height:4px;background:#2B7A8C;border-radius:2px"></div><div style="position:absolute;top:10px;left:calc(50% - 12px);width:24px;height:24px;border-radius:12px;background:#fff;border:3px solid #2B7A8C;box-sizing:border-box"></div></div>
+<div style="display:flex;justify-content:space-between;font-size:12px;color:#4A5A58"><span>~25 km</span><span>~100</span><span>~150</span><span>~300</span><span>Any</span></div></div>
+<div><div style="font-weight:800;font-size:14px;margin-bottom:8px">Ride kind</div><div style="display:flex;flex-wrap:wrap;gap:8px">
+<button style="height:40px;border-radius:20px;border:0;background:#2B7A8C;color:#fff;font:700 13px Manrope;padding:0 14px">Breakfast</button>
+<button style="height:40px;border-radius:20px;border:1px solid #CBD5D3;background:#fff;color:#4A5A58;font:600 13px Manrope;padding:0 14px">Night</button>
+<button style="height:40px;border-radius:20px;border:0;background:#2B7A8C;color:#fff;font:700 13px Manrope;padding:0 14px">One day</button>
+<button style="height:40px;border-radius:20px;border:1px solid #CBD5D3;background:#fff;color:#4A5A58;font:600 13px Manrope;padding:0 14px">Weekend</button>
+<button style="height:40px;border-radius:20px;border:1px solid #CBD5D3;background:#fff;color:#4A5A58;font:600 13px Manrope;padding:0 14px">Twisty roads</button>
+<button style="height:40px;border-radius:20px;border:1px solid #CBD5D3;background:#fff;color:#4A5A58;font:600 13px Manrope;padding:0 14px">Ghats</button></div></div>
+<div><div style="font-weight:800;font-size:14px;margin-bottom:8px">Which day (open rides)</div><div style="display:flex;flex-wrap:wrap;gap:8px">
+<button style="height:40px;border-radius:20px;border:1px solid #CBD5D3;background:#fff;color:#4A5A58;font:600 13px Manrope;padding:0 14px">Any day</button>
+<button style="height:40px;border-radius:20px;border:1px solid #CBD5D3;background:#fff;color:#4A5A58;font:600 13px Manrope;padding:0 14px">Today</button>
+<button style="height:40px;border-radius:20px;border:0;background:#2B7A8C;color:#fff;font:700 13px Manrope;padding:0 14px">This weekend</button>
+<button style="height:40px;border-radius:20px;border:1px solid #CBD5D3;background:#fff;color:#4A5A58;font:600 13px Manrope;padding:0 14px">Pick a date</button></div></div>
+<div><div style="font-weight:800;font-size:14px;margin-bottom:8px">Who's riding</div><div style="display:flex;gap:8px">
+<button style="height:40px;border-radius:20px;border:0;background:#2B7A8C;color:#fff;font:700 13px Manrope;padding:0 14px">Places and rides</button>
+<button style="height:40px;border-radius:20px;border:1px solid #CBD5D3;background:#fff;color:#4A5A58;font:600 13px Manrope;padding:0 14px">My clubs only</button></div></div>
+<div style="flex:1"></div>
+<button style="height:52px;border-radius:26px;border:0;background:#2B7A8C;color:#fff;font:800 15px Manrope">Show 12 places · 3 open rides</button>
+</div>
+</div>
+<div style="flex:1;padding-top:24px;display:flex;flex-direction:column;gap:14px">
+<div style="font-size:12px;font-weight:800;letter-spacing:1px;color:#D9822B">SAME SHEET, SCROLLED DOWN</div>
+<div style="background:#fff;border:1px solid #E4E9E8;border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:14px">
+<div><div style="font-weight:800;font-size:14px;margin-bottom:8px">Road type</div><div style="display:flex;flex-wrap:wrap;gap:8px">
+<button style="height:40px;border-radius:20px;border:0;background:#2B7A8C;color:#fff;font:700 13px Manrope;padding:0 14px">Highway</button>
+<button style="height:40px;border-radius:20px;border:1px solid #CBD5D3;background:#fff;color:#4A5A58;font:600 13px Manrope;padding:0 14px">State roads</button>
+<button style="height:40px;border-radius:20px;border:0;background:#2B7A8C;color:#fff;font:700 13px Manrope;padding:0 14px">Ghat bends</button>
+<button style="height:40px;border-radius:20px;border:1px solid #CBD5D3;background:#fff;color:#4A5A58;font:600 13px Manrope;padding:0 14px">Village and lakeside</button>
+<button style="height:40px;border-radius:20px;border:1px solid #CBD5D3;background:#fff;color:#4A5A58;font:600 13px Manrope;padding:0 14px">Some broken road</button></div></div>
+<div><div style="font-weight:800;font-size:14px;margin-bottom:2px">How hard</div><div style="font-size:12px;color:#4A5A58;margin-bottom:8px">From rider road intel: twistiness, rough stretches and hazard hotspots. Never speed.</div>
+<div role="radiogroup" aria-label="How hard" style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">
+<button role="radio" aria-checked="false" style="min-height:64px;border-radius:14px;border:1px solid #CBD5D3;background:#fff;font:700 13px Manrope;color:#1F2328">Easy cruise<div style="font-weight:500;font-size:11px;color:#4A5A58">Gentle roads</div></button>
+<button role="radio" aria-checked="true" style="min-height:64px;border-radius:14px;border:2px solid #2B7A8C;background:#E2EFF2;font:700 13px Manrope;color:#1F5F6E">Some bends<div style="font-weight:500;font-size:11px">Twisty in parts</div></button>
+<button role="radio" aria-checked="false" style="min-height:64px;border-radius:14px;border:1px solid #CBD5D3;background:#fff;font:700 13px Manrope;color:#1F2328">Seasoned<div style="font-weight:500;font-size:11px;color:#4A5A58">Ghats, rough road</div></button></div></div>
+<div><div style="font-weight:800;font-size:14px;margin-bottom:8px">Sort by</div>
+<div style="border:1px solid #E4E9E8;border-radius:14px">
+<label style="display:flex;align-items:center;gap:10px;min-height:48px;padding:0 12px;border-bottom:1px solid #EEF2F1;font-size:14px"><input type="radio" name="s" checked style="accent-color:#2B7A8C;width:20px;height:20px">Nearest first</label>
+<label style="display:flex;align-items:center;gap:10px;min-height:48px;padding:0 12px;border-bottom:1px solid #EEF2F1;font-size:14px"><input type="radio" name="s" style="width:20px;height:20px">Most rider routes</label>
+<label style="display:flex;align-items:center;gap:10px;min-height:48px;padding:0 12px;font-size:14px"><input type="radio" name="s" style="width:20px;height:20px">Patches I'm close to</label></div></div>
+<label style="display:flex;align-items:center;justify-content:space-between;min-height:48px;font-size:14px;font-weight:700">Save as my default feed<input type="checkbox" checked style="width:22px;height:22px;accent-color:#2B7A8C"></label>
+</div>
+<div style="background:#1F2328;color:#fff;border-radius:12px;padding:0 8px 0 14px;display:flex;align-items:center;justify-content:space-between;min-height:52px;font-size:14px">Filters cleared<button style="height:44px;border:0;background:none;color:#E9A55B;font:800 14px Manrope">Undo</button></div>
+<div style="font-size:12px;color:#4A5A58">Reset clears every filter at once and shows an undo snackbar, no confirm dialog.</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":860,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

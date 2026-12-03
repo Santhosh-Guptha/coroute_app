@@ -7,6 +7,10 @@ import '../../core/theme/app_theme.dart';
 import '../../core/ui/ui.dart';
 import '../../data/services/place_review_service.dart';
 import '../../domain/places/place_suggestion.dart';
+import '../../data/services/feature_flags_service.dart';
+import '../reviews_after_v362/rev_my_reviews_v362.dart';
+import '../reviews_after_v362/rev_on_route_v362.dart';
+import '../widgets/feature_switch.dart';
 
 /// v3.64 "Review points" on my profile: earned by rating food stops and stays where I really stopped. Kept for
 /// future rewards. Tap: the latest entries and how points are earned.
@@ -30,16 +34,30 @@ class _ReviewPointsCardState extends State<ReviewPointsCard> {
         listenable: widget.service,
         builder: (context, _) {
           final p = widget.service.points;
+          final row = DsListRow(
+            key: const Key('profile_review_points'),
+            icon: Icons.stars_rounded,
+            label: 'Review points',
+            value: p == null ? '—' : '${p.total}',
+            divider: false,
+            onTap: () => _open(context, p),
+          );
+          // v3.62 wave 5 (board Rev_MyReviews): "My reviews" under the row while reviewsV2 is on.
+          final mine = context.featureOn(FeatureFlagsService.reviewsV2Flag);
           return DsCard(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-            child: DsListRow(
-              key: const Key('profile_review_points'),
-              icon: Icons.stars_rounded,
-              label: 'Review points',
-              value: p == null ? '—' : '${p.total}',
-              divider: false,
-              onTap: () => _open(context, p),
-            ),
+            child: !mine
+                ? row
+                : Column(mainAxisSize: MainAxisSize.min, children: [
+                    row,
+                    DsListRow(
+                      key: const Key('profile_my_reviews'),
+                      icon: Icons.rate_review_outlined,
+                      label: 'My reviews',
+                      divider: false,
+                      onTap: () => MyReviewsScreenV362.open(context, widget.service),
+                    ),
+                  ]),
           );
         },
       );
@@ -97,6 +115,8 @@ class PlaceSuggestionsStrip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (suggestions.isEmpty) return const SizedBox.shrink();
+    // v3.62 wave 5 (board Rev_OnRoute): the planning list while redesignV362 is on; this body is unchanged.
+    if (context.featureOn(FeatureFlagsService.redesignV362Flag)) return OnRouteStopsV362(suggestions: suggestions, onAdd: onOpen, onClose: onClose);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
       Row(children: [
         Expanded(child: Text('Riders liked these on your way', style: AppText.title.copyWith(fontSize: 15))),

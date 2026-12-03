@@ -46,6 +46,12 @@ import '../../domain/ride/ride_lifecycle.dart'; // v3.64 plan / schedule / start
 import '../home/ride_start_view.dart' show RideStartView;
 import '../account/email_verify_banner.dart';
 import '../../domain/ride/ride_kind.dart'; // v3.57.7 ride kinds
+import '../../data/services/crews_service.dart'; // v3.62 wave 3 one-page planner
+import '../clubs_v362/club_widgets_v362.dart' show ClubStamp;
+import '../home_trips_v362/ht_widgets_v362.dart';
+import '../home_trips_v362/trips_v362_screens.dart' show commuteScreenFor;
+
+part 'trip_planner_v362.dart';
 
 /// Plan a ride on one screen, map first: name, start, destination, stops
 /// (picked on the map or by long-pressing it), then Review and Start Ride.
@@ -70,7 +76,10 @@ class TripPlannerScreen extends StatefulWidget {
   /// v3.57.7 the kind of ride picked on the New ride screen (a saved plan keeps its own kind).
   final RideKind rideKind;
 
-  const TripPlannerScreen({super.key, this.sharedText, this.editPlan, this.rideKind = RideKind.together});
+  /// v3.62 wave 3: open as "Lone wolf, right now" (Trip_RideAloneNow; only with `redesignV362` on).
+  final bool loneWolfNow;
+
+  const TripPlannerScreen({super.key, this.sharedText, this.editPlan, this.rideKind = RideKind.together, this.loneWolfNow = false});
 
   /// The planner in edit mode for [plan]; pops true when the route was saved.
   static Route<bool> editRoute(TripDetail plan) =>
@@ -119,9 +128,16 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
 
   bool get _editing => widget.editPlan != null;
 
+  /// v3.62 wave 3 (one-page planner, `redesignV362` on): the kind picked on the page, the club or crew whose members
+  /// get the invite after a planned trip is created, and "Lone wolf" (nothing else on the wire). Null / false with
+  /// the switch off, so the v3.64 planner is unchanged.
+  RideKind? _v362Kind;
+  String? _v362CrewId;
+  late bool _v362Alone = widget.loneWolfNow;
+
   /// v3.57.7 the kind of this ride: a destination ride has no start point (each rider starts where they are), a
   /// meet-up's start is the meeting point riders come to from their own places.
-  RideKind get _kind => widget.editPlan?.summary.rideKind ?? widget.rideKind;
+  RideKind get _kind => widget.editPlan?.summary.rideKind ?? _v362Kind ?? widget.rideKind;
 
   static PickedPlace _picked(TripPlace p) => PickedPlace(lat: p.lat, lng: p.lng, name: p.name, category: p.category);
   static TripPlace _place(PickedPlace p) => TripPlace(lat: p.lat, lng: p.lng, name: p.name, category: p.category);
@@ -578,6 +594,10 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
     HapticFeedback.mediumImpact();
     // v3.64 planned trips: a plan for later shows "Trip planned" (invite riders); the cockpit does not open.
     if (ConvoyService.isPlannedTrip(convoy.tripStatus) && convoys.activeGroupId != convoy.groupId) {
+      // v3.62 wave 3: a club stamp picked on the one-page planner invites its members (the existing invite call).
+      final crewId = _v362CrewId;
+      if (crewId != null) await context.read<TripPlansService?>()?.invite(convoy.groupId, crewId: crewId);
+      if (!mounted) return;
       setState(() {
         _launching = false;
         _loadingMessage = null;
@@ -643,6 +663,8 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // v3.62 wave 3: the one-page layout (same State, same checks, same request) with `redesignV362` on.
+    if (htV362On(context)) return buildV362(context);
     return Scaffold(
       backgroundColor: AppTheme.map,
       resizeToAvoidBottomInset: true,

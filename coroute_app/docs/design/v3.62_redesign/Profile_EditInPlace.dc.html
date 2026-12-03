@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Edit rider card</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#2B7A8C}a:hover{color:#1F5F6E}
+</style>
+</helmet>
+<div style="width: 860px; height: 844px; box-sizing: border-box; background: #E9E6E0; font-family: Manrope, system-ui, sans-serif; color: #1F2328; overflow: hidden; display: flex; gap: 80px">
+<div style="width: 390px; height: 844px; background: #F6F4F0; display: flex; flex-direction: column; gap: 12px; padding: 0 16px; box-sizing: border-box">
+<div style="display: flex; align-items: center; justify-content: space-between; padding-top: 10px">
+<button style="height: 48px; border: 0; background: transparent; font: 700 15px Manrope, sans-serif; color: #4A5A58">Cancel</button>
+<div style="font-weight: 800; font-size: 17px">Edit card</div>
+<button style="height: 44px; padding: 0 18px; border: 0; border-radius: 20px; background: #2B7A8C; color: #FFFFFF; font: 700 15px Manrope, sans-serif">Save</button>
+</div>
+<div style="flex: none; border-radius: 18px; overflow: hidden; background: #FFFFFF; border: 2px solid #2B7A8C">
+<div style="background: linear-gradient(120deg,#1F5F6E,#2B7A8C); color: #FFFFFF; padding: 10px 14px; font-size: 11px; letter-spacing: 1.5px; font-weight: 800">COROUTE RIDER CARD · EDITING</div>
+<div style="padding: 14px; display: flex; gap: 14px">
+<button aria-label="Change profile picture" style="position: relative; width: 86px; height: 104px; border-radius: 10px; border: 0; background: linear-gradient(160deg,#D9822B,#6B3A0E); color: #FFFFFF; font: 800 30px Manrope, sans-serif; flex: none">AK<span style="position: absolute; right: -6px; bottom: -6px; width: 32px; height: 32px; border-radius: 50%; background: #2B7A8C; border: 3px solid #FFFFFF; display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"></path><circle cx="12" cy="13" r="3.5"></circle></svg></span></button>
+<div style="flex: 1; display: flex; flex-direction: column; gap: 8px">
+<label style="display: flex; flex-direction: column; gap: 2px; font-size: 10px; font-weight: 800; letter-spacing: 1px; color: #4A5A58">NAME<input value="Arjun Kale" style="width: 100%; box-sizing: border-box; min-width: 0; height: 44px; border: 0; border-bottom: 2px dashed #2B7A8C; background: #F4F9FA; font: 800 17px Manrope, sans-serif; color: #1F2328; padding: 0 6px"></label>
+<label style="display: flex; flex-direction: column; gap: 2px; font-size: 10px; font-weight: 800; letter-spacing: 1px; color: #4A5A58">HOME BASE<input value="Pune" style="width: 100%; box-sizing: border-box; min-width: 0; height: 44px; border: 0; border-bottom: 2px dashed #2B7A8C; background: #F4F9FA; font: 600 15px Manrope, sans-serif; color: #1F2328; padding: 0 6px"></label>
+</div>
+</div>
+<div style="padding: 0 14px 14px; display: flex; flex-direction: column; gap: 10px">
+<label style="display: flex; flex-direction: column; gap: 2px; font-size: 10px; font-weight: 800; letter-spacing: 1px; color: #4A5A58">ABOUT YOU<textarea rows="2" style="width: 100%; box-sizing: border-box; border: 0; border-bottom: 2px dashed #2B7A8C; background: #F4F9FA; font: 500 14px Manrope, sans-serif; color: #1F2328; padding: 6px; resize: none">Weekend ghats, early starts, chai stops.</textarea></label>
+<a href="#" style="display: flex; justify-content: space-between; align-items: center; min-height: 48px; padding: 0 12px; border: 1px solid #E4E9E8; border-radius: 12px; text-decoration: none; color: #1F2328"><span><span style="display: block; font-size: 10px; font-weight: 800; letter-spacing: 1px; color: #4A5A58">USERNAME</span><span style="font-weight: 700">@arjun_rides</span></span><span style="font-weight: 700; color: #2B7A8C; font-size: 14px">Change username</span></a>
+<a href="#" style="display: flex; justify-content: space-between; align-items: center; min-height: 48px; padding: 0 12px; border: 1px solid #E4E9E8; border-radius: 12px; text-decoration: none; color: #1F2328"><span><span style="display: block; font-size: 10px; font-weight: 800; letter-spacing: 1px; color: #4A5A58">IRON HORSE ON CARD</span><span style="font-weight: 700">Himalayan 450 · Black</span></span><span style="font-weight: 700; color: #2B7A8C; font-size: 14px">Your garage</span></a>
+</div>
+</div>
+<div style="font-weight: 800; font-size: 15px; margin-top: 4px">Show on my card</div>
+<div style="background: #FFFFFF; border: 1px solid #E4E9E8; border-radius: 16px; display: flex; flex-direction: column">
+<label style="display: flex; justify-content: space-between; align-items: center; min-height: 52px; padding: 0 14px; border-bottom: 1px solid #E4E9E8; font-weight: 600; font-size: 14px">Home base (city)<input type="checkbox" checked style="width: 22px; height: 22px; accent-color: #2B7A8C"></label>
+<label style="display: flex; justify-content: space-between; align-items: center; min-height: 52px; padding: 0 14px; border-bottom: 1px solid #E4E9E8; font-weight: 600; font-size: 14px">About you<input type="checkbox" checked style="width: 22px; height: 22px; accent-color: #2B7A8C"></label>
+<label style="display: flex; justify-content: space-between; align-items: center; min-height: 52px; padding: 0 14px; border-bottom: 1px solid #E4E9E8; font-weight: 600; font-size: 14px">Iron horse<input type="checkbox" checked style="width: 22px; height: 22px; accent-color: #2B7A8C"></label>
+<label style="display: flex; justify-content: space-between; align-items: center; min-height: 52px; padding: 0 14px; border-bottom: 1px solid #E4E9E8; font-weight: 600; font-size: 14px">Patches earned<input type="checkbox" checked style="width: 22px; height: 22px; accent-color: #2B7A8C"></label>
+<label style="display: flex; justify-content: space-between; align-items: center; min-height: 52px; padding: 0 14px; font-weight: 600; font-size: 14px">Club stamps<input type="checkbox" style="width: 22px; height: 22px; accent-color: #2B7A8C"></label>
+</div>
+<div style="font-size: 12px; color: #4A5A58">Road cred is only seen by you. Who sees each field is set in Privacy.</div>
+</div>
+<div style="width: 390px; height: 844px; background: #F6F4F0; position: relative; overflow: hidden">
+<div style="position: absolute; inset: 0; background: rgba(31,35,40,.45)"></div>
+<div style="position: absolute; left: 0; right: 0; bottom: 0; background: #FFFFFF; border-radius: 22px 22px 0 0; padding: 10px 16px 24px; display: flex; flex-direction: column; gap: 4px">
+<div style="width: 40px; height: 4px; border-radius: 2px; background: #E4E9E8; align-self: center; margin-bottom: 8px"></div>
+<div style="display: flex; gap: 14px; align-items: center; padding-bottom: 10px">
+<div style="width: 64px; height: 64px; border-radius: 50%; background: linear-gradient(160deg,#D9822B,#6B3A0E); color: #FFFFFF; font-weight: 800; font-size: 22px; display: flex; align-items: center; justify-content: center">AK</div>
+<div><div style="font-weight: 800; font-size: 18px">Profile picture</div><div style="font-size: 13px; color: #4A5A58">Use a JPEG, PNG or WebP picture.</div></div>
+</div>
+<button style="display: flex; align-items: center; gap: 14px; min-height: 56px; border: 0; background: transparent; font: 700 16px Manrope, sans-serif; color: #1F2328; text-align: left"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#2B7A8C" stroke-width="2" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"></path><circle cx="12" cy="13" r="3.5"></circle></svg>Take a new photo</button>
+<button style="display: flex; align-items: center; gap: 14px; min-height: 56px; border: 0; background: transparent; font: 700 16px Manrope, sans-serif; color: #1F2328; text-align: left"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#2B7A8C" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M3 16l5-5 4 4 3-3 6 6"></path></svg>Choose a new picture</button>
+<button style="display: flex; align-items: center; gap: 14px; min-height: 56px; border: 0; background: transparent; font: 700 16px Manrope, sans-serif; color: #1F2328; text-align: left"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#2B7A8C" stroke-width="2" aria-hidden="true"><path d="M6 2v16h16M2 6h16v16"></path></svg>Adjust picture</button>
+<button style="display: flex; align-items: center; gap: 14px; min-height: 56px; border: 0; background: transparent; font: 700 16px Manrope, sans-serif; color: #B3261E; text-align: left"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#B3261E" stroke-width="2" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"></path></svg>Remove picture</button>
+<button style="min-height: 52px; margin-top: 8px; border: 1px solid #E4E9E8; border-radius: 14px; background: #FFFFFF; font: 700 15px Manrope, sans-serif; color: #1F2328">Cancel</button>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":860,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

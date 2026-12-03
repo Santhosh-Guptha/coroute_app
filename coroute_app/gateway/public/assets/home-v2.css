@@ -242,7 +242,7 @@
 .no-flexgap .v2-float > * + * {/* compat:generated */ margin-top: 6px; }
 .v2-float small { font-size: .6875rem; font-weight: 800; letter-spacing: .1em; color: #8E979F; } .v2-float b { font-size: 1rem; } .v2-float span { font-size: .8125rem; color: #C7CFD6; }
 .v2-float--r { right: -150px; top: 90px; } .v2-float--l { left: -140px; bottom: 120px; }
-.v2-intro { padding: 140px 0 40px; display: flex; flex-direction: column; gap: 16px; }
+.v2-intro { padding: 140px 24px 40px; display: flex; flex-direction: column; gap: 16px; }
 .no-flexgap .v2-intro > * + * {/* compat:generated */ margin-top: 16px; }
 .v2-intro .v2-eyebrow { color: #1F5C69; }
 .v2-intro h2 { /* compat */ font-size: 3.25rem; font-size: clamp(3.25rem, 2rem + 4.6vw, 7.25rem); line-height: .86; max-width: 980px; }
@@ -282,6 +282,40 @@
   .v2-float { position: static; width: auto; margin-top: 12px; }
   .v2-phone { width: 270px; height: 584px; }
   .v2-col--center { flex-wrap: wrap; }
+}
+/* ---------- v3.62 scroll story: the seven chapters scroll past, the 3D phone stays pinned ----------
+   Replaces the one pinned screen that swapped its text in place. Every chapter is ordinary text in the page, so it
+   reads without JS; JS only dims the chapters that are not in focus and tells the phone which screen to show. */
+.v2-how { height: auto; overflow: hidden; overflow: clip; }
+.v2-how__stage { position: relative; top: auto; height: auto; overflow: visible; }
+.v2-how__bg { position: sticky; top: 64px; height: calc(100vh - 64px); height: calc(100svh - 64px); margin-bottom: calc(64px - 100vh); margin-bottom: calc(64px - 100svh); overflow: hidden; pointer-events: none; }
+.v2-how__grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 560px); align-items: start; gap: 0 48px; height: auto; }
+.no-flexgap .v2-how__grid > * { margin-right: 0; margin-bottom: 0; }
+.v2-how__copy { height: auto; padding: 12vh 0 8vh 60px; counter-reset: v2ch; }
+.v2-how__copy::before { content: ""; position: absolute; left: 13px; top: 0; bottom: 0; border-left: 3px dashed #2F353C; }
+.v2-how__copy::after { content: ""; position: absolute; left: 13px; top: 0; bottom: 0; width: 3px; background: #D9822B; transform-origin: 50% 0; transform: scaleY(var(--p, 0)); }
+.v2-how__text { position: relative; top: auto; right: auto; bottom: auto; left: auto; inset: auto; min-height: 76vh; display: flex; flex-direction: column; justify-content: center; opacity: 1; transform: none; pointer-events: auto; transition: none; counter-increment: v2ch; }
+.v2-how__text.is-past { transform: none; }
+.v2-how__text > * { transition: opacity .5s ease, transform .7s cubic-bezier(.2,.8,.2,1); transform-origin: 0 50%; }
+.v2-js .v2-how__text:not(.is-active) > * { opacity: .24; transform: translateX(-12px) scale(.96); }
+.v2-how__text::before { content: counter(v2ch); position: absolute; z-index: 1; left: -60px; top: 50%; margin-top: -15px; width: 30px; height: 30px; box-sizing: border-box; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: #0E1114; border: 2px solid #3A4048; color: #8A929B; font-size: .8125rem; font-weight: 800; transition: background .4s, border-color .4s, color .4s, transform .5s cubic-bezier(.2,.8,.2,1); }
+.v2-how__text.is-past::before { border-color: #D9822B; color: #D9822B; }
+.v2-how__text.is-active::before { border-color: #D9822B; background: #D9822B; color: #0E1114; transform: scale(1.25); }
+.v2-how__dots { position: sticky; left: auto; bottom: 22px; z-index: 3; width: max-content; margin-top: 12px; padding: 10px 14px; border-radius: 999px; background: rgba(28,33,38,.88); }
+.v2-how__visual { position: sticky; top: 64px; flex: none; height: calc(100vh - 64px); height: calc(100svh - 64px); transform: none; }
+.v2-how__rig { position: relative; flex: none; width: 100%; height: 720px; display: flex; align-items: center; justify-content: center; }
+@media (min-width: 901px) and (max-height: 800px) { .v2-how__rig { transform: scale(.82); } }
+@media (max-width: 900px) {
+  .v2-how__bg { display: none; }
+  .v2-how__grid { grid-template-columns: minmax(0, 1fr); padding-top: 0; }
+  .v2-how__visual { order: -1; z-index: 2; width: auto; height: 46vh; height: 46svh; min-height: 320px; overflow: hidden; overflow: clip; background: radial-gradient(closest-side at 50% 55%, rgba(43,122,140,.32), rgba(43,122,140,0)), #0E1114; border-bottom: 1px solid #23282E; transform: none; }
+  .v2-how__rig { transform: scale(.5); }
+  .v2-how__copy { width: auto; padding: 4vh 0 6vh 44px; }
+  .v2-how__copy::before, .v2-how__copy::after { left: 11px; }
+  .v2-how__text { min-height: 46vh; min-height: 46svh; }
+  .v2-how__text::before { left: -46px; }
+  .v2-how__text h3 { font-size: 2.5rem; }
+  .v2-how__dots { bottom: 12px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .v2 *, .v2 *::before, .v2 *::after { animation: none !important; transition: none !important; }

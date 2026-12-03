@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Explore map</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#2B7A8C}a:hover{color:#1F5F6E}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #F6F4F0; font-family: Manrope, system-ui, sans-serif; color: #1F2328; overflow: hidden; position: relative">
+<svg width="390" height="844" viewBox="0 0 390 844" aria-label="Map of 9 places and 2 open rides" role="img" style="position:absolute;inset:0;background:#EAF0EC">
+<defs><pattern id="g" width="30" height="30" patternUnits="userSpaceOnUse"><path d="M30 0H0v30" fill="none" stroke="#D9E3DE" stroke-width="1"></path></pattern></defs>
+<rect width="390" height="844" fill="url(#g)"></rect>
+<path d="M260 380q40-30 90-20t60 40v90q-60 10-100-20z" fill="#CFE3EA"></path>
+<path d="M-10 520q120-40 200-10t210-90" stroke="#fff" stroke-width="10" fill="none"></path>
+<path d="M-10 520q120-40 200-10t210-90" stroke="#E9C58E" stroke-width="5" fill="none"></path>
+<path d="M190 510q-20-120-90-220T60 80" stroke="#fff" stroke-width="8" fill="none"></path>
+<path d="M190 510q-20-120-90-220T60 80" stroke="#E9C58E" stroke-width="4" fill="none"></path>
+<path d="M190 510q40 90 150 140" stroke="#fff" stroke-width="7" fill="none"></path>
+<path d="M190 510q-60-30-110-150" stroke="#2B7A8C" stroke-width="3" stroke-dasharray="8 6" fill="none"></path>
+<circle cx="190" cy="510" r="22" fill="#2B7A8C" opacity=".18"></circle><circle cx="190" cy="510" r="8" fill="#2B7A8C" stroke="#fff" stroke-width="3"></circle>
+<g><path d="M80 360c-14 0-22-10-22-20a22 22 0 0144 0c0 10-8 20-22 20z" transform="translate(0 -10)" fill="#D9822B" stroke="#fff" stroke-width="3"></path><text x="80" y="335" text-anchor="middle" font-size="12" font-weight="800" fill="#fff">80</text></g>
+<g><path d="M300 640c-12 0-18-8-18-17a18 18 0 0136 0c0 9-6 17-18 17z" fill="#fff" stroke="#D9822B" stroke-width="3"></path><text x="300" y="627" text-anchor="middle" font-size="11" font-weight="800" fill="#6B3A0E">65</text></g>
+<g><path d="M70 120c-12 0-18-8-18-17a18 18 0 0136 0c0 9-6 17-18 17z" fill="#fff" stroke="#D9822B" stroke-width="3"></path><text x="70" y="107" text-anchor="middle" font-size="10" font-weight="800" fill="#6B3A0E">140</text></g>
+<g><path d="M350 330c-12 0-18-8-18-17a18 18 0 0136 0c0 9-6 17-18 17z" fill="#fff" stroke="#D9822B" stroke-width="3"></path><text x="350" y="317" text-anchor="middle" font-size="10" font-weight="800" fill="#6B3A0E">215</text></g>
+<g><rect x="228" y="440" width="40" height="28" rx="14" fill="#1F5F6E" stroke="#fff" stroke-width="2"></rect><text x="248" y="459" text-anchor="middle" font-size="12" font-weight="800" fill="#fff">6</text></g>
+<g><rect x="120" y="580" width="40" height="28" rx="14" fill="#1F5F6E" stroke="#fff" stroke-width="2"></rect><text x="140" y="599" text-anchor="middle" font-size="12" font-weight="800" fill="#fff">4</text></g>
+</svg>
+<div style="position:absolute;top:0;left:0;right:0;height:56px;background:#fff;border-bottom:1px solid #E4E9E8;display:flex;align-items:center;gap:4px;padding:0 4px">
+<button aria-label="Back" style="width:48px;height:48px;border:0;background:none"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1F2328" stroke-width="2.2" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></button>
+<h1 style="font-size:18px;font-weight:800;margin:0;flex:1">Places on the map</h1>
+<button aria-label="Filters" style="width:48px;height:48px;border:0;background:none"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1F2328" stroke-width="2" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"></path></svg></button>
+</div>
+<div style="position:absolute;top:68px;left:16px;right:16px;display:flex;gap:8px">
+<button aria-pressed="true" style="height:40px;border-radius:20px;border:0;background:#D9822B;color:#fff;font:700 13px Manrope;padding:0 14px;box-shadow:0 2px 6px rgba(0,0,0,.15)">Places · 9</button>
+<button aria-pressed="true" style="height:40px;border-radius:20px;border:0;background:#1F5F6E;color:#fff;font:700 13px Manrope;padding:0 14px;box-shadow:0 2px 6px rgba(0,0,0,.15)">Open rides · 2</button>
+<button aria-pressed="false" style="height:40px;border-radius:20px;border:1px solid #CBD5D3;background:#fff;color:#4A5A58;font:600 13px Manrope;padding:0 14px">Rider routes</button>
+</div>
+<div style="position:absolute;right:16px;top:124px;background:#fff;border-radius:14px;padding:8px 10px;font-size:11px;color:#4A5A58;display:flex;flex-direction:column;gap:4px;box-shadow:0 2px 8px rgba(0,0,0,.12)">
+<span style="display:flex;gap:6px;align-items:center"><i style="width:10px;height:10px;border-radius:5px;background:#D9822B"></i>Place, ~km from you</span>
+<span style="display:flex;gap:6px;align-items:center"><i style="width:14px;height:10px;border-radius:5px;background:#1F5F6E"></i>Open ride, riders</span></div>
+<button aria-label="Centre on me" style="position:absolute;right:16px;bottom:330px;width:48px;height:48px;border-radius:24px;border:0;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.15)"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#2B7A8C" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v4M12 18v4M2 12h4M18 12h4"></path></svg></button>
+<button style="position:absolute;left:50%;transform:translateX(-50%);bottom:330px;height:44px;border-radius:22px;border:0;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.15);font:700 14px Manrope;color:#1F2328;padding:0 16px;display:flex;gap:6px;align-items:center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"></path></svg>Close map</button>
+<div style="position:absolute;left:12px;right:12px;bottom:96px;background:#fff;border-radius:20px;box-shadow:0 8px 24px rgba(15,20,24,.2);overflow:hidden">
+<div style="height:76px;background:linear-gradient(170deg,#F2B266,#D9822B 40%,#5C7F5A);position:relative;padding:10px 14px;box-sizing:border-box;color:#fff">
+<div style="font-size:12px;font-weight:700">Breakfast ride · Ghats</div><div style="font-size:21px;font-weight:800">Ananthagiri Hills</div>
+<span style="position:absolute;right:10px;top:10px;background:#FBEBD8;color:#6B3A0E;font-size:11px;font-weight:800;padding:4px 8px;border-radius:10px;transform:rotate(4deg)">Patch 2 of 3</span></div>
+<div style="padding:10px 14px 14px;display:flex;flex-direction:column;gap:10px">
+<div style="font-size:13px;color:#4A5A58">Vikarabad · ~80 km · 2 h · 14 rider routes · Deccan Riders go Sunday</div>
+<div style="display:flex;gap:8px"><button style="flex:1;height:48px;border-radius:24px;border:1.5px solid #2B7A8C;background:#fff;color:#2B7A8C;font:700 14px Manrope">Details</button><button style="flex:1.4;height:48px;border-radius:24px;border:0;background:#2B7A8C;color:#fff;font:800 14px Manrope">Plan a ride here</button></div>
+</div></div>
+<nav aria-label="Main" style="position:absolute;left:0;right:0;bottom:0;height:76px;background:#fff;border-top:1px solid #E4E9E8;display:flex;justify-content:space-around;align-items:center;font-size:11px;font-weight:700;color:#4A5A58">
+<a href="#" style="color:inherit;text-decoration:none;display:flex;flex-direction:column;align-items:center;gap:2px;min-width:56px"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 11l9-7 9 7v9h-6v-6H9v6H3z"></path></svg>Home</a>
+<a href="#" aria-current="page" style="color:#2B7A8C;text-decoration:none;display:flex;flex-direction:column;align-items:center;gap:2px;min-width:56px"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M15.5 8.5l-2 5-5 2 2-5z"></path></svg>Explore<span style="display:flex;gap:3px"><i style="width:8px;height:3px;background:#D9822B;border-radius:2px"></i><i style="width:8px;height:3px;background:#D9822B;border-radius:2px"></i></span></a>
+<a href="#" aria-label="Ride" style="width:64px;height:48px;border-radius:14px;background:#2B7A8C;color:#fff;display:grid;place-items:center"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="5" cy="16" r="3"></circle><circle cx="19" cy="16" r="3"></circle><path d="M5 16l4-6h5l5 6M12 10l-2-3h-2M14 10h3"></path></svg></a>
+<a href="#" style="color:inherit;text-decoration:none;display:flex;flex-direction:column;align-items:center;gap:2px;min-width:56px"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="9" cy="8" r="3"></circle><path d="M3 20a6 6 0 0112 0M16 5a3 3 0 010 6M21 20a5 5 0 00-4-5"></path></svg>Community</a>
+<a href="#" style="color:inherit;text-decoration:none;display:flex;flex-direction:column;align-items:center;gap:2px;min-width:56px"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"></path></svg>Chat</a>
+</nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

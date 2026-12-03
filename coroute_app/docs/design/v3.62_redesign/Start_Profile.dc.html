@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Who's riding</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#2B7A8C}a:hover{color:#1F5F6E}
+</style>
+</helmet>
+<div style="width: 860px; height: 844px; box-sizing: border-box; background: #E8E4DC; font-family: Manrope, system-ui, sans-serif; color: #1F2328; overflow: hidden; display: flex">
+<div style="width: 390px; height: 844px; background: #F6F4F0; display: flex; flex-direction: column; padding: 0 20px 14px; box-sizing: border-box">
+<div style="height: 32px; display: flex; align-items: center; justify-content: space-between; font-size: 13px; font-weight: 700; color: #4A5A58"><span>9:41</span><span>5G</span></div>
+<div style="height: 56px; display: flex; align-items: center; gap: 4px; margin-left: -12px"><button type="button" aria-label="Back" style="width: 48px; height: 48px; border: 0; background: none"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#1F2328" stroke-width="2.2"><path d="M15 5l-7 7 7 7"></path></svg></button><span style="font-size: 15px; font-weight: 700; color: #4A5A58; flex: 1">Step 2 of 5</span><span style="font-size: 12px; font-weight: 800; color: #6B3A0E; background: #FBEBD8; border-radius: 20px; padding: 5px 10px">Rookie patch 1/5</span></div>
+<div aria-hidden="true" style="display: flex; gap: 4px; margin-bottom: 14px"><span style="flex: 1; height: 6px; border-radius: 3px; background: #2B7A8C"></span><span style="flex: 1; height: 6px; border-radius: 3px; background: #2B7A8C"></span><span style="flex: 1; height: 6px; border-radius: 3px; background: #CBD5D3"></span><span style="flex: 1; height: 6px; border-radius: 3px; background: #CBD5D3"></span><span style="flex: 1; height: 6px; border-radius: 3px; background: #CBD5D3"></span></div>
+<h1 style="font-size: 28px; line-height: 34px; font-weight: 800; margin: 0 0 4px">Who's riding?</h1>
+<p style="font-size: 14px; line-height: 20px; color: #4A5A58; margin: 0 0 16px">Your group sees these. Kept for emergencies.</p>
+<div style="display: flex; justify-content: center; margin-bottom: 16px">
+<div style="position: relative; width: 112px; height: 112px">
+<div style="width: 112px; height: 112px; border-radius: 56px; background: linear-gradient(150deg, #F3C58A, #D9822B); display: flex; align-items: center; justify-content: center; border: 4px solid #FFFFFF; box-sizing: border-box"><svg aria-hidden="true" width="64" height="64" viewBox="0 0 60 60"><path d="M8 34a22 22 0 0 1 44 0v6H30l-4 6H8z" fill="#1F2328"></path><path d="M30 22h20a2 2 0 0 1 2 2v8H30z" fill="#5FB3C4"></path></svg></div>
+<button type="button" aria-label="Change photo" style="position: absolute; right: -4px; bottom: -4px; width: 48px; height: 48px; border-radius: 24px; border: 3px solid #F6F4F0; background: #2B7A8C; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2"><path d="M4 8h3l2-3h6l2 3h3v11H4z"></path><circle cx="12" cy="13" r="3.5"></circle></svg></button>
+</div>
+</div>
+<label for="pr-name" style="font-size: 13px; font-weight: 700; color: #4A5A58; margin-bottom: 6px">Name</label>
+<input id="pr-name" value="Ravi" style="height: 52px; box-sizing: border-box; border: 1.5px solid #2B7A8C; border-radius: 14px; background: #FFFFFF; padding: 0 14px; font: 600 16px Manrope, sans-serif; color: #1F2328">
+<div style="font-size: 12px; color: #4A5A58; margin-top: 4px">The name your group knows you by</div>
+<label for="pr-ph" style="font-size: 13px; font-weight: 700; color: #4A5A58; margin: 12px 0 6px">Mobile number</label>
+<input id="pr-ph" placeholder="e.g. +91 00000 00000" style="height: 52px; box-sizing: border-box; border: 1px solid #CBD5D3; border-radius: 14px; background: #FFFFFF; padding: 0 14px; font: 600 16px Manrope, sans-serif">
+<div style="font-size: 12px; color: #4A5A58; margin-top: 4px">So your group can call you.</div>
+<div style="font-size: 13px; font-weight: 700; color: #4A5A58; margin: 12px 0 6px">Home town</div>
+<div style="display: flex; gap: 8px; flex-wrap: wrap">
+<button type="button" aria-pressed="true" style="height: 40px; border-radius: 20px; border: 0; background: #2B7A8C; color: #FFFFFF; font: 700 14px Manrope, sans-serif; padding: 0 14px">Hyderabad</button>
+<button type="button" style="height: 40px; border-radius: 20px; border: 1px solid #CBD5D3; background: #FFFFFF; font: 700 14px Manrope, sans-serif; padding: 0 14px">Bengaluru</button>
+<button type="button" style="height: 40px; border-radius: 20px; border: 1px solid #CBD5D3; background: #FFFFFF; font: 700 14px Manrope, sans-serif; padding: 0 14px">Pune</button>
+<button type="button" style="height: 40px; border-radius: 20px; border: 1px dashed #2B7A8C; background: none; color: #2B7A8C; font: 700 14px Manrope, sans-serif; padding: 0 14px">Other town</button>
+</div>
+<div style="font-size: 12px; color: #4A5A58; margin-top: 4px">Helps us show rides and clubs near you. Town only.</div>
+<div style="flex: 1"></div>
+<button type="button" style="height: 54px; border: 0; border-radius: 14px; background: #2B7A8C; color: #FFFFFF; font: 800 17px Manrope, sans-serif; display: flex; align-items: center; justify-content: center; gap: 10px">Save and continue<span style="font-size: 12px; background: #FBEBD8; color: #6B3A0E; border-radius: 20px; padding: 3px 8px">+10 RP</span></button>
+</div>
+
+<div style="flex: 1; display: flex; flex-direction: column; background: rgba(15,20,24,0.55); position: relative">
+<div style="padding: 20px 24px; color: #FFFFFF; font-size: 13px; font-weight: 800; letter-spacing: 0.5px">PHOTO OPTIONS (tap the camera)</div>
+<div style="flex: 1"></div>
+<div role="dialog" aria-label="Profile photo" style="background: #FFFFFF; border-radius: 24px 24px 0 0; padding: 10px 20px 24px">
+<div style="width: 40px; height: 4px; border-radius: 2px; background: #CBD5D3; margin: 0 auto 14px"></div>
+<div style="font-size: 20px; font-weight: 800">Your rider photo</div>
+<div style="font-size: 14px; color: #4A5A58; margin: 2px 0 12px">Shown to your group on the ride map.</div>
+<button type="button" style="width: 100%; min-height: 56px; border: 0; background: none; display: flex; align-items: center; gap: 14px; font: 700 16px Manrope, sans-serif; color: #1F2328; padding: 0; border-bottom: 1px solid #EEF2F1"><span style="width: 40px; height: 40px; border-radius: 12px; background: #E2EFF2; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#2B7A8C" stroke-width="2"><path d="M4 8h3l2-3h6l2 3h3v11H4z"></path><circle cx="12" cy="13" r="3.5"></circle></svg></span>Take a photo</button>
+<button type="button" style="width: 100%; min-height: 56px; border: 0; background: none; display: flex; align-items: center; gap: 14px; font: 700 16px Manrope, sans-serif; color: #1F2328; padding: 0; border-bottom: 1px solid #EEF2F1"><span style="width: 40px; height: 40px; border-radius: 12px; background: #E2EFF2; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#2B7A8C" stroke-width="2"><rect x="4" y="5" width="16" height="14" rx="2"></rect><path d="M4 16l5-5 4 4 3-3 4 4"></path></svg></span>Choose from gallery</button>
+<div style="font-size: 14px; font-weight: 800; margin: 14px 0 8px">Or wear a helmet avatar</div>
+<div style="display: flex; gap: 10px">
+<button type="button" aria-label="Amber helmet, selected" aria-pressed="true" style="width: 64px; height: 64px; border-radius: 32px; border: 3px solid #2B7A8C; background: linear-gradient(150deg, #F3C58A, #D9822B); display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="36" height="36" viewBox="0 0 60 60"><path d="M8 34a22 22 0 0 1 44 0v6H30l-4 6H8z" fill="#1F2328"></path></svg></button>
+<button type="button" aria-label="Teal helmet" style="width: 64px; height: 64px; border-radius: 32px; border: 0; background: #2B7A8C; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="36" height="36" viewBox="0 0 60 60"><path d="M8 34a22 22 0 0 1 44 0v6H30l-4 6H8z" fill="#FFFFFF"></path></svg></button>
+<button type="button" aria-label="Red helmet" style="width: 64px; height: 64px; border-radius: 32px; border: 0; background: #7A2E28; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="36" height="36" viewBox="0 0 60 60"><path d="M8 34a22 22 0 0 1 44 0v6H30l-4 6H8z" fill="#FBEBD8"></path></svg></button>
+<button type="button" aria-label="Night helmet" style="width: 64px; height: 64px; border-radius: 32px; border: 0; background: #1F2328; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="36" height="36" viewBox="0 0 60 60"><path d="M8 34a22 22 0 0 1 44 0v6H30l-4 6H8z" fill="#E9A55B"></path></svg></button>
+<button type="button" aria-label="Initials" style="width: 64px; height: 64px; border-radius: 32px; border: 1px solid #CBD5D3; background: #F6F4F0; font: 800 20px Manrope, sans-serif; color: #1F5F6E">R</button>
+</div>
+<div style="display: flex; align-items: center; gap: 8px; margin-top: 12px; font-size: 12px; font-weight: 700; color: #6B3A0E"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#D9822B" stroke-width="2"><rect x="5" y="10" width="14" height="10" rx="2"></rect><path d="M8 10V7a4 4 0 0 1 8 0"></path></svg>More helmet paints unlock as Road captain</div>
+<button type="button" style="width: 100%; min-height: 52px; margin-top: 10px; border: 0; background: none; display: flex; align-items: center; gap: 14px; font: 700 16px Manrope, sans-serif; color: #B3261E; padding: 0"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#B3261E" stroke-width="2"><path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12"></path></svg>Remove photo</button>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":860,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

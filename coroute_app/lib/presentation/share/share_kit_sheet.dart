@@ -7,6 +7,9 @@ import '../../core/ui/ui.dart';
 import '../../data/services/share_kit_service.dart';
 import '../../domain/share/share_kit_messages.dart';
 import '../../domain/share/share_kit_models.dart';
+import '../invite_share_v362/inv_widgets_v362.dart'; // v3.62 wave 4
+import '../invite_share_v362/share_studio_screen.dart';
+import '../invite_share_v362/studio_sources_v362.dart';
 import 'share_card_renderers.dart';
 
 /// Unified Share Kit preview sheet matching `docs/design/share_kit/ShareSheet.dc.html`.
@@ -16,6 +19,13 @@ Future<void> showShareKitSheet(
   Uint8List? initialPngBytes,
   VoidCallback? onCustomize,
 }) {
+  // v3.62 wave 4: with `redesignV362` on, planned trips, clubs and ride reports open the card studio (Share_Editor);
+  // it captures its own card and sends it through ShareKitService.share. Live ride invites (cockpit), friend
+  // invites, badges and the Guardian link (text only, never an image) keep this sheet. Off, this sheet unchanged.
+  const studioKinds = {ShareItemKind.plannedTrip, ShareItemKind.clubInvite, ShareItemKind.rideReport};
+  if (initialPngBytes == null && studioKinds.contains(payload.kind) && invV362OnNow(context)) {
+    return ShareStudioScreen.open(context, StudioInput.fromPayload(payload));
+  }
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,

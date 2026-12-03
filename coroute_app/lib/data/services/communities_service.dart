@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart';
 
+import '../../domain/social/club_fields.dart';
 import 'api_client.dart';
+import 'feature_flags_service.dart';
 
 String? _avatar(Object? v) {
   final s = v?.toString() ?? '';
@@ -32,7 +34,32 @@ class CommunitySummary {
 
   /// MEMBER | REQUESTED | NONE
   final String status;
-  const CommunitySummary({required this.crewId, required this.name, this.description = '', this.visibility = 'private', this.photoUrl, this.memberCount = 0, this.club = false, this.status = 'NONE'});
+
+  /// v3.62 (redesignV362; left out by the gateway while off): the stamp look, city and cover, and on discover rows of
+  /// public clubs and my own clubs only, friends in it and hosted rides in the last 30 days (null when not sent,
+  /// never shown as 0). `houseRules` comes on GET /communities/:id so a rider can read them before joining.
+  final ClubLook look;
+  final String? city;
+  final String? coverUrl;
+  final int? friendsHere;
+  final int? ridesLast30Days;
+  final ClubHouseRules houseRules;
+  const CommunitySummary({
+    required this.crewId,
+    required this.name,
+    this.description = '',
+    this.visibility = 'private',
+    this.photoUrl,
+    this.memberCount = 0,
+    this.club = false,
+    this.status = 'NONE',
+    this.look = ClubLook.none,
+    this.city,
+    this.coverUrl,
+    this.friendsHere,
+    this.ridesLast30Days,
+    this.houseRules = ClubHouseRules.none,
+  });
   bool get isPublic => visibility == 'public';
   factory CommunitySummary.fromJson(Map m) => CommunitySummary(
         crewId: m['crewId']?.toString() ?? '',
@@ -43,7 +70,39 @@ class CommunitySummary {
         memberCount: _i(m['memberCount']),
         club: m['club'] == true,
         status: m['status']?.toString() ?? 'NONE',
+        look: ClubLook.fromJson(m['look']),
+        city: m['city'] is String && (m['city'] as String).trim().isNotEmpty ? (m['city'] as String).trim() : null,
+        coverUrl: _avatar(m['coverUrl']),
+        friendsHere: m['friendsHere'] is num ? (m['friendsHere'] as num).toInt() : null,
+        ridesLast30Days: m['ridesLast30Days'] is num ? (m['ridesLast30Days'] as num).toInt() : null,
+        houseRules: ClubHouseRules.fromJson(m['houseRules']),
       );
+}
+
+/// v3.62 a join request as the admins see it: the rider, when asked, and (switches on) "Meets N of M" and whether the
+/// rider accepted the house rules. Counts only, never the rider's numbers.
+@immutable
+class JoinRequestRow {
+  final RiderCard card;
+  final int createdAt;
+  final RequestEligibility? eligibility;
+  final bool? rulesAccepted;
+  const JoinRequestRow({required this.card, this.createdAt = 0, this.eligibility, this.rulesAccepted});
+  factory JoinRequestRow.fromJson(Map m) => JoinRequestRow(
+        card: RiderCard.fromJson(m),
+        createdAt: _i(m['createdAt']),
+        eligibility: RequestEligibility.fromJson(m['eligibility']),
+        rulesAccepted: m['rulesAccepted'] is bool ? m['rulesAccepted'] as bool : null,
+      );
+}
+
+/// v3.62 the answer of a join: MEMBER | REQUESTED, or a refusal (409 RULES_NOT_ACCEPTED carries the house rules).
+@immutable
+class JoinOutcome {
+  final String? status;
+  final ClubFieldError? error;
+  const JoinOutcome({this.status, this.error});
+  bool get needsRules => error?.code == 'RULES_NOT_ACCEPTED';
 }
 
 /// A ride a community admin planned; members answer Interested or Not interested.
@@ -133,8 +192,16 @@ class CommunitiesService {
     }
   }
 
-  Future<List<CommunitySummary>> discover({String q = ''}) async {
-    final res = await _api.get('/communities/discover${q.trim().isEmpty ? '' : '?q=${Uri.encodeQueryComponent(q.trim())}'}');
+  /// GET /communities/discover. v3.62: `city` and `sort` are sent only with `redesignV362` on (the gateway ignores them
+  /// while off, and answers 400 BAD_SORT for a sort it does not know); the default sort is left out.
+  Future<List<CommunitySummary>> discover({String q = '', String city = '', DiscoverSort sort = DiscoverSort.members}) async {
+    final v362 = FeatureFlagsService.on(FeatureFlagsService.redesignV362Flag);
+    final params = <String>[
+      if (q.trim().isNotEmpty) 'q=${Uri.encodeQueryComponent(q.trim())}',
+      if (v362 && city.trim().isNotEmpty) 'city=${Uri.encodeQueryComponent(city.trim())}',
+      if (v362 && sort != DiscoverSort.members) 'sort=${sort.wire}',
+    ];
+    final res = await _api.get('/communities/discover${params.isEmpty ? '' : '?${params.join('&')}'}');
     final list = res is Map ? res['communities'] : null;
     return list is List ? list.whereType<Map>().map(CommunitySummary.fromJson).toList() : const [];
   }
@@ -168,12 +235,34 @@ class CommunitiesService {
     }
   }
 
+  /// v3.62 join with the house rules: `{acceptRules: true}` once the rider ticked "I have read the rules" (sent only
+  /// with `redesignV362` on). A 409 RULES_NOT_ACCEPTED comes back with the rules to show ([JoinOutcome.needsRules]).
+  Future<JoinOutcome> joinClub(String crewId, {bool acceptRules = false}) async {
+    final send = acceptRules && FeatureFlagsService.on(FeatureFlagsService.redesignV362Flag);
+    try {
+      final res = await (send ? _api.post('/communities/${_c(crewId)}/join', const {'acceptRules': true}) : _api.post('/communities/${_c(crewId)}/join'));
+      return JoinOutcome(status: res is Map ? res['status']?.toString() : null);
+    } on ApiException catch (e) {
+      return JoinOutcome(error: e.statusCode == 0 ? ClubFieldError(e.message) : ClubFieldError.from(status: e.statusCode, code: e.code, reason: e.reason, body: e.body, fallback: e.message));
+    } catch (_) {
+      return const JoinOutcome(error: ClubFieldError('Could not reach CoRoute. Try again.'));
+    }
+  }
+
   Future<String?> cancelRequest(String crewId) => _act(() => _api.delete('/communities/${_c(crewId)}/join'));
 
   Future<List<(RiderCard, int)>> requests(String crewId) async {
     final res = await _api.get('/crews/${_c(crewId)}/requests');
     final list = res is Map ? res['requests'] : null;
     return list is List ? [for (final m in list.whereType<Map>()) (RiderCard.fromJson(m), _i(m['createdAt']))] : const [];
+  }
+
+  /// v3.62 the same list with "Meets N of M" (switch `clubJoinRules`, when the club has join rules) and whether the
+  /// rider accepted the house rules (switch `redesignV362`), as the gateway sends them.
+  Future<List<JoinRequestRow>> requestRows(String crewId) async {
+    final res = await _api.get('/crews/${_c(crewId)}/requests');
+    final list = res is Map ? res['requests'] : null;
+    return list is List ? [for (final m in list.whereType<Map>()) JoinRequestRow.fromJson(m)] : const [];
   }
 
   Future<String?> decide(String crewId, String username, bool approve) =>

@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Create a club</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#2B7A8C}a:hover{color:#1F5F6E}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #F6F4F0; font-family: Manrope, system-ui, sans-serif; color: #1F2328; display: flex; flex-direction: column; overflow: hidden">
+<header style="background:#1F5F6E;color:#fff;padding:4px 8px 18px;position:relative;flex-shrink:0">
+<div style="display:flex;align-items:center;height:56px"><button aria-label="Back" style="width:48px;height:48px;border:0;background:none;color:#fff;display:grid;place-items:center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"></path></svg></button><span style="flex:1;font-size:13px;font-weight:700;opacity:.85">New club · Step 2 of 3 · Look and rules</span><button style="height:48px;padding:0 12px;border:0;background:none;color:#fff;font:700 15px Manrope,sans-serif">Skip</button></div>
+<h1 style="margin:0 12px;font-size:26px;font-weight:800">Ink your club stamp</h1>
+<div style="margin:2px 12px 0;font-size:13px;opacity:.85">You can add these later</div>
+<div style="position:absolute;left:0;right:0;bottom:6px;height:4px;background:repeating-linear-gradient(90deg,#D9822B 0 22px,transparent 22px 40px)"></div>
+</header>
+<div style="flex:1;padding:12px 16px;display:flex;flex-direction:column;gap:12px">
+<section aria-label="Stamp preview" style="background:#fff;border:1px solid #E4E9E8;border-radius:20px;padding:12px;display:flex;gap:12px;align-items:center;position:relative;box-shadow:0 6px 18px rgba(31,35,40,.07)">
+<svg width="124" height="124" viewBox="0 0 64 64" role="img" aria-label="Live stamp preview: Deccan Riders Club" style="flex:none;transform:rotate(-8deg)"><defs><path id="ccR" d="M32 32m-23 0a23 23 0 1 1 46 0a23 23 0 1 1-46 0"></path></defs><circle cx="32" cy="32" r="29.5" fill="none" stroke="#1F5F6E" stroke-width="2.5" stroke-dasharray="40 2 18 1"></circle><circle cx="32" cy="32" r="17" fill="none" stroke="#1F5F6E" stroke-width="1" stroke-dasharray="2 1.5"></circle><text font-family="Manrope" font-size="6" font-weight="800" letter-spacing=".9" fill="#1F5F6E"><textPath href="#ccR">DECCAN RIDERS · HYDERABAD ·</textPath></text><rect x="21" y="21" width="22" height="22" rx="6" fill="#2B7A8C"></rect><path d="M24 39l5-8 3 4 3-5 5 9z" fill="#F7C98B"></path><circle cx="37" cy="27" r="2.5" fill="#FFF3DC"></circle></svg>
+<div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:6px">
+<span role="status" style="align-self:flex-start;background:#FBEBD8;color:#6B3A0E;font-size:13px;font-weight:800;padding:6px 10px;border-radius:999px;transform:rotate(-3deg);box-shadow:0 2px 0 #D9822B">Your stamp is inked!</span>
+<div style="font-size:16px;font-weight:800">Deccan Riders Club</div>
+<div style="font-size:12px;color:#4A5A58">Updates as you type the name and pick a picture. It rides on trips, invites and share cards.</div>
+<div style="font-size:12px;font-weight:800;color:#D9822B">+100 RP · Founder patch</div>
+</div>
+</section>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+<button style="min-height:56px;border:1px solid #2B7A8C;border-radius:14px;background:#E2EFF2;color:#1F5F6E;font:700 14px Manrope,sans-serif;display:flex;align-items:center;justify-content:center;gap:8px;padding:0 8px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h3l2-3h6l2 3h3v13H4z"></path><circle cx="12" cy="13" r="4"></circle></svg><span style="text-align:left;line-height:1.2">Club picture<br><span style="font-size:11px;font-weight:600">Change · 2 MB max</span></span></button>
+<button style="min-height:56px;border:2px dashed #9FB4B8;border-radius:14px;background:#fff;color:#1F5F6E;font:700 14px Manrope,sans-serif;display:flex;align-items:center;justify-content:center;gap:8px;padding:0 8px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"></rect><path d="M3 16l5-5 4 4 3-3 6 6"></path></svg>Add a cover photo</button>
+</div>
+<div role="radiogroup" aria-label="Stamp ink colour" style="display:flex;align-items:center;gap:8px">
+<span style="flex:1;font-size:14px;font-weight:800">Stamp ink</span>
+<button role="radio" aria-checked="true" aria-label="Deep teal ink" style="width:44px;height:44px;border-radius:22px;border:3px solid #D9822B;background:#1F5F6E"></button>
+<button role="radio" aria-checked="false" aria-label="Rust ink" style="width:44px;height:44px;border-radius:22px;border:3px solid #F6F4F0;box-shadow:0 0 0 1px #CBD5D3;background:#B5651D"></button>
+<button role="radio" aria-checked="false" aria-label="Road black ink" style="width:44px;height:44px;border-radius:22px;border:3px solid #F6F4F0;box-shadow:0 0 0 1px #CBD5D3;background:#2F3438"></button>
+<button role="radio" aria-checked="false" aria-label="Ghat green ink" style="width:44px;height:44px;border-radius:22px;border:3px solid #F6F4F0;box-shadow:0 0 0 1px #CBD5D3;background:#2E7D4F"></button>
+</div>
+<a href="#" style="text-decoration:none;color:#1F2328;background:#fff;border:1px solid #E4E9E8;border-radius:16px;min-height:56px;padding:0 10px 0 14px;display:flex;align-items:center;gap:10px"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#2B7A8C" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="8" r="3"></circle><path d="M3 19c0-3 3-5 6-5s6 2 6 5M16 11l2 2 4-4"></path></svg><span style="flex:1;font-size:12px;color:#4A5A58"><b style="display:block;font-size:15px;color:#1F2328">Who can join</b>Anyone for now · set a level, km, rides or patches</span><span style="font-size:12px;color:#4A5A58">Optional</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#4A5A58" stroke-width="2" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg></a>
+<section style="background:#fff;border:1px solid #E4E9E8;border-radius:16px;padding:12px 14px;display:flex;flex-direction:column;gap:8px">
+<div style="display:flex;justify-content:space-between;align-items:baseline"><h2 style="margin:0;font-size:16px;font-weight:800">House rules of the road</h2><span style="font-size:12px;color:#4A5A58">Optional</span></div>
+<div style="font-size:13px;color:#4A5A58;line-height:1.45">Start from a common rule, or write your own.</div>
+<div style="display:flex;flex-wrap:wrap;gap:8px">
+<button aria-pressed="true" style="height:40px;padding:0 12px;border-radius:20px;border:2px solid #2B7A8C;background:#E2EFF2;color:#1F5F6E;font:700 13px Manrope,sans-serif;display:flex;align-items:center;gap:4px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg>Full riding gear</button>
+<button aria-pressed="false" style="height:40px;padding:0 12px;border-radius:20px;border:1px solid #CBD5D3;background:#fff;color:#1F2328;font:700 13px Manrope,sans-serif">Follow the lead rider</button>
+<button aria-pressed="false" style="height:40px;padding:0 12px;border-radius:20px;border:1px solid #CBD5D3;background:#fff;color:#1F2328;font:700 13px Manrope,sans-serif">No racing</button>
+<button aria-pressed="false" style="height:40px;padding:0 12px;border-radius:20px;border:1px solid #CBD5D3;background:#fff;color:#1F2328;font:700 13px Manrope,sans-serif">Be kind in chat</button>
+</div>
+<button style="height:44px;border:0;background:none;color:#2B7A8C;font:700 14px Manrope,sans-serif;display:flex;align-items:center;gap:8px;padding:0"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>Write your own rule</button>
+</section>
+</div>
+<div style="padding:12px 16px 20px;background:#fff;border-top:1px solid #E4E9E8">
+<button style="width:100%;height:56px;border:0;border-radius:16px;background:#2B7A8C;color:#fff;font:800 16px Manrope,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.2">Next: round up the pack<span style="font-size:12px;font-weight:600;opacity:.9">Invite riders</span></button>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

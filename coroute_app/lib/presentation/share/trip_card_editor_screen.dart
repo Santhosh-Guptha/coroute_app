@@ -7,6 +7,9 @@ import '../../core/ui/ui.dart';
 import '../../data/services/share_kit_service.dart';
 import '../../domain/share/share_kit_models.dart';
 import '../report/ride_share_card.dart';
+import '../invite_share_v362/inv_widgets_v362.dart'; // v3.62 wave 4
+import '../invite_share_v362/share_studio_screen.dart';
+import '../invite_share_v362/studio_sources_v362.dart';
 import 'share_card_renderers.dart';
 import 'trip_photo_adjust_sheet.dart';
 import 'share_kit_sheet.dart';
@@ -35,7 +38,10 @@ class TripCardEditorScreen extends StatefulWidget {
     required RideShareData data,
     String shareLink = '',
   }) =>
-      Navigator.of(context).push(
+      // v3.62 wave 4: the card studio (Share_Templates, Share_Editor) with `redesignV362` on; off, this editor unchanged.
+      invV362OnNow(context)
+          ? ShareStudioScreen.open(context, StudioInput.rideRecap(data, link: shareLink))
+          : Navigator.of(context).push(
         MaterialPageRoute<void>(
           builder: (_) => TripCardEditorScreen(data: data, shareLink: shareLink),
         ),

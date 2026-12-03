@@ -12,6 +12,9 @@ import '../../domain/ride/ride_kind.dart';
 import '../../domain/share/share_kit_models.dart';
 import '../../domain/trips/trip_plan.dart';
 import '../account/email_verify_banner.dart';
+import '../invite_share_v362/inv_widgets_v362.dart'; // v3.62 wave 4
+import '../invite_share_v362/share_studio_screen.dart';
+import '../invite_share_v362/studio_sources_v362.dart';
 import '../share/share_kit_sheet.dart';
 
 /// v3.64 planned trips: small shared pieces (cards, chips, dialogs, result handling).
@@ -28,6 +31,11 @@ Future<void> shareTripInvite(BuildContext context, TripSummary t) async {
   final when = TripPlanRules.whenLabel(t.scheduledAt);
   final link = tripInviteLink(t.joinCode);
   if (FeatureFlagsService.on('shareKit')) {
+    // v3.62 wave 4: the card studio (Share_InviteTemplates) with `redesignV362` on; off, the Share Kit sheet unchanged.
+    if (invV362OnNow(context)) {
+      await ShareStudioScreen.open(context, StudioInput.tripInvite(t, detail: context.read<TripPlansService?>()?.detail(t.tripId), link: link));
+      return;
+    }
     await showShareKitSheet(
       context,
       payload: ShareItemPayload.plannedTrip(

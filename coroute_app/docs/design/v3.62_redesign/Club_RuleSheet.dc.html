@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Edit a rule</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#2B7A8C}a:hover{color:#1F5F6E}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; position: relative; overflow: hidden; font-family: Manrope, system-ui, sans-serif; color: #1F2328; background: #F6F4F0">
+<div style="height:56px;background:#fff;border-bottom:1px solid #E4E9E8;display:flex;align-items:center;padding:0 16px;font-size:18px;font-weight:800">Tune up the club</div>
+<div style="padding:14px 16px;display:flex;flex-direction:column;gap:8px">
+<div style="height:90px;border-radius:16px;background:linear-gradient(170deg,#F7C98B 0%,#F3A86A 40%,#2B7A8C 100%)"></div>
+<div style="height:48px;border-radius:12px;background:#fff;border:1px solid #E4E9E8"></div>
+<div style="height:80px;border-radius:12px;background:#fff;border:1px solid #E4E9E8"></div>
+</div>
+<div style="position:absolute;inset:0;background:rgba(15,20,24,.55)"></div>
+<section role="dialog" aria-label="Rule 2" style="position:absolute;left:0;right:0;bottom:0;background:#fff;border-radius:24px 24px 0 0;padding:10px 16px 20px;display:flex;flex-direction:column;gap:12px">
+<div style="width:40px;height:4px;border-radius:2px;background:#CBD5D3;align-self:center"></div>
+<div style="display:flex;align-items:center;gap:10px">
+<span aria-hidden="true" style="width:40px;height:40px;border-radius:20px;background:#FBEBD8;color:#6B3A0E;font-size:18px;font-weight:800;display:grid;place-items:center;transform:rotate(-6deg);box-shadow:0 2px 0 #D9822B">2</span>
+<div><h2 style="margin:0;font-size:20px;font-weight:800">Rule 2</h2><div style="font-size:13px;color:#4A5A58">House rules of the road</div></div>
+</div>
+<div style="display:flex;flex-direction:column;gap:6px">
+<div style="display:flex;justify-content:space-between"><label for="rtext" style="font-size:13px;font-weight:700;color:#4A5A58">What riders should do</label><span style="font-size:12px;color:#4A5A58">29 / 140</span></div>
+<textarea id="rtext" rows="3" style="box-sizing:border-box;border:2px solid #2B7A8C;border-radius:12px;padding:10px 12px;font:500 15px/1.5 Manrope,sans-serif;color:#1F2328;resize:none">No overtaking the lead rider.</textarea>
+<div style="font-size:13px;color:#4A5A58">Short and clear works best. Phone numbers and links are not allowed.</div>
+</div>
+<div style="display:flex;gap:10px">
+<button style="flex:1;height:48px;border-radius:14px;border:1px solid #CBD5D3;background:#fff;font:700 14px Manrope,sans-serif;color:#1F2328;display:flex;align-items:center;justify-content:center;gap:6px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"></path></svg>Move up</button>
+<button style="flex:1;height:48px;border-radius:14px;border:1px solid #CBD5D3;background:#fff;font:700 14px Manrope,sans-serif;color:#1F2328;display:flex;align-items:center;justify-content:center;gap:6px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"></path></svg>Move down</button>
+</div>
+<button style="height:56px;border:0;border-radius:16px;background:#2B7A8C;color:#fff;font:800 16px Manrope,sans-serif">Done</button>
+<button style="height:48px;border:0;background:none;color:#B3261E;font:700 15px Manrope,sans-serif">Remove this rule</button>
+<div style="font-size:12px;color:#4A5A58;text-align:center">Removed by mistake? Tap Undo on the note that follows.</div>
+</section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

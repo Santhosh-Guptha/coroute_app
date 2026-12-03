@@ -29,7 +29,7 @@ const NOT_FOUND = { error: 'Crew not found.', code: 'CREW_NOT_FOUND' };
 const NOT_A_FRIEND = { error: 'You can only invite riders who are your friends.', code: 'NOT_A_FRIEND' };
 const DAY = 86400000;
 
-function registerCrewRoutes({ r, repo, hub = null, wrap, requireAdmin, flagsOf = () => null }) {
+function registerCrewRoutes({ r, repo, hub = null, wrap, requireAdmin, flagsOf = () => null, roadCredOf = () => null }) {
   const soda = repo.soda;
   const plans = PL.forRepo(repo);
   const perUser = (req) => req.user?.userId || req.ip;
@@ -42,9 +42,15 @@ function registerCrewRoutes({ r, repo, hub = null, wrap, requireAdmin, flagsOf =
   const voteLimiter = limiter(60 * 1000, 60, 'Too many votes. Wait a minute.');
 
   const isOn = (id) => { const fl = flagsOf(); return !fl || fl.isOn(id); };
+  // v3.62 redesign switch: strict (no flags object = off), like clubJoinRules.
+  const redesignOn = () => { const fl = flagsOf(); return !!fl && fl.isOn('redesignV362'); };
+  const redesignGate = (req, res, next) => (redesignOn() ? next() : res.status(404).set('Cache-Control', 'no-store').json({ ...FEATURE_OFF, feature: 'redesignV362' }));
   const feature = (id) => (req, res, next) => (isOn(id) ? next() : res.status(403).set('Cache-Control', 'no-store').json({ ...FEATURE_OFF, feature: id }));
   const sendErr = (res, e) => {
-    if (e instanceof CR.CrewError) return res.status(e.status).json({ error: e.message, code: e.code });
+    if (e instanceof CR.CrewError) {
+      // v3.62: validation details for the club editor (which key, why, which rule).
+      return res.status(e.status).json({ error: e.message, code: e.code, ...(e.key ? { key: e.key } : {}), ...(e.reason ? { reason: e.reason } : {}), ...(Number.isInteger(e.index) ? { index: e.index } : {}) });
+    }
     throw e;
   };
   const notify = (userId, payload) => {
@@ -135,10 +141,42 @@ function registerCrewRoutes({ r, repo, hub = null, wrap, requireAdmin, flagsOf =
     settings: { membersCanCreatePolls: !!(crew.settings && crew.settings.membersCanCreatePolls) },
     myRole: me ? me.role : null,
     canInvite: CR.canManage(me), canCreatePoll: isOn('crewPolls') && CR.canCreatePoll(crew, me),
+    ...(redesignOn() ? clubExtras(crew, me) : {}),
   });
-  const memberView = (u, m, blockedMe) => ({
+  /**
+   * v3.62 club page fields (redesignV362): look, city, cover + framing, house rules, and my acceptance.
+   * `rulesAccepted` = I accepted on or after the rules last changed.
+   */
+  const clubExtras = (crew, me) => {
+    const hr = crew.houseRules || null;
+    const acceptedAt = me && me.rulesAcceptedAt ? me.rulesAcceptedAt : null;
+    return {
+      look: { stampInk: null, ringText: null, accent: null, ...(crew.look || {}) },
+      city: crew.city || null,
+      cover: crew.cover && crew.cover.coverId ? { url: A.avatarUrlOf(crew.cover.coverId), crop: crew.cover.crop || null, updatedAt: crew.cover.updatedAt || null } : null,
+      houseRules: { rules: hr ? hr.rules || [] : [], requireAccept: !!(hr && hr.requireAccept), updatedAt: hr ? hr.updatedAt || null : null },
+      rulesAcceptedAt: acceptedAt,
+      rulesAccepted: !!acceptedAt && acceptedAt >= ((hr && hr.updatedAt) || 0),
+      canEditClub: CR.canManage(me),
+    };
+  };
+  const memberView = (u, m, blockedMe, viewerManages = false) => ({
     username: u.username || '', displayName: firstNameOf(u.name), avatarUrl: blockedMe ? null : avatarOf(u), role: m.role, joinedAt: m.joinedAt,
+    // v3.62 (redesignV362): the admins see when each member accepted the house rules.
+    ...(viewerManages && redesignOn() ? { rulesAcceptedAt: m.rulesAcceptedAt || null } : {}),
   });
+
+  // v3.62 pinned message view (usernames only). chat.js requires crews.js, so it is loaded lazily.
+  const CH = () => require('./chat');
+  const pinView = async (pm) => {
+    const users = await usersByIds([pm.message.senderId, pm.pinned.by]);
+    const u = users.get(pm.message.senderId);
+    return {
+      messageId: pm.message.messageId, text: pm.message.text, at: pm.message.at,
+      from: u ? { username: u.username || '', displayName: firstNameOf(u.name), avatarUrl: avatarOf(u) } : { username: '', displayName: 'Former rider', avatarUrl: null },
+      pinnedAt: pm.pinned.at, pinnedBy: users.get(pm.pinned.by) ? users.get(pm.pinned.by).username || null : null,
+    };
+  };
 
   const pollView = (poll, votes, viewerId, me, users, now) => {
     const t = CR.tally(poll, votes);
@@ -249,7 +287,7 @@ function registerCrewRoutes({ r, repo, hub = null, wrap, requireAdmin, flagsOf =
     if (!swept.crew || !me) return res.status(404).set('Cache-Control', 'no-store').json(NOT_FOUND);
     const blockedMe = await blockersOf(req.user.userId);
     const members = swept.members.filter((m) => swept.users.get(m.userId))
-      .map((m) => memberView(swept.users.get(m.userId), m, blockedMe.has(m.userId)));
+      .map((m) => memberView(swept.users.get(m.userId), m, blockedMe.has(m.userId), CR.canManage(me)));
     const order = { ADMIN: 0, CO_ADMIN: 1, MEMBER: 2 };
     members.sort((a, b) => order[a.role] - order[b.role] || a.joinedAt - b.joinedAt);
     let invites = [];
@@ -261,17 +299,35 @@ function registerCrewRoutes({ r, repo, hub = null, wrap, requireAdmin, flagsOf =
         createdAt: i.createdAt, expiresAt: i.expiresAt,
       }));
     }
-    res.set('Cache-Control', 'no-store').json({ ok: true, crew: crewView(swept.crew, me), members, invites });
+    // v3.62 pinned club chat message (redesignV362); hidden when its writer and I blocked each other.
+    let pinned;
+    if (redesignOn()) {
+      const pm = await CH().pinnedOf(soda, swept.crew.crewId).catch(() => null);
+      pinned = pm && !(await F.blockedEither(soda, req.user.userId, pm.message.senderId).catch(() => false)) ? await pinView(pm) : null;
+    }
+    res.set('Cache-Control', 'no-store').json({ ok: true, crew: crewView(swept.crew, me), members, invites, ...(pinned !== undefined ? { pinned } : {}) });
   }));
 
   r.patch('/crews/:crewId', writeLimiter, wrap(async (req, res) => {
     const found = await mine(req);
     if (!found) return res.status(404).json(NOT_FOUND);
-    if (found.me.role !== CR.ROLES.ADMIN) return res.status(403).json({ error: 'Only the crew admin can change the crew.', code: 'NOT_CREW_ADMIN' });
-    if (found.crew.club) return res.status(409).json(CLUB_MANAGED);
     const b = req.body && typeof req.body === 'object' ? req.body : {};
+    // v3.62 club fields (look, city, houseRules, requireRulesAccept; switch redesignV362): the admin and co-admins,
+    // operator clubs included (like join rules). Off: they are ignored, as before. The older fields stay admin only
+    // and, for operator clubs, managed in the operator console.
+    const clubKeys = redesignOn() ? CR.CLUB_FIELDS.filter((k) => b[k] !== undefined) : [];
+    const legacy = ['name', 'description', 'membersCanCreatePolls', 'visibility'].some((k) => b[k] !== undefined);
+    if (!clubKeys.length || legacy) {
+      if (found.me.role !== CR.ROLES.ADMIN) return res.status(403).json({ error: 'Only the crew admin can change the crew.', code: 'NOT_CREW_ADMIN' });
+      if (found.crew.club) return res.status(409).json(CLUB_MANAGED);
+    } else if (!CR.canManage(found.me)) {
+      return res.status(403).json({ error: 'Only the club admin and co-admins can change the club look and rules.', code: 'NOT_CREW_ADMIN' });
+    }
     try {
-      const crew = await CR.updateCrew(soda, found.crew, { name: b.name, description: b.description, membersCanCreatePolls: b.membersCanCreatePolls, visibility: b.visibility });
+      // One write for every field (the fresh doc, so a cover or join-rules change made meanwhile is kept).
+      const fresh = await CR.getCrew(soda, found.crew.crewId);
+      const extra = clubKeys.length ? CR.clubPatchOf(fresh, b, req.user.userId) : {};
+      const crew = await CR.updateCrew(soda, { ...fresh, ...extra }, { name: b.name, description: b.description, membersCanCreatePolls: b.membersCanCreatePolls, visibility: b.visibility });
       await toMembers(crew.crewId, { type: 'CREW_UPDATED', crewId: crew.crewId, event: 'SETTINGS' }, req.user.userId);
       res.json({ ok: true, crew: crewView(crew, found.me) });
     } catch (e) { sendErr(res, e); }
@@ -495,6 +551,118 @@ function registerCrewRoutes({ r, repo, hub = null, wrap, requireAdmin, flagsOf =
     await CR.deletePoll(soda, f.poll);
     await updated(f.crew.crewId, f.poll.pollId, { deleted: true });
     res.json({ ok: true, deleted: true });
+  }));
+
+  // ---- v3.62 club join conditions (switch clubJoinRules; off = 404) ----
+  // Rules use verified riding only (crews.validateJoinRules). The admin and co-admins set them; members already in
+  // stay in. Eligibility is open to any signed-in rider who can see the club (blocked either way = 404); the
+  // numbers in `have` are the asking rider's own, never another rider's.
+  const joinRulesOn = (req, res, next) => {
+    const fl = flagsOf();
+    if (fl && fl.isOn('clubJoinRules') && roadCredOf()) return next();
+    return res.status(404).set('Cache-Control', 'no-store').json({ ...FEATURE_OFF, feature: 'clubJoinRules' });
+  };
+  const anyCrew = async (req) => {
+    const crewId = String(req.params.crewId || '');
+    const crew = CR.isCrewId(crewId) ? await CR.getCrew(soda, crewId) : null;
+    if (!crew) return null;
+    if (await F.blockedEither(soda, req.user.userId, crew.adminId)) return null;
+    return crew;
+  };
+  const rulesView = (crew) => {
+    const jr = crew.joinRules || null;
+    if (!jr) return null;
+    const { updatedBy, ...rest } = jr; // eslint-disable-line no-unused-vars
+    return rest;
+  };
+
+  // v3.62: members and admins read the club's join conditions (non-members use /eligibility, which also has them).
+  r.get('/crews/:crewId/join-rules', joinRulesOn, readLimiter, wrap(async (req, res) => {
+    const found = await mine(req);
+    if (!found) return res.status(404).set('Cache-Control', 'no-store').json(NOT_FOUND);
+    const jr = found.crew.joinRules || null;
+    res.set('Cache-Control', 'no-store').json({
+      ok: true, crewId: found.crew.crewId, rules: rulesView(found.crew),
+      allowApprovalOverride: !jr || jr.allowApprovalOverride !== false, canEdit: CR.canManage(found.me),
+    });
+  }));
+
+  r.put('/crews/:crewId/join-rules', joinRulesOn, writeLimiter, wrap(async (req, res) => {
+    const found = await mine(req);
+    if (!found) return res.status(404).json(NOT_FOUND);
+    if (!CR.canManage(found.me)) return res.status(403).json({ error: 'Only the club admin and co-admins can set join conditions.', code: 'NOT_CREW_ADMIN' });
+    const RC = require('./road_cred');
+    const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body : null;
+    let rules = null;
+    if (body && body.clear === true && Object.keys(body).length === 1) rules = null;
+    else {
+      try { rules = CR.validateJoinRules(body, { allowedBadgeIds: RC.JOINABLE_BADGE_IDS }); } catch (e) {
+        if (e instanceof CR.CrewError) return res.status(e.status).json({ error: e.message, code: e.code, key: e.key || null });
+        throw e;
+      }
+    }
+    const crew = await CR.setJoinRules(soda, found.crew, rules, req.user.userId);
+    // How many current members would qualify today (counts only, no names or numbers).
+    let wouldQualify = null;
+    if (rules) {
+      const rc = roadCredOf();
+      wouldQualify = 0;
+      const members = await CR.membersOf(soda, crew.crewId);
+      for (const m of members.slice(0, 1000)) if ((await rc.eligibility(crew, m.userId).catch(() => ({ qualifies: false }))).qualifies) wouldQualify++;
+      wouldQualify = { qualify: wouldQualify, members: members.length };
+    }
+    res.set('Cache-Control', 'no-store').json({ ok: true, rules: rulesView(crew), wouldQualify });
+  }));
+
+  r.get('/crews/:crewId/eligibility', joinRulesOn, readLimiter, wrap(async (req, res) => {
+    const crew = await anyCrew(req);
+    if (!crew) return res.status(404).set('Cache-Control', 'no-store').json(NOT_FOUND);
+    const out = await roadCredOf().eligibility(crew, req.user.userId);
+    const member = !!(await CR.memberOf(soda, crew.crewId, req.user.userId));
+    res.set('Cache-Control', 'no-store').json({
+      ok: true, crewId: crew.crewId, member, rules: rulesView(crew),
+      qualifies: out.qualifies, met: out.met, missing: out.missing, canLead: out.canLead,
+      allowApprovalOverride: !crew.joinRules || crew.joinRules.allowApprovalOverride !== false,
+    });
+  }));
+
+  r.post('/crews/:crewId/eligibility/remind', joinRulesOn, writeLimiter, wrap(async (req, res) => {
+    const crew = await anyCrew(req);
+    if (!crew) return res.status(404).json(NOT_FOUND);
+    if (await CR.memberOf(soda, crew.crewId, req.user.userId)) return res.status(409).json({ error: 'You are already in this club.', code: 'ALREADY_MEMBER' });
+    const out = await roadCredOf().remind(crew.crewId, req.user.userId);
+    res.json({ ok: true, ...out });
+  }));
+
+  // ---- v3.62 house rules acceptance and the pinned chat message (switch redesignV362; off = 404) ----
+  r.post('/crews/:crewId/rules/accept', redesignGate, writeLimiter, wrap(async (req, res) => {
+    const found = await mine(req);
+    if (!found) return res.status(404).json(NOT_FOUND);
+    const hr = found.crew.houseRules;
+    if (!hr || !(hr.rules || []).length) return res.status(409).json({ error: 'This club has no house rules yet.', code: 'NO_RULES' });
+    const m = await CR.setRulesAccepted(soda, found.crew.crewId, req.user.userId);
+    res.set('Cache-Control', 'no-store').json({ ok: true, rulesAcceptedAt: m.rulesAcceptedAt, rulesAccepted: true, rulesUpdatedAt: hr.updatedAt || null });
+  }));
+
+  // Pin: the admin and co-admins (the riders who can already delete any message in the club chat). One at a time:
+  // pinning another message replaces the pin.
+  r.put('/crews/:crewId/chat/pin', redesignGate, writeLimiter, wrap(async (req, res) => {
+    const found = await mine(req);
+    if (!found) return res.status(404).json(NOT_FOUND);
+    if (!CR.canManage(found.me)) return res.status(403).json({ error: 'Only the club admin and co-admins can pin a message.', code: 'NOT_CREW_ADMIN' });
+    const out = await CH().pinMessage(soda, found.crew.crewId, String(req.body?.messageId || ''), req.user.userId);
+    if (!out) return res.status(404).json({ error: 'Message not found.', code: 'NOT_FOUND' });
+    await toMembers(found.crew.crewId, { type: 'CREW_UPDATED', crewId: found.crew.crewId, event: 'SETTINGS' }, req.user.userId);
+    res.set('Cache-Control', 'no-store').json({ ok: true, pinned: await pinView(out) });
+  }));
+
+  r.delete('/crews/:crewId/chat/pin', redesignGate, writeLimiter, wrap(async (req, res) => {
+    const found = await mine(req);
+    if (!found) return res.status(404).json(NOT_FOUND);
+    if (!CR.canManage(found.me)) return res.status(403).json({ error: 'Only the club admin and co-admins can unpin a message.', code: 'NOT_CREW_ADMIN' });
+    const removed = await CH().unpinMessage(soda, found.crew.crewId);
+    if (removed) await toMembers(found.crew.crewId, { type: 'CREW_UPDATED', crewId: found.crew.crewId, event: 'SETTINGS' }, req.user.userId);
+    res.json({ ok: true, pinned: null });
   }));
 
   // ---- admin console (moderation; not behind the switches) ----

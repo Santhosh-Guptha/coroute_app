@@ -1,0 +1,319 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script src="preview-stub.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Quick start guide | CoRoute</title>
+<meta name="description" content="Set up CoRoute in ten minutes: sign in, allow the permissions, add your emergency contact, Medical ID and bike, then start a solo or group ride.">
+<link rel="canonical" href="https://coroute.example/guide">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="CoRoute">
+<meta property="og:title" content="Quick start guide | CoRoute">
+<meta property="og:description" content="Set up CoRoute in ten minutes: sign in, allow the permissions, add your emergency contact, Medical ID and bike, then start a solo or group ride.">
+<meta property="og:url" content="https://coroute.example/guide">
+<meta property="og:image" content="https://coroute.example/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="CoRoute logo with the words: keep your group together on every ride">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Quick start guide | CoRoute">
+<meta name="twitter:description" content="Set up CoRoute in ten minutes: sign in, allow the permissions, add your emergency contact, Medical ID and bike, then start a solo or group ride.">
+<meta name="twitter:image" content="https://coroute.example/og-image.png">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#F6F4F0">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#15181C">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="site.webmanifest">
+<link rel="preload" href="fonts/manrope-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="assets/site.css">
+<link rel="stylesheet" href="assets/legal.css">
+<script src="assets/theme-init.js"></script>
+<script src="assets/site.js" defer></script>
+<script src="assets/legal.js" defer></script>
+</head>
+<!-- 3.57: rendered from docs/handbook/users/quick_start.md (keep the two in step). Linked from the welcome e-mail. -->
+<body data-page="guide">
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="site-header" data-header>
+  <div class="site-header__inner container">
+    <a class="brand" href="home.html" aria-label="CoRoute home">
+      <svg class="brand__mark" viewBox="0 0 100 100" aria-hidden="true" focusable="false"><rect width="100" height="100" rx="22.5" fill="#2B7A8C"/><g transform="translate(12.66 15.85) scale(0.7322)"><path d="M10 64C10 36 30 14 56 14c22 0 36 16 36 36v18c0 8-6 14-14 14H24c-8 0-14-6-14-14z" fill="#F6F4F0"/><path d="M28 58c18 0 30-12 64-16v16c-20 2-32 10-48 12z" fill="#15181C"/><circle cx="76" cy="30" r="7" fill="#D9822B"/></g></svg>
+      <svg class="brand__word" aria-hidden="true" focusable="false" viewBox="0 0 8560 1540"><g transform="translate(0 1500) scale(1 -1)" fill="currentColor"><path transform="translate(0.0 0)" d="M758 -30Q542 -30 385.5 64.0Q229 158 144.5 327.0Q60 496 60 720Q60 944 144.5 1113.0Q229 1282 385.5 1376.0Q542 1470 758 1470Q1006 1470 1174.5 1347.0Q1343 1224 1412 1014L1138 938Q1098 1069 1003.0 1141.5Q908 1214 758 1214Q621 1214 529.5 1153.0Q438 1092 392.0 981.0Q346 870 346 720Q346 570 392.0 459.0Q438 348 529.5 287.0Q621 226 758 226Q908 226 1003.0 299.0Q1098 372 1138 502L1412 426Q1343 216 1174.5 93.0Q1006 -30 758 -30Z"/><path transform="translate(2814.4 0)" d="M140 0V1440H748Q769 1440 804.5 1438.5Q840 1437 868 1432Q997 1412 1079.5 1347.0Q1162 1282 1201.0 1183.5Q1240 1085 1240 964Q1240 783 1150.0 654.5Q1060 526 868 496L748 488H412V0ZM952 0 668 586 948 640 1260 0ZM412 742H736Q757 742 782.0 744.0Q807 746 828 752Q883 767 913.0 802.5Q943 838 954.5 881.5Q966 925 966 964Q966 1003 954.5 1046.5Q943 1090 913.0 1125.5Q883 1161 828 1176Q807 1182 782.0 1184.0Q757 1186 736 1186H412Z"/><path transform="translate(4098.4 0)" d="M626 -30Q463 -30 340.0 43.0Q217 116 148.5 244.5Q80 373 80 540Q80 709 150.0 837.5Q220 966 343.0 1038.0Q466 1110 626 1110Q789 1110 912.5 1037.0Q1036 964 1105.0 835.5Q1174 707 1174 540Q1174 372 1104.5 243.5Q1035 115 911.5 42.5Q788 -30 626 -30ZM626 224Q757 224 821.5 312.5Q886 401 886 540Q886 684 820.5 770.0Q755 856 626 856Q537 856 480.0 816.0Q423 776 395.5 705.0Q368 634 368 540Q368 395 433.5 309.5Q499 224 626 224Z"/><path transform="translate(5296.4 0)" d="M542 -32Q415 -32 335.0 11.0Q255 54 210.5 120.0Q166 186 147.0 257.5Q128 329 124.0 388.0Q120 447 120 474V1080H396V570Q396 533 400.0 475.5Q404 418 425.0 360.0Q446 302 493.5 263.0Q541 224 628 224Q663 224 703.0 235.0Q743 246 778.0 277.5Q813 309 835.5 370.5Q858 432 858 532L1014 458Q1014 330 962.0 218.0Q910 106 805.5 37.0Q701 -32 542 -32ZM892 0V358H858V1080H1132V0Z"/><path transform="translate(6512.4 0)" d="M788 0Q676 -21 568.5 -18.5Q461 -16 376.5 19.5Q292 55 248 134Q208 208 206.0 284.5Q204 361 204 458V1380H476V474Q476 411 477.5 360.5Q479 310 498 280Q534 223 613.0 218.0Q692 213 788 226ZM20 870V1080H788V870Z"/><path transform="translate(7344.4 0)" d="M642 -30Q476 -30 349.5 41.5Q223 113 151.5 238.5Q80 364 80 526Q80 703 150.0 834.0Q220 965 343.0 1037.5Q466 1110 626 1110Q796 1110 915.0 1030.0Q1034 950 1091.0 805.0Q1148 660 1131 464H862V564Q862 729 809.5 801.5Q757 874 638 874Q499 874 433.5 789.5Q368 705 368 540Q368 389 433.5 306.5Q499 224 626 224Q706 224 763.0 259.0Q820 294 850 360L1122 282Q1061 134 929.5 52.0Q798 -30 642 -30ZM284 464V666H1000V464Z"/></g><g transform="translate(1310.8 167.6) scale(16.51)"><path d="M10 64C10 36 30 14 56 14c22 0 36 16 36 36v18c0 8-6 14-14 14H24c-8 0-14-6-14-14z" fill="currentColor"/><path d="M28 58c18 0 30-12 64-16v16c-20 2-32 10-48 12z" fill="#5FB3C4"/><circle cx="76" cy="30" r="7" fill="#D9822B"/></g></svg>
+    </a>
+    <nav class="site-nav" aria-label="Main">
+      <ul class="site-nav__list">
+        <li><a class="site-nav__link" href="features.html" data-nav="features">Features</a></li>
+        <li><a class="site-nav__link" href="safety.html" data-nav="safety">Safety</a></li>
+        <li><a class="site-nav__link" href="how-it-works.html" data-nav="how-it-works">How it works</a></li>
+        <li><a class="site-nav__link" href="leaderboard.html" data-nav="leaderboard">Leaderboard</a></li>
+        <li><a class="site-nav__link" href="rewards.html" data-nav="rewards">Rewards</a></li>
+        <li><a class="site-nav__link" href="https://coroute.example/plans" data-nav="plans">Plans</a></li>
+        <li><a class="site-nav__link" href="https://coroute.example/privacy-and-security" data-nav="privacy-and-security">Your data</a></li>
+      </ul>
+    </nav>
+    <div class="site-header__actions">
+      <button class="theme-toggle-btn" id="theme-toggle" type="button" data-mode="system" aria-label="Theme: system. Change theme" title="Theme: system">
+        <svg class="icon i-system" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-system"/></svg>
+        <svg class="icon i-sun" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-sun"/></svg>
+        <svg class="icon i-moon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-moon"/></svg>
+      </button>
+      <a class="site-header__account" href="https://coroute.example/account" data-nav="account">Account</a>
+      <a class="btn btn--primary site-header__cta" href="get.html" data-nav="get">Get the app</a>
+      <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-menu">
+        <span class="nav-toggle__label sr-only">Menu</span>
+        <svg class="icon i-menu" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-menu"/></svg>
+        <svg class="icon i-close" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-close"/></svg>
+      </button>
+    </div>
+  </div>
+  <div class="mobile-menu" id="site-menu" hidden>
+    <nav aria-label="Main menu">
+      <ul class="mobile-menu__list">
+        <li><a class="mobile-menu__link" href="features.html" data-nav="features">Features<svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-arrow-right"/></svg></a></li>
+        <li><a class="mobile-menu__link" href="safety.html" data-nav="safety">Safety<svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-arrow-right"/></svg></a></li>
+        <li><a class="mobile-menu__link" href="how-it-works.html" data-nav="how-it-works">How it works<svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-arrow-right"/></svg></a></li>
+        <li><a class="mobile-menu__link" href="leaderboard.html" data-nav="leaderboard">Leaderboard<svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-arrow-right"/></svg></a></li>
+        <li><a class="mobile-menu__link" href="rewards.html" data-nav="rewards">Rewards and road cred<svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-arrow-right"/></svg></a></li>
+        <li><a class="mobile-menu__link" href="https://coroute.example/plans" data-nav="plans">Plans<svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-arrow-right"/></svg></a></li>
+        <li><a class="mobile-menu__link" href="https://coroute.example/privacy-and-security" data-nav="privacy-and-security">Your data is protected<svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-arrow-right"/></svg></a></li>
+        <li><a class="mobile-menu__link" href="https://coroute.example/account" data-nav="account">Account and sign in<svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-arrow-right"/></svg></a></li>
+        <li><a class="mobile-menu__link" href="home.html#reviews">Reviews<svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-arrow-right"/></svg></a></li>
+        <li><a class="mobile-menu__link" href="get.html" data-nav="get">Get the app<svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-arrow-right"/></svg></a></li>
+      </ul>
+      <ul class="mobile-menu__minor">
+        <li><a href="about.html" data-nav="about">About</a></li>
+        <li><a href="https://coroute.example/privacy" data-nav="privacy">Privacy</a></li>
+        <li><a href="home.html#feedback">Contact</a></li>
+      </ul>
+    </nav>
+    <div class="mobile-menu__foot">
+      <a class="btn btn--primary btn--lg btn--block" href="https://coroute.example/download">Download for Android</a>
+      
+      <button class="btn btn--soon btn--lg btn--block" type="button" aria-disabled="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-apple"/></svg>iOS app<span class="soon-more">: building now</span> <span class="soon-pill">Coming soon</span></button>
+      <p class="t-xs t-muted t-center">Android 7.0 or newer, iOS coming soon. Free to start. No ads.</p>
+    </div>
+  </div>
+</header>
+
+<main id="main" class="site-main" tabindex="-1">
+
+  <div class="legal-hero topo">
+    <div class="container">
+      <div class="legal-hero__inner">
+        <p class="eyebrow">Quick start</p>
+        <h1>Set up in ten minutes. Ride safer every time.</h1>
+        <p class="legal-hero__meta">Before your first ride: install the app, give it the permissions it needs, add the people to call in an emergency, add your bike, then ride.</p>
+      </div>
+    </div>
+      <div class="route-motif" aria-hidden="true" data-anim>
+        <svg viewBox="0 0 1440 220" preserveAspectRatio="xMidYMax slice" focusable="false">
+          <path class="rm-hill rm-hill--far" d="M0 128 L140 92 L260 116 L420 64 L560 110 L700 80 L860 44 L1000 100 L1140 70 L1300 106 L1440 76 V220 H0Z"/>
+          <path class="rm-hill rm-hill--near" d="M0 178 L180 132 L340 168 L520 136 L700 180 L880 146 L1060 176 L1240 136 L1440 168 V220 H0Z"/>
+          <path class="rm-road" d="M-20 200 C 260 200 380 130 640 138 S 1040 210 1460 120"/>
+          <path class="rm-centre" d="M-20 200 C 260 200 380 130 640 138 S 1040 210 1460 120"/>
+          <path class="rm-route" d="M-20 200 C 260 200 380 130 640 138 S 1040 210 1460 120"/>
+          <g class="rm-rider rm-rider--1"><circle r="9"/></g>
+          <g class="rm-rider rm-rider--2"><circle r="8"/></g>
+          <g class="rm-rider rm-rider--3"><circle r="8"/></g>
+          <g class="rm-rider rm-rider--4"><circle r="8"/></g>
+          <g class="rm-rider rm-rider--5"><circle r="8"/></g>
+        </svg>
+      </div>
+
+  </div>
+
+  <div class="container legal-layout">
+
+    <section class="legal-summary" aria-labelledby="guide-important">
+      <p class="eyebrow" id="guide-important">Important</p>
+      <ul class="legal-summary__list">
+        <li>In an emergency, call <b>112</b> first. CoRoute alerts your group and your emergency contact, but it does not replace emergency services.</li>
+        <li>Every safety feature is free for every rider: crash detection, SOS alerts to your group and your emergency contact, and a check-in when you have not arrived on time.</li>
+        <li>Joining a group ride is always free.</li>
+      </ul>
+    </section>
+
+    <nav class="legal-nav" aria-label="On this page">
+      <details class="legal-toc" open data-legal-toc>
+        <summary class="legal-toc__summary">On this page<span class="legal-toc__chev" aria-hidden="true"></span></summary>
+        <ol class="legal-toc__list" role="list">
+          <li><a class="legal-toc__link" href="#install"><span class="legal-toc__num">1</span>Install and sign in</a></li>
+          <li><a class="legal-toc__link" href="#permissions"><span class="legal-toc__num">2</span>Allow the permissions</a></li>
+          <li><a class="legal-toc__link" href="#emergency"><span class="legal-toc__num">3</span>Emergency contact and Medical ID</a></li>
+          <li><a class="legal-toc__link" href="#bike"><span class="legal-toc__num">4</span>Add your bike</a></li>
+          <li><a class="legal-toc__link" href="#solo"><span class="legal-toc__num">5</span>Start a solo ride</a></li>
+          <li><a class="legal-toc__link" href="#group"><span class="legal-toc__num">6</span>Create or join a group ride</a></li>
+          <li><a class="legal-toc__link" href="#remember"><span class="legal-toc__num">7</span>Remember on every ride</a></li>
+        </ol>
+      </details>
+    </nav>
+
+    <article class="legal-doc" aria-label="CoRoute quick start guide" data-legal-text>
+      <section class="legal-section" id="install" aria-labelledby="install-h">
+      <h2 id="install-h">1. Install and sign in</h2>
+      <ol>
+        <li>Install <b>CoRoute</b> on your Android phone (<a href="get.html">Get the app</a>).</li>
+        <li>Open it and sign in with your <b>Google account</b>, or with an <b>e-mail and password</b>.</li>
+        <li>New here? App 3.62 walks you through five short steps: <b>Get your rider ID</b>, <b>Who's riding?</b>, <b>Your iron horse</b> (your bike), <b>Your safety details</b> (emergency contact) and <b>Paint your ride</b> (light or dark). Finish them and the Rookie patch is yours.</li>
+        <li>CoRoute gives you a <b>username</b> (for example SwiftFalcon482). Other riders see you by this name. You can change it later in <b>Profile &gt; My profile</b>.</li>
+      </ol>
+      <p>You must be 18 or older to use CoRoute.</p>
+      </section>
+
+      <section class="legal-section" id="permissions" aria-labelledby="permissions-h">
+      <h2 id="permissions-h">2. Allow the permissions (and why)</h2>
+      <p>CoRoute asks for each permission when it needs it. In app 3.62 a short "Gear up your phone" tour shows all eight, says why before Android asks, and marks each one Needed or Recommended. Each one has a safety reason:</p>
+      <div class="legal-table-wrap">
+        <table class="legal-table">
+          <thead><tr><th scope="col">Permission</th><th scope="col">Why CoRoute needs it</th></tr></thead>
+          <tbody>
+            <tr><td data-label="Permission"><b>Location: Allow all the time</b></td><td data-label="Why">Your group sees you and crash detection keeps working with the screen off or the phone in your pocket. Used only during a ride.</td></tr>
+            <tr><td data-label="Permission"><b>Notifications</b></td><td data-label="Why">The ride notification, the crash countdown, SOS alerts from your group and friend or crew invites.</td></tr>
+            <tr><td data-label="Permission"><b>SMS: emergency texts</b></td><td data-label="Why">CoRoute sends a text from your phone to your emergency contacts when you raise an SOS or after a crash alarm, even if you can't touch the phone. Normal SMS charges from your carrier apply.</td></tr>
+            <tr><td data-label="Permission"><b>Microphone</b></td><td data-label="Why">Group talk (intercom) and Siren alerts. Only during a ride. Nothing is recorded.</td></tr>
+            <tr><td data-label="Permission"><b>Nearby devices / Bluetooth</b></td><td data-label="Why">Voice alerts and group talk through your helmet headset or earbuds, the offline link when there is no signal, and the rescue beacon after an unanswered crash.</td></tr>
+            <tr><td data-label="Permission"><b>Full-screen alerts</b> (Android 14+)</td><td data-label="Why">Shows the crash countdown over the lock screen so you can answer without unlocking.</td></tr>
+            <tr><td data-label="Permission"><b>Battery: Unrestricted</b></td><td data-label="Why">Stops the phone from closing CoRoute in the middle of a long ride.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>Then open <b>Profile &gt; Settings &gt; Safety health</b>. It checks your phone and shows a fix button for anything that is missing.</p>
+      </section>
+
+      <section class="legal-section" id="emergency" aria-labelledby="emergency-h">
+      <h2 id="emergency-h">3. Add your emergency contact and Medical ID</h2>
+      <ol>
+        <li>Go to <b>Profile &gt; Emergency contact &amp; Medical ID</b>. The row is amber until a contact is saved.</li>
+        <li>Enter your <b>emergency contact</b>: name and phone number. CoRoute alerts this person if you send an SOS or crash.</li>
+        <li>Optional but useful: <b>blood group</b>, <b>allergies</b> and <b>notes for a doctor</b>. These are shown on your lock screen and to the people helping you, only while your SOS or crash alert is open.</li>
+        <li>Tap <b>Save</b>.</li>
+      </ol>
+      </section>
+
+      <section class="legal-section" id="bike" aria-labelledby="bike-h">
+      <h2 id="bike-h">4. Add your bike</h2>
+      <ol>
+        <li>Go to <b>Profile &gt; My bikes</b> and tap <b>Add bike</b>.</li>
+        <li>Enter the make and model, pick the <b>bike type</b> and <b>colour</b>, and fill in engine size, tank and mileage (for an electric bike: mileage only).</li>
+        <li>Tap <b>Save to garage</b>.</li>
+      </ol>
+      <p>Your group sees your bike on the map in its type and colour. Riding on someone else's bike? Choose <b>I'm riding pillion (no bike)</b> when you join.</p>
+      </section>
+
+      <section class="legal-section" id="solo" aria-labelledby="solo-h">
+      <h2 id="solo-h">5. Start a solo ride</h2>
+      <ol>
+        <li>Tap the Ride key in the middle of the bottom bar, choose <b>Kick-start a ride</b> and then <b>Lone wolf ride</b> Pick where to (optional) and tap <b>Start ride</b>. In app 3.61 and older: the round <b>+</b> button, <b>Start solo ride</b>, a <b>Destination</b>, <b>Confirm and Create Trip</b>, then <b>Start the ride</b>.</li>
+        <li>Go. Crash detection starts once you are moving, and the screen stays on.</li>
+        <li>No signal where you are going? Use <b>Ride solo without internet</b>: crash detection and SOS by text keep working on your phone.</li>
+      </ol>
+      <p>With a destination and an emergency contact set, CoRoute also checks on you if you have not arrived by your expected time.</p>
+      <div class="guide-shots"><figure class="pg-shot"><div class="dev"><picture class="dev__shot"><source type="image/avif" srcset="assets/screens/home-320.avif 320w, assets/screens/home-480.avif 480w, assets/screens/home-636.avif 636w" sizes="(min-width: 600px) 200px, 46vw"><source type="image/webp" srcset="assets/screens/home-320.webp 320w, assets/screens/home-480.webp 480w, assets/screens/home-636.webp 636w" sizes="(min-width: 600px) 200px, 46vw"><img src="assets/screens/home-480.png" width="636" height="1386" alt="CoRoute home: Kick-start a ride, Join with a code, Plan a trip, a pit stop checklist before you roll and rides near you" loading="lazy" decoding="async"></picture></div><figcaption>Home: the safety strip and the Emergency button.</figcaption></figure><figure class="pg-shot"><div class="dev"><picture class="dev__shot"><source type="image/avif" srcset="assets/screens/noroute-320.avif 320w, assets/screens/noroute-480.avif 480w, assets/screens/noroute-636.avif 636w" sizes="(min-width: 600px) 200px, 46vw"><source type="image/webp" srcset="assets/screens/noroute-320.webp 320w, assets/screens/noroute-480.webp 480w, assets/screens/noroute-636.webp 636w" sizes="(min-width: 600px) 200px, 46vw"><img src="assets/screens/noroute-480.png" width="636" height="1386" alt="CoRoute Lone wolf, right now: ride alone with no route, SOS, crash detection and emergency texts on in every ride" loading="lazy" decoding="async"></picture></div><figcaption>A solo ride, right now: no route needed.</figcaption></figure></div>
+      </section>
+
+      <section class="legal-section" id="group" aria-labelledby="group-h">
+      <h2 id="group-h">6. Create or join a group ride</h2>
+      <p><b>Create a ride</b></p>
+      <ol>
+        <li>Tap the Ride key and choose <b>Kick-start a ride</b>, then <b>Pack ride</b>, or <b>Plan a trip</b> for a later day (app 3.61 and older: <b>+</b> and <b>Plan / start a group ride</b>). Set the <b>Destination</b>, add stops if you like, give the trip a name, and tap <b>Confirm and Create Trip</b>.</li>
+        <li>Share the ride <b>code</b> with your riders (or invite your crew from <b>People</b>).</li>
+        <li>When everyone is in, tap <b>Start the ride</b>.</li>
+      </ol>
+      <p><b>Join a ride</b></p>
+      <ol>
+        <li>Tap the Ride key and choose <b>Join with a code</b> (app 3.61 and older: <b>+</b> and <b>Join with a code</b>), then enter the code the trip owner shared. Or open a <b>Ride invitation</b> and tap <b>Accept</b>.</li>
+        <li>Joining a group ride is always free.</li>
+      </ol>
+      <p>If you cannot host a group ride, the app says so plainly. Group hosting is managed in <a href="https://coroute.example/account">your CoRoute account</a> on this website. Solo riding and every safety feature are free.</p>
+      </section>
+
+      <section class="legal-section" id="remember" aria-labelledby="remember-h">
+      <h2 id="remember-h">7. Remember on every ride</h2>
+      <ul>
+        <li><b>SOS:</b> press and hold the red <b>SOS</b> button for <b>3 seconds</b> until the ring is full.</li>
+        <li><b>Crash countdown:</b> you have <b>30 seconds</b> to tap <b>I'm OK</b>. If you do not answer, your group and emergency contact are alerted.</li>
+        <li><b>Phone in a handlebar mount</b> gives the best crash and siren detection. Keep it charged.</li>
+        <li><b>No signal:</b> keep the group close. The offline link passes messages phone to phone, a few hundred metres per hop. Allow <b>Nearby devices</b> before the ride so it can work.</li>
+      </ul>
+      <p>More: <a href="how-it-works.html">How it works</a>, <a href="safety.html">Safety</a> and <a href="https://coroute.example/privacy-and-security">Your data</a>.</p>
+      </section>
+      <div class="legal-end">
+        <p>Questions? Contact us through the <a href="home.html#feedback">contact form on our home page</a>.</p>
+        <a class="legal-totop" href="#main"><svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-arrow-right"/></svg>Back to top</a>
+      </div>
+    </article>
+
+  </div>
+
+  <a class="legal-totop legal-totop--float" href="#main" data-legal-totop><svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-arrow-right"/></svg><span class="legal-totop__label">Back to top</span></a>
+
+</main>
+<footer class="site-footer">
+  <div class="container">
+    <div class="site-footer__top">
+      <div class="site-footer__brand">
+        <a class="brand" href="home.html" aria-label="CoRoute home">
+          <svg class="brand__mark" viewBox="0 0 100 100" aria-hidden="true" focusable="false"><rect width="100" height="100" rx="22.5" fill="#2B7A8C"/><g transform="translate(12.66 15.85) scale(0.7322)"><path d="M10 64C10 36 30 14 56 14c22 0 36 16 36 36v18c0 8-6 14-14 14H24c-8 0-14-6-14-14z" fill="#F6F4F0"/><path d="M28 58c18 0 30-12 64-16v16c-20 2-32 10-48 12z" fill="#15181C"/><circle cx="76" cy="30" r="7" fill="#D9822B"/></g></svg>
+          <svg class="brand__word" aria-hidden="true" focusable="false" viewBox="0 0 8560 1540"><g transform="translate(0 1500) scale(1 -1)" fill="currentColor"><path transform="translate(0.0 0)" d="M758 -30Q542 -30 385.5 64.0Q229 158 144.5 327.0Q60 496 60 720Q60 944 144.5 1113.0Q229 1282 385.5 1376.0Q542 1470 758 1470Q1006 1470 1174.5 1347.0Q1343 1224 1412 1014L1138 938Q1098 1069 1003.0 1141.5Q908 1214 758 1214Q621 1214 529.5 1153.0Q438 1092 392.0 981.0Q346 870 346 720Q346 570 392.0 459.0Q438 348 529.5 287.0Q621 226 758 226Q908 226 1003.0 299.0Q1098 372 1138 502L1412 426Q1343 216 1174.5 93.0Q1006 -30 758 -30Z"/><path transform="translate(2814.4 0)" d="M140 0V1440H748Q769 1440 804.5 1438.5Q840 1437 868 1432Q997 1412 1079.5 1347.0Q1162 1282 1201.0 1183.5Q1240 1085 1240 964Q1240 783 1150.0 654.5Q1060 526 868 496L748 488H412V0ZM952 0 668 586 948 640 1260 0ZM412 742H736Q757 742 782.0 744.0Q807 746 828 752Q883 767 913.0 802.5Q943 838 954.5 881.5Q966 925 966 964Q966 1003 954.5 1046.5Q943 1090 913.0 1125.5Q883 1161 828 1176Q807 1182 782.0 1184.0Q757 1186 736 1186H412Z"/><path transform="translate(4098.4 0)" d="M626 -30Q463 -30 340.0 43.0Q217 116 148.5 244.5Q80 373 80 540Q80 709 150.0 837.5Q220 966 343.0 1038.0Q466 1110 626 1110Q789 1110 912.5 1037.0Q1036 964 1105.0 835.5Q1174 707 1174 540Q1174 372 1104.5 243.5Q1035 115 911.5 42.5Q788 -30 626 -30ZM626 224Q757 224 821.5 312.5Q886 401 886 540Q886 684 820.5 770.0Q755 856 626 856Q537 856 480.0 816.0Q423 776 395.5 705.0Q368 634 368 540Q368 395 433.5 309.5Q499 224 626 224Z"/><path transform="translate(5296.4 0)" d="M542 -32Q415 -32 335.0 11.0Q255 54 210.5 120.0Q166 186 147.0 257.5Q128 329 124.0 388.0Q120 447 120 474V1080H396V570Q396 533 400.0 475.5Q404 418 425.0 360.0Q446 302 493.5 263.0Q541 224 628 224Q663 224 703.0 235.0Q743 246 778.0 277.5Q813 309 835.5 370.5Q858 432 858 532L1014 458Q1014 330 962.0 218.0Q910 106 805.5 37.0Q701 -32 542 -32ZM892 0V358H858V1080H1132V0Z"/><path transform="translate(6512.4 0)" d="M788 0Q676 -21 568.5 -18.5Q461 -16 376.5 19.5Q292 55 248 134Q208 208 206.0 284.5Q204 361 204 458V1380H476V474Q476 411 477.5 360.5Q479 310 498 280Q534 223 613.0 218.0Q692 213 788 226ZM20 870V1080H788V870Z"/><path transform="translate(7344.4 0)" d="M642 -30Q476 -30 349.5 41.5Q223 113 151.5 238.5Q80 364 80 526Q80 703 150.0 834.0Q220 965 343.0 1037.5Q466 1110 626 1110Q796 1110 915.0 1030.0Q1034 950 1091.0 805.0Q1148 660 1131 464H862V564Q862 729 809.5 801.5Q757 874 638 874Q499 874 433.5 789.5Q368 705 368 540Q368 389 433.5 306.5Q499 224 626 224Q706 224 763.0 259.0Q820 294 850 360L1122 282Q1061 134 929.5 52.0Q798 -30 642 -30ZM284 464V666H1000V464Z"/></g><g transform="translate(1310.8 167.6) scale(16.51)"><path d="M10 64C10 36 30 14 56 14c22 0 36 16 36 36v18c0 8-6 14-14 14H24c-8 0-14-6-14-14z" fill="currentColor"/><path d="M28 58c18 0 30-12 64-16v16c-20 2-32 10-48 12z" fill="#5FB3C4"/><circle cx="76" cy="30" r="7" fill="#D9822B"/></g></svg>
+        </a>
+        <p>The safety-first app for group and solo motorcycle riders: crash detection, SOS without signal, siren alerts, a live intercom and guardians who can follow along. Your location is shared only with your group, only during the ride.</p>
+        <p class="site-footer__motto">Ride Together. Stay Safe.</p>
+        <div class="theme-switch" role="group" aria-label="Theme">
+          <button type="button" data-theme-set="system" aria-pressed="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-system"/></svg>System</button>
+          <button type="button" data-theme-set="light" aria-pressed="false"><svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-sun"/></svg>Light</button>
+          <button type="button" data-theme-set="dark" aria-pressed="false"><svg class="icon" aria-hidden="true" focusable="false"><use href="assets/icons.svg#i-moon"/></svg>Dark</button>
+        </div>
+      </div>
+      <nav class="site-footer__nav" aria-label="Footer">
+        <div>
+          <h2 class="site-footer__heading">Product</h2>
+          <ul class="site-footer__list">
+            <li><a href="features.html">Features</a></li>
+            <li><a href="safety.html">Safety</a></li>
+            <li><a href="how-it-works.html">How it works</a></li>
+            <li><a href="https://coroute.example/plans">Plans and pricing</a></li>
+            <li><a href="https://coroute.example/account">Your account</a></li>
+            <li><a href="get.html">Get the app</a></li>
+            <li><a href="guide.html" data-nav="guide" aria-current="page">Quick start guide</a></li>
+            <li><span class="site-footer__soon">iOS app <span class="soon-pill">Coming soon</span></span></li>
+          </ul>
+        </div>
+        <div>
+          <h2 class="site-footer__heading">Riders</h2>
+          <ul class="site-footer__list">
+            <li><a href="home.html#impact">All-time numbers</a></li>
+            <li><a href="https://coroute.example/updates">Latest from CoRoute</a></li>
+            <li><a href="leaderboard.html">Leaderboards</a></li>
+            <li><a href="rewards.html">Rewards and levels</a></li>
+            <li><a href="clubs.html">Your clubs</a></li>
+            <li><a href="home.html#reviews">Rider reviews</a></li>
+            <li><a href="features.html#reviews">Stop and stay reviews</a></li>
+            <li><a href="about.html" data-nav="about">About</a></li>
+            <li><a href="home.html#feedback">Contact and feedback</a></li>
+          </ul>
+        </div>
+        <div>
+          <h2 class="site-footer__heading">Trust</h2>
+          <ul class="site-footer__list">
+            <li><a href="https://coroute.example/privacy-and-security">Your data is protected</a></li>
+            <li><a href="https://coroute.example/privacy" data-nav="privacy">Privacy</a></li>
+            <li><a href="https://coroute.example/delete-account">Delete your account</a></li>
+            <li><a href="https://coroute.example/terms">Terms</a></li>
+            <li><a href="https://coroute.example/refunds">Refunds and cancellation</a></li>
+            <li><a href="https://coroute.example/security">Report a security issue</a></li>
+          </ul>
+        </div>
+      </nav>
+    </div>
+    <div class="site-footer__bottom">
+      <p>&copy; 2026 CoRoute. A project by DevMonks. In an emergency in India, call 112.</p>
+      <p>Map data &copy; <a href="https://www.openstreetmap.org/copyright" rel="noopener">OpenStreetMap contributors</a> (ODbL). Routes by OSRM or Valhalla. This site sets no cookies.</p>
+    </div>
+  </div>
+</footer>
+
+</body>
+</html>

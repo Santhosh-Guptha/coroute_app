@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Report a review</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#2B7A8C}a:hover{color:#1F5F6E}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #F6F4F0; font-family: Manrope, system-ui, sans-serif; color: #1F2328; overflow: hidden; position: relative">
+<div aria-hidden="true" style="padding: 16px">
+<div style="font-size: 20px; font-weight: 800">Sri Sai Dhaba</div>
+<div style="background: #FFFFFF; border: 1px solid #E4E9E8; border-radius: 16px; padding: 10px 12px; margin-top: 10px"><b>Arjun</b><div style="font-size: 12px; color: #4A5A58">1 of 5 · yesterday</div><div style="font-size: 13px; margin-top: 4px">Worst place ever, call my cousin instead…</div></div>
+</div>
+<div aria-hidden="true" style="position: absolute; inset: 0; background: rgba(15,20,24,0.55)"></div>
+
+<section aria-label="Report this review" style="position: absolute; left: 0; right: 0; bottom: 0; background: #FFFFFF; border-radius: 24px 24px 0 0; padding: 10px 18px 18px">
+<div aria-hidden="true" style="width: 40px; height: 4px; border-radius: 2px; background: #CBD5D3; margin: 0 auto 10px"></div>
+<h2 style="margin: 0; font-size: 21px; font-weight: 800">Report this review</h2>
+<div style="font-size: 13px; color: #4A5A58; margin-top: 2px">The CoRoute team checks every report. Arjun is not told who sent it.</div>
+
+<fieldset style="border: 0; padding: 0; margin: 12px 0 0; display: flex; flex-direction: column; gap: 6px">
+<legend style="font-size: 13px; font-weight: 800; margin-bottom: 6px">What is wrong with it?</legend>
+<label style="min-height: 52px; display: flex; align-items: center; gap: 12px; border: 1px solid #E4E9E8; border-radius: 14px; padding: 0 12px; font-size: 14px; font-weight: 600"><input type="radio" name="why" style="width: 22px; height: 22px; accent-color: #2B7A8C">Fake, or the writer was not there</label>
+<label style="min-height: 52px; display: flex; align-items: center; gap: 12px; border: 1px solid #E4E9E8; border-radius: 14px; padding: 0 12px; font-size: 14px; font-weight: 600"><input type="radio" name="why" style="width: 22px; height: 22px; accent-color: #2B7A8C">Rude, hateful or personal</label>
+<label style="min-height: 52px; display: flex; align-items: center; gap: 12px; border: 2px solid #2B7A8C; background: #E2EFF2; border-radius: 14px; padding: 0 12px; font-size: 14px; font-weight: 700"><input type="radio" name="why" checked style="width: 22px; height: 22px; accent-color: #2B7A8C">Has a phone number or a link</label>
+<label style="min-height: 52px; display: flex; align-items: center; gap: 12px; border: 1px solid #E4E9E8; border-radius: 14px; padding: 0 12px; font-size: 14px; font-weight: 600"><input type="radio" name="why" style="width: 22px; height: 22px; accent-color: #2B7A8C">About a different place</label>
+<label style="min-height: 52px; display: flex; align-items: center; gap: 12px; border: 1px solid #E4E9E8; border-radius: 14px; padding: 0 12px; font-size: 14px; font-weight: 600"><input type="radio" name="why" style="width: 22px; height: 22px; accent-color: #2B7A8C">Something else</label>
+</fieldset>
+
+<label for="rp-more" style="display: block; font-size: 13px; font-weight: 800; margin-top: 12px">Anything the team should know? <span style="font-weight: 600; color: #4A5A58">(optional)</span></label>
+<textarea id="rp-more" rows="2" style="width: 100%; box-sizing: border-box; margin-top: 4px; border: 1px solid #CBD5D3; border-radius: 12px; padding: 10px; font: 500 13px Manrope, sans-serif; resize: none"></textarea>
+
+<div style="background: #EEF2F1; border-radius: 14px; padding: 10px 12px; margin-top: 10px; font-size: 12px; color: #4A5A58; line-height: 1.5">
+<b style="color: #1F2328">How reviews are kept fair</b>
+<div>· Phone numbers, links and handles are not allowed in reviews. They are refused when sent.</div>
+<div>· One report per rider. Three reports hide a review until the team checks it.</div>
+<div>· If a review is hidden, its writer loses the Road points it earned. Reporting never takes points from you.</div>
+</div>
+
+<div style="display: flex; gap: 8px; margin-top: 12px">
+<button style="flex: 1; height: 52px; border: 1.5px solid #CBD5D3; border-radius: 16px; background: #FFFFFF; font: 800 14px Manrope, sans-serif">Cancel</button>
+<button style="flex: 1.5; height: 52px; border: 0; border-radius: 16px; background: #B3261E; color: #FFFFFF; font: 800 14px Manrope, sans-serif">Send report</button>
+</div>
+<div style="margin-top: 10px; display: flex; gap: 8px; align-items: center; font-size: 12px; color: #2E7D4F; font-weight: 700"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg>After sending: "Thanks. The team will take a look."</div>
+</section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

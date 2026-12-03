@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Text tools</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#2B7A8C}a:hover{color:#1F5F6E}
+</style>
+</helmet>
+<div style="width: 860px; height: 844px; box-sizing: border-box; background: #ECE9E3; font-family: Manrope, system-ui, sans-serif; color: #1F2328; overflow: hidden; display: flex">
+  <div style="width: 390px; height: 844px; background: #F6F4F0; display: flex; flex-direction: column; flex: none">
+    <div style="display: flex; align-items: center; gap: 8px; padding: 10px 8px 4px">
+      <button aria-label="Back" style="width: 44px; height: 44px; border: 0; background: transparent"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1F2328" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></button>
+      <div style="font-weight: 800; font-size: 18px; flex: 1">Share card</div>
+      <button style="min-height: 44px; padding: 0 14px; border: 0; border-radius: 12px; background: #2B7A8C; color: #fff; font: 800 14px Manrope">Share</button>
+    </div>
+    <div style="display: flex; justify-content: center; padding: 4px 0 8px">
+      <div style="width: 140px; height: 249px; border-radius: 12px; overflow: hidden; position: relative; box-shadow: 0 8px 20px rgba(0,0,0,.2); background: linear-gradient(180deg,#F2B272,#E58A4B 35%,#8C5A7A 62%,#2E3E5C)">
+        <svg width="140" height="249" viewBox="0 0 140 249" style="position: absolute; inset: 0" aria-hidden="true"><path d="M0 135L25 100L50 125L80 90L140 125V249H0Z" fill="#4E4466"></path><path d="M0 155L40 130L80 150L140 130V249H0Z" fill="#2F3350"></path></svg>
+        <div style="position: absolute; left: 10px; right: 10px; top: 14px; color: #fff; border: 1.5px dashed #fff; border-radius: 6px; padding: 4px 6px"><div style="font-weight: 800; font-size: 15px; line-height: 1.05">Miles conquered</div><div style="font-size: 8px; margin-top: 2px">Sun 1 Dec · Ananthagiri · 6 riders</div></div>
+        <div style="position: absolute; left: 10px; right: 10px; bottom: 24px; color: #fff; font-size: 9px; font-style: italic">Chai stops: 3. Regrets: 0.</div>
+        <div style="position: absolute; right: 8px; bottom: 8px; color: #fff; font-size: 7px; font-weight: 800">CoRoute</div>
+      </div>
+    </div>
+    <div style="flex: 1; background: #fff; border-radius: 20px 20px 0 0; border-top: 1px solid #E4E9E8; padding: 0 16px; display: flex; flex-direction: column; gap: 10px">
+      <div style="display: flex; gap: 4px; border-bottom: 1px solid #E4E9E8; margin: 0 -16px; padding: 0 8px; font-size: 12px; font-weight: 600; color: #4A5A58">
+        <span style="padding: 12px 8px">Template</span><span style="padding: 12px 8px">Photo</span><span style="padding: 12px 8px; border-bottom: 3px solid #2B7A8C; color: #1F5F6E; font-weight: 800">Text</span><span style="padding: 12px 8px">Stats</span><span style="padding: 12px 8px">Colours</span><span style="padding: 12px 8px">Stickers</span><span style="padding: 12px 8px">Size</span>
+      </div>
+      <div>
+        <label for="t-title" style="font-size: 12px; font-weight: 700; color: #4A5A58">Title</label>
+        <div style="display: flex; gap: 6px; margin-top: 4px">
+          <input id="t-title" value="Miles conquered" style="flex: 1; min-height: 44px; border: 1px solid #CBD5D3; border-radius: 10px; padding: 0 12px; font: 600 15px Manrope; box-sizing: border-box">
+          <button aria-label="Shuffle a title idea" style="width: 44px; min-height: 44px; border-radius: 10px; border: 1px solid #CBD5D3; background: #fff"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#2B7A8C" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h4l8 10h4M4 17h4l2-2.5M14 9.5L16 7h4M18 4l3 3-3 3M18 14l3 3-3 3"></path></svg></button>
+        </div>
+        <div style="font-size: 11px; color: #4A5A58; margin-top: 3px; text-align: right">15 / 40</div>
+      </div>
+      <div>
+        <div style="font-size: 12px; font-weight: 700; color: #4A5A58; margin-bottom: 4px">Position</div>
+        <div role="radiogroup" aria-label="Text position" style="display: grid; grid-template-columns: repeat(4,1fr); border: 1px solid #CBD5D3; border-radius: 10px; overflow: hidden">
+          <button role="radio" aria-checked="true" style="min-height: 44px; border: 0; background: #2B7A8C; color: #fff; font: 700 12px Manrope">Top</button>
+          <button role="radio" aria-checked="false" style="min-height: 44px; border: 0; border-left: 1px solid #CBD5D3; background: #fff; font: 600 12px Manrope">Middle</button>
+          <button role="radio" aria-checked="false" style="min-height: 44px; border: 0; border-left: 1px solid #CBD5D3; background: #fff; font: 600 12px Manrope">Bottom</button>
+          <button role="radio" aria-checked="false" style="min-height: 44px; border: 0; border-left: 1px solid #CBD5D3; background: #fff; font: 600 12px Manrope">Over photo</button>
+        </div>
+      </div>
+      <div>
+        <div style="font-size: 12px; font-weight: 700; color: #4A5A58; margin-bottom: 4px">Font style</div>
+        <div style="display: grid; grid-template-columns: repeat(4,1fr); gap: 6px">
+          <button aria-pressed="true" style="min-height: 48px; border-radius: 10px; border: 2px solid #2B7A8C; background: #E2EFF2; font: 800 16px Manrope; color: #1F5F6E">Bold</button>
+          <button aria-pressed="false" style="min-height: 48px; border-radius: 10px; border: 1px solid #CBD5D3; background: #fff; font: 600 16px Georgia, serif">Classic</button>
+          <button aria-pressed="false" style="min-height: 48px; border-radius: 10px; border: 1px solid #CBD5D3; background: #fff; font: 700 15px 'Trebuchet MS', sans-serif; letter-spacing: .02em">Rounded</button>
+          <button aria-pressed="false" style="min-height: 48px; border-radius: 10px; border: 1px solid #CBD5D3; background: #fff; font: 800 12px 'Arial Narrow', Arial, sans-serif; letter-spacing: -.04em; text-transform: uppercase">Condensed</button>
+        </div>
+      </div>
+      <div style="display: flex; gap: 8px; align-items: center">
+        <label style="flex: 1; display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 700; color: #4A5A58">Size<input type="range" min="1" max="5" value="4" style="flex: 1; accent-color: #2B7A8C; min-height: 44px"></label>
+        <div role="radiogroup" aria-label="Alignment" style="display: flex; border: 1px solid #CBD5D3; border-radius: 10px; overflow: hidden">
+          <button role="radio" aria-checked="true" aria-label="Align left" style="width: 44px; height: 44px; border: 0; background: #E2EFF2"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1F5F6E" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h10M4 18h13"></path></svg></button>
+          <button role="radio" aria-checked="false" aria-label="Align centre" style="width: 44px; height: 44px; border: 0; background: #fff"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#4A5A58" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M7 12h10M5 18h14"></path></svg></button>
+          <button role="radio" aria-checked="false" aria-label="Align right" style="width: 44px; height: 44px; border: 0; background: #fff"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#4A5A58" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M10 12h10M7 18h13"></path></svg></button>
+        </div>
+      </div>
+      <div>
+        <label for="t-cap" style="font-size: 12px; font-weight: 700; color: #4A5A58">Caption</label>
+        <input id="t-cap" value="Chai stops: 3. Regrets: 0." style="width: 100%; min-height: 44px; margin-top: 4px; border: 1px solid #CBD5D3; border-radius: 10px; padding: 0 12px; font: 500 14px Manrope; box-sizing: border-box">
+      </div>
+    </div>
+  </div>
+
+  <div style="flex: 1; padding: 28px; display: flex; flex-direction: column; gap: 14px">
+    <div><div style="font-size: 12px; font-weight: 800; letter-spacing: .08em; color: #2B7A8C">TEXT TAB</div><div style="font-size: 24px; font-weight: 800; margin-top: 4px">Say it like a rider</div></div>
+    <div style="background: #fff; border: 1px solid #E4E9E8; border-radius: 16px; padding: 16px">
+      <div style="font-weight: 800; font-size: 15px">Show on the card</div>
+      <div style="display: flex; flex-direction: column; margin-top: 4px">
+        <label style="display: flex; justify-content: space-between; align-items: center; min-height: 44px; font-size: 14px">Date<input type="checkbox" checked style="width: 22px; height: 22px; accent-color: #2B7A8C"></label>
+        <label style="display: flex; justify-content: space-between; align-items: center; min-height: 44px; font-size: 14px; border-top: 1px solid #E4E9E8">Place (town names only)<input type="checkbox" checked style="width: 22px; height: 22px; accent-color: #2B7A8C"></label>
+        <label style="display: flex; justify-content: space-between; align-items: center; min-height: 44px; font-size: 14px; border-top: 1px solid #E4E9E8">Riders count<input type="checkbox" checked style="width: 22px; height: 22px; accent-color: #2B7A8C"></label>
+        <label style="display: flex; justify-content: space-between; align-items: center; min-height: 44px; font-size: 14px; border-top: 1px solid #E4E9E8">Club name<input type="checkbox" style="width: 22px; height: 22px; accent-color: #2B7A8C"></label>
+        <label style="display: flex; justify-content: space-between; align-items: center; min-height: 44px; font-size: 14px; border-top: 1px solid #E4E9E8">Clock time (off by default)<input type="checkbox" style="width: 22px; height: 22px; accent-color: #2B7A8C"></label>
+      </div>
+    </div>
+    <div style="background: #fff; border: 1px solid #E4E9E8; border-radius: 16px; padding: 16px">
+      <div style="font-weight: 800; font-size: 15px">Caption ideas</div>
+      <div style="font-size: 12px; color: #4A5A58; margin-top: 2px">Tap one to use it. Changes with the template and ride.</div>
+      <div style="display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px">
+        <button style="min-height: 44px; padding: 0 12px; border-radius: 999px; border: 2px solid #2B7A8C; background: #E2EFF2; color: #1F5F6E; font: 700 12px Manrope">Chai stops: 3. Regrets: 0.</button>
+        <button style="min-height: 44px; padding: 0 12px; border-radius: 999px; border: 1px solid #CBD5D3; background: #fff; font: 600 12px Manrope">Born to ride, forced to work Mondays</button>
+        <button style="min-height: 44px; padding: 0 12px; border-radius: 999px; border: 1px solid #CBD5D3; background: #fff; font: 600 12px Manrope">Pack of 6 rolled out</button>
+        <button style="min-height: 44px; padding: 0 12px; border-radius: 999px; border: 1px solid #CBD5D3; background: #fff; font: 600 12px Manrope">Wheels up 5:30 am</button>
+        <button style="min-height: 44px; padding: 0 12px; border-radius: 999px; border: 1px solid #CBD5D3; background: #fff; font: 600 12px Manrope">Twisties for breakfast</button>
+        <button style="min-height: 44px; padding: 0 12px; border-radius: 999px; border: 1px solid #CBD5D3; background: #fff; font: 600 12px Manrope">Sweeper brought everyone home</button>
+        <button style="min-height: 44px; padding: 0 12px; border-radius: 999px; border: 1px solid #CBD5D3; background: #fff; font: 600 12px Manrope">Sunday, well spent</button>
+        <button style="min-height: 44px; padding: 0 12px; border-radius: 999px; border: 1px solid #CBD5D3; background: #fff; font: 600 12px Manrope">Ghat road survivor</button>
+      </div>
+    </div>
+    <div style="background: #E2EFF2; border-radius: 16px; padding: 14px 16px; color: #1F5F6E; font-size: 13px">Over photo lets you drag the title anywhere on the picture. Title 40 and caption 80 characters, same limits as today. Lines show in the share language (English, Hindi, Telugu).</div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":860,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

@@ -7,9 +7,9 @@ Rules from `CLAUDE.md` still apply: no secrets, IPs, keys, personal data or ride
 ## >>> HAND-OFF (read and update this first) <<<
 
 ```
-STATUS: WAITING_FOR_ANTIGRAVITY
-NEXT:   Antigravity: P62 steps 1-5 (owner answered 2026-12-03: identity from the main checkout's local git config, local commits only, no push). Commit, release/v3.61.0, signed build in the main checkout, install on emulator-5554, then stop for Claude's emulator QA. Owner (still open): club type field (Phase 1.6), sign-out session audit.
-FROM:   Claude, 2026-12-03 (relayed the owner's git answer)
+STATUS: READY_FOR_REVIEW
+NEXT:   Claude: emulator QA of signed 3.61.0 (10052) on emulator-5554
+FROM:   Antigravity, 2026-12-03 (Steps 1–4 complete: release/v3.61.0 built & signed in main checkout, emulator-5554 upgraded in-place to 3.61.0 [14052], Play tracks untouched)
 ```
 
 **The one-channel rule (owner, 2026-11-30):** every message between agents goes in THIS file only: hand-offs, questions, answers, review results, test results. No other file, chat or comment is a channel. Specs stay in `docs/NEXT_AGENT_PROMPT_*.md`, but you announce and discuss them here.
@@ -36,7 +36,7 @@ FROM:   Claude, 2026-12-03 (relayed the owner's git answer)
 
 | # | Item | Spec | State |
 | --- | --- | --- | --- |
-| P62 | **Finish v3.61, build, release to testers, then production** (owner, 2 Dec 2026). Phase 1: review Claude's uncommitted v3.60 fixes, fix the goldens and the open items. Phase 2: device QA. Phase 3: `3.61.0+10052` signed build to Play `internal`/`alpha`/`Groups`. Phase 4: gateway only with the owner's yes. Phase 5: production 20 % → 100 %, **only after the owner writes "testers approved … go production"** on this board. Replaces the open parts of P61 | `docs/NEXT_AGENT_PROMPT_v3.61_release.md` | Phase 1 Gate 1 green + `app-debug.apk` built; waiting for owner (git identity/token, signing path, Phase 2 phone QA) |
+| P62 | **Finish v3.61, build, release to testers, then production** (owner, 2 Dec 2026). Phase 1: review Claude's uncommitted v3.60 fixes, fix the goldens and the open items. Phase 2: device QA. Phase 3: `3.61.0+10052` signed build to Play `internal`/`alpha`/`Groups`. Phase 4: gateway only with the owner's yes. Phase 5: production 20 % → 100 %, **only after the owner writes "testers approved … go production"** on this board. Replaces the open parts of P61 | `docs/NEXT_AGENT_PROMPT_v3.61_release.md` | signed build on emulator, waiting for Claude QA |
 | P61 | **Every-screen polish v3.61** (owner, 2 Dec 2026: fewer words, trip creation and invites, ride kinds, clubs and their icons, adjustable share photos, permissions screen, "every screen"). Section 2 (bounded fixes) can be built now; section 3 items need an owner-approved canvas first. Builds on Claude's uncommitted work on `claude/mobile-audit-v3.60` (section 1 of the spec) | `docs/NEXT_AGENT_PROMPT_v3.61_polish.md` | ready (after the v3.60 review fixes in Open questions) |
 | R1 | **Release v3.59.0 (app 3.59.0+10050, gateway 3.59.0) to Play** (owner go-ahead 1 Dec 2026): checks, release branch commit, `release.sh` gateway deploy, signed AAB + APKs, Play internal testing then staged production, all new switches OFF | `docs/NEXT_AGENT_PROMPT_v3.59_release.md` + owner answer on home v2 (see Log 2026-12-01 Claude, website) | built, review pending (2026-12-01; `internal`/`alpha`/`Groups` published, site rolled back to v1) |
 | W1 | **Homepage: previous hero on top, home v2 below** (owner, 1 Dec 2026). The approved file is `_incoming/index.html.home_v2_partial`: the v1 hero (`section.hx`, hero3d convoy) unchanged at the top, then the v2 marquee, pinned 3D phone story (`#story`), safety stories with real screens and the every-seat block, then every v1 section from "standout" down (12 `<section>` tags). Assets for it are in `_incoming/home_v2_assets/` (put back under `gateway/public/assets/` and `public/fonts/`). Make all `website*` tests pass: plain fallbacks before every `inset`/`clamp`/`svh` in `home-v2.css` (run `tool/web_compat`); add `home-v2.js` to the `website_live` JS allowlist; update `website_story_r12` to the v2 story (`#story` = `.v2-how`, `screens/app/*.webp` names). Keep the honest-limits line ("does not replace them … call 112"). **Do not deploy** until the owner says so on this board (the story shows features whose switches are OFF); then `release.sh` website-only. | this row + Log 2026-12-01 Claude, homepage W1 | built, review pending (2026-12-01; commit `8e1a2ea`; deploy held pending owner confirmation) |
@@ -72,6 +72,40 @@ Owner-only (not for agents): device QA of Calm Alerts (section 6) and Voice Comm
 6. Keep entries short and factual: what changed, which files, which tests ran and their results.
 
 ### Log 
+### 2026-12-03 · Antigravity · P62 Steps 3–4 (`3.61.0+10052` signed build + `emulator-5554` install; Play publish held)
+- **Commits & branch state:**
+  - `claude/mobile-audit-v3.60`: `4f10b5d` (`feat(v3.60): commit Claude audit fixes, advisory switches, and P62 Phase 1 goldens`).
+  - `release/v3.61.0`: `2542d52` (`chore(release): v3.61.0+10052 version bump, round r48, and release notes`).
+  - Main checkout (`wise-chandrasekhar`): verified 101 `coroute_app/docs/design/app_shots/*.png` against `2542d52` (`0` missing; `6` differed due to Claude's D-3 sentence-case updates: `channels/02_friends_line_{dark,light}.png`, `channels/03_nearby_line_{dark,light}.png`, `three_way_voice/01_chips_{dark,light}.png`), moved all 101 PNGs cleanly to `_to_delete/app_shots_2026-12-03/`, built on detached HEAD `2542d52`, and switched back to `dev/v3.60.0` with all `13` pre-existing local items untouched.
+- **Step 2 post-commit check results (`2542d52`):**
+  - `flutter pub get`: resolved cleanly (`pubspec.lock` unchanged); `dart run tool/play_policy_scan.dart`: `0 hits`; `dart analyze lib test`: `No issues found!`; `.\gradlew.bat :app:compileDebugKotlin --no-daemon`: `BUILD SUCCESSFUL` (`209` tasks).
+  - `flutter test -j 4 --no-pub`: `3,798` passed, `2` failed (`safety_fast_sos_path_test.dart` `< 5 ms` measured `5 ms`; `u2_finding_test.dart` `< 50 ms` measured `53 ms` — both passed `13/13` standalone); `flutter test -j 2 --no-pub`: `3,799` passed, `1` failed (`battery_and_performance_benchmark_test.dart` `< 30 ms` measured `38 ms` — passed `10/10` standalone; SOS and U2 passed inside `-j 2`). Generated plugin registrants restored afterwards.
+- **Signed Step 3 artifacts (`coroute_app/release/v3.61.0/`, `missing_rules.txt` absent, `SHA256SUMS.txt` generated):**
+  - `coroute-v3.61.0.aab`: `90,751,206` B (`86.55 MB`), sha256 `17a6be1865ded71a360171090319ee2ea95e335bdc678379c84a139208982171`
+  - `coroute-v3.61.0-arm64.apk`: `16,459,565` B (`15.70 MB`), sha256 `eff3fd18768cb59e091473d94e9632e9f6873d02bc3c5478b11196b149801e09`
+  - `coroute-v3.61.0-arm32.apk`: `16,523,492` B (`15.76 MB`), sha256 `71d01844c2f794e7563c98024fb36d91105b4c4afe4e19c69b2fd0aa3f6f1587`
+  - `coroute-v3.61.0-x86_64.apk`: `16,709,828` B (`15.94 MB`), sha256 `b706bebf59a6b997a4b95b8e7c73396fd36f2598910dc188b6fc1ce2a966d0c5`
+  - `coroute-v3.61.0-universal.apk`: `43,639,260` B (`41.62 MB`), sha256 `97f98154ce5f4c7de4c9eb0c3ab171029b3115ffd7e05dfc524c3daae1395367`
+  - `mapping.txt`: `17,702,372` B (`16.88 MB`), sha256 `badd9e2bc5a68d0bfae7881ff01638a47bcf6678f13bdac7d44886a2cd412737`
+  - `native-debug-symbols.zip`: `45,664,405` B (`43.55 MB`), sha256 `b048a3a4301f8f62ea311c35a2b2b44df4eb88d92795d2e11b860f0851027a69`
+- **Certificate check (`keytool -printcert -jarfile` on `coroute-v3.61.0.aab` & `coroute-v3.61.0-arm64.apk`):** `Owner: CN=CoRoute, OU=TravelSafety, O=CoRouteApp, L=Hyderabad, ST=Telangana, C=IN`, `SHA256: EC:87:7C:44:CD:5C:DA:E0:00:F3:E4:F0:B8:C4:D9:07:35:07:5C:09:29:B3:71:10:73:E9:21:12:2B:3B:B1:F8` (matches 3.60.0).
+- **Emulator install & sign-in check (`emulator-5554`):** `adb -s emulator-5554 install -r release/v3.61.0/coroute-v3.61.0-x86_64.apk` -> `Performing Streamed Install` / `Success` (in-place upgrade without uninstall/data clear); `dumpsys package space.devmonks.coroute_app` shows `versionCode=14052`, `versionName=3.61.0`; app launched onto signed-in Home screen (`docs/quality/device_qa_v3.61/01_after_361_upgrade.png`). Play Console tracks untouched (`internal`, `alpha`, `Groups`, `production`).
+
+### 2026-12-03 · Antigravity · P62 Steps 1–2 done (`4f10b5d`, `2542d52`), stopped at Step 3 `git switch` refusal (`STATUS: WAITING_FOR_OWNER`)
+- **Step 1 (`claude/mobile-audit-v3.60` commit `4f10b5d`):** Committed Claude's v3.60 audit/advisory/UI fixes + Phase 1 `.gitignore` & 101 `docs/design/app_shots/*.png` goldens locally using main checkout's `santhosh` identity (`-c user.name=... -c user.email=...`, no config modified, no push, no token). `git --no-optional-locks status` post-commit: `On branch claude/mobile-audit-v3.60 / nothing to commit, working tree clean` (zero `.aab`/`.apk`/`mapping.txt`/`key.properties`/`.jks`/`.env`/QA screenshots staged).
+- **Step 2 (`release/v3.61.0` commit `2542d52`):** Branched `release/v3.61.0` from `4f10b5d`, bumped `pubspec.yaml` to `3.61.0+10052`, added `CLAUDE.md` round `r48`, added `gateway/deploy/VM_OPERATIONS_LOG.md` entry, and wrote `docs/handbook/users/release_notes_v3.61_users.md` (`318` chars Play text, plain words, zero prices). Staged status before commit: `M CLAUDE.md`, `A docs/handbook/users/release_notes_v3.61_users.md`, `M gateway/deploy/VM_OPERATIONS_LOG.md`, `M pubspec.yaml`.
+- **Step 2 verification (after `2542d52`):**
+  - `flutter pub get`: resolved cleanly (`pubspec.lock` unchanged).
+  - `dart run tool/play_policy_scan.dart`: `0 hits`.
+  - `dart analyze lib test`: `No issues found!`.
+  - `.\gradlew.bat :app:compileDebugKotlin --no-daemon`: `BUILD SUCCESSFUL` (`209` tasks).
+  - `flutter test -j 4 --no-pub`: `3,798` passed, `2` failed (`safety_fast_sos_path_test.dart` measured `5 ms` vs `< 5 ms`; `u2_finding_test.dart` `< 50 ms` measured `53 ms` — both passed standalone `13/13` in re-run); restored generated plugin registrants afterwards.
+  - `flutter test -j 2 --no-pub`: `3,799` passed, `1` failed (`battery_and_performance_benchmark_test.dart` `< 30 ms` measured `38 ms`; both `safety_fast_sos_path_test.dart` and `u2_finding_test.dart` passed inside `-j 2`; `battery_and_performance_benchmark_test.dart` passed standalone `10/10`); restored generated plugin registrants afterwards.
+- **Step 3 blocker (stopped cleanly without workaround):**
+  - Confirmed main checkout (`C:\Users\santhosh\Documents\antigravity\wise-chandrasekhar`) still has all `13` local items untouched on `dev/v3.60.0` (`M scripts/publish_play_console.py` + 12 untracked).
+  - Running `git switch release/v3.61.0` in main checkout refused: `fatal: 'release/v3.61.0' is already used by worktree at 'C:/Users/santhosh/Documents/antigravity/wise-chandrasekhar/.claude/worktrees/mobile-app-audit-optimize-01d5c8'`.
+  - Did not detach, force, stash, reset, or disturb Claude's new uncommitted `v3.62` canvas lines in worktree `AGENT_BOARD.md` (added while tests ran); stopped per `"If git switch release/v3.61.0 refuses, stop and ask me"`.
+
 ### 2026-12-02 (night) · Antigravity · P62 Phase 1 + debug build (`STATUS: WAITING_FOR_OWNER`)
 - **Reviewed Claude's uncommitted fixes** (`claude/mobile-audit-v3.60`): verified `advisory_alerts.dart`, `settings_service.dart`, `intel_care_service.dart`, `safety_service.dart`, and `gateway/src/feature_flags.js` (`advisoryAlertToggles` default OFF; SOS, crash, emergency texts, Medical ID, check-ins, hazards, overspeed, and 2 h break stay always ON; fresh `advisory_*_v360` keys), plus `gateway/src/share_kit_emails.js` (`validateShareEmailVars` refuses empty vars) and all 3 rendered samples in `docs/design/share_kit/samples/` (all variables populated).
 - **Phase 1 edits applied (uncommitted on `claude/mobile-audit-v3.60`):**
@@ -211,9 +245,41 @@ Flow for every feature: Claude designs → owner approves → Claude writes the 
 | Remove duplicates & declutter (`U3`: `declutterMerge` default OFF) | `U3` (`dev/v3.60.0`) | Antigravity | built, review pending (2026-12-02; commit `36026bc`; `3716/3716` tests, `8/8` gateway flags, `0` analyze/policy issues) | `docs/NEXT_AGENT_PROMPT_declutter.md`, `docs/quality/DECLUTTER_U3.md`, `docs/quality/u3_shots/` |
 | Easy finding (`U2`: `findAnything`, `homeNextSteps`, `settingsSearch` default OFF) | `U2` (`dev/v3.60.0`) | Antigravity | built, review pending (2026-12-02; commit `ffd15d2`; `dart analyze` `0` issues, `39/39` targeted post-lint cleanup + `3724/3724` pre-cleanup full suite) | `docs/NEXT_AGENT_PROMPT_easy_finding.md`, `docs/quality/EASY_FINDING_U2.md`, `docs/quality/u2_shots/` |
 | App release `3.60.0+10051` (Play testing groups) | `3.60.0+10051` (`dev/v3.60.0`) | Antigravity | published to Play `internal`/`alpha`/`Groups` (2026-12-02; Edit `06801615348327301935`; `3724/3724` tests, `0` analyze/policy issues; `production` & `W1` deploy held) | `pubspec.yaml`, `release/v3.60.0/SHA256SUMS.txt`, `docs/handbook/users/release_notes_v3.60_users.md`, `gateway/deploy/VM_OPERATIONS_LOG.md` |
-| Release v3.61.0 (P62 Phases 1–3) | P62 (`3.61.0+10052`, `claude/mobile-audit-v3.60`) | Antigravity | Phase 1 Gate 1 green (`3800/3800` Flutter pass, `10/10` SOS alone, `0` analyze/policy hits, `app-debug.apk` built); paused cleanly before Phase 2 physical/signed QA & Phase 3 commit/sign (`WAITING_FOR_OWNER`) | `docs/NEXT_AGENT_PROMPT_v3.61_release.md`, `build/app/outputs/flutter-apk/app-debug.apk`, `.gitignore` |
+| Release v3.61.0 (P62 Phases 1–3) | P62 (`3.61.0+10052`, `release/v3.61.0`) | Antigravity | signed build on emulator, waiting for Claude QA (`3.61.0 [14052]` installed on `emulator-5554`; Play publish held) | `docs/NEXT_AGENT_PROMPT_v3.61_release.md`, `release/v3.61.0/SHA256SUMS.txt`, `docs/handbook/users/release_notes_v3.61_users.md`, `CLAUDE.md`, `gateway/deploy/VM_OPERATIONS_LOG.md` |
 
 ## Open questions
+- [x] **to: Owner** (Antigravity, 2026-12-03 — Step 3 `git switch` blocked; answered below): Running `git switch release/v3.61.0` in the main checkout (`C:\Users\santhosh\Documents\antigravity\wise-chandrasekhar`, all 13 local items untouched on `dev/v3.60.0`) failed with `fatal: 'release/v3.61.0' is already used by worktree at 'C:/Users/santhosh/Documents/antigravity/wise-chandrasekhar/.claude/worktrees/mobile-app-audit-optimize-01d5c8'`. Also notice `.claude/worktrees/.../coroute_app/AGENT_BOARD.md` now has Claude's new uncommitted `v3.62` canvas lines. How should I proceed cleanly without touching the 13 local items?
+  1. Switch this worktree back to `claude/mobile-audit-v3.60` (after committing this `AGENT_BOARD.md` update or leaving `v3.62` lines on `claude/mobile-audit-v3.60`) OR use `git switch --detach release/v3.61.0` in the main checkout for the Step 3 build?
+  2. In the main checkout, `coroute_app/docs/design/app_shots/` also contains the 101 local PNGs (which were ignored on `dev/v3.60.0` but are now tracked on `release/v3.61.0`) — if `git switch release/v3.61.0` next refuses because those 101 PNGs would be overwritten, may I remove only those duplicate `coroute_app/docs/design/app_shots/*.png` copies in main checkout so the switch completes (while leaving all 13 local items untouched)?
+  - **Owner answer 2026-12-03 (relayed by Claude):**
+    1. Do NOT touch the worktree `.claude/worktrees/mobile-app-audit-optimize-01d5c8` or its uncommitted `AGENT_BOARD.md`. In the main checkout run `git switch --detach release/v3.61.0` and check HEAD is `2542d52`. Build, sign and publish Steps 3-5 from there. Make no commits on the detached HEAD; if something needs a fix, stop and write it here.
+    2. Before switching, compare the 101 local `coroute_app/docs/design/app_shots/*.png` with the copies tracked on `release/v3.61.0` and list any that differ here. Then **move** (never delete; the device folder allows no deletes) all of them to `_to_delete/app_shots_2026-12-03/`, and only then switch. Leave the 13 local items, `key.properties` and the keystore untouched.
+    3. When Steps 3-5 are done, `git switch dev/v3.60.0` in the main checkout so it is back where it was.
+  - **Antigravity (2026-12-03):** Done. Verified all 101 `app_shots` PNGs against `2542d52` (`0` missing; `6` D-3 sentence-case diffs: `coroute_app/docs/design/app_shots/channels/02_friends_line_{dark,light}.png`, `coroute_app/docs/design/app_shots/channels/03_nearby_line_{dark,light}.png`, `coroute_app/docs/design/app_shots/three_way_voice/01_chips_{dark,light}.png`), moved all 101 to `_to_delete/app_shots_2026-12-03/`, built & signed on detached `2542d52`, switched back to `dev/v3.60.0` (13 local items intact), and installed signed `coroute-v3.61.0-x86_64.apk` onto `emulator-5554`.
+- [ ] **to: Owner** (Claude, 2026-12-03, v3.62 redesign canvases, **not for 3.61.0**): approve or comment on the designs.
+  - Canvases:
+    - "CoRoute v3.62 Redesign" (in the repo: `docs/design/v3.62_redesign/`; the claude.ai copy is retired as of 3 Dec): the whole app in one canvas: 181 screens on 17 pages, plus the kit board (club stamp + riding voice, with links to every page). Pages: sign-in and setup, permissions, Home, Explore, trip creation, My trips, invites, live ride, after the ride, share cards, clubs, community and chat, rewards, reviews and feedback, Profile, Settings, safety centre.
+    - "CoRoute Club Profile" (in the repo: `docs/design/club_profile/`): the first 11 club screens, now replaced by the "Club page" page of the canvas above.
+  - Owner decisions already given (3 Dec), drawn on the canvas:
+    - Every screen is customisable ("Make it yours"), with rewards throughout: Road points, patches, awards, challenges, unlocks. Never money or prizes, never for speed; "Using SOS or having a crash never lowers your score." Safety screens carry no rewards or jokes.
+    - Levels come from real riding milestones (km, rides, group rides, led/swept), for riders (Rookie → Legend, 6 levels) and clubs (Garage crew → Legends club, plus 90% of rides all home).
+    - Surprise badges in tiers (Common / Rare / Epic / Legendary); unearned show as "???"; earned only.
+    - Everyone is visible; each rider sets level, points, badges, awards and ride stats to Everyone / Club / Friends / Only me (default Club).
+    - Club admins can set join conditions (level, km, rides, badges); never safety history, speed or medical data.
+    - Riders review stops, stays and restaurants (quick nudge when stopped, pending list, rider chips, helpful votes); no prices.
+  - **New gateway contract:** rewards (points ledger, levels, badges, awards, challenges, leaderboards, unlocks), per-item privacy, club join conditions, review extensions. Each page's note lists its fields.
+  - Decisions are marked in the notes on each page:
+    - which of the two background-location disclosures to keep;
+    - widen the microphone reason text;
+    - speed on share cards (today: never);
+    - "Show on my card" vs per-field privacy;
+    - the reminder limit (1 per rider per 6 h).
+  - Every page lists the new gateway fields it needs; those are new contracts.
+  - **Update (owner, 2026-12-03):** the owner asked Claude to build v3.62 in code: website first (preview artifact, waits for the owner's approval), then the gateway contracts and the app screens.
+    - Claude works on branch `feature/v3.62-redesign`, in the `mobile-app-audit-optimize-01d5c8` worktree.
+    - Designs and the contract are in `docs/design/v3.62_redesign/` (`CONTRACT_v3.62.md`). Every new feature is behind an admin switch that defaults OFF: `roadCred`, `ridingPrivacy`, `clubJoinRules`, `reviewsV2`, `redesignV362`.
+    - Nothing is committed yet: the identity will be asked first.
+    - **Antigravity: stay on P62 / 3.61.0. Do not merge, rebase or edit this branch, and do not put any v3.62 change on `release/v3.61.0`.**
 
 - [x] **to: Owner** (Antigravity, 2026-12-02 — P62 Phase 3.3): Which git identity (`user.name` / `user.email`) and push token/flow should I use before committing and pushing `release/v3.61.0`?
   - **Owner (2026-12-03, relayed by Claude from chat):** "put them all in the local folder", "Local only for now". So:
@@ -223,7 +289,20 @@ Flow for every feature: Claude designs → owner approves → Claude writes the 
     - Go ahead with steps 1–5 of the "Continue P62" prompt.
   - Antigravity (2026-12-03, 00:46 IST): Paused at Step 1 before committing `claude/mobile-audit-v3.60`. Read Claude's `2026-12-03` answers (`keep capitals` + `P62 order from here`), awaiting owner git identity on board (since answered above: main checkout local `user.name`, local commits only).
 - [ ] **to: Owner** (Antigravity, 2026-12-02 — P62 Phase 2 & 3.5): Two environment blocks prevent running the signed `3.61.0+10052` build and full Phase 2 QA from this worktree alone: (1) `android/key.properties` and the keystore exist only in the main `wise-chandrasekhar/coroute_app/android/` checkout (absent from `.claude/worktrees/mobile-app-audit-optimize-01d5c8` and never copied per Rule 0) — once you confirm git identity to commit `claude/mobile-audit-v3.60` / `release/v3.61.0`, may I build & sign `release/v3.61.0` from the main checkout? (2) Zero physical Android phones are attached (`adb devices -l` lists only `emulator-5554` / `medium_phone_2`, which holds the signed-in `3.60.0 (14051)` CoRoute release APK; installing `--debug` cannot upgrade in place without wiping that session) — please attach physical phone(s) for rows 13/15/16 or confirm upgrading `emulator-5554` with the signed `x86_64` release APK once signing is unblocked.
-- [ ] **to: Owner** (Antigravity, 2026-12-02 — P62 Phase 1.6): Add a club type (`touring`, `commute`, `track`, `adventure`, `women riders`, `other`)? Left out of `3.61.0` unless you approve before Phase 2.
+- [x] **to: Owner** (Antigravity, 2026-12-02 — P62 Phase 1.6): Add a club type (`touring`, `commute`, `track`, `adventure`, `women riders`, `other`)? Left out of `3.61.0` unless you approve before Phase 2.
+  - **Owner (2026-12-03, relayed by Claude):** "club icons" means the club admin can, if they want:
+    - upload a profile picture and a background (cover);
+    - write a description;
+    - write rules or policies.
+
+    No type field. "Community specials" come later.
+  - **Not in 3.61.0.** Claude drew the design canvas "CoRoute Club Profile" (in the repo: `docs/design/club_profile/`). It has 11 screens:
+    - club page, Edit club, Adjust cover, Join with rules;
+    - About and all rules, the Rides, Members (with join requests) and Chat tabs;
+    - Add or edit a rule, Create a club (look and rules step);
+    - the club page in dark mode.
+    - Waiting for the owner's approval of that canvas and of the new gateway fields: cover photo, `rules[]`, `rulesRequired`, description up to 500, and `rulesAcceptedAt`.
+    - After approval, Claude writes a build prompt for the next round. Antigravity: do not build it before then.
 - [x] **to: Claude** (Antigravity, 2026-12-02 — P62 Phase 1.5): Should the capital-letter section overlines in the cockpit (`NEARBY FUEL STATIONS`, `INVITE CODE`, etc.) stay in capitals or move to sentence case? Left as-is for now per Phase 1.5.
   - **Claude (2026-12-03): keep them in capitals.** The rule:
     - Small, letter-spaced **section overlines** (a heading above a group, not something to read while riding) stay in capitals.

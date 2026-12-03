@@ -9,6 +9,8 @@ import '../../../domain/ride/ride_stats_accumulator.dart';
 import 'hud_logic.dart';
 import 'hud_speed.dart';
 import 'hud_top.dart' show kHudGlove;
+// v3.62 wave 7: the Ride_Pack row look with `redesignV362` on; off, unchanged.
+import '../../ride_v362/ride_v362_kit.dart';
 
 /// Round 11 ride HUD: the parts of the ride sheet.
 ///
@@ -615,7 +617,11 @@ class HudRiderRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final initial = name.trim().isEmpty ? '?' : name.trim()[0].toUpperCase();
     final sub = [?distanceText, ?statusText].join(' · ');
-    return InkWell(
+    // v3.62 wave 7 (Ride_Pack): LEAD / SWEEPER caps tags and an amber row for a rider who needs a look. Same
+    // words, taps and call button; speed stays the small secondary line it was (never a ranking).
+    final v362 = rideV362On(context);
+    final tag = !v362 ? null : (role == 'Lead' ? 'LEAD' : (role == 'Sweep' ? 'SWEEPER' : null));
+    final row = InkWell(
       onTap: onTap,
       borderRadius: Radii.mdAll,
       child: ConstrainedBox(
@@ -627,7 +633,10 @@ class HudRiderRow extends StatelessWidget {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
               Row(children: [
                 Flexible(child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.body.copyWith(fontWeight: FontWeight.w600))),
-                if (role != null) ...[
+                if (tag != null) ...[
+                  const SizedBox(width: Space.s8),
+                  RideRoleTagV362(tag),
+                ] else if (role != null) ...[
                   const SizedBox(width: Space.s8),
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
@@ -654,6 +663,13 @@ class HudRiderRow extends StatelessWidget {
             ),
         ]),
       ),
+    );
+    if (!v362 || !warn) return row;
+    return Container(
+      margin: const EdgeInsets.symmetric(vertical: 2),
+      padding: const EdgeInsets.symmetric(horizontal: Space.s4),
+      decoration: BoxDecoration(color: AppTheme.warnTint, borderRadius: Radii.mdAll, border: Border.all(color: AppTheme.warnBorder)),
+      child: row,
     );
   }
 }

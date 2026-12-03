@@ -12,7 +12,13 @@ import '../../data/services/trip_plans_service.dart';
 import '../../domain/ride/ride_kind.dart';
 import '../../domain/trips/trip_checklist.dart';
 import '../../domain/trips/trip_plan.dart';
+import '../../domain/trips/trips_v362.dart'; // v3.62 wave 3
 import '../chat/chat_thread_screen.dart';
+import '../home_trips_v362/ht_widgets_v362.dart';
+import '../home_trips_v362/trips_v362_screens.dart';
+import '../invite_share_v362/invite_screens_v362.dart'; // v3.62 wave 4
+import '../rides/ride_kind_picker_screen.dart';
+import 'my_trips_screen.dart';
 import '../checklist/pre_ride_checklist_screen.dart';
 import '../trip_planner/trip_planner_screen.dart';
 import '../weather/route_weather_widgets.dart';
@@ -24,6 +30,8 @@ import 'trip_checklist_screens.dart';
 import 'trip_invite_sheet.dart';
 import 'trip_start_sheet.dart';
 import 'trip_widgets.dart';
+
+part 'trip_page_v362.dart';
 
 /// v3.64 the trip page (design screens 6 and 8): the lobby of a planned trip. The host invites, edits, changes the
 /// time, messages riders, cancels and starts; a rider answers, sets reminders, adds it to the calendar, says they
@@ -242,6 +250,8 @@ class _TripPageScreenState extends State<TripPageScreen> {
             : const Padding(padding: EdgeInsets.all(16), child: SkeletonProfile(cards: 3)),
       );
     }
+    // v3.62 wave 3: the Trips_Page layout with `redesignV362` on (same State, same actions).
+    if (htV362On(context)) return buildV362(context, svc, d, s);
     final now = DateTime.now();
     final acts = TripPlanRules.actionsFor(s, now);
     final host = s.isHostish;
