@@ -8,6 +8,8 @@ import 'package:coroute_app/data/services/route_essentials_service.dart';
 import 'package:coroute_app/data/models/route_essential.dart';
 import 'package:coroute_app/presentation/ride/fuel_sheet.dart';
 import 'package:coroute_app/presentation/ride/essentials_sheet.dart';
+import 'package:coroute_app/data/services/feature_flags_service.dart';
+import 'helpers/new_screens_off.dart';
 
 void main() {
   testWidgets('fuel profile sheet renders with large text on a narrow screen', (tester) async {
@@ -15,10 +17,10 @@ void main() {
     final settings = SettingsService(); await settings.load();
     tester.view.physicalSize = const Size(360, 740); tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize); addTearDown(tester.view.resetDevicePixelRatio);
-    await tester.pumpWidget(ChangeNotifierProvider.value(value: settings, child: MaterialApp(
+    await tester.pumpWidget(_withNewScreensOff(ChangeNotifierProvider.value(value: settings, child: MaterialApp(
       builder: (context, child) => MediaQuery(data: MediaQuery.of(context).copyWith(textScaler: const TextScaler.linear(1.3)), child: child!),
       home: Scaffold(body: Builder(builder: (context) => TextButton(onPressed: () => showFuelSheet(context, configure: true), child: const Text('Open')))),
-    )));
+    ))));
     await tester.tap(find.text('Open')); await tester.pumpAndSettle();
     expect(find.text('Fuel'), findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -79,3 +81,10 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink()); service.dispose();
   });
 }
+
+// v3.62: the new-screen switches are ON by default since 3 Dec 2026 (owner); this test checks the switch-off screens.
+FeatureFlagsService _newScreensOffFlags() =>
+    FeatureFlagsService(ApiClient(), autoStart: false)..applyPayload({'flags': {...newScreensOff}, 'updatedAt': 1}, persist: false);
+
+Widget _withNewScreensOff(Widget child) =>
+    ChangeNotifierProvider<FeatureFlagsService>.value(value: _newScreensOffFlags(), child: child);

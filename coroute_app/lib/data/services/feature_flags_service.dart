@@ -51,18 +51,10 @@ class FeatureFlagsService extends ChangeNotifier {
 
   /// Features whose catalog default is OFF until turned on by the owner/admin.
   static const Set<String> defaultOffIds = {
-    'declutterMerge',
-    'findAnything',
-    'homeNextSteps',
-    'settingsSearch',
-    // v3.60.0 review: rider switches for the advisory road warnings (AdvisoryAlerts).
+    // v3.60.0 review: rider switches for the advisory road warnings (AdvisoryAlerts). Stays off: it lets riders mute warnings.
     'advisoryAlertToggles',
-    // v3.62 redesign (docs/design/v3.62_redesign/CONTRACT_v3.62.md): every switch off until field QA.
-    roadCredFlag,
-    ridingPrivacyFlag,
-    clubJoinRulesFlag,
-    reviewsV2Flag,
-    redesignV362Flag,
+    // v3.62 (owner, 3 Dec 2026): the v3.62 switches (roadCred, ridingPrivacy, clubJoinRules, reviewsV2, redesignV362) and
+    // the v3.60 screen switches (declutterMerge, findAnything, homeNextSteps, settingsSearch) are ON by default now.
   };
 
   /// v3.62: Road points, levels, patches, awards, challenges, unlocks, club levels.

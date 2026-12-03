@@ -104,7 +104,7 @@ function encodeRoadReportPayload({ typeIndex, lat, lng, heading = 0, occurredAtM
   return Buffer.concat([head, lp(clientId), lp(firstName)]);
 }
 
-test('pure: 5 new voice feature switches default OFF & map to socket gates', () => {
+test('pure: 5 new voice feature switches default ON (switchable) & map to socket gates', () => {
   const expected = {
     voiceCommands: 'Riding',
     wakePhrase: 'Riding',
@@ -115,7 +115,9 @@ test('pure: 5 new voice feature switches default OFF & map to socket gates', () 
   for (const [id, group] of Object.entries(expected)) {
     const entry = CATALOG.find((f) => f.id === id);
     assert.ok(entry, `missing flag ${id}`);
-    assert.equal(entry.defaultOn, false, `${id} must default OFF`);
+    // ON by default (owner, 3 Dec 2026); still an admin switch, not locked.
+    assert.equal(entry.defaultOn, true, `${id} must default ON`);
+    assert.equal(entry.locked, false, `${id} must stay switchable`);
     assert.equal(entry.group, group);
   }
   assert.deepEqual(wsFeaturesFor({ type: 'ROAD_HAZARD_GONE' }), ['spokenReports']);

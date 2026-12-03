@@ -20,6 +20,8 @@ import 'package:coroute_app/presentation/explore/explore_screen.dart';
 import 'package:coroute_app/presentation/home/home_screen.dart';
 import 'package:coroute_app/presentation/onboarding/welcome_screen.dart';
 import 'package:coroute_app/presentation/social/community_screen.dart';
+import 'package:coroute_app/data/services/feature_flags_service.dart';
+import 'helpers/new_screens_off.dart';
 
 /// v3.58 screens render with mocked services (no network answers), in both themes, at 320 dp and text x1.3.
 void main() {
@@ -51,7 +53,7 @@ void main() {
       theme: AppTheme.themeFor(p),
       home: MediaQuery(data: MediaQueryData(size: size, textScaler: TextScaler.linear(scale), disableAnimations: true), child: child),
     );
-    await tester.pumpWidget(providers.isEmpty ? app : MultiProvider(providers: providers, child: app));
+    await tester.pumpWidget(MultiProvider(providers: [ChangeNotifierProvider<FeatureFlagsService>.value(value: _newScreensOffFlags()), ...providers], child: app));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
   }
@@ -156,3 +158,7 @@ void main() {
     });
   }
 }
+
+// v3.62: the new-screen switches are ON by default since 3 Dec 2026 (owner); this test checks the switch-off screens.
+FeatureFlagsService _newScreensOffFlags() =>
+    FeatureFlagsService(ApiClient(), autoStart: false)..applyPayload({'flags': {...newScreensOff}, 'updatedAt': 1}, persist: false);

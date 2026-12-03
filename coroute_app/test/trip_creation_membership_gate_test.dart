@@ -20,6 +20,8 @@ import 'package:coroute_app/data/services/settings_service.dart';
 import 'package:coroute_app/presentation/subscription/membership_dashboard_screen.dart';
 import 'package:coroute_app/presentation/trip_planner/trip_planner_screen.dart';
 import 'package:coroute_app/presentation/trip_planner/trip_review_sheet.dart';
+import 'package:coroute_app/data/services/feature_flags_service.dart';
+import 'helpers/new_screens_off.dart';
 
 class _MockApiClient extends ApiClient {
   final List<String> calledEndpoints = [];
@@ -178,6 +180,7 @@ void main() {
     AppTheme.use(AppPalette.dark);
     return MultiProvider(
       providers: [
+        ChangeNotifierProvider<FeatureFlagsService>.value(value: _newScreensOffFlags()),
         ChangeNotifierProvider<MembershipService>.value(value: membershipService),
         ChangeNotifierProvider<AuthService>.value(
           value: authService ?? AuthService(mockApi),
@@ -623,3 +626,7 @@ void main() {
     });
   });
 }
+
+// v3.62: the new-screen switches are ON by default since 3 Dec 2026 (owner); this test checks the switch-off screens.
+FeatureFlagsService _newScreensOffFlags() =>
+    FeatureFlagsService(ApiClient(), autoStart: false)..applyPayload({'flags': {...newScreensOff}, 'updatedAt': 1}, persist: false);

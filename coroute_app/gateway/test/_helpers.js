@@ -73,9 +73,9 @@ async function boot(opts = {}) {
   }
 
   /** Connects and joins a convoy room; resolves after the SNAPSHOT. */
-  async function joinRoom(token, groupId) {
+  async function joinRoom(token, groupId, caps) {
     const ws = await connect(token);
-    ws.sendJson({ type: 'JOIN', groupId });
+    ws.sendJson(Array.isArray(caps) ? { type: 'JOIN', groupId, caps } : { type: 'JOIN', groupId });
     const snap = await ws.next((m) => m.type === 'SNAPSHOT');
     ws.snapshot = snap.convoy;
     return ws;

@@ -64,10 +64,10 @@ test('pure: defaults, locked features, cleaning and the socket message map', () 
     assert.ok(e && !e.locked && e.defaultOn === true && e.group === group && e.label && e.description, `${id} is a default-on switch in ${group}`);
   }
   const dm = CATALOG.find((x) => x.id === 'declutterMerge');
-  assert.ok(dm && !dm.locked && dm.defaultOn === false, 'declutterMerge is switchable and off by default');
+  assert.ok(dm && !dm.locked && dm.defaultOn === true, 'declutterMerge is switchable and on by default (owner, 3 Dec 2026)');
   for (const id of ['findAnything', 'homeNextSteps', 'settingsSearch']) {
     const f = CATALOG.find((x) => x.id === id);
-    assert.ok(f && !f.locked && f.defaultOn === false, `${id} is switchable and off by default`);
+    assert.ok(f && !f.locked && f.defaultOn === true, `${id} is switchable and on by default (owner, 3 Dec 2026)`);
   }
   assert.match(CATALOG.find((x) => x.id === 'sirenDetector').description, /ambulance, police and fire/);
   // Horn alerts were removed (3.55): no switch, and a value stored before is dropped.

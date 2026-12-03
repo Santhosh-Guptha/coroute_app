@@ -12,6 +12,9 @@ import 'package:coroute_app/data/services/ride_window_native.dart';
 import 'package:coroute_app/data/services/safety_native.dart';
 import 'package:coroute_app/domain/diagnostics/device_compatibility.dart';
 import 'package:coroute_app/presentation/diagnostics/pre_ride_compat_gate.dart';
+import 'package:coroute_app/data/services/feature_flags_service.dart';
+import 'package:coroute_app/data/services/api_client.dart';
+import 'helpers/new_screens_off.dart';
 
 class _MockPhoneProbe extends PhoneProbe {
   const _MockPhoneProbe();
@@ -179,7 +182,7 @@ void main() {
           .setMockMethodCallHandler(const MethodChannel('coroute/safety'), null));
 
       bool? gateResult;
-      await tester.pumpWidget(
+      await tester.pumpWidget(_withNewScreensOff(
         ChangeNotifierProvider<DeviceDiagnosticService>(
           create: (_) => DeviceDiagnosticService(probe: const _MockPhoneProbe()),
           child: MaterialApp(
@@ -192,7 +195,7 @@ void main() {
             ),
           ),
         ),
-      );
+      ));
 
       await tester.tap(find.text('Start Ride'));
       await tester.pumpAndSettle();
@@ -207,3 +210,10 @@ void main() {
     });
   });
 }
+
+// v3.62: the new-screen switches are ON by default since 3 Dec 2026 (owner); this test checks the switch-off screens.
+FeatureFlagsService _newScreensOffFlags() =>
+    FeatureFlagsService(ApiClient(), autoStart: false)..applyPayload({'flags': {...newScreensOff}, 'updatedAt': 1}, persist: false);
+
+Widget _withNewScreensOff(Widget child) =>
+    ChangeNotifierProvider<FeatureFlagsService>.value(value: _newScreensOffFlags(), child: child);

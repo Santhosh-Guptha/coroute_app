@@ -9,7 +9,9 @@ Read `CLAUDE.md` and the HAND-OFF block of `AGENT_BOARD.md` first. This round is
 ## 0. What you are building
 
 - **Branch:** `feature/v3.62-redesign` (its tip: the code is commit `0dadc59`, plus one docs commit with this prompt and the board) (author Santhosh Kumar Bukka, local only, not pushed). It sits on top of `release/v3.61.0` (`2542d52`).
-- **Contents:** the whole v3.62 redesign behind five admin switches, all `defaultOn: false`: `roadCred`, `ridingPrivacy`, `clubJoinRules`, `reviewsV2`, `redesignV362`. With the switches off the app must look and behave exactly like 3.61.0.
+- **Contents:** the whole v3.62 redesign behind five admin switches: `roadCred`, `ridingPrivacy`, `clubJoinRules`, `reviewsV2`, `redesignV362`.
+- **Switches ON by default (owner, 3 Dec 2026):** these five and the four 3.60 screen switches (`declutterMerge`, `findAnything`, `homeNextSteps`, `settingsSearch`) are now ON by default in both the app and the gateway. The owner then asked for **all 35** ("All 35 on"): the 26 older 3.55–3.59 switches (calmAlerts and its children, voice, seat approvals, channels, rideTogether, shareKit, OG images, trip card, branded e-mails) are ON by default in the gateway too. Only `advisoryAlertToggles` stays default OFF. The admin can still turn each one off; with them off the app must look and behave exactly like 3.61.0.
+- **Gateway first:** a 3.62 app treats a switch id that the gateway does not know as ON. The 3.62 gateway must therefore be live before, or together with, the 3.62 app; otherwise the new screens call routes that production (3.59) does not have.
 - **Design source (the only copy):**
   - `docs/design/v3.62_redesign/`: 182 `.dc.html` boards plus `canvas.json`, `CONTRACT_v3.62.md` and `PROGRESS.md` (waves 1–7: screen → board tables, gaps and owner decisions).
   - `docs/design/club_profile/`.
@@ -24,7 +26,7 @@ Read `CLAUDE.md` and the HAND-OFF block of `AGENT_BOARD.md` first. This round is
 
 1. **No pushes.** No Play Console upload, no `release.sh`, no gateway deploy, no website deploy.
    - The website changes are in the branch but the owner has **not** approved the website ("Not yet, app only"). Leave `gateway/public` alone.
-2. **Do not touch `emulator-5554`.** It holds the signed 3.61.0 (10052) for Claude's 3.61 QA. Use a different emulator: create or reuse one, for example `medium_phone_2`, which comes up as `emulator-5556`.
+2. **Do not touch `emulator-5554`.** It holds the signed 3.61.0 (10052) for Claude's 3.61 QA. Use a different emulator: create or reuse one, for example `medium_phone` (Claude booted it as `emulator-5556` with `-port 5556`; `medium_phone_2` is the 5554 AVD).
 3. **Do not edit `feature/v3.62-redesign`.** It is checked out in Claude's worktree, so git will refuse to check it out in the main checkout anyway. Work on a new local branch (step 2).
 4. **Keep 3.61 separate.** Do not merge v3.62 into `release/v3.61.0` or `dev/*`.
 5. **Commits:** before any commit, ask the owner whose identity to use (global `CLAUDE.md`). The only commit this round needs is the version bump.
@@ -56,12 +58,14 @@ The analyze must be clean and the scan must show 0 hits. If either fails, stop a
 
 | | APK A: signed release ("as riders get it") | APK B: QA build ("all new screens on") |
 |---|---|---|
-| Purpose | Proves nothing changed with the switches OFF on the live gateway | Shows every v3.62 screen against a local v3.62 gateway with the switches ON |
+| Purpose | Shows the build as riders get it. **Do not point it at today's production gateway (3.59):** the app reads the nine switch ids that gateway does not know as ON, and opens v3.62 screens whose routes do not exist there. Run APK A only against a 3.62 gateway (the local one with `http` is refused by release builds, so this waits for the 3.62 gateway deploy), or turn the switches off locally to compare with 3.61 | Shows every v3.62 screen against a local v3.62 gateway with the switches ON |
 | Command | `flutter build apk --release --split-per-abi` | `flutter build apk --profile --dart-define=COROUTE_API=http://10.0.2.2:3000` |
 | Signing | the release key (`key.properties`) | profile build (debug signing is fine) |
 | Gateway | production (`AppConfig.defaultApiBaseUrl`) | local, step 4 (profile builds allow plain HTTP; release builds refuse it, which is why B is a profile build) |
 | Copy to | `coroute_app/release/v3.62.0/` (do not commit) | `coroute_app/release/v3.62.0/qa/` |
 
+- **APK B needs plain HTTP to the emulator host.** The main `network_security_config.xml` refuses all plain HTTP. `android/app/src/profile/res/xml/network_security_config.xml` (profile builds only) is the same file plus plain HTTP to `10.0.2.2`, `localhost` and `127.0.0.1`. Release builds still use the strict file. `*.xml` is git-ignored, so the file needs `git add -f`.
+- **Local gateway:** `gateway/scripts/local_qa_v362.js` already exists (Claude, 3 Dec); step 4 is done. Run it with `node gateway/scripts/local_qa_v362.js` and wait for the `LOCAL QA READY` banner, about 2 minutes. Sign in with e-mail and password: the three accounts and the shared test password are in the script's header comment.
 - Record each APK's file name, size and sha256 in your Log entry.
 - A and B share a package id, so install them **one at a time**: B first (step 5.1), then A (step 5.5).
 
@@ -143,7 +147,7 @@ Uninstall B, install A, and sign in with the owner's test account. **The owner s
 Check that:
 - the app opens and looks like 3.61;
 - the 3.61 flows still work: Home, trip page, a live ride start/end on the test route;
-- no v3.62 screen appears (the switches are off on production).
+- **Changed 3 Dec 2026:** the switches are ON by default now. Against the 3.59 production gateway, APK A would show v3.62 screens that call routes production lacks. Skip 5.5 until the 3.62 gateway is deployed (owner's go), then check APK A against it.
 
 Repeat S1, S3, S5 and S7.
 
@@ -178,5 +182,5 @@ Run `adb logcat` while you test and attach the lines for any exception (`E/flutt
 3. **Owner gives the release go. Then** you run the normal release (`docs/NEXT_AGENT_PROMPT_v3.61_release.md` is the template):
    - gateway through `release.sh`, app and API only; the website is not deployed until the owner approves it;
    - signed AAB to Play internal → alpha → staged production;
-   - all five switches still OFF in production;
-   - the switches are turned on later, one by one, only on the owner's word.
+   - the gateway goes out first (switches ON by default, owner 3 Dec 2026), then the app;
+   - if the owner wants a slower start, they turn switches off in the admin before the app rollout.

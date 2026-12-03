@@ -3,7 +3,7 @@
 The gateway and the app both build against this file. If something here proves wrong, fix this file first and note why.
 The design canvas is "CoRoute v3.62 Redesign" ; its board files and `canvas.json` are in this folder, which is the only copy.
 
-## Switches (admin feature flags, every one default OFF)
+## Switches (admin feature flags; default ON since 3 Dec 2026, owner; built default OFF)
 
 | Key | What it turns on |
 |---|---|
@@ -13,7 +13,7 @@ The design canvas is "CoRoute v3.62 Redesign" ; its board files and `canvas.json
 | `reviewsV2` | rider chips, helpful votes, delete with undo, my reviews, stay fields, route filters, report reason |
 | `redesignV362` | the new screens and the riding voice in the app (old screens stay when off) |
 
-The app reads them through `FeatureFlagsService` like `advisoryAlertToggles`. The gateway uses `feature_flags.js` `f(...)` with `{ defaultOn: false }`.
+The app reads them through `FeatureFlagsService` like `advisoryAlertToggles`. The gateway uses `feature_flags.js` `f(...)`, default on (the `{ defaultOn: false }` option was removed on 3 Dec 2026).
 
 ## Hard rules (tests must pin them)
 

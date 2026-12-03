@@ -1473,6 +1473,14 @@ class ConvoyManager extends EventEmitter {
     if (!room || !userId) return;
     if (!room.calmUsers) room.calmUsers = new Set();
     if (enabled) room.calmUsers.add(userId);
+    else room.calmUsers.delete(userId); // rejoined from an app without Calm Alerts
+  }
+
+  /** v3.62: does this rider's connected app understand `cap`? Live sockets first (hub), then what the JOIN said. */
+  _riderHasCap(room, userId, cap) {
+    if (typeof this.userHasCap === 'function' && this.userHasCap(userId, cap)) return true;
+    if (cap === 'calm1') return !!(room && room.calmUsers && room.calmUsers.has(userId));
+    return false;
   }
 
   _clearCheckTimers(alertId) {
@@ -1504,6 +1512,9 @@ class ConvoyManager extends EventEmitter {
     const hasSubjectFix = Number.isFinite(lat) && Number.isFinite(lng) && !(lat === 0 && lng === 0);
     for (const r of room.riders.values()) {
       if (!r || !r.userId || r.userId === subjectUserId || r.isGuest === true) continue;
+      // v3.62 (switches ON by default): only apps that announced 'calm1' (v3.58.2+) can answer SOS_CHECK_ASK. An older
+      // app is never asked, so it can never hold the red alert for the riders who can see it.
+      if (!this._riderHasCap(room, r.userId, 'calm1')) continue;
       const ageMs = t - (Number(r.lastSeenEpochMs) || 0);
       const freshFix = r.lastSeenEpochMs > 0 && ageMs >= 0 && ageMs < 15000;
       const hasRiderFix = Number.isFinite(r.lat) && Number.isFinite(r.lng) && !(r.lat === 0 && r.lng === 0) && !r.zoneHidden;
@@ -2875,7 +2886,11 @@ class ConvoyManager extends EventEmitter {
    * PILLION_DECLINE_MS (and remove the pillion any time) with PILLION_UNSEAT. Rate limited per rider.
    */
   async seatPillion(groupId, user, withUserId) {
-    if (this.featureFlags && this.featureFlags.isOn('seatChangeApproval')) {
+    // v3.62 (seatChangeApproval ON by default): PILLION_SEAT is the 3.55 message. Apps from 3.59 send SEAT_CHANGE_ASK
+    // themselves while the switch is on, so a PILLION_SEAT comes from an older app that cannot park or hand over a bike
+    // and cannot answer an approval: it keeps the 3.55 instant seat (the bike owner can still decline within 60 s).
+    // A 3.62+ app announces 'seat2' and always goes through the approval, so it cannot skip the ask this way.
+    if (this.featureFlags && this.featureFlags.isOn('seatChangeApproval') && this._riderHasCap(null, user.userId, 'seat2')) {
       return this.askSeatChange(groupId, user, { kind: 'SIT_PILLION', targetUserId: withUserId, legacyPillionErrorCodes: true });
     }
     const room = await this.getRoom(groupId);

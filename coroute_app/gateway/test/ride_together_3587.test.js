@@ -67,14 +67,18 @@ function encodeMeetPoint(lat, lng, setBy, tsSec, placeName) {
   return out;
 }
 
-test('all 6 Ride Together admin switches default OFF and gate MEET_POINT / ROUTE_FOLLOW', async () => {
+test('all 6 Ride Together admin switches default ON (switchable) and, switched off, gate MEET_POINT / ROUTE_FOLLOW', async () => {
   const ids = ['rideTogether', 'followLead', 'meetPoint', 'groupPace', 'roadAhead', 'groupFuelStop'];
   for (const id of ids) {
     const e = CATALOG.find((x) => x.id === id);
     assert.ok(e, `Missing flag ${id}`);
-    assert.equal(e.defaultOn, false, `${id} must default OFF`);
-    assert.equal(env.gw.featureFlags.isOn(id), false, `${id} must start OFF`);
+    // ON by default (owner, 3 Dec 2026); still an admin switch, not locked.
+    assert.equal(e.defaultOn, true, `${id} must default ON`);
+    assert.equal(e.locked, false, `${id} must stay switchable`);
+    assert.equal(env.gw.featureFlags.isOn(id), true, `${id} must start ON`);
   }
+  await setFlags(Object.fromEntries(ids.map((id) => [id, false])));
+  try {
 
   const { lead, groupId } = await setupGroup();
   const ws = await env.joinRoom(lead.token, groupId);
@@ -88,6 +92,7 @@ test('all 6 Ride Together admin switches default OFF and gate MEET_POINT / ROUTE
   assert.equal(err2.code, 403);
   assert.equal(err2.reason, 'FEATURE_OFF');
   ws.close();
+  } finally { await setFlags(Object.fromEntries(ids.map((id) => [id, true]))); }
 });
 
 test('MEET_POINT enforces Lead/co-lead, safe category or stopped, 20s rate limit, and ephemeral snapshot', async () => {

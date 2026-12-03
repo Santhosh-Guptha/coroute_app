@@ -78,10 +78,13 @@ void main() {
     test('no instance: everything is on except defaultOffIds', () {
       FeatureFlagsService.instance = null;
       expect(FeatureFlagsService.on('rideRoles'), isTrue);
-      expect(FeatureFlagsService.on('declutterMerge'), isFalse);
-      expect(FeatureFlagsService.on('findAnything'), isFalse);
-      expect(FeatureFlagsService.on('homeNextSteps'), isFalse);
-      expect(FeatureFlagsService.on('settingsSearch'), isFalse);
+      // ON by default since 3 Dec 2026 (owner); only the advisory warning switches stay off.
+      expect(FeatureFlagsService.on('declutterMerge'), isTrue);
+      expect(FeatureFlagsService.on('findAnything'), isTrue);
+      expect(FeatureFlagsService.on('homeNextSteps'), isTrue);
+      expect(FeatureFlagsService.on('settingsSearch'), isTrue);
+      expect(FeatureFlagsService.on('advisoryAlertToggles'), isFalse);
+      expect(FeatureFlagsService.isOnIn({'declutterMerge': false}, 'declutterMerge'), isFalse);
       expect(FeatureFlagsService.isOnIn({'declutterMerge': true}, 'declutterMerge'), isTrue);
       expect(FeatureFlagsService.isOnIn({'findAnything': true, 'homeNextSteps': true, 'settingsSearch': true}, 'findAnything'), isTrue);
     });

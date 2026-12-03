@@ -17,6 +17,8 @@ import 'package:coroute_app/data/services/auth_service.dart';
 import 'package:coroute_app/data/services/trip_storage_service.dart';
 import 'package:coroute_app/presentation/report/trip_report_screen.dart';
 import 'package:coroute_app/presentation/rider/trip_history_screen.dart';
+import 'package:coroute_app/data/services/feature_flags_service.dart';
+import 'helpers/new_screens_off.dart';
 
 const int t0 = 1800000000000;
 const int min = 60000;
@@ -49,6 +51,7 @@ void main() {
   Widget harness({required ApiClient api, required TripStorageService trips, required Widget child, double textScale = 1.0}) {
     return MultiProvider(
       providers: [
+        ChangeNotifierProvider<FeatureFlagsService>.value(value: _newScreensOffFlags()),
         ChangeNotifierProvider<ThemeController>.value(value: ThemeController()),
         ChangeNotifierProvider<ApiClient>.value(value: api),
         ChangeNotifierProvider<AuthService>.value(value: AuthService(api)),
@@ -156,3 +159,7 @@ void main() {
     });
   });
 }
+
+// v3.62: the new-screen switches are ON by default since 3 Dec 2026 (owner); this test checks the switch-off screens.
+FeatureFlagsService _newScreensOffFlags() =>
+    FeatureFlagsService(ApiClient(), autoStart: false)..applyPayload({'flags': {...newScreensOff}, 'updatedAt': 1}, persist: false);

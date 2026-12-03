@@ -21,7 +21,7 @@ Branch `feature/v3.62-redesign` (worktree `mobile-app-audit-optimize-01d5c8`), c
    - `src/road_cred.js` and `road_cred_routes.js`;
    - club join rules in crews;
    - reviews v2 in stop_intel / road_and_places;
-   - the flags roadCred, ridingPrivacy, clubJoinRules, reviewsV2 and redesignV362 (all default OFF);
+   - the flags roadCred, ridingPrivacy, clubJoinRules, reviewsV2 and redesignV362 (default OFF while building; ON by default since 3 Dec 2026 on the owner's word, together with declutterMerge, findAnything, homeNextSteps and settingsSearch);
    - route_split, push types, and the tests `test/*_362.test.js`.
 3. **App foundation:**
    - pure Dart in `lib/domain/road_cred/` and `lib/domain/places/`;

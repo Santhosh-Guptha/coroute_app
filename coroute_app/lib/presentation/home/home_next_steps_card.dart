@@ -283,7 +283,16 @@ class _NextStepRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final compactScale = MediaQuery.textScalerOf(context).scale(1) >= 1.5;
+    // Stack the buttons under the text at large text, and on narrow cards with enlarged text (320 dp at x1.3 overflowed
+    // by 7 px once homeNextSteps became ON by default, 3 Dec 2026).
+    return LayoutBuilder(builder: (context, box) {
+      final scale = MediaQuery.textScalerOf(context).scale(1);
+      final compact = scale >= 1.5 || (scale > 1.1 && box.maxWidth < 300);
+      return _build(context, compact);
+    });
+  }
+
+  Widget _build(BuildContext context, bool compactScale) {
     final body = InkWell(
       onTap: onFix,
       borderRadius: Radii.smAll,

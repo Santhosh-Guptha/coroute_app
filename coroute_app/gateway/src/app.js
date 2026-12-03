@@ -294,6 +294,8 @@ async function createApp({ soda = createSoda(), intelSoda = null, logger = conso
   server.headersTimeout = config.httpKeepAliveMs + 5000;
   const startedAt = Date.now();
   const hub = new Hub({ server, convoys, repo, tracks, timeline, logger, gate, network, discovery, emergencyGateway, publicRides });
+  // v3.62: convoys asks which riders' connected apps understand a message (e.g. 'calm1' for SOS_CHECK_ASK, 'seat2' for seat approvals).
+  convoys.userHasCap = (userId, cap) => hub.online(userId, cap);
   hub.rideLock = rideLock;
   // 3.57: sockets kept open only for a ride (their session was signed out) close when that ride ends.
   convoys.on('roomEnded', (gid) => { try { hub.closeRevokedOf(gid); } catch { /* the next message closes them */ } });

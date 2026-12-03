@@ -43,6 +43,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'helpers/new_screens_off.dart';
 
 class _FakeConvoys extends ChangeNotifier implements ConvoyService {
   @override
@@ -230,6 +231,7 @@ void main() {
     final ff = FeatureFlagsService(api, autoStart: false);
     ff.applyPayload({
       'flags': {
+        ...newScreensOff,
         'findAnything': findAnything,
         'homeNextSteps': homeNextSteps,
         'settingsSearch': settingsSearch,
@@ -551,7 +553,7 @@ void main() {
         (env.convoy as _FakeConvoys).activeGroupId = null;
 
         // Flag off hides Next steps
-        env.ff.applyPayload({'flags': {'homeNextSteps': false}, 'updatedAt': 999}, persist: false);
+        env.ff.applyPayload({'flags': {...newScreensOff, 'homeNextSteps': false}, 'updatedAt': 999}, persist: false);
         await tester.pump();
         expect(find.byKey(const Key('home_next_steps_card')), findsNothing);
       } finally {
@@ -684,7 +686,7 @@ void main() {
         await tester.pump();
         expect(find.byKey(const Key('home_find_anything_bar')), findsOneWidget);
 
-        env.ff.applyPayload({'flags': {'findAnything': false, 'homeNextSteps': false}, 'updatedAt': 1000}, persist: false);
+        env.ff.applyPayload({'flags': {...newScreensOff, 'findAnything': false, 'homeNextSteps': false}, 'updatedAt': 1000}, persist: false);
         await tester.pump();
         expect(find.byKey(const Key('home_find_anything_bar')), findsNothing);
         expect(find.byKey(const Key('home_next_steps_card')), findsNothing);

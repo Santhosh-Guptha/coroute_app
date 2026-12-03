@@ -29,6 +29,8 @@ import 'package:coroute_app/presentation/onboarding/welcome_screen.dart';
 import 'package:coroute_app/presentation/rider/rider_home_screen.dart';
 import 'package:coroute_app/presentation/splash/splash_screen.dart';
 import 'package:coroute_app/core/ui/coroute_logo.dart';
+import 'package:coroute_app/data/services/feature_flags_service.dart';
+import '../helpers/new_screens_off.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -54,6 +56,7 @@ void main() {
     final theme = ThemeController();
     return MultiProvider(
       providers: [
+        ChangeNotifierProvider<FeatureFlagsService>.value(value: _newScreensOffFlags()),
         ChangeNotifierProvider<ThemeController>.value(value: theme),
         ChangeNotifierProvider<ApiClient>.value(value: apiClient),
         ChangeNotifierProvider<RealtimeService>.value(value: realtimeService),
@@ -502,3 +505,7 @@ void main() {
     });
   });
 }
+
+// v3.62: the new-screen switches are ON by default since 3 Dec 2026 (owner); this test checks the switch-off screens.
+FeatureFlagsService _newScreensOffFlags() =>
+    FeatureFlagsService(ApiClient(), autoStart: false)..applyPayload({'flags': {...newScreensOff}, 'updatedAt': 1}, persist: false);

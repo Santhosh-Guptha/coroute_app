@@ -26,11 +26,13 @@ after(async () => {
   for (const fn of cleanup) await fn().catch(() => {});
 });
 
-test('pure: 4 Share Kit feature flags exist & default OFF', () => {
+test('pure: 4 Share Kit feature flags exist & default ON (switchable)', () => {
   for (const id of ['shareKit', 'dynamicOgImages', 'tripCardCustom', 'brandedEmails']) {
     const f = CATALOG.find((x) => x.id === id);
     assert.ok(f, `Missing feature flag ${id}`);
-    assert.equal(f.defaultOn, false, `${id} must default OFF`);
+    // ON by default (owner, 3 Dec 2026); still an admin switch, not locked.
+    assert.equal(f.defaultOn, true, `${id} must default ON`);
+    assert.equal(f.locked, false, `${id} must stay switchable`);
   }
 });
 
@@ -312,11 +314,16 @@ test('server integration: Share Kit switches, /og/:kind/:key, /watch OG generic,
   const convoy = await t.api('POST', '/convoys', { name: 'Nandi Sunrise', destinationName: 'Nandi Hills' }, rider.token);
   const code = convoy.json.convoy ? convoy.json.convoy.joinCode : convoy.json.joinCode;
 
-  // 1. Default dynamicOgImages OFF -> /join/:code uses static /assets/og/ride.png, /og returns static PNG
+  // 1. dynamicOgImages OFF -> /join/:code uses static /assets/og/ride.png, /og returns static PNG.
+  // The Share Kit switches are ON by default (owner, 3 Dec 2026): switch them off explicitly for this part.
+  for (const id of ['dynamicOgImages', 'brandedEmails', 'shareKit', 'tripCardCustom']) {
+    const r = await t.api('PUT', `/admin/features/${id}`, { enabled: false, reason: 'share_kit_test' }, admin.token);
+    assert.equal(r.status, 200);
+  }
   const joinOff = await fetch(`${t.origin}/join/${code}`);
   assert.equal(joinOff.status, 200);
   const joinOffHtml = await joinOff.text();
-  assert.ok(joinOffHtml.includes('/assets/og/ride.png'), 'default OFF uses static OG image');
+  assert.ok(joinOffHtml.includes('/assets/og/ride.png'), 'switched OFF uses static OG image');
 
   const ogOffRes = await fetch(`${t.origin}/og/ride/${code}.png`);
   assert.equal(ogOffRes.status, 200);

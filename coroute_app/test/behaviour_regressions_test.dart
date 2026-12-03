@@ -25,6 +25,8 @@ import 'package:coroute_app/data/services/track_uploader.dart';
 import 'package:coroute_app/data/services/trip_storage_service.dart';
 import 'package:coroute_app/presentation/rider/rider_home_screen.dart';
 import 'package:coroute_app/presentation/shell/coroute_nav_bar.dart';
+import 'package:coroute_app/data/services/feature_flags_service.dart';
+import 'helpers/new_screens_off.dart';
 
 /// 3.12 behaviour regressions found by the adversarial review (TEST_BEHAVIOUR.md).
 void main() {
@@ -57,6 +59,7 @@ void main() {
     final convoy = ConvoyService(api, rt, trips, recorder: recorder, timeline: timeline);
     await tester.pumpWidget(MultiProvider(
       providers: [
+        ChangeNotifierProvider<FeatureFlagsService>.value(value: _newScreensOffFlags()),
         ChangeNotifierProvider<ThemeController>.value(value: ThemeController()),
         ChangeNotifierProvider<ApiClient>.value(value: api),
         ChangeNotifierProvider<RealtimeService>.value(value: rt),
@@ -106,3 +109,7 @@ void main() {
     expect(scope().canPop, isFalse, reason: 'the window closes again');
   });
 }
+
+// v3.62: the new-screen switches are ON by default since 3 Dec 2026 (owner); this test checks the switch-off screens.
+FeatureFlagsService _newScreensOffFlags() =>
+    FeatureFlagsService(ApiClient(), autoStart: false)..applyPayload({'flags': {...newScreensOff}, 'updatedAt': 1}, persist: false);

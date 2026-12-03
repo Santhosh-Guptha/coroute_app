@@ -29,6 +29,7 @@ const FEATURE_OFF = 'FEATURE_OFF';
 const FEATURE_OFF_MESSAGE = 'This feature is turned off for now.';
 const GROUPS = Object.freeze(['Safety', 'Riding', 'Group', 'Places', 'Community', 'Platform']);
 
+// Owner, 3 Dec 2026: every switch is ON by default (the 3.55-3.62 ones too); only advisoryAlertToggles stays default OFF.
 const f = (id, group, label, description, extra = {}) => Object.freeze({ id, group, label, description, defaultOn: true, locked: false, ...extra });
 /** Every switchable feature. Order = order in the admin console (grouped by `group`). */
 const CATALOG = Object.freeze([
@@ -47,11 +48,11 @@ const CATALOG = Object.freeze([
   // ('hornAlert' was removed in 3.55: horn alerts are gone; a stored value is dropped by cleanStored.)
   // v3.58.2 Calm Alerts (docs/NEXT_AGENT_PROMPT_calm_alerts.md section 8): off until the field QA passes.
   // Off always falls back to the older behaviour, never to nothing; a crash countdown is never red early either way.
-  f('calmAlerts', 'Safety', 'Calm Alerts', 'Possible falls are checked quietly by the nearest riders before the group gets a red alert.', { defaultOn: false }),
-  f('peerCheck', 'Safety', 'Peer check', 'Asks the nearest 1-2 riders "Can you see them?" during a possible fall.', { defaultOn: false }),
-  f('lateSosPrompt', 'Safety', 'Late SOS check', 'An SOS saved in a dead zone asks the rider "Still need help?" before it goes out.', { defaultOn: false }),
-  f('guardedClose', 'Safety', 'Guarded SOS close', 'Only someone with the rider, nearby, the Lead or an admin can close another rider\'s SOS.', { defaultOn: false }),
-  f('allClearText', 'Safety', 'All-clear text', 'Contacts who got an SOS text get an "ALL CLEAR" text after a false alarm.', { defaultOn: false }),
+  f('calmAlerts', 'Safety', 'Calm Alerts', 'Possible falls are checked quietly by the nearest riders before the group gets a red alert.'),
+  f('peerCheck', 'Safety', 'Peer check', 'Asks the nearest 1-2 riders "Can you see them?" during a possible fall.'),
+  f('lateSosPrompt', 'Safety', 'Late SOS check', 'An SOS saved in a dead zone asks the rider "Still need help?" before it goes out.'),
+  f('guardedClose', 'Safety', 'Guarded SOS close', 'Only someone with the rider, nearby, the Lead or an admin can close another rider\'s SOS.'),
+  f('allClearText', 'Safety', 'All-clear text', 'Contacts who got an SOS text get an "ALL CLEAR" text after a false alarm.'),
   f('sirenDetector', 'Safety', 'Siren detector', 'Listens for ambulance, police and fire engine sirens, lowers the audio and tells the rider.'),
   // 3.55 phone-only sensor safety (free on every plan, no signal needed; logic on the phone).
   f('fatigueScore', 'Safety', 'Fatigue score', 'Break reminders that adapt to ride time, time of day, short stops and steering wobble.'),
@@ -83,10 +84,10 @@ const CATALOG = Object.freeze([
   f('speedAudio', 'Riding', 'Lower music when speeding', 'Lowers music and other audio while the rider is over the speed limit.'),
   f('callAwareAlerts', 'Riding', 'Calls: hold ride voice, let critical alerts through', 'During a phone call ride announcements wait; crash, SOS and other critical alerts still play.'),
   // Voice Commands / Phase 1 build 1 (all default off; safety / SOS never depend on them)
-  f('voiceCommands', 'Riding', 'Hands-free voice commands', 'Press the headset or handlebar button (or say "Hey CoRoute") to control ride actions and settings offline.', { defaultOn: false }),
-  f('wakePhrase', 'Riding', '"Hey CoRoute" wake phrase', 'Listen for the wake phrase without pressing a button (uses more battery).', { defaultOn: false }),
-  f('spokenReports', 'Riding', 'Spoken road reports', 'Any rider can mark road hazards by voice for riders behind.', { defaultOn: false }),
-  f('personalAssistant', 'Riding', 'Personal riding assistant', 'Offline spoken answers for fuel range, weather, ETA, sunset, speed limits, contacts and navigation.', { defaultOn: false }),
+  f('voiceCommands', 'Riding', 'Hands-free voice commands', 'Press the headset or handlebar button (or say "Hey CoRoute") to control ride actions and settings offline.'),
+  f('wakePhrase', 'Riding', '"Hey CoRoute" wake phrase', 'Listen for the wake phrase without pressing a button (uses more battery).'),
+  f('spokenReports', 'Riding', 'Spoken road reports', 'Any rider can mark road hazards by voice for riders behind.'),
+  f('personalAssistant', 'Riding', 'Personal riding assistant', 'Offline spoken answers for fuel range, weather, ETA, sunset, speed limits, contacts and navigation.'),
   // ---- Group ----
   f('rideRoles', 'Group', 'Riding roles', 'Lead, middle and sweeper roles, swaps and role prompts.'),
   f('autoRoles', 'Group', 'Automatic roles', 'Roles follow the riders\' order along the route.'),
@@ -98,7 +99,7 @@ const CATALOG = Object.freeze([
   f('riderVehicleLive', 'Group', 'Live bike change', 'Changing the active garage bike in a ride updates the colour and model the group sees at once.'),
   f('vehicleSwap', 'Group', 'Bike swap', 'Two riders swap bikes mid-ride and the app follows.'),
   f('pillionSeat', 'Group', 'Pillion seat', 'A pillion confirms whose bike they sit on; the group sees one bike with two people.'),
-  f('seatChangeApproval', 'Group', 'Seat and bike approvals', 'Seat changes, hand-overs, pillion sits and swaps ask before applying; parked bikes stay out of the map and stats.', { defaultOn: false }),
+  f('seatChangeApproval', 'Group', 'Seat and bike approvals', 'Seat changes, hand-overs, pillion sits and swaps ask before applying; parked bikes stay out of the map and stats.'),
   // 3.55 group safety (logic on the phones; the gateway relays and stores)
   f('missingRiderCheck', 'Group', 'Missing-rider check', 'Asks a rider who stopped while the group moved on if they are OK, then tells the lead.'),
   f('stretchAlert', 'Group', 'Group stretch alert', 'Tells the lead when the group spreads out more than the set distance.'),
@@ -107,21 +108,21 @@ const CATALOG = Object.freeze([
   f('fallingBehind', 'Group', 'Falling-behind alert', 'Tells the lead and sweep when a rider\'s gap keeps growing, before the group stretch alert.'),
   f('buddyPairs', 'Group', 'Buddy pairs', 'In large groups each rider watches one buddy, with a one-tap check.'),
   f('rollCall', 'Group', 'Start and arrival roll call', 'Who has joined at the start and who has arrived at the end, in the ride sheet.'),
-  f('voiceNotes', 'Group', 'Short voice notes', 'Send a short spoken voice note (up to 8 s) to the ride group.', { defaultOn: false }),
+  f('voiceNotes', 'Group', 'Short voice notes', 'Send a short spoken voice note (up to 8 s) to the ride group.'),
   // Phase 1 Talk, build 2: three-way voice (all default off; SOS/safety never depend on them)
-  f('threeWayVoice', 'Group', 'Three-way voice path picker', 'Automatically sends talk over close direct link, cellular data or mesh voice notes without user switching.', { defaultOn: false }),
-  f('directVoice', 'Group', 'Direct phone-to-phone voice', 'Uses Nearby Connections between riders within a few hundred metres for live talk with zero mobile data.', { defaultOn: false }),
-  f('voiceDataMeter', 'Group', 'Voice data meter & weak-signal fallback', 'Shows intercom MB used per ride/hour and falls back to voice burst clips above 40% packet loss.', { defaultOn: false }),
+  f('threeWayVoice', 'Group', 'Three-way voice path picker', 'Automatically sends talk over close direct link, cellular data or mesh voice notes without user switching.'),
+  f('directVoice', 'Group', 'Direct phone-to-phone voice', 'Uses Nearby Connections between riders within a few hundred metres for live talk with zero mobile data.'),
+  f('voiceDataMeter', 'Group', 'Voice data meter & weak-signal fallback', 'Shows intercom MB used per ride/hour and falls back to voice burst clips above 40% packet loss.'),
   // Phase 1 Talk, build 3: friends channel + opt-in nearby channel (all default off)
-  f('friendsChannel', 'Group', 'Friends voice channel', 'Talk with accepted riding friends who are online across any ride or solo.', { defaultOn: false }),
-  f('nearbyChannel', 'Group', 'Nearby riders voice channel', 'Opt-in per-ride adults-only voice and quick cards with riders within about 2 km.', { defaultOn: false }),
+  f('friendsChannel', 'Group', 'Friends voice channel', 'Talk with accepted riding friends who are online across any ride or solo.'),
+  f('nearbyChannel', 'Group', 'Nearby riders voice channel', 'Opt-in per-ride adults-only voice and quick cards with riders within about 2 km.'),
   // Phase 2 Ride Together (all default off until review & device QA)
-  f('rideTogether', 'Group', 'Ride together', 'Follow the Lead on detours, safe meeting points, calm group pace, road ahead and private fuel stops.', { defaultOn: false }),
-  f('followLead', 'Group', 'Follow the Lead', 'Follows Lead detours > 300 m automatically and calmly guides riders back after a missed turn.', { defaultOn: false }),
-  f('meetPoint', 'Group', 'Safe meeting points', 'Snaps Lead meeting points to safe fuel/food/rest stops or "Lead will wait ahead" with live arrivals.', { defaultOn: false }),
-  f('groupPace', 'Group', 'Calm group pace & spread', 'Shows Lead who fell behind and reassures rear riders calmly without speeds or hurry prompts.', { defaultOn: false }),
-  f('roadAhead', 'Group', 'Road ahead card', 'Shows one concise ahead summary for hazards, rain or steep ghats.', { defaultOn: false }),
-  f('groupFuelStop', 'Group', 'Group fuel stop', 'Picks one group fuel stop from lowest range and never names who is low to non-Leads.', { defaultOn: false }),
+  f('rideTogether', 'Group', 'Ride together', 'Follow the Lead on detours, safe meeting points, calm group pace, road ahead and private fuel stops.'),
+  f('followLead', 'Group', 'Follow the Lead', 'Follows Lead detours > 300 m automatically and calmly guides riders back after a missed turn.'),
+  f('meetPoint', 'Group', 'Safe meeting points', 'Snaps Lead meeting points to safe fuel/food/rest stops or "Lead will wait ahead" with live arrivals.'),
+  f('groupPace', 'Group', 'Calm group pace & spread', 'Shows Lead who fell behind and reassures rear riders calmly without speeds or hurry prompts.'),
+  f('roadAhead', 'Group', 'Road ahead card', 'Shows one concise ahead summary for hazards, rain or steep ghats.'),
+  f('groupFuelStop', 'Group', 'Group fuel stop', 'Picks one group fuel stop from lowest range and never names who is low to non-Leads.'),
   // ---- Places ----
   f('essentials', 'Places', 'Stops on the way', 'Fuel, food and rest stops along the route.'),
   f('mapPlaces', 'Places', 'Map places', 'Places layer on the ride map.'),
@@ -145,13 +146,13 @@ const CATALOG = Object.freeze([
   f('riderScore', 'Community', 'Rider score', 'A private 0-100 score of safe riding (speed discipline, smoothness, safety habits, regular riding) with tips.'),
   // 3.59 Explore rider routes (src/explore.js): off = sharing refused, no rider routes listed.
   f('exploreRoutes', 'Community', 'Explore rider routes', 'Riders can share the route of a finished ride (opt-in, first and last km left out) to guide others to a destination. Off: nothing is shared or shown.'),
-  // v3.62 redesign (docs/design/v3.62_redesign/CONTRACT_v3.62.md): all off until field QA. Speed never earns anything
+  // v3.62 redesign (docs/design/v3.62_redesign/CONTRACT_v3.62.md): ON by default (owner, 3 Dec 2026). Speed never earns anything
   // and SOS, crashes and missing-rider checks never lower anything.
-  f('roadCred', 'Community', 'Road cred', 'Road points, rider and club levels, patches, monthly club awards, challenges and unlocks from verified riding. Bragging rights only.', { defaultOn: false }),
-  f('ridingPrivacy', 'Community', 'Who sees my riding', 'Riders pick who sees their level, points, patches, awards and ride stats: everyone, club, friends or only them.', { defaultOn: false }),
-  f('clubJoinRules', 'Community', 'Club join conditions', 'Club admins can ask for a level, verified km, finished rides or a patch to join. Safety, medical details and speed are never conditions.', { defaultOn: false }),
-  f('reviewsV2', 'Places', 'Place reviews, new features', 'Rider chips, helpful votes, delete with undo, my reviews, a reason when reporting, and route filters for stops.', { defaultOn: false }),
-  f('redesignV362', 'Platform', 'New app screens (v3.62)', 'The redesigned app screens and riding voice. Off: the current screens stay.', { defaultOn: false }),
+  f('roadCred', 'Community', 'Road cred', 'Road points, rider and club levels, patches, monthly club awards, challenges and unlocks from verified riding. Bragging rights only.'),
+  f('ridingPrivacy', 'Community', 'Who sees my riding', 'Riders pick who sees their level, points, patches, awards and ride stats: everyone, club, friends or only them.'),
+  f('clubJoinRules', 'Community', 'Club join conditions', 'Club admins can ask for a level, verified km, finished rides or a patch to join. Safety, medical details and speed are never conditions.'),
+  f('reviewsV2', 'Places', 'Place reviews, new features', 'Rider chips, helpful votes, delete with undo, my reviews, a reason when reporting, and route filters for stops.'),
+  f('redesignV362', 'Platform', 'New app screens (v3.62)', 'The redesigned app screens and riding voice. Off: the current screens stay.'),
   f('leaderboard', 'Community', 'Public leaderboard', 'Top riders by score, distance, hours and rides, by username only. Off: the lists are empty.'),
   // ---- Platform ----
   f('offlineMesh', 'Platform', 'No-internet link', 'Phone-to-phone link for positions when there is no network.'),
@@ -167,16 +168,16 @@ const CATALOG = Object.freeze([
   // club pages and public ride sign-ups answer 403 FEATURE_OFF (live rides and admin review keep working).
   f('operators', 'Platform', 'Operator & club console', 'Tour operators, clubs and fleets apply, and once approved run rosters and rides from the web console.'),
   // v3.58.4 Share Kit (all default off; SOS, emergency pages and safe-now texts are never gated).
-  f('shareKit', 'Platform', 'Share Kit messages & images', 'Branded WhatsApp/SMS share messages and shareable images across rides, trips, clubs and badges.', { defaultOn: false }),
-  f('dynamicOgImages', 'Platform', 'Dynamic link-preview images', 'Render per-item OG preview PNGs on web nodes (off: static images; Guardian links stay generic).', { defaultOn: false }),
-  f('tripCardCustom', 'Platform', 'Customizable trip card', 'Let riders customize photo, layout, theme, caption and facts on ride cards (off: classic card).', { defaultOn: false }),
-  f('brandedEmails', 'Platform', 'Branded e-mail layout', 'Send all platform e-mails in the unified light/dark responsive CoRoute template (off: current layouts).', { defaultOn: false }),
+  f('shareKit', 'Platform', 'Share Kit messages & images', 'Branded WhatsApp/SMS share messages and shareable images across rides, trips, clubs and badges.'),
+  f('dynamicOgImages', 'Platform', 'Dynamic link-preview images', 'Render per-item OG preview PNGs on web nodes (off: static images; Guardian links stay generic).'),
+  f('tripCardCustom', 'Platform', 'Customizable trip card', 'Let riders customize photo, layout, theme, caption and facts on ride cards (off: classic card).'),
+  f('brandedEmails', 'Platform', 'Branded e-mail layout', 'Send all platform e-mails in the unified light/dark responsive CoRoute template (off: current layouts).'),
   // v3.60 U3 declutter: merged Replay, Pre-ride checklist, Trip page confirmation and Safety health flow.
-  f('declutterMerge', 'Platform', 'Unified declutter flows', 'Uses the single Replay screen, unified Pre-ride checklist, Trip page confirmation banner and compact Safety health flow.', { defaultOn: false }),
+  f('declutterMerge', 'Platform', 'Unified declutter flows', 'Uses the single Replay screen, unified Pre-ride checklist, Trip page confirmation banner and compact Safety health flow.'),
   // v3.60 U2 easy finding: Find anything search, Home Next steps, and grouped/searchable Settings.
-  f('findAnything', 'Platform', 'Find anything search', 'Global search across settings, features, actions, trips and crews.', { defaultOn: false }),
-  f('homeNextSteps', 'Platform', 'Home Next steps', 'Compact unfinished setup reminders shown on Home outside a ride.', { defaultOn: false }),
-  f('settingsSearch', 'Platform', 'Grouped & searchable Settings', 'Live Settings search, sticky groups, Changed-by-you badges and safe section resets.', { defaultOn: false }),
+  f('findAnything', 'Platform', 'Find anything search', 'Global search across settings, features, actions, trips and crews.'),
+  f('homeNextSteps', 'Platform', 'Home Next steps', 'Compact unfinished setup reminders shown on Home outside a ride.'),
+  f('settingsSearch', 'Platform', 'Grouped & searchable Settings', 'Live Settings search, sticky groups, Changed-by-you badges and safe section resets.'),
   // v3.60.0 review: riders may turn off advisory road warnings (rough road, twisty, bends, 4 h / night nudges, lower music). SOS, crash, check-ins, hazards and overspeed stay always on.
   f('advisoryAlertToggles', 'Safety', 'Rider switches for advisory road warnings', 'Lets riders turn off rough road, twisty road, sharp bend, long ride / night nudges and lower-music warnings. SOS, crash detection, check-ins, hazards on the route and overspeed always stay on.', { defaultOn: false }),
 ]);

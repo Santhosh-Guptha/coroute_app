@@ -475,7 +475,8 @@ test('review: switches off -> no peer asks, countdown still held, confirmed cras
   const lng = lane();
   const G = await setupRide(lng, ['NearPeer', 'FarM']);
   const ff = h.t.gw.convoys.featureFlags;
-  ff._apply({ flags: {}, updatedAt: Date.now() }); // every Calm switch back to its default: off
+  // The Calm switches are ON by default (owner, 3 Dec 2026): this review turns every one off explicitly.
+  ff._apply({ flags: Object.fromEntries(Object.keys(CALM_ON).map((k) => [k, false])), updatedAt: Date.now() });
   try {
     h.place(G.gid, G.members[0], E_LAT + 0.0005, lng, 0, 30);
     h.place(G.gid, G.members[1], E_LAT + 0.03, lng, 0, 40);
@@ -543,4 +544,38 @@ test('round 3: far member on an old pre-calm1 socket also gets 403 CLOSE_NEEDS_P
   await h.t.gw.convoys.resolveSos(G.gid, G.subject.user, al.alert.alertId, 'RESOLVED');
   wOldFar.close();
   await closeRideWs(G);
+});
+
+test('v3.62 (peerCheck ON by default): a rider on a pre-calm1 app is never asked to check a crash; a calm1 app is', async () => {
+  const lng = lane();
+  const G = await setupRide(lng, ['OldNear', 'CalmFar']);
+  const [pOld, pCalm] = G.members;
+  // OldNear rides with an app older than 3.58.2: close its calm socket and rejoin without 'calm1'.
+  G.wMembers[0].close();
+  await new Promise((r) => setTimeout(r, 100));
+  const wOld = await calmWs(pOld.token, G.gid, ['net1', 'seen1']);
+  G.wMembers[0] = wOld;
+  const wCalm = G.wMembers[1];
+  h.place(G.gid, pOld, E_LAT + 0.0005, lng, 0, 30);   // ~55 m: the nearest rider
+  h.place(G.gid, pCalm, E_LAT + 0.0020, lng, 0, 30);  // ~220 m
+  try {
+    G.wSub.sendJson({ type: 'SOS', lat: E_LAT, lng, source: 'CRASH_AUTO', auto: true, alertType: 'CRASH', clientId: 'c-v362-old' });
+    const ask = await wCalm.next((m) => m.type === 'SOS_CHECK_ASK');
+    assert.ok(ask.alertId, 'the calm1 rider is asked');
+    const al = h.t.gw.convoys.rooms.get(G.gid).alerts.get(ask.alertId);
+    assert.deepEqual(al.check.askedIds, [pCalm.user.userId], 'only the calm1 rider is asked');
+    assert.equal(wOld.inbox.some((m) => m.type === 'SOS_CHECK_ASK'), false, 'the old app never gets SOS_CHECK_ASK');
+    G.wSub.sendJson({ type: 'SOS_RESOLVE', alertId: ask.alertId, reason: 'RESOLVED' });
+    await wCalm.next((m) => m.type === 'ALERT_RESOLVED' && m.alertId === ask.alertId);
+
+    // Only old apps nearby: nobody to ask, so no extra hold (red at once without a countdown).
+    h.place(G.gid, pCalm, E_LAT + 0.0300, lng, 0, 30); // move the calm rider far away
+    G.wSub.sendJson({ type: 'SOS', lat: E_LAT, lng, source: 'CRASH_AUTO', auto: true, alertType: 'CRASH', clientId: 'c-v362-only-old' });
+    const red = await G.wLead.next((m) => m.type === 'ALERT' && m.alert.clientId === 'c-v362-only-old');
+    assert.equal(red.alert.status, 'CONFIRMED_ACCIDENT');
+    assert.equal(wOld.inbox.some((m) => m.type === 'SOS_CHECK_ASK'), false);
+    G.wSub.sendJson({ type: 'SOS_RESOLVE', alertId: red.alert.alertId, reason: 'RESOLVED' });
+  } finally {
+    await closeRideWs(G);
+  }
 });

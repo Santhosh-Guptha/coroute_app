@@ -39,6 +39,7 @@ import 'package:coroute_app/presentation/social/profile_screen.dart';
 import 'package:coroute_app/presentation/social/rider_profile_screen.dart';
 
 import '../road_cred/road_cred_fixtures.dart';
+import '../../helpers/new_screens_off.dart';
 
 const Map<String, bool> _on = {
   FeatureFlagsService.redesignV362Flag: true,
@@ -132,7 +133,7 @@ Future<_Env> _services(Map<String, bool> flags) async {
   FlutterSecureStorage.setMockInitialValues({});
   FeatureFlagsService.instance = null;
   final api = FakeRcApi(answers: _answers());
-  final ff = FeatureFlagsService(ApiClient(), autoStart: false)..applyPayload({'flags': flags, 'updatedAt': 1}, persist: false);
+  final ff = FeatureFlagsService(ApiClient(), autoStart: false)..applyPayload({'flags': {...newScreensOff, ...flags}, 'updatedAt': 1}, persist: false);
   final rc = RoadCredService(api, featureOn: ff.isOn);
   final auth = AuthService(api);
   final meta = MetaService(api);

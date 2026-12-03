@@ -34,6 +34,8 @@ import 'package:coroute_app/presentation/ride/rider_card_sheet.dart';
 import 'package:coroute_app/presentation/rider/rider_home_screen.dart';
 import 'package:coroute_app/presentation/settings/settings_screen.dart';
 import 'package:coroute_app/presentation/trip_planner/trip_review_sheet.dart';
+import 'package:coroute_app/data/services/feature_flags_service.dart';
+import 'helpers/new_screens_off.dart';
 
 const int now = 1800000000000;
 
@@ -582,7 +584,7 @@ void main() {
       await render(
         tester,
         const SettingsScreen(),
-        providers: [ChangeNotifierProvider<SettingsService>.value(value: s)],
+        providers: [ChangeNotifierProvider<FeatureFlagsService>.value(value: _newScreensOffFlags()), ChangeNotifierProvider<SettingsService>.value(value: s)],
         size: const Size(320, 900),
       );
       return s;
@@ -665,3 +667,7 @@ void main() {
     });
   });
 }
+
+// v3.62: the new-screen switches are ON by default since 3 Dec 2026 (owner); this test checks the switch-off screens.
+FeatureFlagsService _newScreensOffFlags() =>
+    FeatureFlagsService(ApiClient(), autoStart: false)..applyPayload({'flags': {...newScreensOff}, 'updatedAt': 1}, persist: false);

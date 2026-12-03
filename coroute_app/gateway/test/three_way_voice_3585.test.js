@@ -51,12 +51,14 @@ async function setupGroup(count = 3) {
   return { users, groupId: c.groupId };
 }
 
-test('three-way voice admin switches default OFF in catalog', () => {
+test('three-way voice admin switches default ON in catalog (still switchable)', () => {
   for (const id of ['threeWayVoice', 'directVoice', 'voiceDataMeter']) {
     const entry = CATALOG.find((e) => e.id === id);
     assert.ok(entry, `Missing flag ${id}`);
-    assert.equal(entry.defaultOn, false, `${id} must default OFF`);
-    assert.equal(env.gw.featureFlags.isOn(id), false, `${id} runtime must start OFF`);
+    // ON by default (owner, 3 Dec 2026); still an admin switch, not locked.
+    assert.equal(entry.defaultOn, true, `${id} must default ON`);
+    assert.equal(entry.locked, false, `${id} must stay switchable`);
+    assert.equal(env.gw.featureFlags.isOn(id), true, `${id} runtime must start ON`);
   }
 });
 

@@ -25,6 +25,9 @@ import 'package:coroute_app/presentation/safety/safety_settings_sheet.dart';
 import 'package:coroute_app/presentation/settings/settings_screen.dart';
 import 'package:coroute_app/presentation/safety/sos_hold_screen.dart';
 import 'package:coroute_app/core/ui/sos_button.dart';
+import 'package:coroute_app/data/services/feature_flags_service.dart';
+import 'package:coroute_app/data/services/api_client.dart';
+import 'helpers/new_screens_off.dart';
 
 class _Port extends ChangeNotifier implements SafetyPort {
   final StreamController<TrackPoint> fixes = StreamController<TrackPoint>.broadcast();
@@ -245,10 +248,10 @@ void main() {
     final settings = SettingsService();
     await settings.load();
     await screen(tester, const Size(320, 640));
-    await tester.pumpWidget(ChangeNotifierProvider<SettingsService>.value(
+    await tester.pumpWidget(_withNewScreensOff(ChangeNotifierProvider<SettingsService>.value(
       value: settings,
       child: host(const Scaffold(body: SettingsScreen()), AppPalette.dark),
-    ));
+    )));
     await tester.pump();
     expect(tester.takeException(), isNull);
     expect(settings.crashDetection, isTrue, reason: 'a stored "off" is ignored');
@@ -353,3 +356,10 @@ void main() {
     }
   });
 }
+
+// v3.62: the new-screen switches are ON by default since 3 Dec 2026 (owner); this test checks the switch-off screens.
+FeatureFlagsService _newScreensOffFlags() =>
+    FeatureFlagsService(ApiClient(), autoStart: false)..applyPayload({'flags': {...newScreensOff}, 'updatedAt': 1}, persist: false);
+
+Widget _withNewScreensOff(Widget child) =>
+    ChangeNotifierProvider<FeatureFlagsService>.value(value: _newScreensOffFlags(), child: child);

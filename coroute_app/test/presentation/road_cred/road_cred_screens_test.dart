@@ -27,6 +27,7 @@ import 'package:coroute_app/presentation/road_cred/set_rewards_screen.dart';
 import 'package:coroute_app/presentation/settings/settings_screen.dart';
 
 import 'road_cred_fixtures.dart';
+import '../../helpers/new_screens_off.dart';
 
 class _Screen {
   const _Screen(this.name, this.build, this.expectKey, {this.preload = false});
@@ -281,7 +282,7 @@ void main() {
   group('switches off: the app looks and behaves as today', () {
     Future<FeatureFlagsService> flags(Map<String, bool> on) async {
       final ff = FeatureFlagsService(ApiClient(), autoStart: false);
-      ff.applyPayload({'flags': on, 'updatedAt': 1}, persist: false);
+      ff.applyPayload({'flags': {...newScreensOff, ...on}, 'updatedAt': 1}, persist: false);
       return ff;
     }
 
@@ -343,7 +344,9 @@ void main() {
     }
 
     testWidgets('settings: no Rewards row with roadCred off', (tester) async {
-      await pumpSettings(tester, null);
+      final ff = await flags(const {});
+      addTearDown(ff.dispose);
+      await pumpSettings(tester, ff);
       expect(find.byKey(const ValueKey('settings_rewards')), findsNothing);
       expect(find.text(SetRewardsScreen.rowTitle), findsNothing);
     });

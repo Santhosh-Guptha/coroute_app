@@ -47,6 +47,7 @@ import 'package:coroute_app/presentation/reviews_after_v362/rev_quick_review_v36
 import 'package:coroute_app/presentation/reviews_after_v362/rev_stop_nudge_v362.dart';
 
 import '../road_cred/road_cred_fixtures.dart';
+import '../../helpers/new_screens_off.dart';
 
 const _min = 60000;
 const _dhaba = PlacePoi(id: 'n101', lat: 17.4000, lng: 78.5000, category: PoiCategory.food, tags: {'name': 'Sri Sai Dhaba', 'amenity': 'restaurant'});
@@ -128,7 +129,7 @@ Future<_Env> _services(Map<String, bool> flags) async {
   FlutterSecureStorage.setMockInitialValues({});
   FeatureFlagsService.instance = null;
   final api = _Api();
-  final ff = FeatureFlagsService(ApiClient(), autoStart: false)..applyPayload({'flags': flags, 'updatedAt': 1}, persist: false);
+  final ff = FeatureFlagsService(ApiClient(), autoStart: false)..applyPayload({'flags': {...newScreensOff, ...flags}, 'updatedAt': 1}, persist: false);
   final rc = RoadCredService(api, featureOn: ff.isOn);
   final places = PlaceReviewService(api, clock: () => kNow, loadPrefs: false, featureOn: ff.isOn)
     ..rideActive = (() => true)

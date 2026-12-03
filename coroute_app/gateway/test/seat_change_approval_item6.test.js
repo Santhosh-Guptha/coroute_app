@@ -63,12 +63,15 @@ const rider = (R, u) => R.room.riders.get(uid(u));
 const endRide = (R) => t.api('POST', `/convoys/${R.gid}/status`, { status: 'ENDED' }, R.lead.token);
 const ackOrErr = (w, cid) => w.next((m) => (m.type === 'ACK' || m.type === 'ERROR') && m.clientId === cid);
 
-test('switch defaults off and preserves 3.55 PILLION_SEAT + SWAP_REQUEST; rejects SEAT_CHANGE_ASK when off', async () => {
+test('switch defaults on (switchable); switched off it preserves 3.55 PILLION_SEAT + SWAP_REQUEST and rejects SEAT_CHANGE_ASK', async () => {
   const fl = await t.api('GET', '/admin/features', null, admin.token);
   const entry = fl.json.features.find((f) => f.id === 'seatChangeApproval');
   assert.ok(entry);
-  assert.equal(entry.defaultOn, false);
-  assert.equal(entry.enabled, false);
+  // ON by default (owner, 3 Dec 2026); still an admin switch, not locked.
+  assert.equal(entry.defaultOn, true);
+  assert.equal(entry.enabled, true);
+  assert.equal(entry.locked, false);
+  assert.equal((await setSeatFlag(false)).status, 200);
 
   const R = await setupRide();
   const [ravi, kiran, , meera] = R.members;
@@ -104,7 +107,8 @@ test('all 5 kinds with seatChangeApproval ON: ask -> approve -> applied (no chan
   const wr = await t.joinRoom(ravi.token, R.gid);
   const wk = await t.joinRoom(kiran.token, R.gid);
   const wa = await t.joinRoom(asha.token, R.gid);
-  const wm = await t.joinRoom(meera.token, R.gid);
+  // v3.62: Meera's app announces 'seat2' (3.62+), so even a PILLION_SEAT from it goes through the approval.
+  const wm = await t.joinRoom(meera.token, R.gid, ['net1', 'seen1', 'calm1', 'seat2']);
 
   // #3 SIT_PILLION via PILLION_SEAT when flag is ON -> asks rider first (NOT seated yet!).
   wm.sendJson({ type: 'PILLION_SEAT', withUserId: uid(ravi), clientId: 'sit1' });

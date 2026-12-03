@@ -62,13 +62,16 @@ async function makeRider(prefix = 'ch', { daysOld = 10, adult = true, friendsOn 
   return u;
 }
 
-test('friendsChannel and nearbyChannel default OFF and block use until switched ON', async () => {
+test('friendsChannel and nearbyChannel default ON (switchable) and, switched OFF, block use', async () => {
   for (const id of ['friendsChannel', 'nearbyChannel']) {
     const entry = CATALOG.find((e) => e.id === id);
     assert.ok(entry, `Missing flag ${id}`);
-    assert.equal(entry.defaultOn, false, `${id} must default OFF`);
-    assert.equal(env.gw.featureFlags.isOn(id), false, `${id} must start OFF`);
+    // ON by default (owner, 3 Dec 2026); still an admin switch, not locked.
+    assert.equal(entry.defaultOn, true, `${id} must default ON`);
+    assert.equal(entry.locked, false, `${id} must stay switchable`);
+    assert.equal(env.gw.featureFlags.isOn(id), true, `${id} must start ON`);
   }
+  await setFlags({ friendsChannel: false, nearbyChannel: false });
 
   const a = await makeRider('off');
   const ws = await env.connect(a.token);
@@ -97,6 +100,7 @@ test('friendsChannel and nearbyChannel default OFF and block use until switched 
   const vErr = await ws.next((m) => m.type === 'ERROR');
   assert.equal(vErr.reason, 'FEATURE_OFF');
   ws.close();
+  await setFlags({ friendsChannel: true, nearbyChannel: true });
 });
 
 test('Friends channel delivers across separate convoys ONLY to accepted non-blocked opted-in riding friends with zero location', async () => {

@@ -15,6 +15,13 @@ let t, gw;
 before(async () => { t = await boot(); gw = t.gw; });
 after(async () => { await gw.shutdown(); });
 
+// dynamicOgImages is ON by default (owner, 3 Dec 2026): the static-image checks switch it off explicitly; everything
+// else (privacy, escaping) runs with the default switches, the path that ships.
+async function withDynamicOgOff(fn) {
+  await gw.featureFlags.set('dynamicOgImages', false, { reason: 'test' });
+  try { return await fn(); } finally { await gw.featureFlags.set('dynamicOgImages', true, { reason: 'test' }); }
+}
+
 const og = (html, prop) => {
   const m = new RegExp(`<meta (?:property|name)="${prop}" content="([^"]*)">`).exec(html);
   return m ? m[1] : null;
@@ -30,11 +37,14 @@ test('valid ride code: host first name, ride, destination, rider count; no priva
   const d = og(html, 'og:description');
   assert.match(d, /Sunday breakfast/);
   assert.match(d, /1 rider so far/);
-  assert.match(og(html, 'og:image'), /\/assets\/og\/ride\.png\?v=/);
   assert.equal(og(html, 'twitter:card'), 'summary_large_image');
   for (const secret of ['Secret Lane', 'Reddy', 'Kolli', '13.37', '77.68', 'og.host@']) assert.ok(!html.includes(secret), `leaks ${secret}`);
   assert.match(res.headers.get('cache-control') || '', /private/);
   assert.equal(res.headers.get('x-robots-tag'), 'noindex');
+  await withDynamicOgOff(async () => {
+    const offHtml = await (await fetch(`${t.origin}/join/${c.joinCode}`)).text();
+    assert.match(og(offHtml, 'og:image'), /\/assets\/og\/ride\.png\?v=/);
+  });
 });
 
 test('unknown code: generic card; friend invite: generic, never whose code', async () => {
@@ -48,8 +58,11 @@ test('unknown code: generic card; friend invite: generic, never whose code', asy
     const fh = await (await fetch(`${t.origin}/join/friend/${code}`)).text();
     assert.equal(og(fh, 'og:title'), 'You have a riding friend invite on CoRoute');
     assert.ok(!fh.includes('Friend Owner'));
-    assert.match(og(fh, 'og:image'), /\/assets\/og\/friend\.png\?v=/);
   }
+  await withDynamicOgOff(async () => {
+    const fh = await (await fetch(`${t.origin}/join/friend/${code}`)).text();
+    assert.match(og(fh, 'og:image'), /\/assets\/og\/friend\.png\?v=/);
+  });
 });
 
 test('escaping and length: a hostile ride name cannot break out of the tag', () => {

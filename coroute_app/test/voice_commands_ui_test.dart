@@ -31,6 +31,7 @@ import 'package:coroute_app/presentation/rider/live_cockpit_map_screen.dart';
 import 'package:coroute_app/presentation/rider/widgets/voice_cards.dart';
 import 'package:coroute_app/presentation/settings/settings_screen.dart';
 import 'package:coroute_app/presentation/settings/voice_settings_screen.dart';
+import 'helpers/new_screens_off.dart';
 
 class _NoopWakelock extends WakelockPlusPlatformInterface {
   @override
@@ -335,7 +336,7 @@ void main() {
 
     // Flag OFF -> Settings hides 'Voice' row.
     ff.applyPayload({
-      'flags': {'voiceCommands': false, 'wakePhrase': false, 'spokenReports': false, 'voiceNotes': false},
+      'flags': {...newScreensOff, 'voiceCommands': false, 'wakePhrase': false, 'spokenReports': false, 'voiceNotes': false},
       'updatedAt': 100,
     });
     await tester.pumpWidget(
@@ -353,7 +354,7 @@ void main() {
 
     // Flag ON -> Settings shows 'Voice' row.
     ff.applyPayload({
-      'flags': {'voiceCommands': true, 'wakePhrase': true, 'spokenReports': true, 'voiceNotes': true},
+      'flags': {...newScreensOff, 'voiceCommands': true, 'wakePhrase': true, 'spokenReports': true, 'voiceNotes': true},
       'updatedAt': 200,
     });
     await tester.pump();

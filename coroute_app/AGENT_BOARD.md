@@ -73,6 +73,95 @@ Owner-only (not for agents): device QA of Calm Alerts (section 6) and Voice Comm
 6. Keep entries short and factual: what changed, which files, which tests ran and their results.
 
 ### Log 
+### 2026-12-03 · Claude · v3.62 switches ON by default, tested on emulator-5556 (uncommitted)
+
+**Owner:** "enable all new screens by default and features and then test it".
+
+**Switches**
+
+- `roadCred`, `ridingPrivacy`, `clubJoinRules`, `reviewsV2` and `redesignV362`, plus the 3.60 `declutterMerge`, `findAnything`, `homeNextSteps` and `settingsSearch`, are now ON by default in `gateway/src/feature_flags.js` and in the app's `FeatureFlagsService.defaultOffIds`.
+- **All 35 ON (owner, 3 Dec 2026, "All 35 on"):** the 26 older default-OFF gateway switches from 3.55–3.59 are ON by default now too: calmAlerts and its children, voice, seat approvals, channels, rideTogether and its children, shareKit, dynamic OG images, the trip card and branded e-mails. Only `advisoryAlertToggles` stays default OFF, in both the app and the gateway. The emulator run used this same set.
+- **Battery:** `wakePhrase` (listening for "Hey CoRoute") is on by default now too, and uses more battery.
+- **Older apps with all 35 on: both breaks fixed (owner: "resolve them to the new version and on them").**
+  - **Peer check (safety):** only riders whose connected app announced `calm1` (3.58.2+) are asked to check a crash. The check (`_checkCandidates`, `src/convoys.js`) uses the live sockets (`hub.online`, wired in `src/app.js` as `convoys.userHasCap`), with the JOIN record as a fallback.
+    - With only old apps nearby, nobody is asked and there is no extra hold.
+    - `markCalmUser` now also forgets a rider who rejoins from an old app.
+    - New test in `calm_alerts_3582.test.js`; it fails without the fix.
+  - **Seats:** a 3.55 `PILLION_SEAT` from an app that does not announce the new `seat2` cap keeps the 3.55 instant seat; the owner can decline within 60 s (`seatPillion`, `src/convoys.js`).
+    - 3.59+ apps send `SEAT_CHANGE_ASK` themselves while the switch is on.
+    - The 3.62 app now announces `seat2` (`realtime_service.dart` `_sendJoin`; 7 caps at most, the gateway keeps 8), so it can't skip the approval with the old message.
+  - **Still open:** a 3.58.x app that is the approver of a new-app SEAT_CHANGE_ASK can't answer, so the request expires. Not a safety issue.
+- **Gateway tests with all 35 on:** 1,942 of 1,946 pass. The 4 failures also fail on the committed code: business_summary, deploy_inventory, jobs8_producers, push_355. Not looked into yet.
+  - 9 test files now check default ON and turn switches off explicitly for their off-path checks.
+  - `test/_helpers.js` `joinRoom` takes optional caps.
+  - `net_compat` places the old-app rider near the alert, because guarded close is on.
+- **Release order:** the 3.62 app treats an unknown switch as ON, so the 3.62 gateway must be live before or with the 3.62 app.
+
+**Tests**
+
+- **Old-layout tests:** the tests that check the old layouts now turn the new switches off explicitly, through `test/helpers/new_screens_off.dart`. That is 85 failing tests in the switch and v3.62 test files, and 32 tests in 16 older files. No assertion was weakened. The default-off checks now check default-on.
+- **App:** `flutter test` 4,775 pass, 1 fail: the known timing test `battery_and_performance_benchmark_test`, which passes alone. `dart analyze lib test` is clean. `play_policy_scan` shows 0 hits.
+- **Gateway:** 1,941 of 1,945 pass.
+  - `business_summary_356` and `deploy_inventory_356` are the known failures.
+  - `push_355` (RIDE_INVITE priority NORMAL vs HIGH) and one `jobs8_producers` case also fail with the committed `feature_flags.js`, so they are not caused by this change. Still open; to check.
+
+**Fixed (found by the tests)**
+
+- With `homeNextSteps` on, Home's "Next steps" row overflowed by 7 px at 320 dp and ×1.3. `home_next_steps_card.dart` now stacks its buttons on narrow cards.
+- New regression test: `test/home_switches_on_narrow_test.dart`.
+
+**QA tools (new)**
+
+- `gateway/scripts/local_qa_v362.js`: an in-memory test-mode gateway on :3000 with 3 test riders, 2 clubs, a planned trip, a finished ride, places and reviews. The accounts are in its header.
+- `android/app/src/profile/res/xml/network_security_config.xml`: profile builds only, adds plain HTTP to 10.0.2.2 / localhost. It is git-ignored by `*.xml`, so commit it with `git add -f`.
+- The QA APK is `flutter build apk --profile --target-platform android-x64 --dart-define=COROUTE_API=http://10.0.2.2:3000`, installed on `emulator-5556` (`medium_phone`). 5554 was not touched.
+
+**Emulator walk**
+
+- Signed in as qa.captain. Screenshots are in `docs/quality/v362_shots/claude/` (not committed).
+- These all show the v3.62 layouts: Welcome, sign-in, Home (rank pill, Find bar, Next steps, Your trips), Road cred hub, patch reveal, Explore, Community (stamps, club board with "Hidden by rider"), club page (level, dares, join conditions, "Speed never counts"), Profile rider card, Settings, Notifications, Permissions, trip page, live cockpit, wrap-up and ride log.
+
+**Safety checks**
+
+- **S1 partial:**
+  - Collapsed cockpit only: a 1.5 s hold does nothing, and a 3.6 s hold shows "SOS sent to your group" (`RideThresholds.sosHold` = 3000 ms).
+  - Not checked: sheet open, controls hidden or left, landscape. With the sheet open, the SOS button sits over the permission card (`26_sheet_open.png`); compare with 3.61.
+  - Not confirmed that the gateway received the SOS: the server logs no requests.
+- **S4 (part) pass:** no points, level or patch text on the live cockpit. The ride can't end while an SOS is open ("SOS still open"). The rescue check ("Still able to respond?") fired while the SOS was open.
+- **S6 pass:** "Safety is always on" has no switches, and Safety alerts in Notifications is disabled and stays on.
+- **S7 pass:** "Keep emergency info on this phone" is ticked by default.
+- **S8 (part):** the needed items are location while using, background location and notifications; the recommended ones are battery, mic, Bluetooth, emergency texts and lock-screen alarm. The order was not compared side by side with 3.61.
+- **Not run:** S2 (a second rider's SOS), S3 (crash countdown), S5 (lock screen / Medical ID), S9 (review nudge while moving), and the full S10 sweep and dark / ×1.3 pass.
+
+**Findings**
+
+1. **High, possible safety blocker.** On the first ride (trip page → Start ride → the system "Let app always run in background? Allow"), the screen showed the Welcome / sign-in page during the live ride, so no SOS button was on screen.
+   - The ride service kept running (same pid; the log shows a second Flutter engine attached).
+   - A cold start brought back the session and the cockpit. Unlike 3.61 finding B, the session was not lost (no 401).
+   - A second ride (Lone wolf, "Not now" on the in-app prompt) opened the cockpit normally, so the Allow path is still unconfirmed.
+   - **Next:** repeat Start ride → Allow on APK B with the nine switches off in the local admin. If it only happens with them on, it is a v3.62 regression and blocks the release (rule 7).
+2. **Low.** The rank pill is cut off ("Road captain · …" on Home, "Road capta…" on Explore) at text ×1.0 on a 411 dp phone.
+3. **Low.** After the patch reveal, the earned patch still shows its mystery hint ("Something waits past 5,000 km").
+4. **Low.** The trip page says "In 4 days" and "T-minus 3 days" together.
+5. **Low.** The club header shows "50 km" (a join condition?) where the city line should be.
+6. **Low.** Settings search does not find "Sign out".
+7. **Low, pre-existing.** The cockpit says "Offline mode" when only weather is unavailable.
+8. **Low.** The Permissions "Allow all needed" button stayed on "Asking..." for notifications after I pressed Back on the location prompt, possibly caused by my input.
+9. **Low.** The ride log shows the started group trip as "solo".
+
+### 2026-12-03 · Claude · 3.61.0 (10052) emulator QA, part 1 (paused at the owner's request)
+
+- **Build checked.** On `emulator-5554` (`medium_phone_2`), the installed `base.apk` sha256 equals `coroute-v3.61.0-x86_64.apk` (`b706bebf…`), versionName 3.61.0, code 14052. It runs on the live gateway, signed in to the owner's account. Screenshots are in `docs/quality/device_qa_v3.61/claude_*.png` (not committed).
+- **Safety limits.** No SOS was sent, no crash countdown was triggered, and no ride was created or ended: the account is real and has a real emergency contact.
+- **Row results:**
+  - Row 7 **pass**: test GPS in Ladakh gives "Nearest: Lepakshi · far from you", and at ×1.3 there is no sun under the text (`claude_07_far_x13_card.png`).
+  - Row 8 **pass**: "Press back again to exit", and a second Back leaves the app (`claude_08_back_once.png`).
+  - Row 9 **pass**: "Join with code" is in full at ×1.0 / ×1.3 / ×2.0, dark and light (`claude_09_comm_*`).
+  - Row 10 **pass**: "App lock" title, and "System language" in full at ×1.3 (`claude_10_settings_x13.png`).
+  - Rows 1–6 and 11–16 are **not run yet**. Rows 1, 4, 6, 11, 12, 15 and 16 need test accounts or a test ride, not the owner's live account.
+- **Finding A (medium, from 3.57.8, not new in 3.61).** With the gateway unreachable, Home shows "No emergency contact" and "Add your safety details" although a contact is set. The cause: the `OfflineSync` read cache strips `emergencyContact*` (`OfflinePolicy.sensitiveKeys`), and Home reads that stripped profile. SOS itself is not affected. Fix: treat stripped fields as unknown, or read the contact from the encrypted profile store, and keep the last known state. Seen when the emulator had no DNS (`claude_01_home_now.png`).
+- **Finding B (to check).** After `pm revoke` of the location permissions (which kills the process), the next launch showed the sign-in screen, and the log says `push: register note: ApiException(401): Your session has ended`. Earlier force-stops kept the session. This is either a refresh-token problem after the process kill or a server-side session end. It needs a repeat with a test account; the owner must sign in again on 5554.
+
 ### 2026-12-03 · Claude · v3.62 redesign committed, QA build queued (V362)
 
 - **Built.** Claude and its agents built the whole v3.62 canvas in waves 1-7 behind five default-OFF switches (`roadCred`, `ridingPrivacy`, `clubJoinRules`, `reviewsV2`, `redesignV362`). It is committed locally on `feature/v3.62-redesign` as `0dadc59` (author Santhosh Kumar Bukka, not pushed). Details: `docs/design/v3.62_redesign/PROGRESS.md`.

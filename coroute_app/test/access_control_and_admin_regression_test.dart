@@ -27,6 +27,8 @@ import 'package:coroute_app/presentation/account/account_screen.dart';
 import 'package:coroute_app/presentation/admin/admin_emergencies_panel.dart';
 import 'package:coroute_app/presentation/admin/admin_ui.dart';
 import 'package:coroute_app/presentation/admin/master_admin_dashboard.dart';
+import 'package:coroute_app/data/services/feature_flags_service.dart';
+import 'helpers/new_screens_off.dart';
 
 /// Silent alarm stub for MasterAdminDashboard testing.
 class _TestSilentAlarm implements AdminAlarm {
@@ -66,6 +68,7 @@ void main() {
     AppTheme.use(palette);
     return MultiProvider(
       providers: [
+        ChangeNotifierProvider<FeatureFlagsService>.value(value: _newScreensOffFlags()),
         ChangeNotifierProvider<ApiClient>.value(value: api),
         ChangeNotifierProvider<AuthService>.value(value: auth),
         ChangeNotifierProvider<ConvoyService>.value(value: convoy),
@@ -504,3 +507,7 @@ void main() {
     });
   });
 }
+
+// v3.62: the new-screen switches are ON by default since 3 Dec 2026 (owner); this test checks the switch-off screens.
+FeatureFlagsService _newScreensOffFlags() =>
+    FeatureFlagsService(ApiClient(), autoStart: false)..applyPayload({'flags': {...newScreensOff}, 'updatedAt': 1}, persist: false);

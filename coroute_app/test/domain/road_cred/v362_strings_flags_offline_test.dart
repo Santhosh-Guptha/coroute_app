@@ -42,13 +42,15 @@ void main() {
   });
 
   group('switches', () {
-    test('the five v3.62 switches are default OFF', () {
+    test('the five v3.62 switches are default ON (owner, 3 Dec 2026) and the admin can still switch them off', () {
       for (final id in ['roadCred', 'ridingPrivacy', 'clubJoinRules', 'reviewsV2', 'redesignV362']) {
-        expect(FeatureFlagsService.defaultOffIds, contains(id));
-        expect(FeatureFlagsService.isOnIn(const {}, id), isFalse, reason: id);
-        expect(FeatureFlagsService.isOnIn({id: true}, id), isTrue, reason: id);
+        expect(FeatureFlagsService.defaultOffIds, isNot(contains(id)));
+        expect(FeatureFlagsService.lockedIds, isNot(contains(id)));
+        expect(FeatureFlagsService.isOnIn(const {}, id), isTrue, reason: id);
+        expect(FeatureFlagsService.isOnIn({id: false}, id), isFalse, reason: id);
       }
-      expect(FeatureFlagsService.on('roadCred'), isFalse);
+      FeatureFlagsService.instance = null;
+      expect(FeatureFlagsService.on('roadCred'), isTrue);
     });
   });
 

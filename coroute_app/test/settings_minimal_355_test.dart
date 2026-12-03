@@ -19,6 +19,9 @@ import 'package:coroute_app/data/services/settings_service.dart';
 import 'package:coroute_app/presentation/rider/widgets/glove_quick_settings_modal.dart';
 import 'package:coroute_app/presentation/safety/safety_settings_sheet.dart';
 import 'package:coroute_app/presentation/settings/settings_screen.dart';
+import 'package:coroute_app/data/services/feature_flags_service.dart';
+import 'package:coroute_app/data/services/api_client.dart';
+import 'helpers/new_screens_off.dart';
 
 /// Never finishes a check: the phone check screen stays on its "checking" state.
 class _PendingDiag extends DeviceDiagnosticService {
@@ -203,10 +206,10 @@ void main() {
       tester.view.physicalSize = const Size(390, 844);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
-      await tester.pumpWidget(ChangeNotifierProvider<SettingsService>.value(
+      await tester.pumpWidget(_withNewScreensOff(ChangeNotifierProvider<SettingsService>.value(
         value: s,
         child: MaterialApp(theme: AppTheme.themeFor(AppPalette.light), home: const SettingsScreen()),
-      ));
+      )));
       await tester.pump();
     }
 
@@ -252,10 +255,10 @@ void main() {
       tester.view.physicalSize = const Size(320, 568);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
-      await tester.pumpWidget(ChangeNotifierProvider<SettingsService>.value(
+      await tester.pumpWidget(_withNewScreensOff(ChangeNotifierProvider<SettingsService>.value(
         value: s,
         child: MaterialApp(theme: AppTheme.themeFor(AppPalette.light), home: const SettingsScreen()),
-      ));
+      )));
       await tester.pump();
       expect(tester.takeException(), isNull);
       final list = find.byType(Scrollable).first;
@@ -356,3 +359,10 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 }
+
+// v3.62: the new-screen switches are ON by default since 3 Dec 2026 (owner); this test checks the switch-off screens.
+FeatureFlagsService _newScreensOffFlags() =>
+    FeatureFlagsService(ApiClient(), autoStart: false)..applyPayload({'flags': {...newScreensOff}, 'updatedAt': 1}, persist: false);
+
+Widget _withNewScreensOff(Widget child) =>
+    ChangeNotifierProvider<FeatureFlagsService>.value(value: _newScreensOffFlags(), child: child);

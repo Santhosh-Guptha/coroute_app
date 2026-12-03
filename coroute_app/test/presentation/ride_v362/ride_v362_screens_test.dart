@@ -38,6 +38,7 @@ import 'package:coroute_app/presentation/rider/hud/hud_logic.dart';
 import 'package:coroute_app/presentation/rider/hud/hud_sheet_parts.dart';
 import 'package:coroute_app/presentation/rider/hud/hud_top.dart';
 import 'package:coroute_app/presentation/rider/widgets/road_hazard_hud_pill.dart';
+import '../../helpers/new_screens_off.dart';
 
 const int _now = 1800000000000;
 
@@ -95,7 +96,7 @@ ConvoyModel _convoy() => ConvoyModel.fromJson({
 FeatureFlagsService _flags(bool on) {
   FeatureFlagsService.instance = null;
   return FeatureFlagsService(ApiClient(), autoStart: false)
-    ..applyPayload({'flags': on ? {FeatureFlagsService.redesignV362Flag: true} : <String, bool>{}, 'updatedAt': 1}, persist: false);
+    ..applyPayload({'flags': on ? {...newScreensOff, FeatureFlagsService.redesignV362Flag: true} : newScreensOff, 'updatedAt': 1}, persist: false);
 }
 
 const _palettes = {'light': AppPalette.light, 'dark': AppPalette.dark};

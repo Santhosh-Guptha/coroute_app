@@ -35,6 +35,7 @@ import 'package:coroute_app/presentation/social/crew_create_flow.dart';
 import 'package:coroute_app/presentation/social/crew_detail_screen.dart';
 
 import 'clubs_fixtures.dart';
+import '../../helpers/new_screens_off.dart';
 
 /// A 1x1 transparent PNG (the cover framing screen needs an image).
 final List<int> _png = base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==');
@@ -82,7 +83,7 @@ Future<_Env> _pump(
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   final a = api ?? FakeClubApi();
-  final ff = FeatureFlagsService(ApiClient(), autoStart: false)..applyPayload({'flags': flags, 'updatedAt': 1}, persist: false);
+  final ff = FeatureFlagsService(ApiClient(), autoStart: false)..applyPayload({'flags': {...newScreensOff, ...flags}, 'updatedAt': 1}, persist: false);
   final rc = RoadCredService(a, featureOn: ff.isOn);
   final jr = ClubJoinRulesService(a, featureOn: ff.isOn);
   final crews = CrewsService(a, autoStart: false);
@@ -419,10 +420,11 @@ void main() {
       }
     });
 
-    testWidgets('no switch service at all (old trees): every gate reads off', (tester) async {
+    testWidgets('no switch service at all: the gate follows the default, ON since 3 Dec 2026', (tester) async {
       AppTheme.use(AppPalette.light);
+      FeatureFlagsService.instance = null;
       await tester.pumpWidget(MaterialApp(home: Builder(builder: (ctx) => Text(clubsV362On(ctx) ? 'hub' : 'old'))));
-      expect(find.text('old'), findsOneWidget);
+      expect(find.text('hub'), findsOneWidget);
     });
   });
 

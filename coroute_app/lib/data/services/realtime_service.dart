@@ -309,6 +309,9 @@ class RealtimeService extends ChangeNotifier {
     if (supports(ProtocolFeatures.sosSeen)) msg['caps'] = <String>[...((msg['caps'] as List<String>?) ?? const <String>[]), ProtocolFeatures.sosSeen];
     // v3.58.2: Calm Alerts capability ('calm1').
     if (supports(ProtocolFeatures.calmAlerts)) msg['caps'] = <String>[...((msg['caps'] as List<String>?) ?? const <String>[]), ProtocolFeatures.calmAlerts];
+    // v3.62: this app always asks before a seat change while seatChangeApproval is on ('seat2'); without it the gateway
+    // treats a PILLION_SEAT as coming from an older app and keeps the 3.55 instant seat. 7 caps at most (the gateway keeps 8).
+    if (supports(ProtocolFeatures.safetyNet)) msg['caps'] = <String>[...((msg['caps'] as List<String>?) ?? const <String>[]), 'seat2'];
     if (_send(msg)) _joinExtras = null;
   }
 

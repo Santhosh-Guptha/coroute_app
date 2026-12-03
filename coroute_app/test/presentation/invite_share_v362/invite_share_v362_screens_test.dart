@@ -46,6 +46,7 @@ import 'package:coroute_app/presentation/trips/trip_widgets.dart';
 
 import '../clubs_v362/clubs_fixtures.dart';
 import '../road_cred/road_cred_fixtures.dart';
+import '../../helpers/new_screens_off.dart';
 
 const String _trip = 'TRP-ABCD2345';
 
@@ -131,7 +132,7 @@ Future<_Env> _services(Map<String, bool> flags) async {
   FlutterSecureStorage.setMockInitialValues({});
   FeatureFlagsService.instance = null;
   final api = _Api();
-  final ff = FeatureFlagsService(ApiClient(), autoStart: false)..applyPayload({'flags': flags, 'updatedAt': 1}, persist: false);
+  final ff = FeatureFlagsService(ApiClient(), autoStart: false)..applyPayload({'flags': {...newScreensOff, ...flags}, 'updatedAt': 1}, persist: false);
   final rc = RoadCredService(api, featureOn: ff.isOn);
   final rt = RealtimeService();
   final convoy = ConvoyService(api, rt, TripStorageService(api));

@@ -52,6 +52,8 @@ test('an old app never gets a new message type during a full scenario, and is ne
   h.place(NewC.gid, NewC.lead, 17.4995, lng, 0, 10);
   NewC.ws.sendJson({ type: 'ASSIST_ANSWER', incidentId: req.incidentId, answer: 'ARRIVED', clientId: 'c-arr' });
   await NewC.ws.next((m) => m.type === 'ACK' && m.clientId === 'c-arr');
+  // guardedClose (ON by default, owner, 3 Dec 2026) needs presence for every build: the old mate closes from < 100 m.
+  h.place(V.gid, vMate, E_LAT, lng, 0, 0);
   vOld.sendJson({ type: 'SOS_RESOLVE', alertId: al.alert.alertId }); // 3.14: no reason
   const res = await V.ws.next((m) => m.type === 'ALERT_RESOLVED');
   assert.equal(res.status, 'RESOLVED');

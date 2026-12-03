@@ -45,6 +45,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'helpers/new_screens_off.dart';
 
 class _MockPhoneProbe extends PhoneProbe {
   const _MockPhoneProbe();
@@ -230,9 +231,8 @@ void main() {
     final plans = TripPlansService(api, convoy, realtime: rt);
     final diag = DeviceDiagnosticService(probe: const _MockPhoneProbe());
     final ff = FeatureFlagsService(api, autoStart: false);
-    if (declutterMerge) {
-      ff.applyPayload({'flags': {'declutterMerge': true}, 'updatedAt': 100}, persist: false);
-    }
+    // The 3.60 screens under test: the v3.62 switches (ON by default since 3 Dec 2026) stay off here.
+    ff.applyPayload({'flags': {...newScreensOff, 'declutterMerge': declutterMerge}, 'updatedAt': 100}, persist: false);
     final theme = ThemeController();
     final meta = MetaService(api);
 

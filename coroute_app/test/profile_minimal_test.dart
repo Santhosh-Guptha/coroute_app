@@ -22,6 +22,8 @@ import 'package:coroute_app/data/services/meta_service.dart';
 import 'package:coroute_app/presentation/account/account_screen.dart';
 import 'package:coroute_app/presentation/account/privacy_terms_sheet.dart';
 import 'package:coroute_app/presentation/engagement/rate_and_feedback.dart';
+import 'package:coroute_app/data/services/feature_flags_service.dart';
+import 'helpers/new_screens_off.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -64,6 +66,7 @@ void main() {
     addTearDown(tester.view.reset);
     await tester.pumpWidget(MultiProvider(
       providers: [
+        ChangeNotifierProvider<FeatureFlagsService>.value(value: _newScreensOffFlags()),
         ChangeNotifierProvider<AuthService>.value(value: auth),
         ChangeNotifierProvider<MetaService>.value(value: meta),
       ],
@@ -167,3 +170,7 @@ void main() {
     });
   });
 }
+
+// v3.62: the new-screen switches are ON by default since 3 Dec 2026 (owner); this test checks the switch-off screens.
+FeatureFlagsService _newScreensOffFlags() =>
+    FeatureFlagsService(ApiClient(), autoStart: false)..applyPayload({'flags': {...newScreensOff}, 'updatedAt': 1}, persist: false);
