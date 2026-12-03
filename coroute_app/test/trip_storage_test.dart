@@ -62,6 +62,23 @@ void main() {
       expect(TripStorageService.mergeServerTrip(trip('T6', trailPoints: 9), null).trailPoints, 9);
     });
 
+    // v3.62 QA: a group ride where only this rider showed up was "solo" in the ride log.
+    test('group ride: 2+ riders, or a convoy with 2+ seats; seats survive JSON and a server summary', () {
+      TripHistoryModel t({int riders = 1, int seats = 0}) =>
+          TripHistoryModel(tripId: 'TRIP-1', tripName: 'R', startTimeEpochMs: 1, endTimeEpochMs: 2, totalDistanceKm: 1, topSpeedKmh: 0, avgSpeedKmh: 0, riderCount: riders, groupId: 'GRP-1', seats: seats);
+      expect(t(riders: 3).isGroupRide, isTrue);
+      expect(t(seats: 50).isGroupRide, isTrue);
+      expect(t(seats: 1).isGroupRide, isFalse, reason: 'a Community solo ride has one seat');
+      expect(t().isGroupRide, isFalse, reason: 'unknown seats: by rider count, as before');
+      final back = TripHistoryModel.fromJson(t(seats: 6).toJson());
+      expect(back.seats, 6);
+      expect(t().toJson().containsKey('seats'), isFalse);
+      final merged = TripStorageService.mergeServerTrip(t(), t(seats: 6));
+      expect(merged.seats, 6);
+      expect(merged.isGroupRide, isTrue);
+      expect(TripStorageService.mergeServerTrip(t(seats: 2), t(seats: 6)).seats, 2, reason: 'a server value wins');
+    });
+
     test('server refusals that will never succeed are not retried', () {
       expect(TripStorageService.isPermanentRefusal(409), isTrue);
       expect(TripStorageService.isPermanentRefusal(413), isTrue);
@@ -111,6 +128,29 @@ void main() {
       expect(requests.length, before, reason: 'the second open uses the in-memory copy');
       expect(svc.cachedFull('S1'), isNotNull);
       expect(svc.revision, revision, reason: 'loading a trail does not change the list');
+    });
+
+    // v3.62 QA: the server's copy has no seats; a group ride with one rider must stay "group" after a sync and an open.
+    test('the phone keeps the seats through the summary sync and when the ride is opened', () async {
+      final local = TripHistoryModel(tripId: 'S2', tripName: 'Ride S2', startTimeEpochMs: 1000, endTimeEpochMs: 2000, totalDistanceKm: 12, topSpeedKmh: 80, avgSpeedKmh: 40, groupId: 'GRP-S2', seats: 6);
+      SharedPreferences.setMockInitialValues({AppConstants.keyTripHistory: jsonEncode([local.toStorageJson()])});
+      final client = MockClient((req) async {
+        if (req.url.path.endsWith('/trips') && req.method == 'GET') {
+          final summary = trip('S2', trailPoints: 30).toStorageJson();
+          return http.Response(jsonEncode({'trips': [summary]}), 200);
+        }
+        if (req.url.path.endsWith('/trips/S2')) return http.Response(jsonEncode({'trip': trip('S2', points: 30).toJson()}), 200);
+        return http.Response('{}', 200);
+      });
+      final api = ApiClient(httpClient: client, storage: const FlutterSecureStorage());
+      await api.setToken('jwt');
+      final svc = TripStorageService(api);
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      expect(svc.trips.single.seats, 6);
+      expect(svc.trips.single.isGroupRide, isTrue);
+      final full = await svc.loadFull('S2');
+      expect(full.breadcrumbTrail.length, 30);
+      expect(full.seats, 6);
     });
 
     test('offline, a trail that is not on the phone cannot be loaded', () async {

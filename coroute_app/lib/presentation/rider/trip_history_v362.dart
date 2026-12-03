@@ -28,7 +28,7 @@ extension _TripHistoryV362 on _TripHistoryScreenState {
     final trips = context.watch<TripStorageService>().trips;
     final byId = {for (final t in trips) t.tripId: t};
     final kept = RideLog.filter(
-      [for (final t in trips) RideLogEntry(id: t.tripId, startMs: t.startTimeEpochMs, km: t.totalDistanceKm, riders: t.riderCount, rideKind: t.rideKind)],
+      [for (final t in trips) RideLogEntry(id: t.tripId, startMs: t.startTimeEpochMs, km: t.totalDistanceKm, riders: t.riderCount, rideKind: t.rideKind, group: t.isGroupRide)],
       kind: _logKind,
       period: _logPeriod,
       now: DateTime.now(),

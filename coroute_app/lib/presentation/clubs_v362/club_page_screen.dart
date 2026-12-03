@@ -313,8 +313,10 @@ class _ClubPageScreenState extends State<ClubPageScreen> {
   /// tokens), back, the club level pill, and the stamp in the club's look with the name beside it.
   Widget _hero(bool credOn) {
     final level = _cred?.level;
-    final rules = _elig?.rules;
-    final tag = rules == null || rules.isEmpty ? '' : (rules.previewLines().isEmpty ? '' : rules.previewLines().first);
+    // v3.62 QA fix: the line above the name is the club's city. It showed the first join rule ("50 km", the km a
+    // rider needs to join) with no label, which read as a distance. The rules stay in the "Who can join" card; with no
+    // city the line is left out.
+    final city = (_crew?.city ?? _view?.summary.city ?? '').trim();
     final band = DecoratedBox(
       key: const Key('club_cover_band'),
       decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: clubAccentColors(_look.accent))),
@@ -370,7 +372,8 @@ class _ClubPageScreenState extends State<ClubPageScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      if (tag.isNotEmpty) Text(tag, key: const Key('club_join_tag'), style: AppText.caption.copyWith(color: AppTheme.accentText, fontWeight: FontWeight.w700)),
+                      if (city.isNotEmpty)
+                        Text(city, key: const Key('club_city'), maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.caption.copyWith(color: AppTheme.accentText, fontWeight: FontWeight.w700)),
                       Semantics(
                         header: true,
                         child: Text(_name.isEmpty ? 'Club' : _name, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppText.headline.copyWith(fontSize: 22, fontWeight: FontWeight.w800)),

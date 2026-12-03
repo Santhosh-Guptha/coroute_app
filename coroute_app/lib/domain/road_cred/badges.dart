@@ -100,6 +100,32 @@ class RiderBadge {
   /// Earned, and the reveal animation not seen yet.
   bool get needsReveal => earned && !revealSeen;
 
+  /// v3.62 QA fix: what an earned Epic / Legendary patch was for. The gateway sends only the teaser `hint`
+  /// ("Something waits past 5,000 km") for these, also once earned, so the revealed patch kept its mystery line.
+  /// Read only through [detailLine], which never uses it while the patch is still a mystery.
+  static const Map<String, String> earnedLines = {
+    'chai_legend': 'Reviewed 25 food stops',
+    'tail_gunner': 'Swept 5 group rides',
+    'km5000': 'Rode past 5,000 km',
+    'first_multi_day': 'Rode a trip of two days or more',
+    'long_hauler': 'Rode past 15,000 km',
+    'road_marshal': 'Led 25 rides',
+    'founder': 'Started a club',
+  };
+
+  /// The neutral line for an earned surprise patch the phone has no line for (a new patch from a newer gateway).
+  static const String earnedFallback = 'Earned on the road';
+
+  /// The line under the patch name: the teaser while it is a mystery, what it was for once an Epic / Legendary patch
+  /// is earned, else the gateway's hint ("Ride 3 ghat roads").
+  String get detailLine {
+    if (!earned || !tier.isMysteryTier) return hint;
+    final known = earnedLines[id];
+    if (known != null) return known;
+    final h = hint.trim();
+    return h.isEmpty || h.toLowerCase().startsWith('something waits') ? earnedFallback : h;
+  }
+
   RiderBadge copyWith({bool? revealSeen, bool? pinned}) => RiderBadge(
         id: id,
         tier: tier,

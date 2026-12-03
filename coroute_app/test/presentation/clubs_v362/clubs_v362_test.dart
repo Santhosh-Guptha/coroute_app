@@ -239,6 +239,24 @@ void main() {
       expect(env.api.calls.where((c) => c.contains('/eligibility')), isEmpty);
     });
 
+    // v3.62 QA: the header showed "50 km" (the first join rule, unlabelled) where the club's city goes.
+    testWidgets('header line is the club city; never a join rule', (tester) async {
+      await _pump(tester, (_) => const ClubPageScreen(crewId: kClub), api: FakeClubApi(extra: v362Answers()), size: const Size(360, 2400));
+      expect(tester.takeException(), isNull);
+      expect(tester.widget<Text>(find.byKey(const Key('club_city'))).data, 'Hyderabad');
+      expect(find.byKey(const Key('club_join_tag')), findsNothing);
+      // The rules still show, labelled, in "Who can join".
+      expect(find.byKey(const Key('club_who_can_join')), findsOneWidget);
+    });
+
+    testWidgets('no city: no header line at all (the join rules stay in "Who can join")', (tester) async {
+      await _pump(tester, (_) => const ClubPageScreen(crewId: kClub), size: const Size(360, 2400));
+      expect(find.byKey(const Key('club_city')), findsNothing);
+      expect(find.byKey(const Key('club_join_tag')), findsNothing);
+      expect(find.byKey(const Key('club_who_can_join')), findsOneWidget);
+      expect(find.descendant(of: find.byKey(const Key('club_who_can_join')), matching: find.text('1,000 km')), findsOneWidget);
+    });
+
     testWidgets('members tab: hidden items show a lock, hidden points sit unranked, never a 0', (tester) async {
       await _pump(tester, (_) => const ClubPageScreen(crewId: kClub, initialTab: ClubTab.members), size: const Size(360, 2400));
       final sai = find.byKey(const Key('club_board_sai.r'));

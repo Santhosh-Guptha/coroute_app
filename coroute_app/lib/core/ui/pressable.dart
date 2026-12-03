@@ -276,7 +276,7 @@ void showAppToast(BuildContext context, String message, {String? actionLabel, Vo
   m
     ..hideCurrentSnackBar()
     ..showSnackBar(
-      SnackBar(
+      SnackBar(persist: false, 
         behavior: SnackBarBehavior.floating,
         duration: Duration(seconds: actionLabel == null ? 3 : 5),
         content: Row(

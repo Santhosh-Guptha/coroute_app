@@ -102,6 +102,14 @@ class TripHistoryModel {
   final String rideKind;
   final int tripDay;
 
+  /// v3.62: the seats of the convoy when the ride ended (`ConvoyModel.capacity`: 1 = a solo ride on Community, 2+ = a
+  /// group ride), 0 when unknown (an older record, or the server's copy, which does not carry it).
+  final int seats;
+
+  /// v3.62 QA fix: a group ride, also when only this rider showed up. The log said "solo" for a group ride with one
+  /// rider in it, because it looked only at [riderCount]. A Community solo ride (one seat) stays solo.
+  bool get isGroupRide => riderCount > 1 || seats >= 2;
+
   bool get hasReport => groupId.isNotEmpty;
 
   /// A convoy trip whose exact report has not reached this phone yet.
@@ -130,6 +138,7 @@ class TripHistoryModel {
     int? trailPoints,
     this.rideKind = 'together',
     this.tripDay = 1,
+    this.seats = 0,
   }) : trailPoints = trailPoints ?? breadcrumbTrail.length;
 
   int get durationMinutes {
@@ -160,6 +169,7 @@ class TripHistoryModel {
       'trailPoints': trailPoints,
       if (rideKind != 'together') 'rideKind': rideKind,
       if (tripDay > 1) 'tripDay': tripDay,
+      if (seats > 0) 'seats': seats,
       if (clientStats != null) 'clientStats': clientStats,
     };
   }
@@ -167,8 +177,8 @@ class TripHistoryModel {
   /// What is kept on the phone for the history list: everything except the trail.
   Map<String, dynamic> toStorageJson() => {...toJson(), 'breadcrumbTrail': const <Map<String, dynamic>>[]};
 
-  /// The same trip with its trail (loaded from the server or kept from memory).
-  TripHistoryModel withTrail(List<TripBreadcrumbPoint> trail) => TripHistoryModel(
+  /// The same trip with its trail (loaded from the server or kept from memory), and [seats] when given.
+  TripHistoryModel withTrail(List<TripBreadcrumbPoint> trail, {int? seats}) => TripHistoryModel(
         tripId: tripId,
         tripName: tripName,
         startLocationName: startLocationName,
@@ -191,7 +201,11 @@ class TripHistoryModel {
         trailPoints: trail.isNotEmpty ? trail.length : trailPoints,
         rideKind: rideKind,
         tripDay: tripDay,
+        seats: seats ?? this.seats,
       );
+
+  /// The same trip with the convoy's [seats] (kept from the phone's own record when the server's copy has none).
+  TripHistoryModel withSeats(int seats) => withTrail(breadcrumbTrail, seats: seats);
 
   factory TripHistoryModel.fromJson(Map<String, dynamic> json) {
     final rawPoints = json['breadcrumbTrail'] as List<dynamic>? ?? [];
@@ -222,6 +236,7 @@ class TripHistoryModel {
       trailPoints: (json['trailPoints'] as num?)?.toInt(),
       rideKind: json['rideKind']?.toString() ?? 'together',
       tripDay: ((json['tripDay'] as num?)?.toInt() ?? 1) > 0 ? ((json['tripDay'] as num?)?.toInt() ?? 1) : 1,
+      seats: ((json['seats'] as num?)?.toInt() ?? 0).clamp(0, 1000),
       clientStats: json['clientStats'] is Map
           ? {
               for (final e in (json['clientStats'] as Map).entries)

@@ -286,6 +286,15 @@ void main() {
       expect(idx.search('earbuds').map((r) => r.entry.id), contains('setting:voice'));
     });
 
+    // v3.62 QA: "sign out" / "log out" found nothing.
+    test('sign out / log out find the Sign out entry (it opens My profile)', () {
+      final idx = FindAnythingIndex(FindAnythingCatalog.build());
+      for (final q in ['sign out', 'Sign out', 'log out', 'logout', 'signout']) {
+        expect(idx.search(q).first.entry.id, 'setting:sign_out', reason: q);
+      }
+      expect(idx.search('sign out').first.entry.target.screenId, 'my_profile');
+    });
+
     test('ranking prioritizes exact/prefix titles, recent caps at 5, popular is 6 safety-first', () {
       final entries = FindAnythingCatalog.build();
       final idx = FindAnythingIndex(entries);
@@ -556,6 +565,49 @@ void main() {
         env.ff.applyPayload({'flags': {...newScreensOff, 'homeNextSteps': false}, 'updatedAt': 999}, persist: false);
         await tester.pump();
         expect(find.byKey(const Key('home_next_steps_card')), findsNothing);
+      } finally {
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump();
+        env.dispose();
+      }
+    });
+
+    // v3.62 QA: Settings search did not find Sign out (it lives on My profile).
+    testWidgets('Settings search: "sign out" and "log out" find a Sign out row; it is not in the plain list', (tester) async {
+      final env = await setupEnv(settingsSearch: true);
+      try {
+        AppTheme.use(AppPalette.light);
+        tester.view.physicalSize = const Size(393, 852);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
+        await tester.pumpWidget(
+          MultiProvider(
+            providers: [
+              ChangeNotifierProvider<SettingsService>.value(value: env.settings),
+              ChangeNotifierProvider<AuthService>.value(value: env.auth),
+              ChangeNotifierProvider<ThemeController>.value(value: env.theme),
+              ChangeNotifierProvider<FriendsService>.value(value: env.friends),
+              ChangeNotifierProvider<AppLockService>.value(value: env.appLock),
+              ChangeNotifierProvider<FeatureFlagsService>.value(value: env.ff),
+              ChangeNotifierProvider<MetaService>.value(value: env.meta),
+            ],
+            child: MaterialApp(theme: AppTheme.themeFor(AppPalette.light), home: const SettingsScreen()),
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 120));
+        expect(find.byKey(const ValueKey('settings_sign_out')), findsNothing);
+        for (final q in ['sign out', 'log out', 'logout']) {
+          await tester.enterText(find.byKey(const ValueKey('settings_search_input')), q);
+          await tester.pump();
+          expect(find.byKey(const ValueKey('settings_sign_out')), findsOneWidget, reason: q);
+          expect(find.text('On My profile'), findsOneWidget);
+        }
+        // Only a direct match: a synonym of the account group ("pin") does not list it.
+        await tester.enterText(find.byKey(const ValueKey('settings_search_input')), 'pin');
+        await tester.pump();
+        expect(find.byKey(const ValueKey('settings_sign_out')), findsNothing);
+        expect(tester.takeException(), isNull);
       } finally {
         await tester.pumpWidget(const SizedBox.shrink());
         await tester.pump();

@@ -277,6 +277,41 @@ void main() {
       await tester.pump();
       expect(api.calls, contains('POST /me/road-cred/reveal/ghats_explorer {}'));
     });
+
+    // v3.62 QA: a revealed Epic patch still said "Something waits past 5,000 km".
+    testWidgets('reveal of an earned surprise patch shows what it was for, not the teaser', (tester) async {
+      final api = FakeRcApi();
+      final rc = RoadCredService(api, featureOn: (_) => true);
+      addTearDown(rc.dispose);
+      await rc.refresh();
+      const b = RiderBadge(id: 'km5000', tier: BadgeTier.epic, state: BadgeState.earned, name: 'Five thousand', hint: 'Something waits past 5,000 km', done: 5000, total: 5000);
+      AppTheme.use(AppPalette.light);
+      await tester.pumpWidget(ChangeNotifierProvider<RoadCredService>.value(
+        value: rc,
+        child: MaterialApp(
+          theme: AppTheme.themeFor(AppPalette.light),
+          builder: (ctx, child) => MediaQuery(data: MediaQuery.of(ctx).copyWith(disableAnimations: true), child: child!),
+          home: const RewRevealScreen(badge: b),
+        ),
+      ));
+      await tester.pump();
+      expect(find.byKey(const Key('rew_reveal_patch')), findsOneWidget);
+      expect(tester.widget<Text>(find.byKey(const Key('rew_reveal_detail_line'))).data, 'Rode past 5,000 km');
+      expect(find.textContaining('Something waits'), findsNothing);
+      await tester.pump();
+    });
+
+    test('detail line: teaser while a mystery, the real line once earned, the hint for Common and Rare', () {
+      RiderBadge b(String id, BadgeTier tier, BadgeState state, String hint) => RiderBadge(id: id, tier: tier, state: state, name: 'X', hint: hint);
+      expect(b('km5000', BadgeTier.epic, BadgeState.progress, 'Something waits past 5,000 km').detailLine, 'Something waits past 5,000 km');
+      expect(b('km5000', BadgeTier.epic, BadgeState.locked, 'Something waits past 5,000 km').detailLine, 'Something waits past 5,000 km');
+      expect(b('km5000', BadgeTier.epic, BadgeState.earned, 'Something waits past 5,000 km').detailLine, 'Rode past 5,000 km');
+      expect(b('road_marshal', BadgeTier.legendary, BadgeState.earned, 'Something waits after 25 rides led').detailLine, 'Led 25 rides');
+      // A surprise patch the phone does not know yet: a neutral line, never the teaser.
+      expect(b('new_epic', BadgeTier.epic, BadgeState.earned, 'Something waits at the top').detailLine, RiderBadge.earnedFallback);
+      expect(b('ghats_explorer', BadgeTier.rare, BadgeState.earned, 'Ride 3 ghat roads').detailLine, 'Ride 3 ghat roads');
+      expect(b('sweeper', BadgeTier.rare, BadgeState.progress, 'Sweep a group ride').detailLine, 'Sweep a group ride');
+    });
   });
 
   group('switches off: the app looks and behaves as today', () {

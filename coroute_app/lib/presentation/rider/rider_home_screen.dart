@@ -83,6 +83,10 @@ class RiderHomeScreen extends StatefulWidget {
 
   static _RiderHomeScreenState? _current;
 
+  /// v3.62: the tab shell is on screen, so [selectTab] can switch it (false in a screen opened on its own).
+  static bool hasShell(BuildContext context) =>
+      (context.findAncestorStateOfType<_RiderHomeScreenState>() ?? _current)?.mounted ?? false;
+
   /// Switches the shell to [tab], from inside the shell or from a screen
   /// pushed above it (which is then closed so the tab is visible).
   static void selectTab(BuildContext context, HomeTab tab) {

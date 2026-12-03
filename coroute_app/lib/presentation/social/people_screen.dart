@@ -153,7 +153,7 @@ class _PeopleScreenState extends State<PeopleScreen> {
     if (text == null || !mounted) return;
     ScaffoldMessenger.of(context)
       ..clearSnackBars()
-      ..showSnackBar(SnackBar(content: Text(text), behavior: SnackBarBehavior.floating, action: action, duration: const Duration(seconds: 3)));
+      ..showSnackBar(SnackBar(persist: false, content: Text(text), behavior: SnackBarBehavior.floating, action: action, duration: const Duration(seconds: 3)));
   }
 
   // ---- actions shared by every part ----

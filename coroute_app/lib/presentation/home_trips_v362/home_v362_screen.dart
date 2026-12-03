@@ -403,9 +403,10 @@ class _Header extends StatelessWidget {
     final name = Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
       Text(greet, key: const Key('home_greeting'), style: AppText.label),
       Semantics(header: true, child: Text(first, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.headline.copyWith(fontSize: 26, fontWeight: FontWeight.w800, color: AppTheme.accentText))),
-      // v3.62: no Road points on the live-ride Home.
-      if (mode != HomeMode.rideActive) const HtLevelChip(),
     ]);
+    // v3.62: no Road points on the live-ride Home. v3.62 QA fix: the chip sits under the whole header row, not in the
+    // name column beside Alerts, Emergency and the avatar, where it had about 140 dp and lost its points.
+    final chip = mode == HomeMode.rideActive ? null : const Align(alignment: Alignment.centerLeft, child: HtLevelChip());
     final alertsBtn = Badge(
       isLabelVisible: alerts > 0,
       label: Text(alerts > 9 ? '9+' : '$alerts'),
@@ -432,11 +433,12 @@ class _Header extends StatelessWidget {
     if (big) {
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(child: name), alertsBtn, const SizedBox(width: 8), avatar]),
+        ?chip,
         const SizedBox(height: 8),
         const HtEmergencyButton(wide: true),
       ]);
     }
-    return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    final row = Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Expanded(child: name),
       const SizedBox(width: 6),
       alertsBtn,
@@ -445,6 +447,8 @@ class _Header extends StatelessWidget {
       const SizedBox(width: 6),
       avatar,
     ]);
+    if (chip == null) return row;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [row, chip]);
   }
 }
 

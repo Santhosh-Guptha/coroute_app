@@ -6264,6 +6264,7 @@ class ConvoyService extends ChangeNotifier {
       clientStats: s?.toJson(),
       rideKind: convoy.rideKind.wire,
       tripDay: convoy.tripDay,
+      seats: convoy.capacity, // v3.62: tells a group ride with one rider from a solo ride in the ride log
     );
   }
 

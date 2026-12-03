@@ -44,7 +44,7 @@ class _FriendNoticeHostState extends State<FriendNoticeHost> {
     final request = line.endsWith('wants to be friends');
     messenger
       ..clearSnackBars()
-      ..showSnackBar(SnackBar(
+      ..showSnackBar(SnackBar(persist: false, 
         content: Text(line),
         behavior: SnackBarBehavior.floating,
         action: request

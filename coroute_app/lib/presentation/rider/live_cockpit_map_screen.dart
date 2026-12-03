@@ -325,6 +325,10 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
 
   /// v3.60.0 review (P1): where the full-width top cards end (screen y), so the Orbit button stays below them.
   final ValueNotifier<double> _topCardsBottom = ValueNotifier<double>(0);
+
+  /// v3.62 QA (S2): where a critical alert card (my SOS, another rider's SOS / crash) ends (screen y), 0 when none
+  /// shows. The control column and the Orbit button never cover it.
+  final ValueNotifier<double> _criticalBottom = ValueNotifier<double>(0);
   late final Listenable _sheetMotion = Listenable.merge(<Listenable>[_sheetTop, _sheetExpansion]);
   final AlertPolicy _policy = AlertPolicy();
   final Set<String> _dismissed = {};
@@ -1313,6 +1317,7 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
     _sheetTop.dispose();
     _sheetExpansion.dispose();
     _topCardsBottom.dispose();
+    _criticalBottom.dispose();
     if (_intercomService?.onMicChunk == _sirenDetector?.processPcmChunk) {
       _intercomService?.onMicChunk = null;
     }
@@ -4082,6 +4087,14 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
       guidance: guidance,
     );
     final topSlot = slots.isEmpty ? null : slots.first;
+    // v3.62 QA (S2): a critical alert (my SOS, another rider's SOS / crash) goes right under the top bar, above the
+    // lower-priority cards (permission warning, offline, public ride...), so it shows at once and fully on screen.
+    final criticalTop = topSlot != null && topSlot.tier == AlertTier.critical;
+    if (!criticalTop && _criticalBottom.value != 0) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _criticalBottom.value = 0;
+      });
+    }
     // v3.60 join approval: a new rider waiting to be let in shows the controls again (host / head only).
     final pendingJoins = lead ? convoy.pendingMembers : const <String, String>{};
     if (pendingJoins.length > _lastPendingCount && _chromeHidden) scheduleMicrotask(() => _setChromeHidden(false));
@@ -4217,6 +4230,79 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
         _navTopReserve = topInset + topBarReserve;
         _syncNavInsets();
         double floatingOpacity() => side ? 1.0 : _floatingOpacity(_sheetExpansion.value);
+
+        // The in-cockpit alert slot and its "+N more" line. v3.62 QA (S2): placed under the top bar when critical
+        // (else where it was).
+        List<Widget> alertBlock() => [
+              AnimatedSwitcher(
+                duration: Motion.screen,
+                switchInCurve: Motion.curve,
+                switchOutCurve: Motion.curve,
+                child: topSlot == null
+                    ? const SizedBox.shrink()
+                    : KeyedSubtree(
+                        key: ValueKey<String>(topSlot.key),
+                        child: Padding(
+                          padding: const EdgeInsets.only(top: Space.s8),
+                          // v3.62 wave 7 (Ride_Alerts): SEPARATED / STOPPED in the new card, same words and taps.
+                          child: topSlot.child ??
+                              _packAlertV362(topSlot, convoy, me, uid) ??
+                              RideAlert(
+                                tier: topSlot.tier,
+                                title: topSlot.title,
+                                message: topSlot.message,
+                                actionLabel: topSlot.actionLabel,
+                                onAction: topSlot.onAction,
+                                onDismiss: topSlot.onDismiss ??
+                                    (topSlot.key != 'MY_SOS' ? () => _dismissAlert(topSlot.key) : null),
+                              ),
+                        ),
+                      ),
+              ),
+              if (extra > 0)
+                Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: Space.s4),
+                    child: TextButton(
+                      style: TextButton.styleFrom(
+                        minimumSize: const Size(48, 40),
+                        backgroundColor: AppTheme.card,
+                        foregroundColor: AppTheme.accentText,
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          side: BorderSide(color: AppTheme.border, width: 2),
+                        ),
+                      ),
+                      onPressed: () => RiderHomeScreen.selectTab(context, HomeTab.alerts),
+                      child: Text('+$extra more', maxLines: 1, style: AppText.caption.copyWith(color: AppTheme.accentText, fontWeight: FontWeight.w600)),
+                    ),
+                  ),
+                )
+              else if (topSlot == null && _activeAlertCount > 0)
+                Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: Space.s4),
+                    child: TextButton.icon(
+                      style: TextButton.styleFrom(
+                        minimumSize: const Size(48, 40),
+                        backgroundColor: AppTheme.card,
+                        foregroundColor: AppTheme.accentText,
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          side: BorderSide(color: AppTheme.border, width: 2),
+                        ),
+                      ),
+                      onPressed: () => RiderHomeScreen.selectTab(context, HomeTab.alerts),
+                      icon: const Icon(Icons.notifications_none_rounded, size: 16),
+                      label: Text('$_activeAlertCount in notifications', style: AppText.caption.copyWith(color: AppTheme.accentText, fontWeight: FontWeight.w600)),
+                    ),
+                  ),
+                ),
+            ];
 
         return Stack(
           children: [
@@ -4383,6 +4469,21 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
                             ),
                           ),
                   ),
+                  // v3.62 QA (S2): a critical alert right under the top bar, above every lower-priority card; the
+                  // marker under it keeps the control column and the Orbit button off it.
+                  if (criticalTop) ...[
+                    // Landscape: the control column fills the map's right edge (placed with `right:`), so the
+                    // critical card and its "+N more" keep the column's width plus a gap free on that side.
+                    Padding(
+                      padding: EdgeInsets.only(right: side ? kHudGlove + Space.s8 : 0),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: alertBlock(),
+                      ),
+                    ),
+                    _EdgeReporter(onEdge: (y) => _criticalBottom.value = y),
+                  ],
                   Builder(
                     builder: (ctx) {
                       final rtSvc = ctx.watch<RideTogetherService?>();
@@ -4672,75 +4773,8 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
                   const OfflineLinkChip(margin: EdgeInsets.only(top: Space.s8)),
                   // Calm Alerts v3.58.2: slim 1-line top banners under the turn banner (never covering it).
                   if (!convoy.isSolo) ..._buildCalmTopBanners(convoy, uid, service),
-                  // In-cockpit alert slot
-                  AnimatedSwitcher(
-                    duration: Motion.screen,
-                    switchInCurve: Motion.curve,
-                    switchOutCurve: Motion.curve,
-                    child: topSlot == null
-                        ? const SizedBox.shrink()
-                        : KeyedSubtree(
-                            key: ValueKey<String>(topSlot.key),
-                            child: Padding(
-                              padding: const EdgeInsets.only(top: Space.s8),
-                              // v3.62 wave 7 (Ride_Alerts): SEPARATED / STOPPED in the new card, same words and taps.
-                              child: topSlot.child ??
-                                  _packAlertV362(topSlot, convoy, me, uid) ??
-                                  RideAlert(
-                                    tier: topSlot.tier,
-                                    title: topSlot.title,
-                                    message: topSlot.message,
-                                    actionLabel: topSlot.actionLabel,
-                                    onAction: topSlot.onAction,
-                                    onDismiss: topSlot.onDismiss ??
-                                        (topSlot.key != 'MY_SOS' ? () => _dismissAlert(topSlot.key) : null),
-                                  ),
-                            ),
-                          ),
-                  ),
-                  if (extra > 0)
-                    Align(
-                      alignment: AlignmentDirectional.centerEnd,
-                      child: Padding(
-                        padding: const EdgeInsets.only(top: Space.s4),
-                        child: TextButton(
-                          style: TextButton.styleFrom(
-                            minimumSize: const Size(48, 40),
-                            backgroundColor: AppTheme.card,
-                            foregroundColor: AppTheme.accentText,
-                            padding: const EdgeInsets.symmetric(horizontal: 12),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                              side: BorderSide(color: AppTheme.border, width: 2),
-                            ),
-                          ),
-                          onPressed: () => RiderHomeScreen.selectTab(context, HomeTab.alerts),
-                          child: Text('+$extra more', maxLines: 1, style: AppText.caption.copyWith(color: AppTheme.accentText, fontWeight: FontWeight.w600)),
-                        ),
-                      ),
-                    )
-                  else if (topSlot == null && _activeAlertCount > 0)
-                    Align(
-                      alignment: AlignmentDirectional.centerEnd,
-                      child: Padding(
-                        padding: const EdgeInsets.only(top: Space.s4),
-                        child: TextButton.icon(
-                          style: TextButton.styleFrom(
-                            minimumSize: const Size(48, 40),
-                            backgroundColor: AppTheme.card,
-                            foregroundColor: AppTheme.accentText,
-                            padding: const EdgeInsets.symmetric(horizontal: 12),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                              side: BorderSide(color: AppTheme.border, width: 2),
-                            ),
-                          ),
-                          onPressed: () => RiderHomeScreen.selectTab(context, HomeTab.alerts),
-                          icon: const Icon(Icons.notifications_none_rounded, size: 16),
-                          label: Text('$_activeAlertCount in notifications', style: AppText.caption.copyWith(color: AppTheme.accentText, fontWeight: FontWeight.w600)),
-                        ),
-                      ),
-                    ),
+                  // In-cockpit alert slot (a critical one sits under the top bar instead, v3.62 QA S2).
+                  if (!criticalTop) ...alertBlock(),
                   // Minimal speed warning if near/over speed limit
                   if (showSpeed) ...[
                     const SizedBox(height: Space.s8),
@@ -4866,7 +4900,7 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
                 );
               },
               child: ListenableBuilder(
-                listenable: Listenable.merge(<Listenable>[_navCam, _topCardsBottom, _sheetTop]),
+                listenable: Listenable.merge(<Listenable>[_navCam, _topCardsBottom, _sheetTop, _criticalBottom]),
                 builder: (context, _) {
                   // v3.60.0 review (P2, D-2: the column ran up into the Fuel chip on small phones): the column
                   // must end below the top cards. Short of room it first leaves out the quick toggles (also in
@@ -4874,11 +4908,13 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
                   final colBottom = _clampSafe(side ? bottomInset + Space.s16 : _sheetTop.value + Space.s12, bottomInset + Space.s12, h - zoomH - topInset - Space.s16);
                   final cards = side ? 0.0 : _topCardsBottom.value;
                   final room = cards > 0 ? h - colBottom - (cards + Space.s8) : double.infinity;
+                  final withoutExtras = zoomH - (quickToggles.isEmpty ? 0 : HudControlColumn.heightFor(group: groupMap, recenter: false, zoom: false, extras: quickToggles.length) - HudControlColumn.heightFor(group: groupMap, recenter: false, zoom: false));
+                  final chatH = showChat ? RideChatButton.size + 8.0 : 0.0;
                   final fit = CockpitColumnFit.choose(
                     room: room,
                     full: zoomH,
-                    withoutExtras: zoomH - (quickToggles.isEmpty ? 0 : HudControlColumn.heightFor(group: groupMap, recenter: false, zoom: false, extras: quickToggles.length) - HudControlColumn.heightFor(group: groupMap, recenter: false, zoom: false)),
-                    chatH: showChat ? RideChatButton.size + 8.0 : 0,
+                    withoutExtras: withoutExtras,
+                    chatH: chatH,
                   );
                   final chat = showChat ? RideChatButton(unread: service.unreadChat(convoy.groupId), onTap: () => _openChat(convoy, me)) : null;
                   final column = HudControlColumn(
@@ -4922,14 +4958,35 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
                     } catch (_) {}
                   },
                   );
-                  if (fit != CockpitColumnFit.chatBeside || chat == null) return column;
                   final mirror = controlsLeft && !side;
-                  return Row(
-                    key: const ValueKey('cockpit_chat_beside'),
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: mirror ? [column, const SizedBox(width: Space.s8), chat] : [chat, const SizedBox(width: Space.s8), column],
-                  );
+                  final beside = fit == CockpitColumnFit.chatBeside && chat != null;
+                  final Widget built = !beside
+                      ? column
+                      : Row(
+                          key: const ValueKey('cockpit_chat_beside'),
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: mirror ? [column, const SizedBox(width: Space.s8), chat] : [chat, const SizedBox(width: Space.s8), column],
+                        );
+                  // v3.62 QA (S2, s2_after_dialog.png): even the smallest fit can still reach up into the top cards. It
+                  // never covers a critical alert (my SOS, another rider's SOS / crash): short of room the column steps
+                  // aside (faded, no touches; the map still pans and pinch-zooms) until the alert is gone. Landscape
+                  // keeps the alert beside the column instead (the critical slot's right inset).
+                  final critical = side ? 0.0 : _criticalBottom.value;
+                  if (critical > 0) {
+                    final colH = switch (fit) {
+                      CockpitColumnFit.full => zoomH,
+                      CockpitColumnFit.noExtras => withoutExtras,
+                      CockpitColumnFit.chatBeside => beside ? (withoutExtras - chatH).clamp(RideChatButton.size, double.infinity).toDouble() : withoutExtras,
+                    };
+                    if (h - colBottom - colH < critical + Space.s8) {
+                      return IgnorePointer(
+                        key: const ValueKey('cockpit_column_yields_to_alert'),
+                        child: ExcludeSemantics(child: Opacity(opacity: 0, child: built)),
+                      );
+                    }
+                  }
+                  return built;
                 },
               ),
             ),
@@ -4969,7 +5026,8 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
               sheetExpansion: side ? null : _sheetExpansion,
               // Keeps the Orbit button clear of SOS (left) and the zoom / recenter stack (right).
               sheetClearance: Space.s12 + zoomH + Space.s8,
-              topCardsBottom: side ? null : _topCardsBottom,
+              // v3.62 QA (S2): in landscape the button keeps below a critical alert (it fades when there is no room).
+              topCardsBottom: side ? _criticalBottom : _topCardsBottom,
               leftInset: side ? panelW : leftInset,
               // A solo ride (Community host) shows no Intercom or Group tiles.
               isSolo: convoy.isSoloRide,

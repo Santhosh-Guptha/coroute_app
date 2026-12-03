@@ -235,6 +235,14 @@ void main() {
       expect(RideLog.filter(entries, now: now), hasLength(4));
     });
 
+    // v3.62 QA: a group ride with one rider in it counted as solo.
+    test('a group ride with one rider (group: true) is Group, not Solo', () {
+      final e = RideLogEntry(id: 'g1', startMs: ms(DateTime(2026, 11, 30, 8)), km: 39, riders: 1, rideKind: 'together', group: true);
+      expect(RideLog.keeps(e, RideLogKind.group), isTrue);
+      expect(RideLog.keeps(e, RideLogKind.solo), isFalse);
+      expect(RideLog.keeps(RideLogEntry(id: 'c', startMs: 0, km: 9, riders: 1, rideKind: 'commute', group: true), RideLogKind.commute), isTrue);
+    });
+
     test('periods: this week starts on Monday, this year on 1 January', () {
       expect(RideLog.filter(entries, period: RideLogPeriod.week, now: now).map((e) => e.id), ['solo']);
       expect(RideLog.filter(entries, period: RideLogPeriod.days30, now: now).map((e) => e.id), ['solo', 'pack', 'office']);

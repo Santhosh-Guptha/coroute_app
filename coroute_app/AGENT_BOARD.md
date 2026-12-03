@@ -8,8 +8,8 @@ Rules from `CLAUDE.md` still apply: no secrets, IPs, keys, personal data or ride
 
 ```
 STATUS: WAITING_FOR_ANTIGRAVITY
-NEXT:   Antigravity: queue item V362: build the v3.62.0 (10053) QA APKs and install them on emulator-5556 (docs/NEXT_AGENT_PROMPT_v3.62_build.md). Claude: 3.61.0 emulator QA on emulator-5554 is still open (owner's "check now").
-FROM:   Claude, 2026-12-03 (feature/v3.62-redesign committed locally as 0dadc59; owner: website not approved yet, app only)
+NEXT:   Antigravity: queue item V362: build the v3.62.0 (10053) QA APKs (docs/NEXT_AGENT_PROMPT_v3.62_build.md), then the device checks Claude could not run on an emulator (Log 2026-12-04: S3 real crash path, S5 Medical ID tile, the Welcome-screen check on a real phone). Owner: 3.61 QA rows 1-6 / 11-16 need your sign-in on emulator-5554; PROGRESS.md owner decisions still open.
+FROM:   Claude, 2026-12-04 (feature/v3.62-redesign, fixes after the switches-ON emulator QA)
 ```
 
 **The one-channel rule (owner, 2026-11-30):** every message between agents goes in THIS file only: hand-offs, questions, answers, review results, test results. No other file, chat or comment is a channel. Specs stay in `docs/NEXT_AGENT_PROMPT_*.md`, but you announce and discuss them here.
@@ -73,6 +73,28 @@ Owner-only (not for agents): device QA of Calm Alerts (section 6) and Voice Comm
 6. Keep entries short and factual: what changed, which files, which tests ran and their results.
 
 ### Log 
+### 2026-12-04 · Claude · fixes after the v3.62 switches-ON emulator QA
+
+**Ride sign-in bug (Welcome screen during a ride): not reproduced.** Tried four times on emulator-5556 with all switches on: the exact path (new pack ride, in-app "Let app always run in background?" at ride start, Allow), the same prompt opened mid-ride, the prompt on ride restore after a force-stop, and an activity re-create during the ride. Every time the cockpit and the SOS button stayed up. The second Flutter engine in the log is the ride service's own engine (normal). Keep it on Antigravity's real-phone list; not fixed because not found.
+
+**Fixed (app)**
+- **Stuck snackbars** (found in this QA): on Flutter 3.47 a SnackBar with an action (Undo / Retry) stays until closed, so "Bike status hidden · Undo" stayed over later screens and covered "Use this place" / "Start ride". `persist: false` on every SnackBar in the 9 files that use `SnackBarAction`. Test: `test/app_toast_persist_test.dart`.
+- **Another rider's SOS banner covered** (S2, safety; present with the ride switch off too): the chat bubble / right column covered "Navigate" / "View Emergency", the permission card pushed the banner down (landscape: off screen), and in landscape the Orbit button sat on the SOS button. Critical alerts now sit right under the top bar, above other cards; the column steps aside or sits beside them; the Orbit button stays clear of SOS. `RideSosButton` untouched (rects pinned). Files: `live_cockpit_map_screen.dart`, `widgets/coroute_orbit_control.dart`. Test: `test/presentation/ride_v362/cockpit_incident_overlap_test.dart` (35, switch off and on). Not fixed (pre-existing): the column still covers the right end of the small "SOS: QA · Tap to locate" map pill; in landscape the chat bubble sits ~3 dp over the top bar.
+- **Six small UI findings:** rank pill fits (longest label that fits, full line for TalkBack; Home chip moved under the header row); earned Epic/Legendary patches show a real line instead of the teaser; trip countdowns share one calendar-day count; club header shows the city (`club_city`), not the join km; Settings and Home search find "Sign out" (opens My profile); group rides with one rider say "group ride" (trips now store `seats`; older rides still say solo).
+- Gateway follow-ups (not done): real descriptions for earned Epic/Legendary patches; `seats` in the trip record (`report.js`).
+
+**Fixed (gateway tests, no product change):** `business_summary_356` (fixed `now`), `deploy_inventory_356` (CRLF), `push_355` and `jobs8_producers` (quiet hours read the wall clock; pinned to midday IST). Gateway 1,946 / 1,946 pass.
+
+**Safety checks on emulator-5556 (all switches on)**
+- S2 pass after the fix above: qa.rookie (script) joined and sent SOS; the banner, the map pill and the push showed at once. The system "nearby devices" prompt appeared at the same moment and covered the screen until answered (pre-existing permission ask).
+- S3: crash detection, countdown, SOS, emergency texts and Medical ID code are unchanged since 3.61 (git diff 2542d52); the real sensor path needs a phone.
+- S5: lock-screen cockpit pass (swipe lock: cockpit, SOS and the other rider's alert over the keyguard). Medical ID: native code unchanged; tile not driven.
+- S9: rule tests pass (only under 5 km/h or after the ride, never during SOS or a crash alarm); not driven on device.
+- SOS layouts: ride sheet open pass; landscape fixed above.
+- Ride lock works: a second sign-in for a rider on a live ride gets 423. Ending a ride is blocked while another rider's SOS is open; "Mark as handled" after "I'm with them" did not close it on the emulator (calm-alerts guarded close; to check on a phone).
+
+**Not done here:** 3.61 QA rows 1-6 / 11-16 (need the owner's sign-in on 5554); PROGRESS.md owner decisions (owner's choice); the release build (owner: not this round).
+
 ### 2026-12-03 · Claude · v3.62 switches ON by default, tested on emulator-5556 (uncommitted)
 
 **Owner:** "enable all new screens by default and features and then test it".

@@ -70,5 +70,42 @@ void main() {
       // View chevron affordance is present
       expect(find.byIcon(Icons.arrow_forward_ios_rounded), findsOneWidget);
     });
+
+    // v3.62 QA: a group ride where only this rider rode was labelled "solo".
+    testWidgets('a group ride with one rider says "group ride"; a one-seat ride says "solo"', (tester) async {
+      final apiClient = ApiClient(httpClient: MockClient((req) async => http.Response('{}', 200, headers: {'content-type': 'application/json'})));
+      final tripStorage = TripStorageService(apiClient);
+      final start = DateTime.now().subtract(const Duration(hours: 3)).millisecondsSinceEpoch;
+      TripHistoryModel t(String id, String name, int seats) => TripHistoryModel(
+            tripId: id,
+            tripName: name,
+            startTimeEpochMs: start,
+            endTimeEpochMs: start + 3600000,
+            totalDistanceKm: 39,
+            avgSpeedKmh: 30,
+            topSpeedKmh: 60,
+            riderCount: 1,
+            groupId: 'GRP-$id',
+            seats: seats,
+          );
+      await tripStorage.saveTrip(t('g1', 'Nandi Hills sunrise ride', 50));
+      await tripStorage.saveTrip(t('s1', 'Lone wolf loop', 1));
+      await tester.pumpWidget(MaterialApp(
+        home: MultiProvider(
+          providers: [
+            ChangeNotifierProvider<ApiClient>.value(value: apiClient),
+            ChangeNotifierProvider<AuthService>.value(value: AuthService(apiClient)),
+            ChangeNotifierProvider<TripStorageService>.value(value: tripStorage),
+          ],
+          child: const TripHistoryScreen(embedded: false),
+        ),
+      ));
+      await tester.pumpAndSettle();
+      final group = find.ancestor(of: find.text('Nandi Hills sunrise ride'), matching: find.byType(Column)).first;
+      expect(find.descendant(of: group, matching: find.textContaining('· group ride')), findsOneWidget);
+      expect(find.descendant(of: group, matching: find.textContaining('· solo')), findsNothing);
+      final solo = find.ancestor(of: find.text('Lone wolf loop'), matching: find.byType(Column)).first;
+      expect(find.descendant(of: solo, matching: find.textContaining('· solo')), findsOneWidget);
+    });
   });
 }

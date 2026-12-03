@@ -86,13 +86,50 @@ class HtEmergencyButton extends StatelessWidget {
 
 /// The level and Road points chip under the name ("Pack rider · 640 RP"); opens the Road cred hub. Nothing when
 /// `roadCred` is off or nothing is loaded.
+///
+/// v3.62 QA fix: on Home the chip sits in the name column beside Alerts, Emergency and the avatar (about 140 dp on a
+/// 411 dp phone), where "Road captain · 5,574 RP" was cut to "Road captain · …". The chip now shows the longest label
+/// that fits at the rider's text size: the full line, then the level name, then "L4". Text is never shrunk (large
+/// text stays large); TalkBack always reads the full line.
 class HtLevelChip extends StatelessWidget {
   const HtLevelChip({super.key});
+
+  /// Padding, star and gap around the text inside the pill (10 + 14 + 4 + 10, plus the 1 dp border each side).
+  static const double _chrome = 40;
+
+  /// The labels to try, longest first.
+  static List<String> labelsFor(RoadCredSummary s) => [
+        '${s.level.name} · ${fmtThousands(s.roadPoints)} RP',
+        s.level.name,
+        'L${s.level.n}',
+      ];
+
+  /// The first of [labels] that fits [maxWidth] (the whole pill) at [style] and [scaler]; the last one otherwise.
+  static String pick(List<String> labels, double maxWidth, TextStyle style, TextScaler scaler, TextDirection dir) {
+    if (!maxWidth.isFinite) return labels.first;
+    final room = maxWidth - _chrome;
+    for (final l in labels) {
+      final tp = TextPainter(text: TextSpan(text: l, style: style), maxLines: 1, textScaler: scaler, textDirection: dir)..layout();
+      final w = tp.width;
+      tp.dispose();
+      if (w.ceilToDouble() <= room) return l;
+    }
+    return labels.last;
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = htCred(context);
     if (s == null) return const SizedBox.shrink();
-    final text = '${s.level.name} · ${fmtThousands(s.roadPoints)} RP';
+    final style = AppText.caption.copyWith(fontWeight: FontWeight.w800, color: AppTheme.warnText);
+    return LayoutBuilder(builder: (context, box) {
+      final measure = DefaultTextStyle.of(context).style.merge(style);
+      final text = pick(labelsFor(s), box.maxWidth, measure, MediaQuery.textScalerOf(context), Directionality.of(context));
+      return _pill(context, s, text, style);
+    });
+  }
+
+  Widget _pill(BuildContext context, RoadCredSummary s, String text, TextStyle style) {
     return Semantics(
       button: true,
       label: 'Level ${s.level.n}, ${s.level.name}, ${fmtThousands(s.roadPoints)} Road points',
@@ -113,7 +150,7 @@ class HtLevelChip extends StatelessWidget {
               child: Row(mainAxisSize: MainAxisSize.min, children: [
                 Icon(Icons.star_rounded, size: 14, color: AppTheme.warnText),
                 const SizedBox(width: 4),
-                Flexible(child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.caption.copyWith(fontWeight: FontWeight.w800, color: AppTheme.warnText))),
+                Flexible(child: Text(text, key: const Key('ht_level_chip_text'), maxLines: 1, overflow: TextOverflow.ellipsis, style: style)),
               ]),
             ),
           ),

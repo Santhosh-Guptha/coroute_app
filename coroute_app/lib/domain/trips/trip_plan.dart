@@ -435,7 +435,12 @@ class TripPlanRules {
     return '${DateFormat('EEE d MMM').format(d)} · ${DateFormat('h:mm a').format(d)}';
   }
 
-  static DateTime _day(DateTime d) => DateTime(d.year, d.month, d.day);
+  /// v3.62 QA fix: whole calendar days from [now] to [when] by their dates as given (local time on the phone:
+  /// 0 = today, 1 = tomorrow, negative = past). The one day count for every trip countdown ("In 4 days", "T-minus
+  /// 4 days"), so two labels on one screen never disagree. The dates are compared as UTC midnights, so a
+  /// daylight-saving day of 23 h is still a day.
+  static int calendarDaysUntil(DateTime when, DateTime now) =>
+      DateTime.utc(when.year, when.month, when.day).difference(DateTime.utc(now.year, now.month, now.day)).inDays;
 
   /// The short chip on cards: "Live now", "Starts in 40 min", "Today", "Tomorrow", "In 3 days", "Draft", ...
   static String chip(TripSummary t, DateTime now) {
@@ -457,7 +462,7 @@ class TripPlanRules {
     final diff = when.difference(now);
     if (diff.isNegative) return diff.inMinutes > -60 ? 'Starting now' : 'Time passed';
     if (diff.inMinutes < 60) return 'Starts in ${diff.inMinutes < 1 ? 1 : diff.inMinutes} min';
-    final days = _day(when).difference(_day(now)).inDays;
+    final days = calendarDaysUntil(when, now);
     if (days == 0) return diff.inHours < 6 ? 'Starts in ${diff.inHours} h' : 'Today';
     if (days == 1) return 'Tomorrow';
     return 'In $days days';

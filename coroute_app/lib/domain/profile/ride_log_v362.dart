@@ -40,7 +40,7 @@ enum RideLogPeriod {
 
 /// The few facts of a saved ride the log needs (kept apart from the model so tests need no JSON).
 class RideLogEntry {
-  const RideLogEntry({required this.id, required this.startMs, required this.km, required this.riders, required this.rideKind});
+  const RideLogEntry({required this.id, required this.startMs, required this.km, required this.riders, required this.rideKind, this.group = false});
   final String id;
   final int startMs;
   final double km;
@@ -49,9 +49,12 @@ class RideLogEntry {
   /// The ride kind wire string (`together`, `commute`, ...).
   final String rideKind;
 
+  /// v3.62 QA fix: a group ride even with one rider in it (the convoy had 2+ seats; `TripHistoryModel.isGroupRide`).
+  final bool group;
+
   bool get isCommute => rideKind == 'commute';
-  bool get isGroup => !isCommute && riders > 1;
-  bool get isSolo => !isCommute && riders <= 1;
+  bool get isGroup => !isCommute && (group || riders > 1);
+  bool get isSolo => !isCommute && !isGroup;
 }
 
 /// One month of the log: "November 2026 · 612 km · 9 rides".

@@ -81,7 +81,7 @@ test('scripts read the inventory and stop with a clear message when a value is m
     assert.doesNotMatch(src, /ocid1\.[a-z]+\.oc1/, f);
   }
   for (const f of ['setup_new_vm.sh', 'setup_vm2.sh', 'harden_security.sh', 'audit_security.sh']) {
-    assert.match(fs.readFileSync(path.join(DEPLOY, f), 'utf8'), /_inventory\.sh"\nneed [A-Z_ ]+/, f);
+    assert.match(fs.readFileSync(path.join(DEPLOY, f), 'utf8'), /_inventory\.sh"\r?\nneed [A-Z_ ]+/, f); // CRLF on a Windows checkout
   }
   const bashBin = process.platform === 'win32' && fs.existsSync('C:\\Program Files\\Git\\bin\\bash.exe')
     ? 'C:\\Program Files\\Git\\bin\\bash.exe'

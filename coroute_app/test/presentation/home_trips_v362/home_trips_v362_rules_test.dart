@@ -118,6 +118,25 @@ void main() {
       expect(tripTMinus(at(DateTime(2026, 12, 4, 3)), now), 'T-minus 18 h to wheels up');
       expect(tripTMinus(at(DateTime(2026, 12, 3, 8)), now), isNull);
     });
+
+    test('v3.62 QA: the when tag and T-minus count the same calendar days', () {
+      TripSummary at(DateTime d) => TripSummary.fromJson({'tripId': 'TRP-X', 'status': 'PLANNED', 'scheduledAt': d.millisecondsSinceEpoch});
+      // Thursday 3 Dec, 10:15 for a Monday 7 Dec 5:30 AM ride: 3 days 19 h away, but 4 calendar days.
+      final mon = at(DateTime(2026, 12, 7, 5, 30));
+      for (final now in [DateTime(2026, 12, 3, 10, 15), DateTime(2026, 12, 3, 22, 15), DateTime(2026, 12, 3, 0, 1)]) {
+        expect(tripWhenTag(mon, now), 'In 4 days', reason: '$now');
+        expect(tripTMinus(mon, now), 'T-minus 4 days to wheels up', reason: '$now');
+      }
+      // Two calendar days but only 32 h away: still days, the same count as the tag.
+      expect(tripWhenTag(at(DateTime(2026, 12, 5, 6)), DateTime(2026, 12, 3, 22)), 'In 2 days');
+      expect(tripTMinus(at(DateTime(2026, 12, 5, 6)), DateTime(2026, 12, 3, 22)), 'T-minus 2 days to wheels up');
+      // Tomorrow, even 30 h away: hours.
+      expect(tripWhenTag(at(DateTime(2026, 12, 4, 23)), DateTime(2026, 12, 3, 17)), 'Tomorrow');
+      expect(tripTMinus(at(DateTime(2026, 12, 4, 23)), DateTime(2026, 12, 3, 17)), 'T-minus 30 h to wheels up');
+      expect(TripPlanRules.calendarDaysUntil(DateTime(2027, 1, 1, 0, 5), DateTime(2026, 12, 31, 23, 55)), 1);
+      expect(TripPlanRules.calendarDaysUntil(DateTime(2026, 12, 2, 23), DateTime(2026, 12, 3, 1)), -1);
+      expect(TripPlanRules.chip(mon, DateTime(2026, 12, 3, 10, 15)), 'In 4 days');
+    });
   });
 
   group('Explore feed and filter', () {

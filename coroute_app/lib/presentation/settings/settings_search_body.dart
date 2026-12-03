@@ -17,6 +17,7 @@ import '../../data/services/push_service.dart';
 import '../../data/services/settings_service.dart';
 import '../../domain/finding/find_anything_index.dart';
 import '../../domain/navigation/nav_handoff.dart';
+import '../account/account_screen.dart';
 import '../account/appearance_sheet.dart';
 import '../account/edit_profile_screen.dart';
 import '../account/privacy_terms_sheet.dart';
@@ -28,6 +29,7 @@ import '../garage/garage_screen.dart';
 import '../onboarding/permissions_screen.dart';
 import '../ride/fuel_sheet.dart';
 import '../ride/messages_sheet.dart' show showQuickActionOrderSheet;
+import '../rider/rider_home_screen.dart' show HomeTab, RiderHomeScreen;
 import '../road_cred/set_rewards_screen.dart';
 import '../subscription/membership_dashboard_screen.dart';
 import '../widgets/feature_switch.dart';
@@ -55,6 +57,10 @@ class _SettingEntry {
   final ValueChanged<bool>? onSwitchChanged;
   final Widget? trailingWidget;
 
+  /// v3.62 QA fix: shown only while the rider searches, and only for a direct match (never through the synonym
+  /// table). For things that live elsewhere, like "Sign out" on My profile.
+  final bool searchOnly;
+
   const _SettingEntry({
     required this.id,
     required this.rowKey,
@@ -67,17 +73,19 @@ class _SettingEntry {
     this.switchValue,
     this.onSwitchChanged,
     this.trailingWidget,
+    this.searchOnly = false,
   });
 
   bool matches(String query, Set<String> synonyms) {
     final q = query.trim().toLowerCase();
-    if (q.isEmpty) return true;
+    if (q.isEmpty) return !searchOnly;
     final t = title.toLowerCase();
     final v = valueLine.toLowerCase();
     if (t.contains(q) || v.contains(q)) return true;
     for (final k in keywords) {
       if (k.toLowerCase().contains(q)) return true;
     }
+    if (searchOnly) return false;
     for (final s in synonyms) {
       if (t.contains(s) || keywords.any((k) => k.toLowerCase().contains(s))) return true;
     }
@@ -756,6 +764,18 @@ class _SettingsSearchBodyState extends State<SettingsSearchBody> {
             valueLine: 'Logs & device checks',
             keywords: const ['debug', 'logs', 'gps'],
             onTap: () => _push(const DiagnosticsScreen()),
+          ),
+          // v3.62 QA fix: "sign out" / "log out" found nothing here. Sign out lives on My profile (with its confirm
+          // step); the search row opens My profile and never signs out by itself.
+          _SettingEntry(
+            id: 'sign_out',
+            rowKey: 'settings_sign_out',
+            icon: Icons.logout_rounded,
+            title: AccountScreen.signOutTitle,
+            valueLine: 'On My profile',
+            keywords: const ['sign out', 'signout', 'log out', 'logout', 'log off', 'sign off', 'switch account'],
+            searchOnly: true,
+            onTap: () => RiderHomeScreen.hasShell(context) ? RiderHomeScreen.selectTab(context, HomeTab.profile) : _push(const AccountScreen()),
           ),
         ],
       ),

@@ -118,6 +118,8 @@ class TripStorageService extends ChangeNotifier {
   /// the same route (same number of points), so the phone does not download it again.
   @visibleForTesting
   static TripHistoryModel mergeServerTrip(TripHistoryModel server, TripHistoryModel? local) {
+    // v3.62: the server's copy has no seats; keep the phone's, so a group ride with one rider still reads "group".
+    if (local != null && server.seats == 0 && local.seats > 0) server = server.withSeats(local.seats);
     if (local == null || server.breadcrumbTrail.isNotEmpty || local.breadcrumbTrail.isEmpty) return server;
     if (server.trailPoints != 0 && server.trailPoints != local.breadcrumbTrail.length) return server;
     return server.withTrail(local.breadcrumbTrail);
@@ -137,7 +139,10 @@ class TripStorageService extends ChangeNotifier {
     final res = await _api.get('/trips/${Uri.encodeComponent(tripId)}', timeout: const Duration(seconds: 20));
     final raw = res is Map ? res['trip'] : null;
     if (raw is! Map) throw const ApiException(404, 'Trip not found.');
-    final full = TripHistoryModel.fromJson(Map<String, dynamic>.from(raw));
+    var full = TripHistoryModel.fromJson(Map<String, dynamic>.from(raw));
+    // v3.62: the server copy has no seats; keep the phone's (group ride with one rider).
+    final local = _trips.where((t) => t.tripId == tripId).firstOrNull;
+    if (full.seats == 0 && (local?.seats ?? 0) > 0) full = full.withSeats(local!.seats);
     _fullCache[tripId] = full;
     while (_fullCache.length > _fullCacheSize) {
       _fullCache.remove(_fullCache.keys.first);

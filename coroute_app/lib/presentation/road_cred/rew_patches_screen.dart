@@ -281,7 +281,7 @@ class RewPatchDetailSheet extends StatelessWidget {
           const SizedBox(height: Space.s12),
           Semantics(header: true, child: Text(title, textAlign: TextAlign.center, style: AppText.title.copyWith(fontWeight: FontWeight.w800))),
           const SizedBox(height: 4),
-          Text(b.hint, textAlign: TextAlign.center, style: AppText.body),
+          Text(b.detailLine, key: const Key('rew_patch_detail_line'), textAlign: TextAlign.center, style: AppText.body),
           if (b.state == BadgeState.progress && b.total > 0) ...[
             const SizedBox(height: Space.s16),
             DsSectionHeader('How to earn it', trailing: Text(b.progressLine, style: AppText.label.copyWith(fontWeight: FontWeight.w700))),
@@ -408,7 +408,8 @@ class _RewRevealScreenState extends State<RewRevealScreen> with SingleTickerProv
               const SizedBox(height: Space.s24),
               Text(b.displayName, textAlign: TextAlign.center, style: AppText.title.copyWith(fontSize: 22, fontWeight: FontWeight.w800)),
               const SizedBox(height: 4),
-              Text(b.hint, textAlign: TextAlign.center, style: AppText.body),
+              // v3.62 QA fix: once revealed, what the patch was for, not its mystery teaser.
+              Text(b.detailLine, key: const Key('rew_reveal_detail_line'), textAlign: TextAlign.center, style: AppText.body),
               const SizedBox(height: 8),
               Text(rcT('v362.rc.reveal.sub'), textAlign: TextAlign.center, style: AppText.label.copyWith(fontWeight: FontWeight.w700)),
               const SizedBox(height: Space.s24),

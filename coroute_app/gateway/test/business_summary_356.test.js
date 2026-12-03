@@ -31,7 +31,7 @@ before(async () => {
   const al = (o) => env.soda.insert('alerts', { alertId: `SOS-${Math.random()}`, groupId: 'GRP-X', userId: u.userId, userName: 'Private Name', timestamp: now - DAY, resolved: false, ...o });
   await al({ auto: false, resolved: true, status: 'RESOLVED' }); await al({ auto: false, resolved: true, status: 'FALSE_ALARM' }); await al({ auto: true, status: 'ACTIVE' });
   await al({ auto: true, timestamp: now - 20 * DAY, resolved: true, status: 'RESOLVED' });
-  await env.gw.business.brain.runNightly({});
+  await env.gw.business.brain.runNightly({ now }); // the nightly numbers at the same fixed anchor, not the wall clock
 });
 after(async () => { await env.gw.shutdown(); });
 

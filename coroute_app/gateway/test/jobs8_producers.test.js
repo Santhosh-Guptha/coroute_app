@@ -54,6 +54,9 @@ function jpeg({ w = 512, h = 512 } = {}) {
 
 before(async () => {
   t = await boot({ mailTransport, pushTransport, geoFetch });
+  // Quiet hours (22:00-05:00 India time, src/notification_prefs.js) send pushes silently at NORMAL priority; pin the
+  // preferences clock to midday India time so these checks do not depend on the hour the suite runs.
+  { const t0 = Date.now(); const noonIst = Date.UTC(2026, 0, 15, 6, 30); t.gw.push.prefs.clock = () => noonIst + (Date.now() - t0); }
   jobs = t.gw.app.locals.jobs;
   assert.equal(jobs.enabled, true);
   admin = await t.register('Jobs Admin', 'jobs.admin@coroute.test');

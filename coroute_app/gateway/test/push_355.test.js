@@ -29,6 +29,9 @@ const tok = (n) => `fcmtoken_${String(n).padStart(4, '0')}_${'x'.repeat(40)}`;
 let t, admin;
 before(async () => {
   t = await boot({ pushTransport: transport });
+  // Quiet hours (22:00-05:00 India time, src/notification_prefs.js) send pushes silently at NORMAL priority; pin the
+  // preferences clock to midday India time so these checks do not depend on the hour the suite runs.
+  { const t0 = Date.now(); const noonIst = Date.UTC(2026, 0, 15, 6, 30); t.gw.push.prefs.clock = () => noonIst + (Date.now() - t0); }
   const ips = new Map();
   const call = t.api;
   t.api = (m, p, b, token, h = {}) => {

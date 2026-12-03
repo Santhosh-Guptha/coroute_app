@@ -419,7 +419,7 @@ class _RideInviteHostState extends State<RideInviteHost> {
     if (messenger == null) return;
     messenger
       ..clearSnackBars()
-      ..showSnackBar(SnackBar(
+      ..showSnackBar(SnackBar(persist: false, 
         content: Text(inv.noticeLine),
         behavior: SnackBarBehavior.floating,
         duration: const Duration(seconds: 10),
@@ -437,7 +437,7 @@ class _RideInviteHostState extends State<RideInviteHost> {
     if (!mounted) return;
     final who = a.$1.isEmpty ? 'A rider' : a.$1;
     final line = a.$2 == RideInviteStatus.accepted ? '$who accepted your ride invitation' : '$who declined your ride invitation';
-    ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(line), behavior: SnackBarBehavior.floating));
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(persist: false, content: Text(line), behavior: SnackBarBehavior.floating));
   }
 
   void _onConvoys() {
@@ -470,7 +470,7 @@ Future<void> startRideWithCrew(BuildContext context, {required String crewId, re
     if (me != null && c.isTripOwner(me)) {
       await showCrewRideInviteSheet(context, crewId: crewId, crewName: crewName, groupId: c.groupId);
     } else {
-      ScaffoldMessenger.maybeOf(context)?.showSnackBar(const SnackBar(content: Text('You are in a ride someone else started. Only its trip owner can invite riders.')));
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(const SnackBar(persist: false, content: Text('You are in a ride someone else started. Only its trip owner can invite riders.')));
     }
     return;
   }

@@ -139,7 +139,7 @@ Native channels include `CalendarChannel` and `SafetyChannel`.
   3. On the device, extract it with python `zipfile` and compare md5 digests.
   4. Before overwriting, check device mtimes / `git status` so the release agent's edits are not lost.
 - **Gateway tests:** `cd gateway && npm ci && npm test` (node:test on MemorySoda; about 1,850 tests, ~6 min).
-  - `business_summary_356` "sent once per week" depends on today's date (known; unrelated).
+  - Quiet-hours and date-dependent tests pin their clocks (fixed 4 Dec 2026).
 - **App analysis:** `dart analyze lib test` must print "No issues found!".
   - In the cloud: Dart 3.14.1 from conda-forge in `/opt/dartpkg`.
   - Packages, Flutter SDK included, in `/opt/deps`; the project config is `.dart_tool/package_config.json`.

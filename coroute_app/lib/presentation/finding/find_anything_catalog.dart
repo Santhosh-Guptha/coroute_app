@@ -10,6 +10,7 @@ import '../../data/services/safety_service.dart';
 import '../../data/services/trip_plans_service.dart';
 import '../../data/services/trip_storage_service.dart';
 import '../../domain/finding/find_anything_index.dart';
+import '../account/account_screen.dart';
 import '../account/appearance_sheet.dart';
 import '../account/privacy_terms_sheet.dart';
 import '../analytics/ride_analytics_screen.dart';
@@ -17,6 +18,7 @@ import '../checklist/pre_ride_checklist_screen.dart';
 import '../explore/explore_screen.dart';
 import '../home/ride_start_view.dart';
 import '../report/trip_report_screen.dart';
+import '../rider/rider_home_screen.dart' show HomeTab, RiderHomeScreen;
 import '../rider/trip_history_screen.dart';
 import '../rides/ride_kind_picker_screen.dart';
 import '../safety/safety_card_sheet.dart';
@@ -256,6 +258,16 @@ class FindAnythingCatalog {
         target: FindTargetRoute('your_plan'),
         keywords: ['membership', 'plan', 'subscription', 'pass'],
       ),
+      // v3.62 QA fix: "sign out" / "log out" found nothing. It opens My profile, where Sign out asks to confirm.
+      const FindEntry(
+        id: 'setting:sign_out',
+        title: 'Sign out',
+        subtitle: 'Sign out on My profile.',
+        breadcrumb: 'My profile > Sign out',
+        source: FindSourceKind.setting,
+        target: FindTargetRoute('my_profile'),
+        keywords: ['sign out', 'signout', 'log out', 'logout', 'log off', 'sign off', 'switch account'],
+      ),
 
       // Direct rider actions
       const FindEntry(
@@ -478,6 +490,12 @@ class FindAnythingCatalog {
         await openFeatureSettings(context, SettingsTarget.phoneCheck);
       case 'profile':
         await openFeatureSettings(context, SettingsTarget.profile);
+      case 'my_profile':
+        if (RiderHomeScreen.hasShell(context)) {
+          RiderHomeScreen.selectTab(context, HomeTab.profile);
+        } else {
+          await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const AccountScreen()));
+        }
       case 'voice_settings':
         await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const VoiceSettingsScreen()));
       case 'road_safety':

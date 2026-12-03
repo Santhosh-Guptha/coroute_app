@@ -168,7 +168,7 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
     final stops = _stops.map(_place).toList();
     final problem = TripPlanRules.routeEditError(start: start, destination: destination, roundTrip: _roundTrip, stops: stops);
     if (problem != null) {
-      ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(problem), behavior: SnackBarBehavior.floating));
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(persist: false, content: Text(problem), behavior: SnackBarBehavior.floating));
       return;
     }
     final name = _name.text.trim();
@@ -649,12 +649,12 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
 
   void _snack(String m) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m)));
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(persist: false, content: Text(m)));
   }
 
   void _busySnack(String name) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(persist: false, 
       content: const Text(ApiException.serverBusyMessage),
       duration: const Duration(seconds: 10),
       action: SnackBarAction(label: 'Retry', onPressed: () => _create(name)),
@@ -1290,7 +1290,7 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
     if (_stops.any((x) => (x.lat - s.lat).abs() < 1e-4 && (x.lng - s.lng).abs() < 1e-4)) return;
     setState(() => _stops.add(PickedPlace(lat: s.lat, lng: s.lng, name: s.name, category: s.isStay ? 'OTHER' : 'FOOD', plannedDwellMin: s.isStay ? 0 : 30)));
     _scheduleRouteRefresh();
-    ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text('${s.name} added as a stop. We will ask how it was.')));
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(persist: false, content: Text('${s.name} added as a stop. We will ask how it was.')));
   }
 }
 

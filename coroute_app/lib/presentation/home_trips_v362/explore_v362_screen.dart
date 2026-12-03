@@ -298,9 +298,10 @@ class _ExploreV362ScreenState extends State<ExploreV362Screen> {
           child: RefreshIndicator(
             onRefresh: _load,
             child: ListView(physics: const AlwaysScrollableScrollPhysics(), padding: const EdgeInsets.fromLTRB(16, 8, 16, 24), children: [
-              Row(children: [
-                const Flexible(child: HtLevelChip()),
-                const Spacer(),
+              // v3.62 QA fix: the chip had only half the row (Flexible + Spacer) and lost its points. A Wrap gives it the
+              // whole width; with large text "Make it yours" moves to the next line instead of squeezing the chip.
+              Wrap(alignment: htCred(context) == null ? WrapAlignment.end : WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                const HtLevelChip(),
                 TextButton.icon(
                   key: const Key('exp_customise'),
                   onPressed: () => _customise(used, cfg),

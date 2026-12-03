@@ -50,7 +50,7 @@ class _StopNudgeCardV362State extends State<StopNudgeCardV362> {
     final svc = widget.service;
     final messenger = ScaffoldMessenger.maybeOf(context);
     final line = svc.saveForLater(_p);
-    messenger?.showSnackBar(SnackBar(
+    messenger?.showSnackBar(SnackBar(persist: false, 
       content: Text(line),
       action: SnackBarAction(label: revT('v362.rev.undo'), onPressed: () => svc.removeLater(_p.placeId)),
     ));
@@ -67,7 +67,7 @@ class _StopNudgeCardV362State extends State<StopNudgeCardV362> {
       await widget.service.submit(place: _p.place, rating: _rating, dwellMin: _p.dwellMin, chips: chips);
       widget.service.answerAfterRide(_p.placeId);
       if (!mounted) return;
-      ScaffoldMessenger.maybeOf(context)?.showSnackBar(const SnackBar(content: Text('Thanks! Your rating helps the riders coming after you.')));
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(const SnackBar(persist: false, content: Text('Thanks! Your rating helps the riders coming after you.')));
     } on ApiException catch (e) {
       if (mounted) setState(() => _error = e.statusCode == 0 ? 'No connection. Try again when you have signal.' : e.message);
     } catch (_) {

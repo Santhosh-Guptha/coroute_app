@@ -40,6 +40,7 @@ import 'package:coroute_app/domain/trips/trips_v362.dart';
 import 'package:coroute_app/presentation/commute/commute_screen.dart';
 import 'package:coroute_app/presentation/home_trips_v362/explore_v362_screen.dart';
 import 'package:coroute_app/presentation/home_trips_v362/home_v362_screen.dart';
+import 'package:coroute_app/presentation/home_trips_v362/ht_widgets_v362.dart' show HtLevelChip;
 import 'package:coroute_app/presentation/home_trips_v362/ride_key_sheet.dart';
 import 'package:coroute_app/presentation/home_trips_v362/trips_v362_screens.dart';
 import 'package:coroute_app/presentation/rides/ride_kind_picker_screen.dart';
@@ -529,6 +530,38 @@ void main() {
       await _pump(tester, () => const HomeV362Screen(modeOverride: HomeMode.normal), size: const Size(360, 2400));
       expect(find.byKey(const Key('ht_level_chip')), findsOneWidget);
       expect(find.byKey(const Key('ht_next_patch')), findsOneWidget);
+    });
+
+    // v3.62 QA: "Road captain · …" was cut on Home and Explore at text x1.0 on a 411 dp phone.
+    for (final scale in [1.0, 1.3, 2.0]) {
+      for (final (name, build) in [
+        ('Home', () => const HomeV362Screen(modeOverride: HomeMode.normal) as Widget),
+        ('Explore', () => const ExploreV362Screen() as Widget),
+      ]) {
+        testWidgets('level chip on $name fits at text x$scale on a 411 dp phone (never ellipsised)', (tester) async {
+          await _pump(tester, build, scale: scale, size: const Size(411, 2400));
+          expect(tester.takeException(), isNull);
+          final text = find.byKey(const Key('ht_level_chip_text'));
+          expect(text, findsOneWidget);
+          final p = tester.renderObject<RenderParagraph>(find.descendant(of: text, matching: find.byType(RichText)));
+          expect(p.didExceedMaxLines, isFalse);
+          // At text x1.0 the whole line fits: the level and the points.
+          if (scale == 1.0) expect(tester.widget<Text>(text).data, 'Pack rider · 2,140 RP');
+          // TalkBack still reads the whole line, whatever label fits.
+          expect(find.bySemanticsLabel(RegExp(r'^Level 3, Pack rider, 2,140 Road points$')), findsOneWidget);
+        });
+      }
+    }
+
+    test('level chip label: the longest that fits, then the name, then "L3"', () {
+      const style = TextStyle(fontSize: 12);
+      const labels = ['Pack rider · 2,140 RP', 'Pack rider', 'L3'];
+      String pick(double w) => HtLevelChip.pick(labels, w, style, TextScaler.noScaling, TextDirection.ltr);
+      expect(pick(double.infinity), labels[0]);
+      expect(pick(1000), labels[0]);
+      expect(pick(40 + 12 * 10 + 1), 'Pack rider'); // test font: 12 px per glyph
+      expect(pick(60), 'L3');
+      expect(pick(10), 'L3');
     });
   });
 

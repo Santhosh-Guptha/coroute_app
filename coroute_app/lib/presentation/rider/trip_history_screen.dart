@@ -291,7 +291,8 @@ class _TripRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final date = DateFormat('EEE d MMM yyyy, HH:mm').format(DateTime.fromMillisecondsSinceEpoch(trip.startTimeEpochMs));
-    final riders = trip.riderCount > 1 ? '${trip.riderCount} riders' : 'solo';
+    // v3.62 QA fix: a group ride where only I rode said "solo" (it looked at the rider count only).
+    final riders = trip.riderCount > 1 ? '${trip.riderCount} riders' : (trip.isGroupRide ? 'group ride' : 'solo');
     final kindTag = switch (rideKindOf(trip.rideKind)) {
       RideKind.commute => ' · Commute',
       RideKind.destination => ' · Meet there',

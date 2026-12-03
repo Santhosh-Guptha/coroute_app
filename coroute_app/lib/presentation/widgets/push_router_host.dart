@@ -204,7 +204,7 @@ class _PushRouterHostState extends State<PushRouterHost> {
   void _say(String text) {
     final messenger = ScaffoldMessenger.maybeOf(context);
     if (messenger == null || text.isEmpty) return;
-    messenger.showSnackBar(SnackBar(content: Text(text), behavior: SnackBarBehavior.floating));
+    messenger.showSnackBar(SnackBar(persist: false, content: Text(text), behavior: SnackBarBehavior.floating));
   }
 
   /// A push while CoRoute is in front (its socket was not connected): refresh and offer "View".
@@ -288,7 +288,7 @@ class _PushRouterHostState extends State<PushRouterHost> {
       _showActionBanner(messenger, text, route, m.title, decision);
       return;
     }
-    messenger.showSnackBar(SnackBar(
+    messenger.showSnackBar(SnackBar(persist: false, 
       content: Text(text),
       behavior: SnackBarBehavior.floating,
       action: route.destination == PushDestination.adminWarnings

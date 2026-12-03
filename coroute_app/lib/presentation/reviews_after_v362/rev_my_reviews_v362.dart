@@ -58,12 +58,12 @@ class _MyReviewsScreenV362State extends State<MyReviewsScreenV362> {
     if (!mounted) return;
     if (at == null) {
       setState(() => _gone.remove(r.reviewId));
-      messenger?.showSnackBar(const SnackBar(content: Text('Not deleted. Try again.')));
+      messenger?.showSnackBar(const SnackBar(persist: false, content: Text('Not deleted. Try again.')));
       return;
     }
     messenger
       ?..clearSnackBars()
-      ..showSnackBar(SnackBar(
+      ..showSnackBar(SnackBar(persist: false, 
         key: const Key('rev_deleted_snack'),
         duration: ReviewUndo.window,
         content: Text(cred ? '${revT('v362.rev.deleted')} Its Road points go back.' : revT('v362.rev.deleted')),
@@ -76,7 +76,7 @@ class _MyReviewsScreenV362State extends State<MyReviewsScreenV362> {
               setState(() => _gone.remove(r.reviewId));
               unawaited(_load());
             } else {
-              messenger.showSnackBar(const SnackBar(content: Text('Too late to undo.')));
+              messenger.showSnackBar(const SnackBar(persist: false, content: Text('Too late to undo.')));
             }
           },
         ),

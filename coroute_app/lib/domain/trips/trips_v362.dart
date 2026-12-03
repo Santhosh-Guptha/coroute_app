@@ -73,21 +73,27 @@ String tripWhenTag(TripSummary t, DateTime now) {
   if (t.status == TripStatus.live) return 'Live now';
   final at = t.scheduledAt;
   if (at == null) return 'Draft';
-  final d = DateTime.fromMillisecondsSinceEpoch(at);
-  final days = DateTime(d.year, d.month, d.day).difference(DateTime(now.year, now.month, now.day)).inDays;
+  final days = TripPlanRules.calendarDaysUntil(DateTime.fromMillisecondsSinceEpoch(at), now);
   if (days < 0) return 'Earlier';
   if (days == 0) return 'Today';
   if (days == 1) return 'Tomorrow';
   return 'In $days days';
 }
 
-/// "T-minus 18 h to wheels up" (Trips_Page): hours under two days, else days. Null once the time has come.
+/// "T-minus 18 h to wheels up" (Trips_Page): hours for a ride today or tomorrow, else days. Null once the time has
+/// come.
+///
+/// v3.62 QA fix: the days are calendar days ([TripPlanRules.calendarDaysUntil], the same count as [tripWhenTag]), and
+/// the switch from hours to days uses that count too, so "In N days" always sits beside "T-minus N days". Whole 24 h
+/// blocks said "T-minus 3 days" beside "In 4 days" for a Monday 5:30 AM ride seen on Thursday morning.
 String? tripTMinus(TripSummary t, DateTime now) {
   final at = t.scheduledAt;
   if (at == null || t.status != TripStatus.planned) return null;
-  final d = DateTime.fromMillisecondsSinceEpoch(at).difference(now);
+  final when = DateTime.fromMillisecondsSinceEpoch(at);
+  final d = when.difference(now);
   if (d.inMinutes <= 0) return null;
   if (d.inHours < 1) return 'T-minus ${d.inMinutes} min to wheels up';
-  if (d.inHours < 48) return 'T-minus ${d.inHours} h to wheels up';
-  return 'T-minus ${d.inDays} days to wheels up';
+  final days = TripPlanRules.calendarDaysUntil(when, now);
+  if (days <= 1) return 'T-minus ${d.inHours} h to wheels up';
+  return 'T-minus $days days to wheels up';
 }

@@ -337,7 +337,8 @@ class _CorouteOrbitControlState extends State<CorouteOrbitControl> {
     return Stack(
       children: [
         // The draggable floating button.
-        if (widget.sheetHeight == null && widget.sheetExpansion == null)
+        // v3.62 QA (S2): with top cards to keep clear of (landscape: a critical alert), the guarded placement too.
+        if (widget.sheetHeight == null && widget.sheetExpansion == null && widget.topCardsBottom == null)
           Positioned(
             left: _position!.dx,
             top: _position!.dy,
@@ -353,10 +354,12 @@ class _CorouteOrbitControlState extends State<CorouteOrbitControl> {
   }
 
   /// Lowest top the button may have to stay clear of the ride sheet (and the
-  /// controls riding on its edge); unbounded without a sheet.
+  /// controls riding on its edge). v3.62 QA (S2, sos_landscape.png): without
+  /// a sheet (landscape) the same bottom limit as a drag (220 dp from the
+  /// bottom), so a place kept from portrait never lands on the SOS button.
   double _sheetMaxTop(Size size) {
     final sheet = widget.sheetHeight?.value ?? 0;
-    if (sheet <= 0) return double.infinity;
+    if (sheet <= 0) return widget.sheetHeight == null ? (size.height - 220).clamp(100.0, double.infinity).toDouble() : double.infinity;
     return size.height - sheet - widget.sheetClearance - _fabSize - 12;
   }
 

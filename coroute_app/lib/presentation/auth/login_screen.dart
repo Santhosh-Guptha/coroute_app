@@ -230,7 +230,7 @@ class _LoginScreenState extends State<LoginScreen> {
     );
     if (!mounted) return true;
     if (ok) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Signed in. Your other phone was signed out; your group sees you switched phones.')));
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(persist: false, content: Text('Signed in. Your other phone was signed out; your group sees you switched phones.')));
       _enter(auth.isMasterAdmin);
     } else {
       setState(() => _errorMessage = challenge.message);
@@ -241,7 +241,7 @@ class _LoginScreenState extends State<LoginScreen> {
   /// Round 4: the address is not confirmed yet: offer a new link.
   void _offerNewLink(String email) {
     if (email.isEmpty) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(persist: false, 
       duration: const Duration(seconds: 10),
       content: const Text('Confirm your e-mail first. Need a new link?'),
       action: SnackBarAction(label: 'Send link', onPressed: () => context.read<AuthService>().resendVerification(email).ignore()),
@@ -348,7 +348,7 @@ class _LoginScreenState extends State<LoginScreen> {
     } else if (outcome == SignUpOutcome.signedIn) {
       ScaffoldMessenger.of(context).clearSnackBars();
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Welcome to CoRoute, $name.')),
+        SnackBar(persist: false, content: Text('Welcome to CoRoute, $name.')),
       );
       _enter(res['isAdmin'] == true, fresh: true);
     } else {
