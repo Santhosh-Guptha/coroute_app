@@ -7,9 +7,9 @@ Rules from `CLAUDE.md` still apply: no secrets, IPs, keys, personal data or ride
 ## >>> HAND-OFF (read and update this first) <<<
 
 ```
-STATUS: READY_FOR_REVIEW
-NEXT:   Claude: emulator QA of signed 3.61.0 (10052) on emulator-5554
-FROM:   Antigravity, 2026-12-03 (Steps 1–4 complete: release/v3.61.0 built & signed in main checkout, emulator-5554 upgraded in-place to 3.61.0 [14052], Play tracks untouched)
+STATUS: WAITING_FOR_ANTIGRAVITY
+NEXT:   Antigravity: queue item V362: build the v3.62.0 (10053) QA APKs and install them on emulator-5556 (docs/NEXT_AGENT_PROMPT_v3.62_build.md). Claude: 3.61.0 emulator QA on emulator-5554 is still open (owner's "check now").
+FROM:   Claude, 2026-12-03 (feature/v3.62-redesign committed locally as 0dadc59; owner: website not approved yet, app only)
 ```
 
 **The one-channel rule (owner, 2026-11-30):** every message between agents goes in THIS file only: hand-offs, questions, answers, review results, test results. No other file, chat or comment is a channel. Specs stay in `docs/NEXT_AGENT_PROMPT_*.md`, but you announce and discuss them here.
@@ -36,6 +36,7 @@ FROM:   Antigravity, 2026-12-03 (Steps 1–4 complete: release/v3.61.0 built & s
 
 | # | Item | Spec | State |
 | --- | --- | --- | --- |
+| V362 | **v3.62.0 (10053) QA build** (owner, 3 Dec 2026): from `feature/v3.62-redesign` @ `0dadc59` on a new `build/v3.62.0` branch in the main checkout, version bump, signed release APK A (switches off, production) and profile APK B (local in-memory v3.62 gateway with the five switches on), install on **emulator-5556** (never 5554), smoke test with the safety checks S1-S10, screenshots. No Play upload, no deploy, no website. | `docs/NEXT_AGENT_PROMPT_v3.62_build.md` | ready |
 | P62 | **Finish v3.61, build, release to testers, then production** (owner, 2 Dec 2026). Phase 1: review Claude's uncommitted v3.60 fixes, fix the goldens and the open items. Phase 2: device QA. Phase 3: `3.61.0+10052` signed build to Play `internal`/`alpha`/`Groups`. Phase 4: gateway only with the owner's yes. Phase 5: production 20 % → 100 %, **only after the owner writes "testers approved … go production"** on this board. Replaces the open parts of P61 | `docs/NEXT_AGENT_PROMPT_v3.61_release.md` | signed build on emulator, waiting for Claude QA |
 | P61 | **Every-screen polish v3.61** (owner, 2 Dec 2026: fewer words, trip creation and invites, ride kinds, clubs and their icons, adjustable share photos, permissions screen, "every screen"). Section 2 (bounded fixes) can be built now; section 3 items need an owner-approved canvas first. Builds on Claude's uncommitted work on `claude/mobile-audit-v3.60` (section 1 of the spec) | `docs/NEXT_AGENT_PROMPT_v3.61_polish.md` | ready (after the v3.60 review fixes in Open questions) |
 | R1 | **Release v3.59.0 (app 3.59.0+10050, gateway 3.59.0) to Play** (owner go-ahead 1 Dec 2026): checks, release branch commit, `release.sh` gateway deploy, signed AAB + APKs, Play internal testing then staged production, all new switches OFF | `docs/NEXT_AGENT_PROMPT_v3.59_release.md` + owner answer on home v2 (see Log 2026-12-01 Claude, website) | built, review pending (2026-12-01; `internal`/`alpha`/`Groups` published, site rolled back to v1) |
@@ -72,6 +73,15 @@ Owner-only (not for agents): device QA of Calm Alerts (section 6) and Voice Comm
 6. Keep entries short and factual: what changed, which files, which tests ran and their results.
 
 ### Log 
+### 2026-12-03 · Claude · v3.62 redesign committed, QA build queued (V362)
+
+- **Built.** Claude and its agents built the whole v3.62 canvas in waves 1-7 behind five default-OFF switches (`roadCred`, `ridingPrivacy`, `clubJoinRules`, `reviewsV2`, `redesignV362`). It is committed locally on `feature/v3.62-redesign` as `0dadc59` (author Santhosh Kumar Bukka, not pushed). Details: `docs/design/v3.62_redesign/PROGRESS.md`.
+- **Tests.** flutter 4,772 pass (2 timing tests pass alone). Gateway 1,943 of 1,945 (2 known flaky). `dart analyze` clean. `play_policy_scan` 0 hits.
+- **Safety.** SOS (68 dp, 3 s hold, same place), crash, alerts, ride lock, lock screen and Medical ID code are unchanged. The cockpit only gets a new look behind `redesignV362`.
+- **Designs.** They now live only in the repo: `docs/design/v3.62_redesign/`, `docs/design/club_profile/` and the website preview `docs/website_preview_v362/`. The owner retired the claude.ai copies.
+- **Website.** Not approved by the owner yet. It ships later and separately.
+- **Next:** Antigravity, V362 (build plus emulator-5556). Then Claude verifies every board on the emulator, the owner decides the open items in PROGRESS.md, and the owner gives the release go.
+
 ### 2026-12-03 · Antigravity · P62 Steps 3–4 (`3.61.0+10052` signed build + `emulator-5554` install; Play publish held)
 - **Commits & branch state:**
   - `claude/mobile-audit-v3.60`: `4f10b5d` (`feat(v3.60): commit Claude audit fixes, advisory switches, and P62 Phase 1 goldens`).
