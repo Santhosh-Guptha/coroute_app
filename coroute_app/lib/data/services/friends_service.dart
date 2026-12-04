@@ -16,6 +16,8 @@ import 'alarm_notifier.dart';
 import 'api_client.dart';
 import 'feature_flags_service.dart';
 import 'realtime_service.dart';
+import '../../domain/net/resume_throttle.dart';
+import '../../domain/net/offline_policy.dart' show OfflinePolicy;
 
 export '../../domain/social/friends_models.dart';
 export '../../domain/social/people_models.dart';
@@ -337,6 +339,7 @@ class FriendsService extends ChangeNotifier {
   final RealtimeService? _rt;
   StreamSubscription<Map<String, dynamic>>? _sub;
   AppLifecycleListener? _lifecycle;
+  final ResumeThrottle _resumeGate = ResumeThrottle(); // v3.62 QA
   bool _started = false;
   bool _disposed = false;
   bool _hadToken = false;
@@ -432,7 +435,10 @@ class FriendsService extends ChangeNotifier {
     _rtWasConnected = _rt?.isConnected ?? false;
     _rt?.addListener(_onRealtimeChanged);
     try {
-      _lifecycle = AppLifecycleListener(onResume: () => refreshFriends());
+      // v3.62 QA: at most one resume refresh per 30 s (a dialog loop made a 429 storm).
+      _lifecycle = AppLifecycleListener(onResume: () {
+        if (_resumeGate.allow()) refreshFriends().ignore();
+      });
     } catch (_) {
       // No binding (pure unit tests).
     }
@@ -483,6 +489,9 @@ class FriendsService extends ChangeNotifier {
 
   void _clear() {
     _profile = null;
+    _ackedShare = null;
+    _lastSentShare = null;
+    _shareEpoch++;
     _originalBytes = null;
     _originalTag = null;
     _stats = const RideTotals();
@@ -512,6 +521,8 @@ class FriendsService extends ChangeNotifier {
       final res = await _api.get('/me/profile');
       if (res is Map && res['profile'] is Map) {
         _profile = MyProfile.fromJson(res['profile'] as Map);
+        // v3.62 review: the server's switches (only when no save is in flight: a read racing a save may be older).
+        if (_shareTail == null) _ackedShare = _lastSentShare = _profile!.share;
         _stats = RideTotals.fromJson(res['stats']);
         // v3.62 Home "Your miles": the zero default is not "the server says 0".
         _statsLoaded = res['stats'] is Map;
@@ -617,24 +628,80 @@ class FriendsService extends ChangeNotifier {
 
   /// v3.62 "Who sees what": saves every friends switch and the bio switch (PATCH /me/privacy, the whole set each
   /// time). Shown at once; put back when refused. Null on success, else the message.
-  Future<String?> setShare(ProfileShare next) async {
-    final before = _profile;
-    if (before != null) {
-      _profile = before.withShare(next);
+  /// v3.62 QA: saves go one at a time (each sends the latest set), and a refused save puts back only the switches it
+  /// changed, never a later switch that saved.
+  /// v3.62 review: a refused save puts its switches back to what the server last acknowledged ([_ackedShare]), not
+  /// to the values before the tap (a later save may already have stored them), and a save equal to the last body
+  /// handed to the API is not sent again.
+  Future<String?> setShare(ProfileShare next) {
+    final base = _profile?.share ?? ProfileShare.defaults;
+    _ackedShare ??= base;
+    _lastSentShare ??= _ackedShare;
+    final p = _profile;
+    if (p != null) {
+      _profile = p.withShare(next);
       _notify();
     }
+    // Nothing in flight: send now (no hop through an old future's zone); else after the save before it.
+    final prev = _shareTail;
+    final run = prev == null ? _sendShare(next) : prev.then((_) => _sendShare(next));
+    final tail = run.then<void>((_) {}, onError: (Object _) {});
+    _shareTail = tail;
+    tail.whenComplete(() {
+      if (identical(_shareTail, tail)) _shareTail = null;
+    });
+    return run;
+  }
+
+  /// The last "Who sees what" save still in flight (null when none).
+  Future<void>? _shareTail;
+
+  /// v3.62 review: the switches as the server last acknowledged them (GET /me/profile or the body of the last
+  /// PATCH /me/privacy that succeeded); null before the profile is read.
+  ProfileShare? _ackedShare;
+
+  /// v3.62 review: the last body handed to the API (sent or queued offline); null after a failed save (it may or may
+  /// not have reached the server, so the next save is always sent).
+  ProfileShare? _lastSentShare;
+
+  Future<String?> _sendShare(ProfileShare fallback) async {
+    final body = _profile?.share ?? fallback;
+    // Same as the last body handed over: nothing to send (an offline-queued body is merged, not acknowledged yet).
+    if (body == _lastSentShare) return null;
+    final epoch = _shareEpoch;
     try {
-      await _api.patch('/me/privacy', next.toJson());
+      final res = await _api.patch('/me/privacy', body.toJson());
+      if (epoch != _shareEpoch) return null; // signed out meanwhile
+      _lastSentShare = body;
+      if (!OfflinePolicy.isQueued(res)) _ackedShare = body;
       return null;
     } on ApiException catch (e) {
-      _profile = before;
-      _notify();
+      _undoShare(body, epoch);
       return e.message;
     } catch (_) {
-      _profile = before;
-      _notify();
+      _undoShare(body, epoch);
       return 'Could not save. Check your connection.';
     }
+  }
+
+  /// Bumped when the profile is cleared (sign-out): a save that ends afterwards changes nothing.
+  int _shareEpoch = 0;
+
+  /// Puts back the switches [sent] changed (against the acknowledged set) that still show the sent value; a switch
+  /// tapped again since keeps the newer tap (its own save follows).
+  void _undoShare(ProfileShare sent, int epoch) {
+    if (epoch != _shareEpoch) return;
+    _lastSentShare = null;
+    final p = _profile;
+    final acked = _ackedShare;
+    if (p == null || _disposed || acked == null) return;
+    var s = p.share;
+    for (final i in FriendItem.values) {
+      if (sent.on(i) != acked.on(i) && s.on(i) == sent.on(i)) s = s.withItem(i, acked.on(i));
+    }
+    if (sent.bioPublic != acked.bioPublic && s.bioPublic == sent.bioPublic) s = s.withBioPublic(acked.bioPublic);
+    _profile = p.withShare(s);
+    _notify();
   }
 
   Future<String?> setPublicLeaderboard(bool on) async {

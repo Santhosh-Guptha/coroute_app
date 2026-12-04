@@ -671,7 +671,7 @@ class IntercomService extends ChangeNotifier with WidgetsBindingObserver {
       _closeMic();
       _mode = IntercomMode.ptt;
     }
-    _rt.send({'type': 'MIC_STATE', 'muted': v});
+    _sendMicState(v);
     notifyListeners();
   }
 
@@ -685,16 +685,19 @@ class IntercomService extends ChangeNotifier with WidgetsBindingObserver {
       _micMuted = true;
       _mode = IntercomMode.ptt;
       if (_transmitting) _endStream();
-      _rt.send({'type': 'MIC_STATE', 'muted': true});
+      _sendMicState(true);
       notifyListeners();
       await _closeMic();
       return false;
     }
     if (isVoiceOn) return true;
-    if (!_talkSwitchOn || _pausedByPhoneCall || _microphoneRevoked || !_canCarryTalk) {
+    if (!_talkSwitchOn || _pausedByPhoneCall || !_canCarryTalk) {
       return false;
     }
-    if (!await _ensurePermission()) return false;
+    // v3.62 QA5 (item 4): the rider's tap asks the phone (the system dialog the first time), also when the microphone
+    // was marked revoked: a tap used to return here with no dialog and no note. Granted now -> no longer revoked.
+    if (!await _ensurePermission(request: true)) return false;
+    if (_microphoneRevoked) onMicrophoneRestored();
     _micMuted = false;
     _mode = IntercomMode.vox;
     final ok = await _openMic();
@@ -704,9 +707,16 @@ class IntercomService extends ChangeNotifier with WidgetsBindingObserver {
       notifyListeners();
       return false;
     }
-    _rt.send({'type': 'MIC_STATE', 'muted': false});
+    _sendMicState(false);
     notifyListeners();
     return true;
+  }
+
+  /// v3.62 QA5 (item 4, logcat "gateway error 409: Join a convoy first"): MIC_STATE only to a socket in a ride room
+  /// (the gateway refuses it otherwise, e.g. a solo ride without a room or after the ride ended).
+  void _sendMicState(bool muted) {
+    if (_rt.groupId == null) return;
+    _rt.send({'type': 'MIC_STATE', 'muted': muted});
   }
 
   /// Toggles Voice Mic between OFF and ON, returning `true` when active afterwards.
@@ -734,14 +744,30 @@ class IntercomService extends ChangeNotifier with WidgetsBindingObserver {
         endTransmission();
       }
     } else if (state == AppLifecycleState.resumed) {
+      // v3.62 QA: a check only, never the system dialog. Asking here looped forever once the rider said
+      // "Don't allow" twice (the dialog closing resumes the app, which asked again).
       verifyPermission().ignore();
     }
   }
 
   // ------------------------------------------------------------- transmit
-  Future<bool> _ensurePermission() async {
+  /// v3.62 QA: true once the rider refused the microphone when asked (this session): the app does not ask again
+  /// (Android may have stopped showing the dialog); the talk button points to the phone's settings instead.
+  bool get micNeedsSettings => _micAskRefused;
+  bool _micAskRefused = false;
+
+  /// [request]: only for an explicit rider action (talk, hands-free); background and resume checks never ask.
+  Future<bool> _ensurePermission({bool request = false}) async {
     try {
-      final ok = await _recorder.hasPermission();
+      final ask = request && !_micAskRefused;
+      final ok = await _recorder.hasPermission(request: ask);
+      if (ok && _micAskRefused) {
+        _micAskRefused = false;
+        notifyListeners();
+      } else if (!ok && ask) {
+        _micAskRefused = true;
+        notifyListeners();
+      }
       // Allowed during the ride: give the background service the microphone type too.
       // 3.55: only while the app is in front. ensureMicrophoneType restarts the service, and
       // Android 14 refuses to start a microphone service from the background (the ride service
@@ -772,7 +798,7 @@ class IntercomService extends ChangeNotifier with WidgetsBindingObserver {
       if (!_micMuted || _mode == IntercomMode.vox) {
         _micMuted = true;
         _mode = IntercomMode.ptt;
-        _rt.send({'type': 'MIC_STATE', 'muted': true});
+        _sendMicState(true);
       }
       _resetPlayback(clearSpeaker: true);
     } else if (_rearmVoxAfterCall) {
@@ -822,7 +848,7 @@ class IntercomService extends ChangeNotifier with WidgetsBindingObserver {
     _activeIsLead = false;
     _isPriorityDucked = false;
     _resetPlayback(clearSpeaker: true);
-    _rt.send({'type': 'MIC_STATE', 'muted': true});
+    _sendMicState(true);
     notifyListeners();
   }
 
@@ -879,8 +905,9 @@ class IntercomService extends ChangeNotifier with WidgetsBindingObserver {
 
   /// PTT: call on press. Opens the mic and a stream to the chosen target.
   Future<bool> beginTransmission() async {
-    if (_micMuted || _transmitting || !_canCarryTalk || _pausedByPhoneCall || _microphoneRevoked || !_talkSwitchOn) return false; // Round 10: or offline link
-    if (!await _ensurePermission()) return false;
+    if (_micMuted || _transmitting || !_canCarryTalk || _pausedByPhoneCall || !_talkSwitchOn) return false; // Round 10: or offline link
+    if (!await _ensurePermission(request: true)) return false; // v3.62 QA5: a press asks, even when marked revoked
+    if (_microphoneRevoked) onMicrophoneRestored();
     if (!await _openMic()) return false;
     _startStream();
     return true;
@@ -895,7 +922,7 @@ class IntercomService extends ChangeNotifier with WidgetsBindingObserver {
   /// VOX: arm the open mic. Transmits only while sound exceeds the threshold.
   Future<bool> startVox() async {
     if (_micMuted || !_canCarryTalk || _pausedByPhoneCall || _microphoneRevoked || !_talkSwitchOn) return false; // Round 10: or offline link
-    if (!await _ensurePermission()) return false;
+    if (!await _ensurePermission(request: true)) return false;
     _mode = IntercomMode.vox;
     final ok = await _openMic();
     notifyListeners();

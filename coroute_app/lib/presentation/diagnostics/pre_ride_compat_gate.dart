@@ -99,14 +99,72 @@ class PreRideCompatGate {
     );
   }
 
+  /// v3.62 QA: when the rider was just shown the phone checks and chose "Continue anyway", the start flow does not
+  /// open the full Safety health page as a second gate (same checks, asked twice).
+  static DateTime? _acknowledgedAt;
+  static DateTime Function() clock = DateTime.now;
+
+  static bool _acknowledged(bool ok) {
+    if (ok) _acknowledgedAt = clock();
+    return ok;
+  }
+
+  /// True for 2 minutes after the rider went on past the checks sheet.
+  static bool get acknowledgedRecently {
+    final at = _acknowledgedAt;
+    return at != null && clock().difference(at) < const Duration(minutes: 2);
+  }
+
+  @visibleForTesting
+  static void markAcknowledgedForTest(DateTime? at) => _acknowledgedAt = at;
+
+  /// v3.62 review (safety): whether the start flow may skip the full Safety health check after "Continue anyway".
+  /// Only for a permissions change (the sheet just showed those) and only when none of the items the sheet does not
+  /// cover and no rider can waive (emergency contact, SOS alert channel, crash detection) is failing. The first ride,
+  /// a changed phone or app version, and any other reason always get the full check.
+  static bool maySkipFullCheck({
+    required DiagnosticTriggerReason reason,
+    required bool acknowledgedRecently,
+    required List<String> unwaivableIssues,
+  }) =>
+      reason == DiagnosticTriggerReason.permissionsChanged && acknowledgedRecently && unwaivableIssues.isEmpty;
+
+  /// v3.62 QA5 (item 7): the gate that is open now; a second call while it runs (two taps, or two steps of the start
+  /// flow asking at once) waits for the same answer instead of opening a second sheet.
+  static Future<bool>? _inFlight;
+
+  @visibleForTesting
+  static void resetForTest() {
+    _inFlight = null;
+    _acknowledgedAt = null;
+  }
+
   /// Runs BEFORE starting/joining a ride. Returns `true` to proceed or `false` if cancelled/blocked.
-  static Future<bool> ensure(BuildContext context) async {
+  ///
+  /// v3.62 QA5 (item 7: "3 phone checks need attention" three times in one start): after "Continue anyway" every
+  /// later call within 2 minutes (the planner's Start, joining, the commute...) goes on without the sheet, unless a
+  /// required check now blocks the ride.
+  static Future<bool> ensure(BuildContext context) {
+    final running = _inFlight;
+    if (running != null) return running;
+    final f = _ensure(context);
+    _inFlight = f;
+    void done() {
+      if (identical(_inFlight, f)) _inFlight = null;
+    }
+
+    f.then((_) => done(), onError: (Object _) => done());
+    return f;
+  }
+
+  static Future<bool> _ensure(BuildContext context) async {
     if (!await PermissionsScreen.ensure(context)) return false;
     if (!context.mounted) return false;
 
     final report = await inspect(context);
     if (!context.mounted) return false;
     if (!report.hasAnyIssue) return true;
+    if (acknowledgedRecently && !report.isHardBlocked) return true;
 
     if (FeatureFlagsService.on('declutterMerge')) {
       final count = report.unavailableFeatures.length;
@@ -195,7 +253,7 @@ class PreRideCompatGate {
           ],
         ),
       );
-      return ok == true;
+      return _acknowledged(ok == true);
     }
 
     final ok = await showAppSheet<bool>(
@@ -204,7 +262,7 @@ class PreRideCompatGate {
       title: 'Before you start',
       builder: (_) => _PreRideCompatibilitySheet(initialReport: report),
     );
-    return ok == true;
+    return _acknowledged(ok == true);
   }
 }
 

@@ -10,11 +10,22 @@ String _s(Object? v) => v?.toString() ?? '';
 
 /// The rider who holds a club award, as the viewer may see them (`{username, line}` or `{hidden: true}`).
 class AwardRider {
-  const AwardRider({required this.username, this.line = ''});
+  const AwardRider({required this.username, this.line = '', this.displayName = ''});
   final String username;
   final String line;
 
-  static AwardRider? fromJson(Object? j) => j is Map && _s(j['username']).isNotEmpty ? AwardRider(username: _s(j['username']), line: _s(j['line'])) : null;
+  /// v3.62 QA: the rider's display name from a newer gateway ('' from an older one).
+  final String displayName;
+
+  /// What the club page shows: the display name, else the username.
+  String get shownName => displayName.isNotEmpty ? displayName : username;
+
+  static AwardRider? fromJson(Object? j) {
+    if (j is! Map) return null;
+    final u = _s(j['username']), d = _s(j['displayName']);
+    if (u.isEmpty && d.isEmpty) return null;
+    return AwardRider(username: u, line: _s(j['line']), displayName: d);
+  }
 }
 
 /// An award won ("Sweeper of the month · Nov").

@@ -44,6 +44,10 @@ import 'club_widgets_v362.dart';
 class ComHubScreen extends StatefulWidget {
   const ComHubScreen({super.key});
 
+  /// v3.62 QA: a club invite (Notification centre, invite push) asked for the Invites section. The hub shows it
+  /// (even when "Make it yours" hid it) and scrolls to it, then clears the request.
+  static final ValueNotifier<bool> invitesRequested = ValueNotifier<bool>(false);
+
   @override
   State<ComHubScreen> createState() => _ComHubScreenState();
 }
@@ -59,11 +63,33 @@ class _ComHubScreenState extends State<ComHubScreen> {
   ClubPoints? _points;
   String? _boardCrewId;
 
+  /// v3.62 QA: Invites shown and scrolled to on request ([ComHubScreen.invitesRequested]).
+  final _invitesKey = GlobalKey();
+  bool _forceInvites = false;
+
   @override
   void initState() {
     super.initState();
+    ComHubScreen.invitesRequested.addListener(_onInvitesRequested);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _refresh();
+      _onInvitesRequested();
+    });
+  }
+
+  @override
+  void dispose() {
+    ComHubScreen.invitesRequested.removeListener(_onInvitesRequested);
+    super.dispose();
+  }
+
+  void _onInvitesRequested() {
+    if (!mounted || !ComHubScreen.invitesRequested.value) return;
+    ComHubScreen.invitesRequested.value = false;
+    setState(() => _forceInvites = true);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final ctx = _invitesKey.currentContext;
+      if (mounted && ctx != null) Scrollable.ensureVisible(ctx, duration: const Duration(milliseconds: 250), alignment: 0.1);
     });
   }
 
@@ -85,7 +111,17 @@ class _ComHubScreenState extends State<ComHubScreen> {
           if (mounted) setState(() => _clubs = v);
         }).catchError((Object _) {}),
     ]);
+    _releaseForcedInvites();
     await _loadFirstClub();
+  }
+
+  /// v3.62 review: the Invites section asked for by an invite stays shown only while an invite is waiting; once
+  /// they are answered (or there were none) the hub goes back to what "Make it yours" shows.
+  void _releaseForcedInvites() {
+    if (!mounted || !_forceInvites) return;
+    final crewInvites = context.read<CrewsService?>()?.invites ?? const <CrewInvite>[];
+    final clubInvites = _clubs?.invites ?? const [];
+    if (crewInvites.isEmpty && clubInvites.isEmpty) setState(() => _forceInvites = false);
   }
 
   /// The board, award and next ride of the first club in hub order.
@@ -130,7 +166,11 @@ class _ComHubScreenState extends State<ComHubScreen> {
     final crews = context.read<CrewsService?>()?.crews ?? const <CrewSummary>[];
     final next = await Navigator.of(context).push<HubPrefs>(MaterialPageRoute(builder: (_) => ComHubCustomiseScreen(prefs: _prefs, crews: crews)));
     if (next == null || !mounted) return;
-    setState(() => _prefs = next);
+    // v3.62 review: the rider's own choice wins over a forced Invites section.
+    setState(() {
+      _prefs = next;
+      _forceInvites = false;
+    });
     await HubPrefsStore.save(next);
     await _loadFirstClub();
   }
@@ -214,9 +254,13 @@ class _ComHubScreenState extends State<ComHubScreen> {
                   const SizedBox(height: Space.s8),
                   _stampRow(ordered, opClubs),
                 ],
-                if (_prefs.shows(HubSection.invites)) ...[
+                if (_forceInvites || _prefs.shows(HubSection.invites)) ...[
                   const SizedBox(height: Space.s16),
-                  ..._invites(clubs, crewsOn ? crewsSvc.invites : const <CrewInvite>[]),
+                  Column(
+                    key: _invitesKey,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: _invites(clubs, crewsOn ? crewsSvc.invites : const <CrewInvite>[]),
+                  ),
                 ],
                 if (crewsOn && _prefs.shows(HubSection.find)) ...[
                   const SizedBox(height: Space.s16),
@@ -489,7 +533,7 @@ class _ComHubScreenState extends State<ComHubScreen> {
           Text(rcT('v362.club.sweeper.title').toUpperCase(), style: AppText.caption.copyWith(fontWeight: FontWeight.w800, color: AppTheme.warnText)),
           s.rider == null || s.rider!.isHidden
               ? const HiddenByRider()
-              : Text([s.rider!.valueOrNull!.username, s.rider!.valueOrNull!.line].where((x) => x.isNotEmpty).join(' · '), style: AppText.body),
+              : Text([s.rider!.valueOrNull!.shownName, s.rider!.valueOrNull!.line].where((x) => x.isNotEmpty).join(' · '), style: AppText.body),
         ],
       ]),
     );

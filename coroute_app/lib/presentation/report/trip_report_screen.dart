@@ -75,7 +75,10 @@ class TripReportScreen extends StatefulWidget {
   /// Opened by an administrator from Ride history: the whole group's report,
   /// without the personal "your ride" part.
   final bool adminView;
-  const TripReportScreen({super.key, required this.trip, this.adminView = false});
+
+  /// v3.62 QA (Find anything "Share card"): open the share card (studio) once the report has loaded.
+  final bool openShareOnLoad;
+  const TripReportScreen({super.key, required this.trip, this.adminView = false, this.openShareOnLoad = false});
 
   @override
   State<TripReportScreen> createState() => _TripReportScreenState();
@@ -250,6 +253,8 @@ class _TripReportScreenState extends State<TripReportScreen> with SingleTickerPr
     super.dispose();
   }
 
+  bool _shareOpenedOnLoad = false;
+
   Future<void> _load() async {
     if (_error != null) {
       setState(() {
@@ -285,6 +290,13 @@ class _TripReportScreenState extends State<TripReportScreen> with SingleTickerPr
         _loading = false;
       });
       _loadJourneyTracks();
+      // v3.62 QA: asked for from Find anything "Share card" (once; never in the admin view).
+      if (widget.openShareOnLoad && !widget.adminView && !_shareOpenedOnLoad) {
+        _shareOpenedOnLoad = true;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _openShareCard();
+        });
+      }
     } on ApiException catch (e) {
       if (mounted) setState(() { _error = e.message; _loading = false; });
     } catch (_) {

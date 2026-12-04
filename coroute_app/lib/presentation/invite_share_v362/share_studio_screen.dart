@@ -766,8 +766,11 @@ class _SavedStylesScreenState extends State<SavedStylesScreen> {
     return Scaffold(
       key: const Key('saved_styles_v362'),
       backgroundColor: AppTheme.bg,
-      appBar: AppBar(title: const Text('My card styles')),
-      body: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 24), children: [
+      // v3.62 QA: the design kit header, like the other v3.62 screens (was a Material AppBar).
+      body: SafeArea(
+        child: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 24), children: [
+        DsScreenHeader(key: const Key('styles_header'), title: 'My card styles', onBack: () => Navigator.maybePop(context)),
+        const SizedBox(height: 12),
         DsButton(
           key: const Key('styles_save_current'),
           label: 'Save this design',
@@ -818,6 +821,7 @@ class _SavedStylesScreenState extends State<SavedStylesScreen> {
         ),
         const InvNote(studioPrivacyFirst, icon: Icons.shield_outlined),
       ]),
+      ),
     );
   }
 }

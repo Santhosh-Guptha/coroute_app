@@ -9,6 +9,7 @@ import '../../domain/diag/diag_log.dart'; // 3.55 diagnostics log (no personal d
 import 'api_client.dart';
 import 'feature_flags_service.dart';
 import 'realtime_service.dart';
+import '../../domain/net/resume_throttle.dart';
 
 /// One crew member's invite as the host sees it (GET /crews/:id/ride-invites).
 @immutable
@@ -57,6 +58,7 @@ class RideInvitesService extends ChangeNotifier {
   final RealtimeService? _rt;
   StreamSubscription<Map<String, dynamic>>? _sub;
   AppLifecycleListener? _lifecycle;
+  final ResumeThrottle _resumeGate = ResumeThrottle(); // v3.62 QA
   bool _started = false;
   bool _disposed = false;
   bool _hadToken = false;
@@ -93,7 +95,10 @@ class RideInvitesService extends ChangeNotifier {
     _sub = _rt?.events.listen(_onPush);
     _api.addListener(_onApiChanged);
     try {
-      _lifecycle = AppLifecycleListener(onResume: () => refresh());
+      // v3.62 QA: at most one resume refresh per 30 s (a dialog loop made a 429 storm).
+      _lifecycle = AppLifecycleListener(onResume: () {
+        if (_resumeGate.allow()) refresh().ignore();
+      });
     } catch (_) {
       // No binding (pure unit tests).
     }

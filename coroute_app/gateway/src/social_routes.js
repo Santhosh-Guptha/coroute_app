@@ -41,7 +41,24 @@ const { stampEvent } = require('./push');
 const FEATURE_OFF = { error: 'This feature is turned off for now.', code: 'FEATURE_OFF' };
 const DAY = 86400000;
 
-const firstNameOf = (name) => String(name || '').trim().split(/\s+/)[0].replace(/[^\p{L}\p{N}' .-]/gu, '').slice(0, 20) || 'Rider';
+// v3.62 QA: "QA Captain" and "QA Rookie" both showed as "QA".
+// v3.62 review (privacy): never a surname. The same rule as convoys.js shortNameOf and the app's StatusText: a first
+// word without letters gives the next word ("" when none); an initial ("K", "K.") gives the next word
+// ("K. Srinivas Rao" -> "Srinivas"); a first word of 1-2 letters with a next word takes that word's initial
+// ("Jo Smith" -> "Jo S.", "QA Rookie" -> "QA R."); else the first word. At most 20 characters, "Rider" when empty.
+const lettersOf = (w) => w.replace(/[^\p{L}\p{N}]/gu, '');
+const firstNameOf = (name) => {
+  const words = String(name || '').trim().split(/\s+/).filter(Boolean).map((w) => w.replace(/[^\p{L}\p{N}' .-]/gu, ''));
+  if (!words.length) return 'Rider';
+  const first = words[0];
+  const next = words.length > 1 && lettersOf(words[1]) ? words[1] : null;
+  const letters = Array.from(lettersOf(first)).length;
+  let out = first;
+  if (letters === 0) out = next || '';
+  else if ((letters === 1 || first.endsWith('.')) && next) out = next;
+  else if (letters <= 2 && next) out = `${first} ${Array.from(lettersOf(next))[0]}.`;
+  return out.slice(0, 20).trim() || 'Rider';
+};
 const round1 = (n) => Math.round(n * 10) / 10;
 
 // ------------------------------------------------------------------ ride totals
@@ -80,11 +97,36 @@ function rideTotals(trips) {
   };
 }
 
+/**
+ * v3.62 QA: one source of truth for a rider's ride count and km. The profile counted only the stored trip records
+ * while Road cred counts its own ride records (verified km, finished rides): the own header said 60 rides / 6,313 km,
+ * Home "Your miles" 1 ride / 3 km and the public profile 3 rides / 3 km for the same rider. Both count the same rides,
+ * so each total is the larger of the two (never their sum). Pure.
+ */
+function withRoadCredTotals(stats, counters) {
+  if (!counters || typeof counters !== 'object') return stats;
+  const rides = Math.max(0, Math.floor(Number(counters.rides) || 0));
+  const km = Math.max(0, Number(counters.km) || 0);
+  return { ...stats, trips: Math.max(stats.trips, rides), totalKm: round1(Math.max(stats.totalKm, km)) };
+}
+
+/** The Road cred counters kept on the rider's doc (null when none or unreadable; never builds or writes one). */
+async function roadCredCountersOf(repo, userId) {
+  const soda = repo && repo.soda;
+  if (!soda || typeof soda.findOne !== 'function') return null;
+  try {
+    const row = await soda.findOne(require('./road_cred').COLL.riders, { userId: String(userId) });
+    return row && row.value && row.value.counters ? row.value.counters : null;
+  } catch {
+    return null;
+  }
+}
+
 async function rideStatsOf(repo, userId, { fresh = false } = {}) {
   const c = statsCache.get(userId);
   if (!fresh && c && Date.now() - c.at < STATS_TTL_MS) return c.stats;
   const trips = await repo.listTripsForUser(userId, 1000).catch(() => []);
-  const stats = rideTotals(trips);
+  const stats = withRoadCredTotals(rideTotals(trips), await roadCredCountersOf(repo, userId));
   statsCache.set(userId, { at: Date.now(), stats });
   if (statsCache.size > 5000) statsCache.delete(statsCache.keys().next().value);
   return stats;
@@ -1035,4 +1077,4 @@ function registerSocialRoutes({ r, repo, auth, hub = null, wrap, requireAdmin, f
   }));
 }
 
-module.exports = { attachSocial, registerSocialRoutes, rideTotals, searchKeyOf, firstNameOf, inviteLinkOf, friendInvitePage, _statsCache: statsCache };
+module.exports = { attachSocial, registerSocialRoutes, rideTotals, withRoadCredTotals, searchKeyOf, firstNameOf, inviteLinkOf, friendInvitePage, _statsCache: statsCache };

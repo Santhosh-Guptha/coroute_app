@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 import 'api_client.dart';
 import 'feature_flags_service.dart';
 import 'realtime_service.dart';
+import '../../domain/net/resume_throttle.dart';
 
 /// One moderator warning for this rider (plain text from the gateway).
 @immutable
@@ -44,6 +45,7 @@ class AdminWarningsService extends ChangeNotifier {
   final RealtimeService? _rt;
   StreamSubscription<Map<String, dynamic>>? _sub;
   AppLifecycleListener? _lifecycle;
+  final ResumeThrottle _resumeGate = ResumeThrottle(); // v3.62 QA
   bool _hadToken = false;
   bool _started = false;
   bool _disposed = false;
@@ -91,7 +93,10 @@ class AdminWarningsService extends ChangeNotifier {
     });
     _api.addListener(_onApiChanged);
     try {
-      _lifecycle = AppLifecycleListener(onResume: () => refresh());
+      // v3.62 QA: at most one resume refresh per 30 s (a dialog loop made a 429 storm).
+      _lifecycle = AppLifecycleListener(onResume: () {
+        if (_resumeGate.allow()) refresh().ignore();
+      });
     } catch (_) {
       // No binding (pure unit tests).
     }

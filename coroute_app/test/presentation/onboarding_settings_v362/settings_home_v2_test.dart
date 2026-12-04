@@ -349,6 +349,39 @@ void main() {
       expect(find.byKey(const Key('settings_v2_home')), findsOneWidget);
     });
 
+    // v3.62 QA (emulator): "reset" and "defaults" found nothing; the Reset page repeated its title, showed chevrons on
+    // rows that open a dialog and gave no confirmation; Settings had a search field and a Find button.
+    testWidgets('search finds the pages one level down by name; one search entry on Settings', (tester) async {
+      await _pump(tester, size: const Size(360, 3000));
+      expect(find.byKey(const Key('settings_find_anything')), findsNothing);
+      await tester.enterText(find.byKey(const ValueKey('settings_search_input')), 'reset');
+      await tester.pump();
+      expect(find.byKey(const ValueKey('settings_group_reset')), findsOneWidget);
+      await tester.enterText(find.byKey(const ValueKey('settings_search_input')), 'defaults');
+      await tester.pump();
+      expect(find.byKey(const ValueKey('settings_group_reset')), findsOneWidget);
+      expect(find.byKey(const ValueKey('settings_group_ride_defaults')), findsOneWidget);
+      expect(find.text('No setting matches this search.'), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('settings_group_reset')));
+      await _settle(tester);
+      expect(find.byKey(const Key('settings_group_page_reset')), findsOneWidget);
+    });
+
+    testWidgets('Reset page: title once, no chevrons on dialog rows, a confirmation after Reset', (tester) async {
+      final env = await _pump(tester);
+      await env.settings.setLowData(true);
+      await tester.tap(find.byKey(const ValueKey('settings_group_reset')));
+      await _settle(tester);
+      expect(find.text('Reset to defaults'), findsOneWidget);
+      final row = find.byKey(const ValueKey('settings_reset_offline'));
+      expect(find.descendant(of: row, matching: find.byIcon(Icons.chevron_right_rounded)), findsNothing);
+      await tester.tap(row);
+      await _settle(tester);
+      await tester.tap(find.byKey(const Key('settings_reset_ok')));
+      await _settle(tester);
+      expect(find.descendant(of: find.byKey(const Key('settings_group_page_reset')), matching: find.textContaining('reset to defaults')), findsOneWidget);
+    });
+
     test('every entry has exactly one place in the v2 layout', () {
       final placed = [for (final c in SettingsSearchBody.v2Cards) ...SettingsSearchBody.v2EntryIds(c)];
       expect(placed.toSet().length, placed.length, reason: 'no entry in two places');

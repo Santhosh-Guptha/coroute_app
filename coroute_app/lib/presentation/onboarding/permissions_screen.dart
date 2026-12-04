@@ -386,7 +386,8 @@ class _PermissionsScreenState extends State<PermissionsScreen> with WidgetsBindi
                   DsScreenHeader(
                     title: 'Permissions',
                     subtitle: requiredOk ? PermissionsScreen.allSetLine : PermissionsScreen.neededLine(missingRequired.length),
-                    onBack: widget.gate ? null : () => Navigator.maybePop(context),
+                    // v3.62 QA5 (B1): the start flow's gate has a back arrow too (back = the ride does not start, same as Android Back).
+                    onBack: () => Navigator.maybePop(context),
                   ),
                   const SizedBox(height: Space.s12),
                   // v3.60.0 review: how far along at a glance (the bar also moves while checking).

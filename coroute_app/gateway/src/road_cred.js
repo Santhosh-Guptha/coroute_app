@@ -866,7 +866,16 @@ class RoadCred {
       if (!u) continue;
       // v3.62 "Who sees what": the club's own awards (who won the club's month) are shown to its members; a rider's
       // awards on their profile card are a friends item (cardFor).
-      card.push({ id: a.id, name: a.name, month: a.month, settled: a.settled, rider: { username: u.username || '', line: a.line } });
+      // v3.62 QA: a rider who keeps patches and awards to themselves (friends switch "patches" off, or the old
+      // ridingPrivacy awards / badges "me") is not named to other members: the award shows, the rider is hidden.
+      // The name shown is the display name (the username stays for older apps).
+      const self = viewerId && String(viewerId) === String(a.userId);
+      if (!self && require('./profile_share').shareOf(u).friends.patches === false) {
+        card.push({ id: a.id, name: a.name, month: a.month, settled: a.settled, rider: HIDDEN });
+        continue;
+      }
+      const displayName = require('./social_routes').firstNameOf(u.name || u.username || '');
+      card.push({ id: a.id, name: a.name, month: a.month, settled: a.settled, rider: { username: u.username || '', displayName, line: a.line } });
     }
     const { allHomeRides, allHomeCounted, ...shown } = counters; // eslint-disable-line no-unused-vars
     return { level, counters: shown, challenges, awards: card };

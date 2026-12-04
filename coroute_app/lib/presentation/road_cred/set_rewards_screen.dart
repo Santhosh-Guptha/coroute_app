@@ -6,6 +6,7 @@ import '../../core/ui/ui.dart';
 import '../../data/services/notification_prefs_service.dart';
 import '../../data/services/road_cred_service.dart';
 import '../../domain/road_cred/rp_values.dart';
+import '../onboarding_settings_v362/profile_privacy_v362_screen.dart' show ProfilePrivacyV362Screen;
 import 'rew_customise_sheet.dart';
 import 'rew_hub_screen.dart';
 import 'rew_levels_screen.dart';
@@ -86,8 +87,9 @@ class _SetRewardsScreenState extends State<SetRewardsScreen> {
               RcRow(
                 key: const Key('set_rewards_who'),
                 icon: Icons.visibility_outlined,
-                title: rcT('v362.privacy.title'),
-                sub: 'Each item: Everyone to Only me',
+                // v3.62 QA: the name and line of the one privacy screen it opens.
+                title: ProfilePrivacyV362Screen.title,
+                sub: ProfilePrivacyV362Screen.subtitle,
                 onTap: () => RewCustomiseSheet.show(context),
               ),
               Divider(height: 1, color: AppTheme.border),

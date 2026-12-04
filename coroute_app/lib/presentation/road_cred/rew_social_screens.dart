@@ -443,7 +443,7 @@ class _RewAwardsScreenState extends State<RewAwardsScreen> {
                   for (final a in clubAwards)
                     RcRow(
                       title: '${a.title} · ${a.monthLabel}${a.settled ? '' : ' (so far)'}',
-                      sub: a.rider?.fold(shown: (r) => r.line.isEmpty ? r.username : '${r.username} · ${r.line}', hidden: () => '') ?? '',
+                      sub: a.rider?.fold(shown: (r) => r.line.isEmpty ? r.shownName : '${r.shownName} · ${r.line}', hidden: () => '') ?? '',
                       trailing: a.rider != null && a.rider!.isHidden ? const HiddenByRider() : null,
                     ),
                 ]),

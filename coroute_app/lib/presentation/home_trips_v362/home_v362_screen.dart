@@ -26,6 +26,7 @@ import '../../data/services/trip_storage_service.dart';
 import '../../domain/explore/destinations.dart';
 import '../../domain/home/home_feed.dart';
 import '../../domain/home/home_miles.dart';
+import '../../domain/profile/profile_grid_v362.dart' show ProfileStats;
 import '../../domain/home/home_layout_v362.dart';
 import '../../domain/trips/trip_plan.dart';
 import '../account/edit_profile_screen.dart';
@@ -232,11 +233,16 @@ class _HomeV362ScreenState extends State<HomeV362Screen> {
     return Scaffold(
       key: const Key('home_v362'),
       backgroundColor: AppTheme.bg,
+      // v3.62 QA (QA5): the post-ride review check sat at the end of the (lazy) list, so it was first built when the
+      // rider scrolled down and "How was your ride?" popped up unasked mid-scroll. It is now built with Home, off the
+      // list (renders nothing), and asks only right after a ride ended (PendingTripReviewCheck.window).
       body: SafeArea(
         bottom: false,
         child: ContentWidth(
           maxWidth: 680,
-          child: AppRefresh(
+          child: Stack(fit: StackFit.expand, children: [
+            const PendingTripReviewCheck(),
+            AppRefresh(
             onRefresh: _refresh,
             child: ListView(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
@@ -263,11 +269,10 @@ class _HomeV362ScreenState extends State<HomeV362Screen> {
                 if (mode == HomeMode.newRider) ...[const SizedBox(height: Space.s12), const _NewRiderTrips(), const SizedBox(height: Space.s12), const _LoneWolfCard()],
                 const SizedBox(height: Space.s12),
                 if (mode != HomeMode.rideActive) ...cards,
-                // After a ride the cockpit did not close itself: asks once for the post-trip review. Renders nothing.
-                const PendingTripReviewCheck(),
               ],
             ),
           ),
+          ]),
         ),
       ),
     );
@@ -320,7 +325,16 @@ class _HomeV362ScreenState extends State<HomeV362Screen> {
         final a = HomeAnalytics.of(history);
         final friends = context.watch<FriendsService?>();
         final server = friends != null && friends.statsLoaded ? friends.stats : null;
-        final miles = HomeMiles.pick(localKm: a.totalDistanceKm, localRides: a.rides, serverKm: server?.totalKm, serverRides: server?.trips);
+        // v3.62 QA (QA5 #5): the same totals as the profile header: the larger of the profile totals and the Road
+        // cred counters (Home said 1 ride / 3 km, the header 60 rides / 6,313 km). The gateway now merges them too.
+        final cred = htCred(context);
+        final (serverKm, serverRides) = ProfileStats.serverTotals(
+          statsKm: server?.totalKm,
+          statsRides: server?.trips,
+          credKm: cred?.counters.km.toDouble(),
+          credRides: cred?.counters.rides,
+        );
+        final miles = HomeMiles.pick(localKm: a.totalDistanceKm, localRides: a.rides, serverKm: serverKm, serverRides: serverRides);
         if (!miles.hasAny) return null;
         return HtCard(
           key: const Key('home_card_stats'),
@@ -413,7 +427,8 @@ class _Header extends StatelessWidget {
       HomeMode.normal => htT('v362.home.greet', {'part': RideStartView.greetingFor(now.hour)}),
     };
     final name = Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-      Text(greet, key: const Key('home_greeting'), style: AppText.label, maxLines: 1, overflow: TextOverflow.ellipsis), // v3.62 polish: one line beside the header buttons
+      // v3.62 QA: up to two lines ("Good evening, road w…" was cut at text x1.0 beside the header buttons).
+      Text(greet, key: const Key('home_greeting'), style: AppText.label, maxLines: 2, overflow: TextOverflow.ellipsis),
       Semantics(header: true, child: Text(first, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.headline.copyWith(fontSize: 26, fontWeight: FontWeight.w800, color: AppTheme.accentText))),
     ]);
     // v3.62: no Road points on the live-ride Home. v3.62 QA fix: the chip sits under the whole header row, not in the

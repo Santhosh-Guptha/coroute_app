@@ -57,6 +57,7 @@ import 'package:coroute_app/domain/safety/calm_alert_policy.dart';
 import 'package:coroute_app/domain/tracking/track_point.dart';
 import 'package:coroute_app/presentation/ride/incident_banner.dart';
 import 'package:coroute_app/presentation/ride/messages_sheet.dart';
+import 'package:coroute_app/presentation/ride/ride_sheet.dart';
 import 'package:coroute_app/presentation/rider/hud/hud_controls.dart';
 import 'package:coroute_app/presentation/rider/live_cockpit_map_screen.dart';
 import 'package:coroute_app/presentation/rider/widgets/cockpit_action_stack.dart';
@@ -381,7 +382,8 @@ void main() {
     expect(bannerRect.top >= 0 && bannerRect.bottom <= screen.height - 8, isTrue,
         reason: '$where: the SOS banner $bannerRect must be fully on screen ($screen)');
     final actions = <String, Finder>{
-      'Navigate to QA': find.descendant(of: banner, matching: find.text('Navigate to QA')),
+      // v3.62 privacy review: "QA Rookie" is "QA R." (never the surname).
+      'Navigate to QA R.': find.descendant(of: banner, matching: find.text('Navigate to QA R.')),
       'Call QA': find.descendant(of: banner, matching: find.textContaining('Call')),
       'View Emergency': find.descendant(of: banner, matching: find.textContaining('View')),
     };
@@ -588,7 +590,7 @@ void main() {
         testWidgets('owner QA: one SOS = one banner, no map pill, no "+1 more", pill warning, nothing covered, $name, switch $sw, x$scale', (tester) async {
           final overflows = await pumpCockpit(tester, on: on, scale: scale, physical: physical, dpr: dpr);
           expect(find.byType(IncidentBanner), findsOneWidget);
-          expect(find.text('SOS: QA'), findsNothing, reason: '$name: the banner already says it; no second surface');
+          expect(find.text('SOS: QA R.'), findsNothing, reason: '$name: the banner already says it; no second surface');
           expect(find.byType(CockpitActionStack), findsNothing, reason: '$name: the action stack (Fuel chip) waits');
           expect(find.textContaining(RegExp(r'^\+\d+ more$')), findsNothing, reason: '$name: one SOS is not "+1 more"');
           expect(find.byKey(const Key('cockpit_permission_compact')), findsOneWidget, reason: '$name: the warning is a pill');
@@ -882,5 +884,88 @@ void main() {
     expect(find.byKey(const Key('rev_rp_tag')), findsNothing, reason: 'no points on the cockpit');
     expect(find.textContaining(RegExp(r'\bRP\b')), findsNothing);
     await unmount(tester);
+  });
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // v3.62 QA5 (B31-B36): the ride sheet was open when the same rider raised a second SOS (new alert id) after the Lead
+  // closed the first one; the top card kept "QA Rookie is 5.4 km from the group" and, once the banner showed, the
+  // SOS button sat on "Navigate to QA" and "Call QA" / "View Emergency" were under the sheet.
+
+  /// Sets the open alerts of the fake ride (another rider's SOS ids) and tells the cockpit.
+  Future<void> setAlerts(WidgetTester tester, List<SosAlertModel> alerts, {bool pumpOnce = false}) async {
+    final c = buildConvoy(otherSos: false).copyWith(activeAlerts: alerts);
+    lastConvoys.allConvoys[c.groupId] = c;
+    lastConvoys.activeConvoy = c;
+    lastConvoys.notifyListeners();
+    if (pumpOnce) {
+      await tester.pump();
+    } else {
+      await settle(tester);
+    }
+  }
+
+  SosAlertModel qaSos(String id) =>
+      SosAlertModel(alertId: id, userId: 'r_qa', userName: 'QA Rookie', lat: 17.4280, lng: 78.3700, timestamp: DateTime.now().millisecondsSinceEpoch);
+
+  Future<void> expandSheet(WidgetTester tester) async {
+    final sheet = tester.state<RideSheetState>(find.byType(RideSheet));
+    sheet.toggle();
+    await settle(tester);
+    await tester.pump(const Duration(milliseconds: 800));
+  }
+
+  for (final on in [false, true]) {
+    final sw = on ? 'on' : 'off';
+    testWidgets('QA5 item 1: SOS A closed, then a new SOS B of the same rider with the ride sheet open shows at once, switch $sw', (tester) async {
+      await pumpCockpit(tester, on: on, scale: 1.0, permissionCard: false, otherSos: false);
+      await setAlerts(tester, [qaSos('SOS-A')]);
+      expect(find.byType(IncidentBanner), findsOneWidget);
+      await setAlerts(tester, const []); // the Lead closed A
+      expect(find.byType(IncidentBanner), findsNothing);
+      await expandSheet(tester);
+      expect(tester.state<RideSheetState>(find.byType(RideSheet)).isExpanded, isTrue, reason: 'the sheet is open before SOS B');
+      await setAlerts(tester, [qaSos('SOS-B')], pumpOnce: true);
+      final banner = find.byType(IncidentBanner);
+      expect(banner, findsOneWidget, reason: 'SOS B shows on the next frame');
+      expect(tester.widget<IncidentBanner>(banner).incident.alertId, 'SOS-B');
+      await settle(tester);
+      expect(tester.state<RideSheetState>(find.byType(RideSheet)).isExpanded, isFalse, reason: 'the open sheet gives way to the SOS banner');
+      expectBannerClear(tester, 'sheet was open', permissionCard: false);
+      expectSosClear(tester, 'sheet was open');
+      await unmount(tester);
+    });
+
+    for (final (name, physical, dpr, scale) in [
+      ('portrait', big, bigDpr, 1.0),
+      ('portrait x1.3', big, bigDpr, 1.3),
+      ('small phone', const Size(720, 1480), 2.0, 1.0),
+    ]) {
+      testWidgets('QA5 item 3: SOS while the ride sheet is open: banner, its actions and the SOS button do not overlap, $name, switch $sw', (tester) async {
+        await pumpCockpit(tester, on: on, scale: scale, permissionCard: false, otherSos: false, physical: physical, dpr: dpr);
+        await expandSheet(tester);
+        await setAlerts(tester, [qaSos('SOS-X')]);
+        expectBannerClear(tester, name, permissionCard: false);
+        expectSosClear(tester, name);
+        final banner = tester.getRect(find.byType(IncidentBanner));
+        expect(sosRect(tester).overlaps(banner), isFalse, reason: '$name: the SOS button ${sosRect(tester)} sits on the SOS banner $banner');
+        // Trying to open the sheet during the SOS keeps the banner clear too.
+        await expandSheet(tester);
+        expectBannerClear(tester, '$name, sheet opened again', permissionCard: false);
+        expect(sosRect(tester).overlaps(tester.getRect(find.byType(IncidentBanner))), isFalse);
+        await unmount(tester);
+      });
+    }
+  }
+
+  testWidgets('QA5 item 10: Android Back with the ride sheet open closes the sheet first', (tester) async {
+    await pumpCockpit(tester, on: true, scale: 1.0, permissionCard: false, otherSos: false);
+    expect(LiveCockpitMapScreen.handleBack(), isFalse, reason: 'a closed sheet leaves Back to the shell');
+    await expandSheet(tester);
+    expect(LiveCockpitMapScreen.handleBack(), isTrue, reason: 'Back is used up closing the sheet');
+    await settle(tester);
+    expect(tester.state<RideSheetState>(find.byType(RideSheet)).isExpanded, isFalse);
+    expect(LiveCockpitMapScreen.handleBack(), isFalse);
+    await unmount(tester);
+    expect(LiveCockpitMapScreen.handleBack(), isFalse, reason: 'no cockpit, no handler');
   });
 }

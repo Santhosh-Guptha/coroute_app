@@ -523,7 +523,7 @@ void main() {
       expect(leadStanding, hasLength(1));
       expect(leadStanding.first.key, 'INCIDENT:u_sweeper');
       expect(leadStanding.first.channel, AlertChannel.alerts);
-      expect(leadStanding.first.title, 'Possible incident: check on Suresh Sweeper');
+      expect(leadStanding.first.title, 'Possible incident: check on Suresh');
       expect(leadStanding.first.body, contains('Stopped suddenly from 75 km/h'));
       expect(leadStanding.first.body, contains('NH44 Km 20 Layby'));
 
@@ -567,7 +567,7 @@ void main() {
       final leadStoppedAlerts = policyWithShortStationary.standing([sweeperStoppedEvent], leadViewer, nowMs: t0);
       expect(leadStoppedAlerts, hasLength(1));
       expect(leadStoppedAlerts.first.key, 'STOPPED:u_sweeper');
-      expect(leadStoppedAlerts.first.title, contains('Suresh Sweeper has been stopped'));
+      expect(leadStoppedAlerts.first.title, contains('Suresh has been stopped'));
 
       // Part 6: Distress cleared when Sweeper resumes riding or resolves status
       final resolvedDistressEvent = TimelineEventModel(

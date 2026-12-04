@@ -19,6 +19,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 const _keyBikes = 'coroute_garage_bikes_v1';
 const _keyActive = 'coroute_garage_active_bike_id';
 
+/// v3.62 review: these fixtures are the phone's garage after the start-up move (plain keys: nobody signed in).
+const _migrated = 'coroute_garage_migrated_v362';
+
 /// The sample bike versions before 3.55 put in every new garage, as it was stored.
 const _legacySeed = BikeProfile(
   id: 'bike_default_01',
@@ -248,6 +251,7 @@ void main() {
       SharedPreferences.setMockInitialValues({
         _keyBikes: [jsonEncode(_legacySeed.toJson())],
         _keyActive: 'bike_default_01',
+        _migrated: true,
       });
       final g = GarageService();
       await g.load();
@@ -263,6 +267,7 @@ void main() {
       SharedPreferences.setMockInitialValues({
         _keyBikes: [jsonEncode(_legacySeed.toJson()), jsonEncode(_pulsar.toJson())],
         _keyActive: 'bike_default_01',
+        _migrated: true,
       });
       expect((await GarageService.readActiveBike())?.id, 'bike_pulsar');
     });
@@ -271,6 +276,7 @@ void main() {
       SharedPreferences.setMockInitialValues({
         _keyBikes: [jsonEncode(_legacySeed.toJson()), jsonEncode(_pulsar.toJson())],
         _keyActive: 'bike_default_01',
+        _migrated: true,
       });
       final g = GarageService();
       await g.load();
@@ -291,6 +297,7 @@ void main() {
         SharedPreferences.setMockInitialValues({
           _keyBikes: [jsonEncode(used.toJson())],
           _keyActive: 'bike_default_01',
+        _migrated: true,
         });
         final g = GarageService();
         await g.load();

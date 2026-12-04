@@ -65,6 +65,9 @@ class PermissionRevocationSafetyService extends ChangeNotifier with WidgetsBindi
 
   final Set<TripPermission> _dismissedOptional = <TripPermission>{};
 
+  /// v3.62 QA5: permissions really checked at least once (the start values above are only assumed).
+  final Set<TripPermission> _checked = <TripPermission>{};
+
   StreamSubscription<ServiceStatus>? _serviceStatusSub;
   Timer? _checkTimer;
   bool _isInitialized = false;
@@ -248,8 +251,13 @@ class PermissionRevocationSafetyService extends ChangeNotifier with WidgetsBindi
 
     // Process state transitions
     for (final perm in TripPermission.values) {
-      final wasGranted = prevStates[perm] ?? true;
+      // v3.62 QA5 (item 4): a microphone that was never granted (first check, never asked) is not a revoked one:
+      // the assumed "granted" start value made it look revoked and blocked the talk button before the app could ask.
+      // The other permissions keep the old safe default (assumed granted, so a missing one stops what relies on it).
+      final firstMicCheck = perm == TripPermission.microphone && !_checked.contains(perm);
+      final wasGranted = firstMicCheck ? false : (prevStates[perm] ?? true);
       final isNowGranted = _states[perm] ?? false;
+      _checked.add(perm);
 
       if (wasGranted && !isNowGranted) {
         _handlePermissionRevoked(perm);
@@ -374,6 +382,7 @@ class PermissionRevocationSafetyService extends ChangeNotifier with WidgetsBindi
   void setPermissionStateForTest(TripPermission perm, bool granted) {
     final wasGranted = _states[perm] ?? true;
     _states[perm] = granted;
+    _checked.add(perm);
 
     if (wasGranted && !granted) {
       _handlePermissionRevoked(perm);

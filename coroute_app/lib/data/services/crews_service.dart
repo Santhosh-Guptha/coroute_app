@@ -11,6 +11,7 @@ import '../../domain/social/people_models.dart';
 import 'api_client.dart';
 import 'feature_flags_service.dart';
 import 'realtime_service.dart';
+import '../../domain/net/resume_throttle.dart';
 
 String? _avatar(Object? v) {
   final s = v?.toString() ?? '';
@@ -371,6 +372,7 @@ class CrewsService extends ChangeNotifier {
   final RealtimeService? _rt;
   StreamSubscription<Map<String, dynamic>>? _sub;
   AppLifecycleListener? _lifecycle;
+  final ResumeThrottle _resumeGate = ResumeThrottle(); // v3.62 QA
   final StreamController<String> _changes = StreamController<String>.broadcast();
   bool _started = false;
   bool _disposed = false;
@@ -412,7 +414,10 @@ class CrewsService extends ChangeNotifier {
     _sub = _rt?.events.listen(_onPush);
     _api.addListener(_onApiChanged);
     try {
-      _lifecycle = AppLifecycleListener(onResume: () => refresh());
+      // v3.62 QA: at most one resume refresh per 30 s (a dialog loop made a 429 storm).
+      _lifecycle = AppLifecycleListener(onResume: () {
+        if (_resumeGate.allow()) refresh().ignore();
+      });
     } catch (_) {
       // No binding (pure unit tests).
     }

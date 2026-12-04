@@ -119,7 +119,11 @@ class _RiderHomeScreenState extends State<RiderHomeScreen> {
   /// v3.60.0 review (device QA): Back on Home asks once more before leaving the app.
   bool _exitArmed = false;
   Timer? _exitTimer;
+  bool _rideExitArmed = false; // v3.62 QA5 item 10
+  Timer? _rideExitTimer;
   static const String exitHint = 'Press back again to exit';
+  /// v3.62 QA5 (item 10): first Back during a ride.
+  static const String rideExitHint = 'Your ride keeps running. Press back again to leave the app.';
 
   /// Tabs are built the first time they are opened, then kept alive.
   final Set<HomeTab> _built = {HomeTab.ride};
@@ -293,6 +297,7 @@ class _RiderHomeScreenState extends State<RiderHomeScreen> {
   @override
   void dispose() {
     _exitTimer?.cancel();
+    _rideExitTimer?.cancel();
     _auth?.removeListener(_toAdminIfNeeded);
     _convoys?.removeListener(_onConvoyChanged);
     _rideNotif?.pendingUiAction.removeListener(_onRideNotifAction);
@@ -436,8 +441,24 @@ class _RiderHomeScreenState extends State<RiderHomeScreen> {
           _exitTimer = Timer(const Duration(seconds: 2), () {
             if (mounted) setState(() => _exitArmed = false);
           });
-        } else {
+        } else if (LiveCockpitMapScreen.handleBack()) {
+          // v3.62 QA5 (item 10): Back with the ride sheet open closes the sheet first.
+          return;
+        } else if (_rideExitArmed) {
+          _rideExitTimer?.cancel();
+          setState(() => _rideExitArmed = false);
           BackgroundService.minimizeApp();
+        } else {
+          // v3.62 QA5 (item 10): never leave the cockpit silently mid-ride: the first Back says the ride keeps
+          // running, a second Back within 2 s sends the app to the background (the ride, GPS and SOS keep running).
+          setState(() => _rideExitArmed = true);
+          ScaffoldMessenger.maybeOf(context)
+            ?..hideCurrentSnackBar()
+            ..showSnackBar(const SnackBar(content: Text(rideExitHint), duration: Duration(seconds: 2), persist: false));
+          _rideExitTimer?.cancel();
+          _rideExitTimer = Timer(const Duration(seconds: 2), () {
+            if (mounted) setState(() => _rideExitArmed = false);
+          });
         }
       },
       child: _scaffold(groupId),

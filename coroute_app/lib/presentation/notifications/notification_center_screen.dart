@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:provider/provider.dart';
@@ -158,7 +160,24 @@ String notificationBellLabel(int unread, int rideAlerts) {
 class _NotificationCenterScreenState extends State<NotificationCenterScreen> {
   InboxFilter _filter = InboxFilter.all;
 
+  /// v3.62 QA: "x min ago" stays true while the screen is open.
+  Timer? _tick;
+
   NotificationInboxStore get _store => NotificationInboxStore.shared;
+
+  @override
+  void initState() {
+    super.initState();
+    _tick = Timer.periodic(const Duration(minutes: 1), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _tick?.cancel();
+    super.dispose();
+  }
 
   Future<void> _open(InboxItem i) async {
     _store.markRead(i.id).ignore();
@@ -178,11 +197,14 @@ class _NotificationCenterScreenState extends State<NotificationCenterScreen> {
       case InboxTargetKind.chat:
         if (id != null) await ChatThreadScreen.open(context, chatId: id, title: t.title.isEmpty ? 'Chat' : t.title);
       case InboxTargetKind.push:
+        final inRide = context.read<ConvoyService?>()?.activeGroupId != null;
         // An SOS from the group during this ride: its live card is in Alerts.
-        if (i.kind == InboxKind.safety && context.read<ConvoyService?>()?.activeGroupId != null) {
+        if (i.kind == InboxKind.safety && inRide) {
           RiderHomeScreen.selectTab(context, HomeTab.alerts);
           return;
         }
+        // v3.62 QA: after the ride the alert has nowhere to go (the row says "Ride ended").
+        if (inboxRideEnded(i, inRide: inRide)) return;
         final go = PushRouterHost.openPush;
         if (go != null) await go(t.pushType ?? '', t.payload, t.title);
     }
@@ -235,6 +257,7 @@ class _NotificationCenterScreenState extends State<NotificationCenterScreen> {
                 item: i,
                 read: read.isRead(i),
                 nowMs: now.millisecondsSinceEpoch,
+                rideEnded: inboxRideEnded(i, inRide: inRide),
                 onOpen: () => _open(i),
                 onMarkRead: () => _markRead(i),
               ),
@@ -295,7 +318,17 @@ class _NotificationCenterScreenState extends State<NotificationCenterScreen> {
                     ),
                   ),
                 Expanded(
-                  child: shown.isEmpty
+                  // v3.62 QA: while this rider's history is read, a loading state (not "No notifications yet").
+                  child: shown.isEmpty && uid != null && _store.userId != uid
+                      ? ListView(padding: const EdgeInsets.fromLTRB(20, 0, 20, 28), children: [
+                          ...children,
+                          const Padding(
+                            key: Key('notif_loading'),
+                            padding: EdgeInsets.symmetric(vertical: 48),
+                            child: Center(child: CircularProgressIndicator(semanticsLabel: 'Loading notifications')),
+                          ),
+                        ])
+                      : shown.isEmpty
                       ? ListView(padding: const EdgeInsets.fromLTRB(20, 0, 20, 28), children: [
                           ...children,
                           EmptyState(
@@ -386,10 +419,13 @@ class _FilterChip extends StatelessWidget {
 /// One notification: kind badge, title and time, body, unread dot. Swipe (or the TalkBack action) marks it
 /// read; safety rows do not swipe.
 class _InboxRow extends StatelessWidget {
-  const _InboxRow({super.key, required this.item, required this.read, required this.nowMs, required this.onOpen, required this.onMarkRead});
+  const _InboxRow({super.key, required this.item, required this.read, required this.nowMs, this.rideEnded = false, required this.onOpen, required this.onMarkRead});
   final InboxItem item;
   final bool read;
   final int nowMs;
+
+  /// v3.62 QA: a past SOS / crash row after the ride: shown, not tappable, "Ride ended".
+  final bool rideEnded;
   final VoidCallback onOpen;
   final VoidCallback onMarkRead;
 
@@ -413,18 +449,22 @@ class _InboxRow extends StatelessWidget {
       item.title,
       if (item.body.isNotEmpty) item.body,
       if (ago.isNotEmpty) ago,
+      if (rideEnded) 'Ride ended',
       if (item.needsAnswer) 'Waiting for your answer',
     ].join('. ');
+    // v3.62 QA: a past SOS row ("Ride ended") opens nothing, but a tap still marks it read (the unread count
+    // stayed up for ever). Once read it is not tappable.
+    final VoidCallback? tap = rideEnded ? (read ? null : onMarkRead) : onOpen;
     final card = Semantics(
-      button: true,
+      button: tap != null,
       label: label,
       excludeSemantics: true,
-      onTap: onOpen,
+      onTap: tap,
       customSemanticsActions: read ? null : {const CustomSemanticsAction(label: 'Mark as read'): onMarkRead},
       child: DsCard(
         padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
         borderColor: safety ? AppTheme.sos : null,
-        onTap: onOpen,
+        onTap: tap,
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Container(
             width: 44,
@@ -445,11 +485,11 @@ class _InboxRow extends StatelessWidget {
                   padding: const EdgeInsets.only(top: 2),
                   child: Text(item.body, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppText.label),
                 ),
-              if (ago.isNotEmpty || item.needsAnswer)
+              if (ago.isNotEmpty || item.needsAnswer || rideEnded)
                 Padding(
                   padding: const EdgeInsets.only(top: 4),
                   child: Text(
-                    [if (ago.isNotEmpty) ago, if (item.needsAnswer) 'Waiting for you'].join(' · '),
+                    [if (ago.isNotEmpty) ago, if (rideEnded) 'Ride ended', if (item.needsAnswer) 'Waiting for you'].join(' · '),
                     style: AppText.caption.copyWith(fontWeight: FontWeight.w600, color: item.needsAnswer ? AppTheme.warnText : null),
                   ),
                 ),

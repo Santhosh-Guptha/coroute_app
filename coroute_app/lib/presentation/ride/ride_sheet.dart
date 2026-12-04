@@ -48,6 +48,10 @@ class RideSheet extends StatefulWidget {
 
   final double? minFraction;
 
+  /// v3.62 QA5: [maxFraction] is a hard limit (an emergency card and the SOS button sit above it), so the usual
+  /// "always some room to open" floor is not applied; the sheet may then not open at all.
+  final bool strictMax;
+
   const RideSheet({
     super.key,
     required this.header,
@@ -57,6 +61,7 @@ class RideSheet extends StatefulWidget {
     this.onTopSettled,
     this.maxFraction = 0.85,
     this.minFraction,
+    this.strictMax = false,
   });
 
   /// Horizontal padding shared by the collapsed header and the expanded body
@@ -104,6 +109,9 @@ class RideSheetState extends State<RideSheet> {
   List<double> _snapSizes = const <double>[];
 
   bool get _expanded => _controller.isAttached && _controller.size > _min + 0.05;
+
+  /// v3.62 QA5: the sheet is open beyond its collapsed header (Back collapses it first; an SOS collapses it).
+  bool get isExpanded => _expanded;
 
   double get _currentExtent => _controller.isAttached ? _controller.size : _min;
 
@@ -252,7 +260,9 @@ class RideSheetState extends State<RideSheet> {
       // Always room to open: on very short windows (split screen, large text)
       // the body stays reachable even when that beats [maxFraction].
       final floor = (min + 0.25).clamp(min, 0.95).toDouble();
-      final max = widget.maxFraction < floor ? floor : widget.maxFraction.clamp(min, 1.0).toDouble();
+      final max = widget.strictMax
+          ? widget.maxFraction.clamp(min, 1.0).toDouble()
+          : (widget.maxFraction < floor ? floor : widget.maxFraction.clamp(min, 1.0).toDouble());
       final key = (min, max);
       if (_snapFor != null && _snapFor != key && _pointers > 0) {
         // A finger is on the sheet: keep its current sizes (changing them

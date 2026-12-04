@@ -267,6 +267,11 @@ class LiveCockpitMapScreen extends StatefulWidget {
   /// Heading to draw for me: the compass while slow (GPS course is unreliable below 10 km/h).
   static double myHeading(RiderModel me, double? compass) => (me.speedKmh < 10.0 && compass != null) ? compass : me.heading;
 
+  /// v3.62 QA5 (item 10): Android Back during a ride. An open ride sheet is closed first; true when Back was used up
+  /// here (the shell then does nothing else). Set by the shown cockpit.
+  static bool handleBack() => _backHandler?.call() ?? false;
+  static bool Function()? _backHandler;
+
   @override
   State<LiveCockpitMapScreen> createState() => _LiveCockpitMapScreenState();
 }
@@ -390,6 +395,12 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
   static const bool rideAodEnabled = false;
   int _lastAlertMs = 0;
   String? _lastAlertKey;
+
+  /// v3.62 QA5 (B31-B36): the emergency card on top (my SOS, another rider's SOS / crash, assistance), null when none.
+  /// A new one collapses the ride sheet; while one shows the sheet opens only as far as leaves the card and the SOS
+  /// button clear ([_emergencySheetMax]).
+  String? _lastEmergencyKey;
+  bool _emergencyTop = false;
   bool _pointerRouted = false;
   bool _rideDarkWanted = false;
 
@@ -744,6 +755,30 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
     } catch (_) {}
   }
 
+  /// v3.62 QA5 (B34, B36: the SOS button sat on "Navigate to QA", "Call QA" / "View Emergency" were under the sheet):
+  /// while an emergency card shows, the portrait sheet opens at most to just under the SOS button, which rides on the
+  /// sheet's edge below the card ([RideSheet.strictMax]: on a small phone with large text it may not open at all; the
+  /// banner's "View Emergency" has the details).
+  double _emergencySheetMax(double sheetMax, double h, double sosSize) {
+    final edge = _criticalBottom.value;
+    if (!_emergencyTop || edge <= 0 || h <= 0) return sheetMax;
+    final room = h - edge - Space.s8 - sosSize - Space.s12;
+    return math.min(sheetMax, room / h).clamp(0.05, sheetMax).toDouble();
+  }
+
+  /// v3.62 QA5 (item 10): Back with the ride sheet open closes the sheet (it used to send the app to the background).
+  bool _onBack() {
+    final sheet = _sheetKey.currentState;
+    if (!mounted || sheet == null || !sheet.isExpanded) return false;
+    sheet.collapse();
+    return true;
+  }
+
+  /// The emergency card's bottom edge moved: the sheet's largest size follows it.
+  void _onCriticalEdge() {
+    if (mounted && _emergencyTop) setState(() {});
+  }
+
   void _dismissAlert(String key) {
     if (!mounted) return;
     if (_autoDismissKey == key) {
@@ -845,6 +880,8 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
     final openTimer = Stopwatch()..start(); // v3.64 B18: cockpit created -> first frame
     WidgetsBinding.instance.addPostFrameCallback((_) => PerfStats.instance.add('cockpit_open', openTimer.elapsedMilliseconds));
     _loadDismissed();
+    _criticalBottom.addListener(_onCriticalEdge); // v3.62 QA5
+    LiveCockpitMapScreen._backHandler = _onBack; // v3.62 QA5 item 10
     RiderStopsLivePref.load().ignore(); // 3.56: the saved "Where riders stop" choice (off by default)
     WidgetsBinding.instance.addObserver(this);
     _powerSaveTimer = Timer.periodic(PowerSaveTip.checkEvery, (_) => _checkPowerSave());
@@ -1370,6 +1407,8 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
     _sheetTop.dispose();
     _sheetExpansion.dispose();
     _topCardsBottom.dispose();
+    _criticalBottom.removeListener(_onCriticalEdge);
+    if (LiveCockpitMapScreen._backHandler == _onBack) LiveCockpitMapScreen._backHandler = null;
     _criticalBottom.dispose();
     _topBarBottom.dispose();
     _columnRect.dispose();
@@ -4007,7 +4046,14 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
           fuelOfferCard: hasFuelOfferCard,
           refuelCard: hasRefuelCard,
         ));
-    _activeAlertCount = out.length;
+    // v3.62 QA5 (B20, "2 in ride alerts" in a solo ride with nothing to see): the line under an empty slot counts the
+    // hidden cards that still matter (important or critical, one per rider / incident), not the plain info cards that
+    // went away by themselves after a few seconds (the share code, route tips).
+    _activeAlertCount = out
+        .where((s) => _dismissed.contains(s.key) && s.tier != AlertTier.normal)
+        .map((s) => s.subject ?? s.key)
+        .toSet()
+        .length;
     final visible = out.where((s) => !_dismissed.contains(s.key)).toList();
     // Priority first (SOS, assistance, hazard, group safety, route, social), then
     // critical before important before normal; within that the order above (stable).
@@ -4233,6 +4279,19 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
       _lastAlertKey = topSlot?.key;
       if (topSlot != null && topSlot.tier != AlertTier.normal) _noteAlert();
     }
+    // v3.62 QA5 (B31-B36): an emergency (only those slots carry a subject) that is new on top closes the open ride sheet,
+    // so the banner, its Navigate / Call / View buttons and the SOS button are all clear at once (a second SOS of the
+    // same rider has a new alert id, so a new key).
+    final emergencyKey = criticalTop && topSlot.subject != null ? topSlot.key : null;
+    _emergencyTop = emergencyKey != null;
+    if (emergencyKey != _lastEmergencyKey) {
+      _lastEmergencyKey = emergencyKey;
+      if (emergencyKey != null) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _sheetKey.currentState?.collapse();
+        });
+      }
+    }
     // v3.62 owner QA: with a critical card on top, "+N more" counts only OTHER emergencies (different riders /
     // assistance incidents); the non-critical cards wait (Alerts tab) until it is over.
     final extra = criticalTop
@@ -4398,11 +4457,17 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
         // alert instead (see [_minPillW] in the column below).
         // v3.62 owner QA: in landscape the SOS button sits at the bottom-left of the map pane, under the HUD, so a card
         // that can reach down that far ([sosLandscape]) keeps the SOS button's width free on the left.
-        Widget clearOfColumn(Widget child, {bool sosSide = false, bool sosLandscape = false}) => ListenableBuilder(
+        // v3.62 QA5 (B19: "Background S..." cut short, the pill kept the column's width free while the column sat far
+        // below it): the card keeps the column's width free only when the column reaches up beside the card itself
+        // (its own top and bottom, measured after layout); until measured, as before (beside any of the top cards).
+        Widget clearOfColumn(Widget child, {bool sosSide = false, bool sosLandscape = false}) => _SelfRect(
+            builder: (_, self) => ListenableBuilder(
               listenable: Listenable.merge(<Listenable>[_columnRect, _topCardsBottom]),
               builder: (_, c) {
                 final col = _columnRect.value;
-                final colGap = col == null || col.top >= _topCardsBottom.value ? 0.0 : col.width + Space.s8;
+                final beside = col != null &&
+                    (self == null ? col.top < _topCardsBottom.value : col.top < self.bottom + Space.s8 && col.bottom > self.top - Space.s8);
+                final colGap = beside ? col.width + Space.s8 : 0.0;
                 final colLeft = col != null && col.center.dx < w / 2;
                 final room = (side ? w - panelW : w - leftInset) - rightInset - 2 * Space.s12;
                 var sosGap = (sosSide && !side) || (sosLandscape && side) ? sosSize + Space.s8 : 0.0;
@@ -4416,7 +4481,7 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
                 return Padding(padding: EdgeInsets.only(left: left, right: right), child: c);
               },
               child: child,
-            );
+            ));
 
         return Stack(
           children: [
@@ -4450,7 +4515,8 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
                   _syncNavInsets();
                 },
                 onExpansionChanged: (t) => _sheetExpansion.value = t,
-                maxFraction: sheetMax,
+                maxFraction: side ? sheetMax : _emergencySheetMax(sheetMax, h, sosSize),
+                strictMax: !side && _emergencyTop && _criticalBottom.value > 0,
                 minFraction: null, // Anchors sheet to exact bottom of hands-free VOX/PTT bar; cannot drag down further
                 header: _sheetHeader(convoy, me, snap, stoppedFor, now,
                     controlsLeft: controlsLeft,
@@ -6754,6 +6820,36 @@ class _HudBottomClipper extends CustomClipper<Rect> {
 
 /// v3.60.0 review (P1): a zero-height marker that reports its screen y after each layout (only when it
 /// moves by a pixel or more), so floating controls can stay clear of the cards above it.
+/// v3.62 QA5: hands its own screen rect (after layout, null before the first one) to [builder]; rebuilt only when the
+/// top or bottom moved by a pixel or more.
+class _SelfRect extends StatefulWidget {
+  const _SelfRect({required this.builder});
+  final Widget Function(BuildContext context, Rect? self) builder;
+
+  @override
+  State<_SelfRect> createState() => _SelfRectState();
+}
+
+class _SelfRectState extends State<_SelfRect> {
+  Rect? _rect;
+
+  void _measure() {
+    if (!mounted) return;
+    final box = context.findRenderObject();
+    if (box is! RenderBox || !box.hasSize || !box.attached) return;
+    final r = box.localToGlobal(Offset.zero) & box.size;
+    final old = _rect;
+    if (old != null && (r.top - old.top).abs() < 1 && (r.bottom - old.bottom).abs() < 1) return;
+    setState(() => _rect = r);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    WidgetsBinding.instance.addPostFrameCallback((_) => _measure());
+    return widget.builder(context, _rect);
+  }
+}
+
 class _EdgeReporter extends StatefulWidget {
   const _EdgeReporter({required this.onEdge});
   final ValueChanged<double> onEdge;

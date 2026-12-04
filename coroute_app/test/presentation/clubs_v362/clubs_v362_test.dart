@@ -35,6 +35,7 @@ import 'package:coroute_app/presentation/road_cred/road_cred_widgets.dart' show 
 import 'package:coroute_app/presentation/social/community_widgets.dart';
 import 'package:coroute_app/presentation/social/crew_create_flow.dart';
 import 'package:coroute_app/presentation/social/crew_detail_screen.dart';
+import 'package:coroute_app/presentation/social/crews_screen.dart' show CrewsScreen;
 
 import 'clubs_fixtures.dart';
 import '../../helpers/new_screens_off.dart';
@@ -367,6 +368,38 @@ void main() {
       final deccan = tester.getTopLeft(find.byKey(const Key('com_hub_stamp_$kClub')));
       expect(owls.dx, lessThan(deccan.dx));
       expect(find.byKey(const Key('com_hub_invite_inv1')), findsOneWidget);
+    });
+
+    // v3.62 QA: a club invite from the Notification centre / an invite push opens the People tab at its Invites,
+    // even when "Make it yours" hid that section.
+    testWidgets('hub: an invites request shows the Invites section (even hidden) and is cleared', (tester) async {
+      SharedPreferences.setMockInitialValues({'coroute_hub_prefs_v362': jsonEncode(const HubPrefs(hidden: {HubSection.invites}).toJson())});
+      await _pump(tester, (_) => const ComHubScreen());
+      expect(find.byKey(const Key('com_hub_invite_inv1')), findsNothing);
+      ComHubScreen.invitesRequested.value = true;
+      await _settle(tester);
+      expect(ComHubScreen.invitesRequested.value, isFalse);
+      expect(find.byKey(const Key('com_hub_invite_inv1')), findsOneWidget);
+    });
+
+    // v3.62 review: the forced Invites section does not stick for the hub's lifetime: once no invite is waiting
+    // (answered elsewhere) a refresh puts the hub back to what "Make it yours" shows; and a crew push asks for the
+    // Invites section only when an invite is waiting.
+    testWidgets('hub: the forced Invites section goes once no invite is waiting', (tester) async {
+      SharedPreferences.setMockInitialValues({'coroute_hub_prefs_v362': jsonEncode(const HubPrefs(hidden: {HubSection.invites}).toJson())});
+      final env = await _pump(tester, (_) => const ComHubScreen());
+      expect(CrewsScreen.hasInvites(env.crews), isTrue);
+      ComHubScreen.invitesRequested.value = true;
+      await _settle(tester);
+      expect(find.byKey(const Key('com_hub_invite_inv1')), findsOneWidget);
+      expect(find.byKey(const Key('com_hub_code'), skipOffstage: false), findsOneWidget);
+      env.api.answers['GET /crews'] = {...myCrews(), 'invites': []};
+      tester.state<RefreshIndicatorState>(find.byType(RefreshIndicator).first).show().ignore(); // pull to refresh
+      await _settle(tester);
+      expect(CrewsScreen.hasInvites(env.crews), isFalse, reason: 'nothing to ask the hub for now');
+      expect(find.byKey(const Key('com_hub_invite_inv1')), findsNothing);
+      expect(find.byKey(const Key('com_hub_code'), skipOffstage: false), findsNothing, reason: 'the hidden Invites section is hidden again');
+      expect(CrewsScreen.hasInvites(null), isFalse);
     });
 
     testWidgets('find: filters use only what the gateway sends', (tester) async {

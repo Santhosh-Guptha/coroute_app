@@ -44,6 +44,7 @@ import '../social/people_screen.dart';
 // v3.62 Profile_Insta (owner, 4 Dec 2026): the photo-grid profile, its data (clubs, share) and pure rules.
 import 'package:share_plus/share_plus.dart';
 import '../../data/services/clubs_service.dart';
+import '../../data/services/crews_service.dart';
 import '../../data/services/feature_flags_service.dart';
 import '../../data/services/road_cred_service.dart';
 import '../../domain/home/home_miles.dart';

@@ -632,4 +632,55 @@ void main() {
       env.dispose();
     }
   });
+
+  // v3.62 QA5 (item 7): "3 phone checks need attention" came up three times in one ride start.
+  testWidgets('QA5 item 7: after Continue anyway, later gate calls in the start flow (and calls at the same time) show no sheet', (tester) async {
+    final env = await setupEnv(declutterMerge: true, withEmergencyContact: true);
+    PreRideCompatGate.resetForTest();
+    addTearDown(PreRideCompatGate.resetForTest);
+    try {
+      tester.view.physicalSize = const Size(393, 852);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      final answers = <bool>[];
+      late BuildContext ctx;
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            ChangeNotifierProvider<DeviceDiagnosticService>.value(value: env.diag),
+            ChangeNotifierProvider<FeatureFlagsService>.value(value: env.ff),
+          ],
+          child: MaterialApp(
+            theme: AppTheme.themeFor(AppPalette.light),
+            home: Builder(builder: (c) {
+              ctx = c;
+              return const Scaffold(body: SizedBox.expand());
+            }),
+          ),
+        ),
+      );
+      // Two steps ask at once: one sheet, one answer for both.
+      PreRideCompatGate.ensure(ctx).then(answers.add);
+      PreRideCompatGate.ensure(ctx).then(answers.add);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
+      expect(find.byKey(const Key('compat_compact_status')), findsOneWidget);
+      await tester.tap(find.text('Continue anyway'));
+      await tester.pumpAndSettle();
+      expect(answers, [true, true]);
+      // The planner's Start and the cockpit start ask again: no sheet within 2 minutes.
+      for (var i = 0; i < 2; i++) {
+        PreRideCompatGate.ensure(ctx).then(answers.add);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 250));
+        expect(find.byKey(const Key('compat_compact_status')), findsNothing, reason: 'call ${i + 2} must not show the sheet again');
+      }
+      await tester.pumpAndSettle();
+      expect(answers, [true, true, true, true]);
+    } finally {
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+      env.dispose();
+    }
+  });
 }

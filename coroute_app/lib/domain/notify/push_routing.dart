@@ -46,6 +46,9 @@ enum PushDestination {
   /// v3.64 my profile (review points and my reviews): REVIEW_* pushes.
   profile,
 
+  /// v3.62 QA: my reviews (REVIEW_MODERATED): My reviews while `reviewsV2` is on, else my profile as before.
+  myReviews,
+
   /// v3.64 app update available (opens the store page through the update service).
   appUpdate,
 
@@ -223,7 +226,7 @@ class PushRouting {
       case 'RIDE_ENDED':
         return const PushRoute(PushDestination.rideHistory);
       case 'REVIEW_MODERATED':
-        return const PushRoute(PushDestination.profile);
+        return const PushRoute(PushDestination.myReviews);
       case 'SECURITY_NEW_DEVICE':
       case 'SECURITY_PASSWORD_CHANGED':
       case 'SECURITY_EMAIL_CHANGED':

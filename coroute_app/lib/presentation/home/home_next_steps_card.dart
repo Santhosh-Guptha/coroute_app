@@ -303,13 +303,14 @@ class _NextStepRow extends StatelessWidget {
           children: [
             Text(
               item.title,
-              maxLines: compactScale ? 2 : 1,
+              // v3.62 QA: titles were cut with "..." at text x1.3: two lines always.
+              maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: AppText.body.copyWith(fontWeight: FontWeight.w600, fontSize: 14),
             ),
             Text(
               item.subtitle,
-              maxLines: compactScale ? 2 : 1,
+              maxLines: compactScale || MediaQuery.textScalerOf(context).scale(1) > 1.1 ? 2 : 1,
               overflow: TextOverflow.ellipsis,
               style: AppText.caption,
             ),

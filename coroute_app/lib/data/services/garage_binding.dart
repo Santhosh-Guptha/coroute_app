@@ -39,7 +39,14 @@ class GarageBinding {
     garage.load().then((_) => _onBike()).catchError((Object e) {
       debugPrint('garage note: $e');
     });
+    // v3.62 QA: the sign-in state may already be known (the garage then follows that rider).
+    _onAuth();
   }
+
+  /// v3.62 QA (privacy): the loaded garage belongs to the rider signed in now. Nothing of one rider's bike (summary,
+  /// fuel profile, restore) is used while another rider (or nobody) is signed in. Without an [AuthService] (tests,
+  /// older wiring) the garage is the phone's.
+  bool get _garageIsRiders => auth == null || garage.ownerId == auth!.currentUserId;
 
   final GarageService garage;
   final EngineCareAdvisor? engineCare;
@@ -67,7 +74,7 @@ class GarageBinding {
   BikeProfile? get activeBike => garage.activeBikeNotifier.value;
 
   void _onBike() {
-    if (_disposed || !garage.isLoaded) return;
+    if (_disposed || !garage.isLoaded || !_garageIsRiders) return;
     // 3.56: an empty or incomplete garage takes what the profile on the gateway keeps first (a
     // new install / phone); the restored bike fires this listener again.
     if (_restoreNow()) return;
@@ -86,18 +93,34 @@ class GarageBinding {
 
   void _onAuth() {
     if (_disposed) return;
-    final user = auth?.currentUserId;
+    final a = auth;
+    if (a == null) return;
+    final user = a.currentUserId;
+    // v3.62 QA (privacy): another rider (or nobody) signed in: switch the garage to theirs first. The previous
+    // rider's bikes leave the screen at once and are never shared with the new account; this runs again once the
+    // new garage is read. While the saved sign-in is still being read, "nobody" is not decided yet.
+    if (garage.ownerId != user && !(user == null && a.isLoading)) {
+      // _lastUser stays: after the read the new rider counts as changed (full set-up, also for an empty garage).
+      garage.useRider(user).then((_) {
+        if (!_disposed && auth?.currentUserId == user) _onAuth();
+      }).catchError((Object e) {
+        debugPrint('garage note: $e');
+      });
+      return;
+    }
     final changed = user != _lastUser;
     _lastUser = user;
     // 3.56: nothing is decided or sent before the garage has loaded (the load shares it):
     // an empty summary sent at start-up used to wipe the rider's bike on the server.
-    if (!garage.isLoaded) return;
+    if (!garage.isLoaded || !_garageIsRiders) return;
+    // v3.62 QA: a new rider's garage gets the whole set-up (engine care, ride vehicle, fuel, restore, summary).
+    if (changed) {
+      _onBike();
+      return;
+    }
     if (_restoreNow()) return;
-    final bike = activeBike;
-    // A different rider on this phone has their own fuel settings.
-    if (changed) _shareFuel(bike);
     // The gateway's copy may have just arrived (/me): send only what differs.
-    _shareSummary(bike);
+    _shareSummary(activeBike);
   }
 
   void _onWeather() {
@@ -109,13 +132,15 @@ class GarageBinding {
   void _shareFuel(BikeProfile? bike) {
     final s = settings;
     final p = bike == null ? null : fuelProfileOf(bike);
-    if (s == null || p == null || bike == null) return;
+    if (s == null || p == null || bike == null || !_garageIsRiders) return;
     s.adoptGarageFuelProfile(p, bikeId: bike.id).ignore();
   }
 
   void _shareSummary(BikeProfile? bike) {
     final a = auth;
     if (a == null || a.currentUserId == null) return;
+    // v3.62 QA (privacy): only the signed-in rider's own bike goes to their account.
+    if (garage.ownerId != a.currentUserId) return;
     // 3.56: never an empty garage's summary (it would clear the bike the server keeps).
     if (!BikeSync.mayShare(garageLoaded: garage.isLoaded, bike: bike)) return;
     a.syncBikeSummary(bikeSummaryOf(bike)).ignore();
@@ -127,7 +152,7 @@ class GarageBinding {
 
   /// Starts a restore when the gateway's copy fills something the garage is missing.
   bool _restoreNow() {
-    if (_restoring) return false;
+    if (_restoring || !_garageIsRiders) return false;
     if (BikeSync.merge(activeBike, auth?.bikeOnServer, newId: 'probe') == null) return false;
     restoreFromServer().ignore();
     return true;
@@ -143,7 +168,8 @@ class GarageBinding {
     var restored = false;
     try {
       await garage.load();
-      final merged = BikeSync.merge(activeBike, auth?.bikeOnServer, newId: _newBikeId());
+      // v3.62 QA (privacy): one rider's server bike never goes into another rider's garage.
+      final merged = _garageIsRiders ? BikeSync.merge(activeBike, auth?.bikeOnServer, newId: _newBikeId()) : null;
       if (merged != null && await garage.saveBike(merged)) {
         await garage.setActiveBike(merged.id);
         restored = true;

@@ -26,13 +26,14 @@ import 'package:coroute_app/presentation/home_trips_v362/home_v362_screen.dart';
 import '../road_cred/road_cred_fixtures.dart';
 import '../../helpers/new_screens_off.dart';
 
-Map<String, Object?> _profile({required bool withStats}) => {
+Map<String, Object?> _profile({required bool withStats, bool small = false}) => {
       'ok': true,
       'profile': {'username': 'meera.rides', 'name': 'Meera'},
-      if (withStats) 'stats': {'trips': 37, 'totalKm': 5574.2, 'ridingHours': 160.5, 'longestTripKm': 410, 'largestGroup': 9, 'memberSince': 1},
+      if (withStats && small) 'stats': {'trips': 3, 'totalKm': 3.1, 'ridingHours': 1, 'longestTripKm': 2, 'largestGroup': 2, 'memberSince': 1},
+      if (withStats && !small) 'stats': {'trips': 37, 'totalKm': 5574.2, 'ridingHours': 160.5, 'longestTripKm': 410, 'largestGroup': 9, 'memberSince': 1},
     };
 
-Future<FakeRcApi> _pump(WidgetTester tester, {required bool withStats}) async {
+Future<FakeRcApi> _pump(WidgetTester tester, {required bool withStats, bool credOn = false}) async {
   AppTheme.use(AppPalette.light);
   tester.view.physicalSize = const Size(360, 2400);
   tester.view.devicePixelRatio = 1;
@@ -46,12 +47,12 @@ Future<FakeRcApi> _pump(WidgetTester tester, {required bool withStats}) async {
     FeatureFlagsService.instance = null;
     api = FakeRcApi(answers: {
       ...FakeRcApi.defaultAnswers(),
-      'GET /me/profile': _profile(withStats: withStats),
+      'GET /me/profile': _profile(withStats: withStats, small: credOn),
       'GET /trips': {'ok': true, 'trips': []},
       'GET /crews': {'ok': true, 'crews': []},
     });
     final ff = FeatureFlagsService(ApiClient(), autoStart: false)
-      ..applyPayload({'flags': {...newScreensOff, FeatureFlagsService.redesignV362Flag: true}, 'updatedAt': 1}, persist: false);
+      ..applyPayload({'flags': {...newScreensOff, FeatureFlagsService.redesignV362Flag: true, if (credOn) FeatureFlagsService.roadCredFlag: true}, 'updatedAt': 1}, persist: false);
     final rt = RealtimeService();
     final convoy = ConvoyService(api, rt, TripStorageService(api));
     final plans = TripPlansService(api, convoy, realtime: rt);
@@ -100,6 +101,15 @@ void main() {
     expect(find.descendant(of: find.byKey(const Key('home_stats_km')), matching: find.text('5.6k')), findsOneWidget);
     expect(find.descendant(of: find.byKey(const Key('home_stats_rides')), matching: find.text('37')), findsOneWidget);
     expect(find.descendant(of: card, matching: find.textContaining(RegExp('km/h|speed|rank', caseSensitive: false))), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  // v3.62 QA (QA5 #5): Home said 1 ride / 3 km while the profile header (Road cred counters) said 60 rides: both
+  // now show the larger of the profile totals and the Road cred counters.
+  testWidgets('Your miles uses the same totals as the profile header (Road cred counters included)', (tester) async {
+    await _pump(tester, withStats: true, credOn: true);
+    expect(find.descendant(of: find.byKey(const Key('home_stats_km')), matching: find.text('3.7k')), findsOneWidget);
+    expect(find.descendant(of: find.byKey(const Key('home_stats_rides')), matching: find.text('41')), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });
 

@@ -155,7 +155,7 @@ function newJoinCode() {
 const JOIN_REQUEST_TTL_MS = 30 * 60000;
 const JOIN_DECLINE_COOLDOWN_MS = 10 * 60000;
 const JOIN_REQUESTS_MAX = 20;
-const firstNameOfUser = (n) => String(n || '').trim().split(/\s+/)[0].slice(0, 40) || 'Rider';
+const firstNameOfUser = (n) => shortNameOf(n, 40) || 'Rider'; // v3.62 QA5: same short-name rule as firstNameOf
 const now = () => Date.now();
 
 function num(v, def = 0) { const n = Number(v); return Number.isFinite(n) ? n : def; }
@@ -166,7 +166,24 @@ function townLimit(v) { const n = Math.round(num(v, 0)); return n <= 0 ? 0 : Mat
 /** Live emergency link token: 24 random bytes as base64url = 32 chars of A-Z a-z 0-9 _ -. Only its hash is ever stored. */
 function newLiveToken() { return crypto.randomBytes(24).toString('base64url'); }
 function sha256(s) { return crypto.createHash('sha256').update(String(s)).digest('hex'); }
-function firstNameOf(name) { return String(name || '').trim().split(/\s+/)[0].slice(0, 20); }
+// v3.62 QA5: two riders called "QA ..." are not both "QA" in SOS texts ("QA C.", "QA R."). Same rule as
+// social_routes firstNameOf; '' when empty (callers add a fallback).
+function shortNameOf(name, max) {
+  const words = String(name || '').trim().split(/\s+/).filter(Boolean);
+  if (!words.length) return '';
+  // v3.62 privacy review: never a surname. Punctuation alone -> the next word, or '' (the caller's fallback applies);
+  // an initial ("K.", "K") -> the next word; two letters + a next word -> its initial ("QA Rookie" -> "QA R.",
+  // "Jo Smith" -> "Jo S."). Same rule as the app's StatusText.
+  const first = words[0];
+  const next = words.length > 1 ? words[1] : null;
+  const letters = Array.from(first.replace(/[^\p{L}\p{N}]/gu, '')).length;
+  let out = first;
+  if (letters === 0) out = next || '';
+  else if ((letters === 1 || first.endsWith('.')) && next) out = next;
+  else if (letters <= 2 && next) out = `${first} ${Array.from(next)[0]}.`;
+  return out.slice(0, max).trim();
+}
+function firstNameOf(name) { return shortNameOf(name, 20); }
 function clampLat(v) { return Math.max(-90, Math.min(90, num(v))); }
 function clampLng(v) { return Math.max(-180, Math.min(180, num(v))); }
 

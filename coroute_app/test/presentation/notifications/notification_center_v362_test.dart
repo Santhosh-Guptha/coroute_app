@@ -306,5 +306,46 @@ void main() {
       expect(find.text('Rides and messages'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
+
+    // v3.62 QA: a past "SOS from…" row after the ride used to pop to Home with no word.
+    // v3.62 QA (QA5 #11): a tap on it only marks it read (the unread count stayed up for ever); then not a button.
+    testWidgets('no ride: a past SOS row says "Ride ended"; a tap marks it read and opens nothing', (tester) async {
+      final handle = tester.ensureSemantics();
+      await pump(tester, size: const Size(411, 1400));
+      final row = find.byKey(const ValueKey('notif_item_sos'));
+      expect(find.descendant(of: row, matching: find.textContaining('Ride ended')), findsOneWidget);
+      final data = tester.getSemantics(row).getSemanticsData();
+      expect(data.label, contains('Ride ended'));
+      expect(data.label, contains('Unread'));
+      // The other rows still open.
+      expect(tester.getSemantics(find.byKey(const ValueKey('notif_item_trip'))).getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
+      await tester.tap(row);
+      for (var i = 0; i < 3; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(find.byKey(const Key('notif_center')), findsOneWidget, reason: 'nothing opened');
+      expect(find.descendant(of: row, matching: find.byKey(const Key('notif_unread_dot'))), findsNothing);
+      final after = tester.getSemantics(row).getSemanticsData();
+      expect(after.label, isNot(contains('Unread')));
+      expect(after.hasAction(SemanticsAction.tap), isFalse);
+      handle.dispose();
+    });
+
+    testWidgets('during a ride the SOS row still opens the ride (no "Ride ended")', (tester) async {
+      final handle = tester.ensureSemantics();
+      await pump(tester, size: const Size(411, 1400), ride: _FakeConvoys());
+      final row = find.byKey(const ValueKey('notif_item_sos'));
+      expect(find.descendant(of: row, matching: find.textContaining('Ride ended')), findsNothing);
+      expect(tester.getSemantics(row).getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
+      handle.dispose();
+    });
+  });
+
+  test('inboxRideEnded: only safety pushes, only outside a ride', () {
+    final sos = InboxRecord(id: 's', type: 'GROUP_SOS', title: 'SOS from Ravi', at: _nowMs).toItem();
+    final trip = InboxRecord(id: 't', type: 'TRIP_REMINDER', title: 'Tomorrow', at: _nowMs).toItem();
+    expect(inboxRideEnded(sos, inRide: false), isTrue);
+    expect(inboxRideEnded(sos, inRide: true), isFalse);
+    expect(inboxRideEnded(trip, inRide: false), isFalse);
   });
 }

@@ -36,9 +36,38 @@ class StatusText {
 
   static const int collapsedEntries = 3;
 
+  // v3.62 QA5: "QA Captain" and "QA Rookie" were both "QA" in SOS texts. v3.62 privacy review: now "QA C." and
+  // "QA R." (never the surname); the rule is in [_firstName], the same as the gateway's shortNameOf.
+  // Compact rider lines (the status notification) only: 10 characters, 16 with an initial, cut with ".".
   static String shortName(String name) {
-    final first = name.trim().split(RegExp(r'\s+')).first;
-    return first.length <= 10 ? first : '${first.substring(0, 9)}.';
+    final (first, initial) = _firstName(name);
+    if (first.isEmpty) return '';
+    final max = initial ? 16 : 10;
+    return first.length <= max ? first : '${first.substring(0, max - 1)}.';
+  }
+
+  /// v3.62 review: the name in SOS / crash / incident texts. Never shortened to a stub ("Chandrase."): the same as
+  /// the gateway's shortNameOf(name, 20), cut at 20 characters with no ".". '' when there is no name (callers add a
+  /// fallback such as 'A rider').
+  static String safetyName(String name) {
+    final (first, _) = _firstName(name);
+    return (first.length <= 20 ? first : first.substring(0, 20)).trim();
+  }
+
+  /// v3.62 privacy review: never a surname. A first word of punctuation alone ("-") gives the next word, or '' when
+  /// there is none (callers add a fallback). An initial ("K.", "K") gives the next word ("K. Srinivas" -> "Srinivas").
+  /// A first word of two letters with a next word takes that word's initial ("QA Rookie" -> "QA R.", "Jo Smith" ->
+  /// "Jo S."). Otherwise the first word. Same rule as the gateway's shortNameOf. The bool = the "QA R." form.
+  static (String, bool) _firstName(String name) {
+    final words = name.trim().split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
+    if (words.isEmpty) return ('', false);
+    final first = words.first;
+    final next = words.length > 1 ? words[1] : null;
+    final letters = first.replaceAll(RegExp(r'[^\p{L}\p{N}]', unicode: true), '').runes.length;
+    if (letters == 0) return (next ?? '', false);
+    if ((letters == 1 || first.endsWith('.')) && next != null) return (next, false);
+    if (letters <= 2 && next != null) return ('$first ${String.fromCharCode(next.runes.first)}.', true);
+    return (first, false);
   }
 
   /// Distance rounded so the text does not change with every GPS fix.

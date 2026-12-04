@@ -27,6 +27,7 @@ import 'package:coroute_app/presentation/finding/find_anything_screen.dart';
 import 'package:coroute_app/presentation/finding/highlight_pulse.dart';
 import 'package:coroute_app/presentation/home/home_next_steps_card.dart';
 import 'package:coroute_app/presentation/home/home_screen.dart';
+import 'package:coroute_app/presentation/onboarding_settings_v362/profile_privacy_v362_screen.dart';
 import 'package:coroute_app/presentation/rider/trip_history_screen.dart';
 import 'package:coroute_app/presentation/score/leaderboard_screen.dart';
 import 'package:coroute_app/presentation/settings/feature_catalog.dart';
@@ -295,6 +296,32 @@ void main() {
       expect(idx.search('sign out').first.entry.target.screenId, 'my_profile');
     });
 
+    // v3.62 QA: Crash detection, Data saver, Offline maps, Language, Send feedback were listed twice.
+    test('no title is listed twice (a feature named like a setting folds into the setting)', () {
+      final entries = FindAnythingCatalog.build();
+      final titles = [for (final e in entries) e.title.trim().toLowerCase()];
+      expect(titles.toSet().length, titles.length, reason: 'duplicates: ${[for (final t in titles.toSet()) if (titles.where((x) => x == t).length > 1) t]}');
+      for (final t in ['crash detection', 'data saver', 'offline maps', 'language', 'send feedback']) {
+        final hits = [for (final e in entries) if (e.title.toLowerCase() == t) e];
+        if (hits.isEmpty) continue;
+        expect(hits.single.source, isNot(FindSourceKind.feature), reason: t);
+      }
+      // The folded feature's words still find the setting.
+      final crash = featureCatalog.firstWhere((f) => f.name.toLowerCase() == 'crash detection', orElse: () => featureCatalog.first);
+      if (crash.name.toLowerCase() == 'crash detection') {
+        expect(entries.firstWhere((e) => e.id == 'setting:crash_detection').keywords, contains(crash.id));
+      }
+    });
+
+    // v3.62 QA: one leaderboard switch with one name; "who sees what" replaces "who sees my riding".
+    test('leaderboard entry uses the Who sees what label; "who sees what" finds the privacy screen', () {
+      final entries = FindAnythingCatalog.build();
+      expect(entries.firstWhere((e) => e.id == 'setting:public_leaderboard').title, ProfilePrivacyV362Screen.leaderboardLabel);
+      expect(entries.where((e) => e.title == 'Leaderboard visibility'), isEmpty);
+      expect(FindAnythingIndex(entries).search('who sees what').first.entry.id, 'setting:who_sees_what');
+      expect(entries.expand((e) => e.keywords).where((k) => k.toLowerCase().contains('who sees my riding')), isEmpty);
+    });
+
     test('ranking prioritizes exact/prefix titles, recent caps at 5, popular is 6 safety-first', () {
       final entries = FindAnythingCatalog.build();
       final idx = FindAnythingIndex(entries);
@@ -318,7 +345,9 @@ void main() {
     test('every featureCatalog item resolves to an entry and search runs under 50 ms', () {
       final base = FindAnythingCatalog.build();
       for (final f in featureCatalog) {
-        expect(base.any((e) => e.id == 'feature:${f.id}'), isTrue, reason: '${f.id} indexed');
+        // v3.62 QA: a feature named like a setting / action is found through that one entry.
+        final named = base.any((e) => e.title.toLowerCase() == f.name.toLowerCase());
+        expect(base.any((e) => e.id == 'feature:${f.id}') || named, isTrue, reason: '${f.id} indexed');
       }
 
       // Benchmark with +50 extra local items

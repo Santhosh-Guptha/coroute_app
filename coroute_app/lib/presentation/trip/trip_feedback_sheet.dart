@@ -949,7 +949,9 @@ class _PickedPhoto {
 class PendingTripReviewCheck extends StatefulWidget {
   const PendingTripReviewCheck({super.key});
 
-  static const Duration window = Duration(days: 3);
+  /// v3.62 QA (QA5): only right after a ride ended (it was 3 days, so "How was your ride?" popped up on Home days
+  /// later, unasked). The trip report still offers the review for 3 days.
+  static const Duration window = Duration(hours: 6);
 
   /// Lets the cockpit's own prompt (1.5 s after the end) go first.
   static const Duration startDelay = Duration(seconds: 4);

@@ -90,7 +90,26 @@ class RideStartView extends StatelessWidget {
       if (diagService != null) {
         final check = await diagService.checkShouldRunDiagnostic();
         if (!context.mounted) return;
-        if (check.shouldRun) {
+        // v3.62 QA: not right after "Continue anyway" on the checks sheet (the same checks, a second gate).
+        // v3.62 review (safety): only for a permissions change, and never while the emergency contact, the SOS alert
+        // channel or crash detection fails (the sheet does not check those). First ride / new phone: always.
+        var skip = false;
+        if (check.shouldRun &&
+            check.reason == DiagnosticTriggerReason.permissionsChanged &&
+            PreRideCompatGate.acknowledgedRecently) {
+          final auth = context.read<AuthService>();
+          final issues = await diagService.readUnwaivableSafetyIssues(
+            emergencyContact: auth.emergencyContact,
+            ownPhone: auth.phone,
+          );
+          if (!context.mounted) return;
+          skip = PreRideCompatGate.maySkipFullCheck(
+            reason: check.reason,
+            acknowledgedRecently: PreRideCompatGate.acknowledgedRecently,
+            unwaivableIssues: issues,
+          );
+        }
+        if (check.shouldRun && !skip) {
           final proceed = await Navigator.push<bool>(
             context,
             MaterialPageRoute(

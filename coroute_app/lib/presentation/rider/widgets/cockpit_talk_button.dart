@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:permission_handler/permission_handler.dart' show openAppSettings;
 import 'package:provider/provider.dart';
 
 import '../../../core/theme/app_theme.dart';
@@ -34,6 +35,24 @@ class _CockpitTalkButtonState extends State<CockpitTalkButton> {
     final m = ScaffoldMessenger.maybeOf(context);
     m?.clearSnackBars();
     m?.showSnackBar(SnackBar(content: Text(text), duration: duration));
+  }
+
+  /// v3.62 QA: the mic could not turn on. Once the rider refused the microphone the app does not ask again;
+  /// it offers the phone's settings instead.
+  void _micFailed(IntercomService ic) {
+    if (!mounted) return;
+    if (!ic.micNeedsSettings) {
+      _note('Cannot turn mic on: check microphone permission and connection.');
+      return;
+    }
+    final m = ScaffoldMessenger.maybeOf(context);
+    m?.clearSnackBars();
+    m?.showSnackBar(SnackBar(
+      content: const Text('Microphone is off for CoRoute. Turn it on in the phone settings to talk.'),
+      duration: const Duration(seconds: 6),
+      persist: false, // v3.62 QA5: an action SnackBar otherwise stays until tapped
+      action: SnackBarAction(label: 'Settings', onPressed: () => openAppSettings().ignore()),
+    ));
   }
 
   @override
@@ -87,9 +106,7 @@ class _CockpitTalkButtonState extends State<CockpitTalkButton> {
           HapticFeedback.lightImpact();
           final wantOn = !ic.isVoiceOn;
           final ok = await ic.toggleMic();
-          if (wantOn && !ok) {
-            _note('Cannot turn mic on: check microphone permission and connection.');
-          }
+          if (wantOn && !ok) _micFailed(ic);
         },
       child: InkWell(
         key: const Key('cockpit_talk_mic'),
@@ -97,9 +114,7 @@ class _CockpitTalkButtonState extends State<CockpitTalkButton> {
           HapticFeedback.lightImpact();
           final wantOn = !ic.isVoiceOn;
           final ok = await ic.toggleMic();
-          if (wantOn && !ok) {
-            _note('Cannot turn mic on: check microphone permission and connection.');
-          }
+          if (wantOn && !ok) _micFailed(ic);
         },
         child: ConstrainedBox(
           constraints: BoxConstraints(minWidth: threeWayOn ? 68 : 60, maxWidth: threeWayOn ? 76 : 64, minHeight: 56),

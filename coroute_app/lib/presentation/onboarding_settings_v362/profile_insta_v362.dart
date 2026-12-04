@@ -191,6 +191,7 @@ class _StatCell extends StatelessWidget {
       button: onTap != null,
       container: true,
       excludeSemantics: true,
+      onTap: onTap, // v3.62 QA: TalkBack double-tap reaches the tap (excludeSemantics hides the InkWell's)
       child: onTap == null ? body : InkWell(onTap: onTap, borderRadius: Radii.mdAll, child: body),
     );
   }
@@ -225,6 +226,7 @@ class ProfilePillV362 extends StatelessWidget {
       button: onTap != null,
       container: true,
       excludeSemantics: true,
+      onTap: onTap, // v3.62 QA: TalkBack double-tap reaches the tap (excludeSemantics hides the InkWell's)
       child: onTap == null
           ? pill
           : InkWell(
@@ -280,6 +282,7 @@ class ProfileHighlightV362 extends StatelessWidget {
       button: onTap != null,
       container: true,
       excludeSemantics: true,
+      onTap: onTap, // v3.62 QA: TalkBack double-tap reaches the tap (excludeSemantics hides the InkWell's)
       child: onTap == null ? body : InkWell(onTap: onTap, borderRadius: Radii.mdAll, child: Padding(padding: const EdgeInsets.symmetric(vertical: 2), child: body)),
     );
   }
@@ -428,6 +431,7 @@ class ProfileRideTileV362 extends StatelessWidget {
       button: onTap != null,
       container: true,
       excludeSemantics: true,
+      onTap: onTap, // v3.62 QA: TalkBack double-tap reaches the tap (excludeSemantics hides the InkWell's)
       child: onTap == null ? body : InkWell(onTap: onTap, borderRadius: Radii.mdAll, child: body),
     );
   }
@@ -557,15 +561,16 @@ class ProfileSafetyBannerV362 extends StatelessWidget {
       decoration: BoxDecoration(color: AppTheme.warnTint, borderRadius: Radii.lgAll, border: Border.all(color: AppTheme.warnBorder)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
         Row(children: [
-          Icon(Icons.health_and_safety_rounded, color: AppTheme.warnText),
+          // v3.62 QA: the slim banner of the canvas (Profile_Insta: 20 dp icon, 14 px title).
+          Icon(Icons.health_and_safety_rounded, size: 20, color: AppTheme.warnText),
           const SizedBox(width: 10),
-          Expanded(child: Semantics(header: true, child: Text(title, style: AppText.body.copyWith(fontWeight: FontWeight.w800, color: AppTheme.text)))),
+          Expanded(child: Semantics(header: true, child: Text(title, style: AppText.body.copyWith(fontSize: 14, fontWeight: FontWeight.w800, color: AppTheme.text)))),
         ]),
         if (total > 0) ...[
-          const SizedBox(height: 8),
+          const SizedBox(height: 6),
           Padding(padding: const EdgeInsets.only(right: 4), child: DsProgressBar(value: done / total, color: AppTheme.warnText, height: 6)),
         ],
-        const SizedBox(height: 6),
+        const SizedBox(height: 4),
         Wrap(spacing: 8, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
           if (needsContact) chip('pf_safety_contact', 'Emergency contact', Icons.person_add_alt_1_rounded, onContact),
           if (needsMedical) chip('pf_safety_medical', 'Medical ID', Icons.medical_information_outlined, onMedical),

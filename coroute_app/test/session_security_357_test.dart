@@ -2,6 +2,7 @@
 // (refresh once on TOKEN_EXPIRED, single flight, end only on gateway codes), sign-out (server revoke, tokens and
 // cached data wiped, emergency info kept by default, welcome screen with the stack cleared) and the rule that a
 // sign-out never happens during a ride, an SOS, a crash countdown, a convoy or pending emergency texts.
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -225,6 +226,49 @@ void main() {
       expect(prefs.getString('ride_chat_archive_v1'), isNull, reason: 'ride chats leave the phone');
       expect(auth.keepEmergencyInfo, isTrue);
       expect(prefs.getBool(AuthService.keyKeepEmergencyInfo), isTrue);
+    });
+
+    // v3.62 review (privacy): a bike summary save of rider A still in flight at sign-out (and the newer summary queued
+    // behind it) never reaches rider B's account, and A's late answer does not change B's profile.
+    test('sign-out drops the previous rider\'s queued bike summary and ignores their late answer', () async {
+      final patches = <Map<String, dynamic>>[];
+      final hold = Completer<void>();
+      var logins = 0;
+      Map<String, dynamic> withBike(Map<String, dynamic> u) => {...u, 'bikeModel': '', 'bikeCc': 0, 'bikeColour': ''};
+      final client = MockClient((req) async {
+        if (req.url.path.endsWith('/auth/login')) {
+          logins++;
+          final u = logins == 1 ? user() : {...user(), 'userId': 'usr_b', 'name': 'Bee Rider', 'email': 'b@coroute.test'};
+          return http.Response(jsonEncode({'token': jwt({'sub': u['userId'], 'typ': 'at'}), 'refreshToken': 'rt-login', 'user': withBike(u)}), 200);
+        }
+        if (req.method == 'PATCH' && req.url.path.endsWith('/api/me')) {
+          patches.add(jsonDecode(req.body) as Map<String, dynamic>);
+          await hold.future;
+          return http.Response(jsonEncode(withBike({...user(), 'bikeModel': 'Honda Shine'})), 200);
+        }
+        return http.Response('{"ok":true}', 200);
+      });
+      final api = ApiClient(httpClient: client, storage: const FlutterSecureStorage());
+      final auth = AuthService(api, guard: SessionGuard());
+      await Future.delayed(const Duration(milliseconds: 30));
+      expect((await auth.loginRiderWithPassword(identifier: 'sess@coroute.test', password: 'Password#123'))['success'], isTrue);
+      expect(auth.bikeOnServer, isNotNull);
+
+      final first = auth.syncBikeSummary(const {'bikeModel': 'Honda Shine', 'bikeCc': 125, 'bikeColour': 'Black'});
+      await Future.delayed(const Duration(milliseconds: 10));
+      expect(patches, hasLength(1));
+      expect(await auth.syncBikeSummary(const {'bikeModel': 'Honda Unicorn', 'bikeCc': 160, 'bikeColour': 'Red'}), isFalse, reason: 'queued behind');
+
+      expect((await auth.signOut())['success'], isTrue);
+      expect((await auth.loginRiderWithPassword(identifier: 'b@coroute.test', password: 'Password#123'))['success'], isTrue);
+      expect(auth.currentUserId, 'usr_b');
+
+      hold.complete(); // A's save answers late
+      expect(await first, isFalse);
+      await Future.delayed(const Duration(milliseconds: 30));
+      expect(patches, hasLength(1), reason: 'A\'s queued summary is never sent for B');
+      expect(auth.currentUserId, 'usr_b', reason: 'A\'s late answer does not change B\'s profile');
+      expect(auth.bikeOnServer?['bikeModel'], '', reason: 'B\'s server bike is untouched');
     });
 
     test('"remove emergency info" is remembered', () async {

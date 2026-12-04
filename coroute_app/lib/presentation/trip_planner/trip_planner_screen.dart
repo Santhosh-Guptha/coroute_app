@@ -73,6 +73,11 @@ class TripPlannerScreen extends StatefulWidget {
     return 'Ride, ${now.day} ${months[now.month - 1]}';
   }
 
+  /// v3.62 QA: the name an unnamed ride gets: today for "Start right away", else the planned day (today when no day
+  /// was picked yet).
+  static String defaultNameFor({required bool startNow, DateTime? scheduledAt, required DateTime now}) =>
+      defaultRideName(startNow || scheduledAt == null ? now : scheduledAt);
+
   /// v3.57.7 the kind of ride picked on the New ride screen (a saved plan keeps its own kind).
   final RideKind rideKind;
 
@@ -431,7 +436,8 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
     if (_isReviewing || _launching) return;
     // v3.60.0 review (owner: "enhance trip creation"): "Start right away" needs no typing; an empty name
     // becomes "Ride, 2 Dec" (the rider can still rename the trip later).
-    if (_startNow && _name.text.trim().isEmpty) _name.text = TripPlannerScreen.defaultRideName(DateTime.now());
+    // v3.62 QA: a planned ride gets one too, from its day ("Create trip" was refused with "Give the trip a name.").
+    if (_name.text.trim().isEmpty) _name.text = TripPlannerScreen.defaultNameFor(startNow: _startNow, scheduledAt: _scheduledAt, now: DateTime.now());
     final name = _name.text.trim();
     if (name.length < 2) {
       setState(() => _nameError = 'Give the trip a name.');

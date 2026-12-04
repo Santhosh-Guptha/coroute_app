@@ -669,6 +669,18 @@ void main() {
   group('Edit profile (v3.62 Profile_Edit_v2)', () {
     Future<_Env> edit(WidgetTester tester, {double scale = 1}) => _pump(tester, () => const MyProfileScreen(), size: const Size(360, 2400), scale: scale);
 
+    // v3.62 QA (emulator): Cancel, title and Save were bunched to the left; Save sat mid-screen.
+    for (final scale in [1.0, 2.0]) {
+      testWidgets('header: Cancel at the left edge, Save at the right edge (text x$scale)', (tester) async {
+        await edit(tester, scale: scale);
+        expect(tester.takeException(), isNull);
+        final save = tester.getRect(find.byKey(const Key('pf_edit_save')));
+        final cancel = tester.getRect(find.byKey(const Key('pf_edit_cancel')));
+        expect(save.right, greaterThan(360 - 16 - 2), reason: 'Save ends at the page padding');
+        expect(cancel.left, lessThan(16 + 2));
+      });
+    }
+
     testWidgets('prefilled name, city and bio; the live counter is read by TalkBack; 48 dp Save and Cancel', (tester) async {
       await edit(tester);
       expect(find.byKey(const Key('pf_edit_v362')), findsOneWidget);

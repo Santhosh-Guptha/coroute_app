@@ -300,6 +300,38 @@ class DeviceDiagnosticService extends ChangeNotifier {
     );
   }
 
+  /// v3.62 review: the items of the full check that "Continue anyway" on the quick checks sheet never waives and that
+  /// the sheet itself does not look at (emergency contact, a muted SOS / group alert channel, crash detection off).
+  /// Pure, so the start flow's skip decision is tested as it ships. A null [channels] = not readable (no row).
+  static List<String> unwaivableSafetyIssues({
+    required EmergencyContactState contact,
+    required SafetyChannelCheck? channels,
+    required bool crashDetectionOn,
+  }) =>
+      [
+        if (contact != EmergencyContactState.ok) 'emergency_contact',
+        // Silenced counts too: a skip must never be looser than "the SOS can ring".
+        if (channels != null && !channels.ok) 'notif_sos_channel',
+        if (!crashDetectionOn) 'crash_detection',
+      ];
+
+  /// Reads [unwaivableSafetyIssues] from the same sources as [runFullDiagnostic]. Fails closed: when anything
+  /// cannot be read, it returns an issue, so the caller shows the full check instead of skipping it.
+  Future<List<String>> readUnwaivableSafetyIssues({String? emergencyContact, String? ownPhone}) async {
+    try {
+      final notifGranted = probe.isAndroid && await PermissionsService.isNotificationGranted();
+      final channels = notifGranted ? await _safetyChannels() : null;
+      return unwaivableSafetyIssues(
+        contact: EmergencyContactCheck.assess(contact: emergencyContact, ownPhone: ownPhone),
+        channels: channels,
+        crashDetectionOn: await _crashDetectionOn(),
+      );
+    } catch (e) {
+      debugPrint('Error reading safety items: $e');
+      return const ['unreadable'];
+    }
+  }
+
   /// Runs the pre-ride phone check. Every item gets pass / warn / fail ([DiagnosticCheckItem.verdict])
   /// and, where the rider can fix it, a one-tap fix ([DiagnosticCheckItem.fix]). The slow probes
   /// (GPS fix, motion sensors, microphone, server) run in parallel: about 8 s at most.

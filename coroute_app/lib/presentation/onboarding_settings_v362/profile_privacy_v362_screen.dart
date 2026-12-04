@@ -23,6 +23,12 @@ class ProfilePrivacyV362Screen extends StatefulWidget {
 
   static const String title = 'Who sees what';
 
+  /// v3.62 QA: the one public-leaderboard switch; Settings and Find anything use this label and open this screen.
+  static const String leaderboardLabel = 'Show my username on public leaderboards';
+
+  /// v3.62 QA: the line under the title (here and on the rows that open this screen).
+  static const String subtitle = 'Everyone sees your ride summary; you choose what friends see';
+
   static Future<void> open(BuildContext context) =>
       Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const ProfilePrivacyV362Screen()));
 
@@ -71,12 +77,9 @@ class _ProfilePrivacyV362ScreenState extends State<ProfilePrivacyV362Screen> {
     return OsPage(
       pageKey: const Key('pf_privacy_v362'),
       title: ProfilePrivacyV362Screen.title,
+      // v3.62 QA: the title once (the hero repeated it); its line is the header's subtitle.
+      subtitle: 'Everyone sees your ride summary. You choose what friends see. Each switch saves at once.',
       children: [
-        const OsHero(
-          title: ProfilePrivacyV362Screen.title,
-          sub: 'Everyone sees your ride summary. You choose what friends see. Each switch saves at once.',
-          icon: Icons.visibility_rounded,
-        ),
         // Everyone, always: read only (a tick, never a switch).
         OsSection(key: const Key('wsw_everyone'), title: 'Everyone · always', children: [
           for (final i in EveryoneItem.values)
@@ -118,8 +121,21 @@ class _ProfilePrivacyV362ScreenState extends State<ProfilePrivacyV362Screen> {
           ])
         else if (svc != null && svc.loading)
           const SkeletonRows(count: 3)
-        else
+        else ...[
           ProfileNoteV362Plain(text: 'Your choices could not be loaded. Check your connection and try again.'),
+          // v3.62 QA: a way to try again without leaving the screen.
+          if (svc != null)
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton.icon(
+                key: const Key('wsw_retry'),
+                style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+                onPressed: () => svc.refreshProfile(),
+                icon: const Icon(Icons.refresh_rounded),
+                label: const Text('Retry'),
+              ),
+            ),
+        ],
         OsSection(key: const Key('wsw_never'), title: 'Never shown to other riders', children: [
           for (final t in neverShownItems)
             Semantics(
@@ -152,7 +168,7 @@ class _ProfilePrivacyV362ScreenState extends State<ProfilePrivacyV362Screen> {
               ),
             DsSwitchRow(
               key: const Key('profile_public_leaderboard'),
-              label: 'Show my username on public leaderboards',
+              label: ProfilePrivacyV362Screen.leaderboardLabel,
               subtitle: 'Only your username and rounded totals are shown on the CoRoute website.',
               value: p.publicLeaderboard,
               divider: false,

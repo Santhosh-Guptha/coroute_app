@@ -666,8 +666,12 @@ class AuthService extends ChangeNotifier {
     final sig = changed.toString();
     if (sig == _bikeRefused) return false;
     _bikeSyncing = true;
+    // v3.62 review (privacy): a save that ends after a sign-out belongs to the old session; it changes nothing now
+    // (no profile applied, no pending bike of the old rider sent to the next one).
+    final epoch = _bikeEpoch;
     try {
       final res = await _api.patch('/me', changed);
+      if (epoch != _bikeEpoch) return false;
       if (res is Map && !OfflinePolicy.isQueued(res)) {
         await _applyUser(Map<String, dynamic>.from(res));
       } else {
@@ -676,22 +680,27 @@ class AuthService extends ChangeNotifier {
       return true;
     } on ApiException catch (e) {
       debugPrint('bike summary note: $e');
-      if (e.statusCode >= 400 && e.statusCode < 500) _bikeRefused = sig;
+      if (epoch == _bikeEpoch && e.statusCode >= 400 && e.statusCode < 500) _bikeRefused = sig;
       return false;
     } catch (e) {
       debugPrint('bike summary note: $e');
       return false;
     } finally {
-      _bikeSyncing = false;
-      final next = _bikePending;
-      _bikePending = null;
-      if (next != null) syncBikeSummary(next).ignore();
+      if (epoch == _bikeEpoch) {
+        _bikeSyncing = false;
+        final next = _bikePending;
+        _bikePending = null;
+        if (next != null) syncBikeSummary(next).ignore();
+      }
     }
   }
 
   bool _bikeSyncing = false;
   Map<String, Object>? _bikePending;
   String? _bikeRefused;
+
+  /// v3.62 review: bumped on sign-out ([_clearSession]); a bike save from the previous session is ignored.
+  int _bikeEpoch = 0;
 
   /// Update rider profile details (server is the source of truth). The
   /// medical fields and [smsOptOut] are sent only when given (older callers
@@ -1033,6 +1042,11 @@ class AuthService extends ChangeNotifier {
     _bio = '';
     _mustChangePassword = false;
     _bikeOnServer = null;
+    // v3.62 review (privacy): the previous rider's queued bike summary never goes to the next account.
+    _bikeEpoch++;
+    _bikeSyncing = false;
+    _bikePending = null;
+    _bikeRefused = null;
     _bloodGroup = '';
     _allergies = '';
     _medicalNotes = '';

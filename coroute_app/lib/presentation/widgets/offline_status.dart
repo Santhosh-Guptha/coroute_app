@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../../core/ui/ui.dart';
+import '../../data/services/auth_service.dart';
 import '../../data/services/convoy_service.dart';
 import '../../data/services/offline_sync.dart';
 import '../../domain/net/offline_policy.dart';
@@ -23,7 +24,8 @@ class OfflineStatusHost extends StatelessWidget {
     final sync = context.watch<OfflineSync?>();
     final riding = context.select<ConvoyService?, bool>((c) => c?.activeConvoy != null);
     final line = sync?.statusLine ?? '';
-    final show = sync != null && line.isNotEmpty && !riding;
+    final signedIn = context.select<AuthService?, bool>((a) => a?.isAuthenticated ?? false);
+    final show = sync != null && OfflinePolicy.showStatusPill(signedIn: signedIn, riding: riding, line: line);
     return Stack(children: [
       child,
       if (show)

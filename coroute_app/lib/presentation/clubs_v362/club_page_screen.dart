@@ -543,7 +543,7 @@ class _ClubPageScreenState extends State<ClubPageScreen> {
                         const HiddenByRider(),
                       ])
                     : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text('${rcT('v362.club.sweeper.title')}: ${sweeper.rider!.valueOrNull!.username}', style: AppText.body.copyWith(fontWeight: FontWeight.w700)),
+                        Text('${rcT('v362.club.sweeper.title')}: ${sweeper.rider!.valueOrNull!.shownName}', style: AppText.body.copyWith(fontWeight: FontWeight.w700)),
                         if (sweeper.rider!.valueOrNull!.line.isNotEmpty) Text(sweeper.rider!.valueOrNull!.line, style: AppText.caption),
                       ]),
               ),

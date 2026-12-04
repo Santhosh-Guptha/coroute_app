@@ -17,6 +17,7 @@ import '../analytics/ride_analytics_screen.dart';
 import '../checklist/pre_ride_checklist_screen.dart';
 import '../explore/explore_screen.dart';
 import '../home/ride_start_view.dart';
+import '../home_trips_v362/explore_v362_screen.dart' show exploreTabFor;
 import '../report/trip_report_screen.dart';
 import '../rider/rider_home_screen.dart' show HomeTab, RiderHomeScreen;
 import '../rider/trip_history_screen.dart';
@@ -29,6 +30,7 @@ import '../settings/features_guide_screen.dart';
 import '../settings/map_around_me_sheet.dart';
 import '../settings/notification_settings_screen.dart';
 import '../notifications/notification_center_screen.dart';
+import '../onboarding_settings_v362/profile_privacy_v362_screen.dart' show ProfilePrivacyV362Screen;
 import '../alerts/alerts_screen.dart';
 import '../settings/road_safety_screen.dart';
 import '../settings/settings_screen.dart';
@@ -41,6 +43,7 @@ import '../trips/my_trips_screen.dart';
 import '../trips/trip_page_screen.dart';
 import '../widgets/emergency_sos_sheet.dart';
 import '../engagement/rate_and_feedback.dart';
+import '../../core/ui/pressable.dart' show showAppToast;
 
 /// Builds the full local search catalog and resolves item icons & destinations.
 class FindAnythingCatalog {
@@ -239,12 +242,12 @@ class FindAnythingCatalog {
       ),
       const FindEntry(
         id: 'setting:public_leaderboard',
-        title: 'Leaderboard visibility',
+        title: ProfilePrivacyV362Screen.leaderboardLabel,
         subtitle: 'Show or hide your username on public leaderboards.',
         breadcrumb: 'Settings > Account & privacy',
         source: FindSourceKind.setting,
         target: FindTargetRoute('settings', highlightKey: 'settings_public_leaderboard'),
-        keywords: ['score', 'rank', 'privacy', 'hide'],
+        keywords: ['score', 'rank', 'privacy', 'hide', 'leaderboard visibility', 'who sees what'],
       ),
       // v3.62 "Who sees what": the one profile privacy screen (Settings > Privacy & account).
       const FindEntry(
@@ -254,7 +257,7 @@ class FindAnythingCatalog {
         breadcrumb: 'Settings > Account & privacy',
         source: FindSourceKind.setting,
         target: FindTargetRoute('settings', highlightKey: 'settings_who_sees_what'),
-        keywords: ['privacy', 'profile', 'bio', 'city', 'friends', 'ride totals', 'who sees my riding'],
+        keywords: ['privacy', 'profile', 'bio', 'city', 'friends', 'ride totals', 'who sees what'],
       ),
       const FindEntry(
         id: 'setting:privacy_terms',
@@ -306,6 +309,17 @@ class FindAnythingCatalog {
           source: FindSourceKind.action,
           target: FindTargetRoute('ride_alerts'),
           keywords: ['alerts', 'alert', 'separated', 'stopped', 'timeline'],
+        ),
+        // v3.62 QA (QA5 #12): "Share card" opened a Features guide page; it now opens the share studio for the last
+        // ride (same title, so the guide's "Share card" folds into this one instead of listing twice).
+        FindEntry(
+          id: 'action:share_card',
+          title: 'Share card',
+          subtitle: 'Make a picture of your last ride in the share studio.',
+          breadcrumb: 'Trips > Ride report',
+          source: FindSourceKind.action,
+          target: FindTargetRoute('share_card'),
+          keywords: ['share studio', 'studio', 'share', 'card', 'story', 'instagram', 'whatsapp', 'picture', 'template'],
         ),
       ],
       const FindEntry(
@@ -428,7 +442,25 @@ class FindAnythingCatalog {
     ];
 
     // Add every featureCatalog item so Features guide & Settings targets resolve smoothly.
+    // v3.62 QA: a feature with the same title as a setting or action above is not listed twice; its words are added
+    // to that entry instead.
+    final byTitle = <String, int>{for (var i = 0; i < entries.length; i++) entries[i].title.trim().toLowerCase(): i};
     for (final f in featureCatalog) {
+      final same = byTitle[f.name.trim().toLowerCase()];
+      if (same != null) {
+        final e = entries[same];
+        entries[same] = FindEntry(
+          id: e.id,
+          title: e.title,
+          subtitle: e.subtitle,
+          breadcrumb: e.breadcrumb,
+          source: e.source,
+          target: e.target,
+          keywords: [...e.keywords, f.when, f.id, if (f.changeHint != null) f.changeHint!],
+          featureFlag: e.featureFlag,
+        );
+        continue;
+      }
       entries.add(FindEntry(
         id: 'feature:${f.id}',
         title: f.name,
@@ -590,10 +622,31 @@ class FindAnythingCatalog {
             MaterialPageRoute<void>(builder: (_) => match.hasReport ? TripReportScreen(trip: match) : TripReplayDetailScreen(trip: match)),
           );
         }
+      case 'share_card':
+        // v3.62 QA (QA5 #12): the last ride with a report opens and its share studio opens on it; with none yet,
+        // Ride history with a short note.
+        final withReport = [...?context.read<TripStorageService?>()?.trips.where((x) => x.hasReport)]
+          ..sort((a, b) => b.endTimeEpochMs.compareTo(a.endTimeEpochMs));
+        if (withReport.isNotEmpty) {
+          await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => TripReportScreen(trip: withReport.first, openShareOnLoad: true)));
+        } else {
+          showAppToast(context, 'Finish a ride first: its share card is made from the ride report.');
+          if (RiderHomeScreen.hasShell(context)) {
+            RiderHomeScreen.selectTab(context, HomeTab.trips);
+          } else {
+            await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const TripHistoryScreen()));
+          }
+        }
       case 'crew_detail':
         if (t.itemId != null) await CrewDetailScreen.open(context, t.itemId!);
       case 'explore':
-        await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const ExploreScreen()));
+        // v3.62 QA: the Explore tab when the shell is on screen; otherwise the same Explore the tab shows.
+        if (RiderHomeScreen.hasShell(context)) {
+          RiderHomeScreen.selectTab(context, HomeTab.explore);
+        } else {
+          await Navigator.of(context).push(MaterialPageRoute<void>(
+              builder: (ctx) => exploreTabFor(ctx, legacy: () => const ExploreScreen())));
+        }
       case 'checklist':
         await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const PreRideChecklistScreen()));
       case 'ride_analytics':

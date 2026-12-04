@@ -323,6 +323,22 @@ void main() {
     expect(find.text('Nearby rider responding, ETA 3 min'), findsOneWidget);
   });
 
+  // v3.62 QA5 (item 9, B27): "Your ETA: about 11 min" and "You are the nearest member, ETA 14 min" for the same rider.
+  testWidgets('when I am the nearest member the sheet shows one ETA (the server one, as on the banner)', (tester) async {
+    final open = Map<String, dynamic>.from(crash())..['ownNearest'] = {'userId': 'u_me', 'name': 'Me', 'etaS': 840, 'distanceM': 5400, 'routeBased': true};
+    await render(tester, const IncidentSheetBody(convoyId: 'G1', subjectUserId: 'u_k', alertId: 'A1', nowMs: now),
+        c: convoy(alerts: [open]), size: const Size(360, 1600), scale: 1.0);
+    expect(tester.takeException(), isNull);
+    expect(find.text('You are the nearest member, ETA 14 min'), findsOneWidget);
+    expect(find.textContaining('Your ETA'), findsNothing, reason: 'one ETA per rider');
+    expect(find.textContaining('Your distance'), findsOneWidget);
+    // Someone else is nearest: my own ETA estimate stays.
+    final other = Map<String, dynamic>.from(crash())..['ownNearest'] = {'userId': 'u_a', 'name': 'Arjun', 'etaS': 540, 'distanceM': 6200, 'routeBased': true};
+    await render(tester, const IncidentSheetBody(convoyId: 'G1', subjectUserId: 'u_k', alertId: 'A1', nowMs: now),
+        c: convoy(alerts: [other]), size: const Size(360, 1600), scale: 1.0);
+    expect(find.textContaining('Your ETA'), findsOneWidget);
+  });
+
   testWidgets('asking nearby riders, a responder on scene with the time reached', (tester) async {
     final asking = Map<String, dynamic>.from(crash())
       ..['network'] = {'state': 'REQUESTED', 'stage': 1, 'notified': 2, 'onScene': false, 'responders': []};

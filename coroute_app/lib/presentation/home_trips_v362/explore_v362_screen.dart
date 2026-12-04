@@ -171,8 +171,12 @@ class _ExploreV362ScreenState extends State<ExploreV362Screen> {
       if (mounted) setState(() => _locating = false);
     }
     if (problem == null || !mounted) return;
+    // v3.62 QA: with an action Flutter keeps a SnackBar until closed (`persist`); it stayed over "Show all" for
+    // minutes. It now goes away by itself.
     ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(
       key: const Key('exp_location_problem'),
+      persist: false,
+      duration: const Duration(seconds: 6),
       content: Text(problem),
       action: SnackBarAction(
         key: const Key('exp_location_permissions'),

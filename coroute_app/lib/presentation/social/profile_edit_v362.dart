@@ -207,13 +207,18 @@ class _ProfileEditV362State extends State<ProfileEditV362> {
                 ConstrainedBox(
                   constraints: const BoxConstraints(minHeight: 56),
                   // v3.62 the buttons may wrap their words at x2.0 on a 360 dp phone; the title gives way first.
+                  // v3.62 QA: each button holds its edge (Save at the right edge, Cancel at the left); they were bunched
+                  // to the left because the loose Flexibles left their share empty.
                   child: Row(children: [
                     Flexible(
-                      child: TextButton(
-                        key: const Key('pf_edit_cancel'),
-                        onPressed: _saving ? null : _leave,
-                        style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-                        child: const Text('Cancel', textAlign: TextAlign.center),
+                      child: Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: TextButton(
+                          key: const Key('pf_edit_cancel'),
+                          onPressed: _saving ? null : _leave,
+                          style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+                          child: const Text('Cancel', textAlign: TextAlign.center),
+                        ),
                       ),
                     ),
                     Expanded(
@@ -223,11 +228,14 @@ class _ProfileEditV362State extends State<ProfileEditV362> {
                       ),
                     ),
                     Flexible(
-                      child: TextButton(
-                        key: const Key('pf_edit_save'),
-                        onPressed: _saving || !_dirty ? null : _save,
-                        style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-                        child: Text(_saving ? 'Saving' : 'Save', textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w800)),
+                      child: Align(
+                        alignment: AlignmentDirectional.centerEnd,
+                        child: TextButton(
+                          key: const Key('pf_edit_save'),
+                          onPressed: _saving || !_dirty ? null : _save,
+                          style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+                          child: Text(_saving ? 'Saving' : 'Save', textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w800)),
+                        ),
                       ),
                     ),
                   ]),

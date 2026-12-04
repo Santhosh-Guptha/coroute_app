@@ -8,6 +8,7 @@ import '../../data/services/road_cred_service.dart';
 import '../../domain/road_cred/badges.dart';
 import '../../domain/road_cred/road_cred_levels.dart';
 import '../../domain/road_cred/road_cred_models.dart';
+import '../onboarding_settings_v362/profile_privacy_v362_screen.dart' show ProfilePrivacyV362Screen;
 import 'rew_customise_sheet.dart';
 import 'rew_history_screen.dart';
 import 'rew_level_up.dart';
@@ -72,10 +73,10 @@ class _RewHubScreenState extends State<RewHubScreen> {
     final who = !rc.privacyEnabled
         ? null
         : bigText
-            ? DsRoundButton(key: const Key('rew_hub_who_sees'), icon: Icons.tune_rounded, label: 'Who sees my riding', size: 48, onTap: () => RewCustomiseSheet.show(context))
+            ? DsRoundButton(key: const Key('rew_hub_who_sees'), icon: Icons.tune_rounded, label: ProfilePrivacyV362Screen.title, size: 48, onTap: () => RewCustomiseSheet.show(context))
             : Semantics(
             button: true,
-            label: 'Who sees my riding',
+            label: ProfilePrivacyV362Screen.title,
             excludeSemantics: true,
             onTap: () => RewCustomiseSheet.show(context),
             child: OutlinedButton.icon(

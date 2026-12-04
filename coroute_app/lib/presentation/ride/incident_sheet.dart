@@ -228,7 +228,7 @@ class IncidentSheetBody extends StatelessWidget {
         header,
         const SizedBox(height: Space.s16),
         if (emergency) ...[
-          _DistanceEta(incident: inc, myLat: me?.lat, myLng: me?.lng, relation: relation),
+          _DistanceEta(incident: inc, myLat: me?.lat, myLng: me?.lng, relation: relation, myUserId: myId),
           NetworkStatusLines(incident: inc, myUserId: myId),
           if (hospital != null) HospitalLine(place: hospital),
           const SizedBox(height: Space.s8),
@@ -891,7 +891,10 @@ class _DistanceEta extends StatelessWidget {
   final double? myLng;
   final String? relation;
 
-  const _DistanceEta({required this.incident, this.myLat, this.myLng, this.relation});
+  /// v3.62 QA5 (item 9): my id, to see whether the server already names me the nearest member with an ETA.
+  final String myUserId;
+
+  const _DistanceEta({required this.incident, this.myLat, this.myLng, this.relation, this.myUserId = ''});
 
   @override
   Widget build(BuildContext context) {
@@ -899,6 +902,19 @@ class _DistanceEta extends StatelessWidget {
     final la = myLat, ln = myLng;
     final id = incident.alertId;
     Duration? eta;
+    // v3.62 QA5 (item 9, B27: "Your ETA: about 11 min" and "You are the nearest member, ETA 14 min"): one ETA per rider.
+    // When the server names me the nearest member with an ETA, that line (the same one the banner shows) is the only
+    // ETA; this local guess is left out.
+    final own = incident.ownNearest;
+    final serverEtaForMe = myUserId.isNotEmpty && own != null && own.userId == myUserId && etaWords(own.etaS) != null;
+    if (serverEtaForMe) {
+      final r0 = relation;
+      if (r0 == null) return const SizedBox.shrink();
+      return Padding(
+        padding: const EdgeInsets.only(bottom: Space.s8),
+        child: InfoLine(icon: Icons.social_distance_rounded, text: 'Your distance: $r0'),
+      );
+    }
     if (guidance != null && id != null && guidance.isTarget(NavTargetKind.groupEmergency, id)) eta = guidance.eta;
     if (eta == null && la != null && ln != null && (la != 0 || ln != 0) && incident.hasPosition) {
       final m = GeoMath.haversine(la, ln, incident.lat, incident.lng);

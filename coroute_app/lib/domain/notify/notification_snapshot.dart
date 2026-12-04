@@ -888,8 +888,8 @@ class NotificationSnapshotBuilder {
 
   static String _first(String name) {
     final t = name.trim();
-    if (t.isEmpty) return 'A rider';
-    return StatusText.shortName(t);
+    final s = t.isEmpty ? '' : StatusText.safetyName(t);
+    return s.isEmpty ? 'A rider' : s;
   }
 
   static String _cap(String s) => s.isEmpty ? s : '${s[0].toUpperCase()}${s.substring(1)}';

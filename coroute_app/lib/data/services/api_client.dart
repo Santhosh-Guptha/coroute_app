@@ -69,6 +69,15 @@ class ApiException implements Exception {
 /// * Normalises errors into [ApiException].
 /// * Notifies listeners when the session expires so the UI can return to login.
 class ApiClient extends ChangeNotifier implements OfflineTransport {
+  /// The message for a failed answer: the gateway's own words when it sent some; v3.62 QA: a 429 says to wait (it
+  /// was "The server is not reachable right now", which is not what happened).
+  static String errorMessageFor(int status, {required bool fromGateway, Object? decoded}) {
+    if (fromGateway && decoded is Map && decoded['error'] != null) return decoded['error'].toString();
+    if (status == 429) return 'Too many requests. Try again in a moment.';
+    if (status >= 500 || !fromGateway) return 'The server is not reachable right now. Try again in a moment.';
+    return 'Request failed ($status)';
+  }
+
   /// This app's build number, sent with every request so the server knows
   /// which builds are still in use (set at start-up; 0 = unknown, not sent).
   static int appBuild = 0;
@@ -639,11 +648,7 @@ class ApiClient extends ChangeNotifier implements OfflineTransport {
       return decoded;
     }
 
-    final message = (fromGateway && decoded is Map && decoded['error'] != null)
-        ? decoded['error'].toString()
-        : (res.statusCode >= 500 || !fromGateway)
-            ? 'The server is not reachable right now. Try again in a moment.'
-            : 'Request failed (${res.statusCode})';
+    final message = errorMessageFor(res.statusCode, fromGateway: fromGateway, decoded: decoded);
     final code = (fromGateway && decoded is Map && decoded['code'] != null) ? decoded['code'].toString() : null;
     final reason = (fromGateway && decoded is Map && decoded['reason'] != null) ? decoded['reason'].toString() : null;
     // 3.57: a short access token ran out: one refresh (shared), then this call once more. Never a loop.

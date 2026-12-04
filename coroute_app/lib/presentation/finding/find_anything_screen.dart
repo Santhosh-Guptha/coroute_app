@@ -99,6 +99,9 @@ class _FindAnythingScreenState extends State<FindAnythingScreen> {
   }
 
   Future<void> _open(FindEntry entry) async {
+    // v3.62 QA (QA5 #13): the keyboard is closed before leaving, so it does not come back with the search on return
+    // and one Back leaves Find anything (Back closed the keyboard first, then needed another tap or two).
+    _focus.unfocus();
     await FindAnythingTracker.recordTap(entry.id);
     if (!mounted) return;
     setState(() => _recentIds = pushRecentFindId(_recentIds, entry.id));
@@ -146,7 +149,11 @@ class _FindAnythingScreenState extends State<FindAnythingScreen> {
                     IconButton(
                       key: const Key('find_back'),
                       tooltip: 'Back',
-                      onPressed: () => Navigator.of(context).maybePop(),
+                      // v3.62 QA: Back leaves at once, query or not (the clear button clears the query).
+                      onPressed: () {
+                        _focus.unfocus();
+                        Navigator.of(context).maybePop();
+                      },
                       constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
                       icon: const Icon(Icons.arrow_back_rounded),
                     ),
@@ -195,6 +202,7 @@ class _FindAnythingScreenState extends State<FindAnythingScreen> {
               Expanded(
                 child: query.isEmpty
                     ? ListView(
+                        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag, // v3.62 QA
                         padding: EdgeInsets.fromLTRB(16, 12, 16, MediaQuery.paddingOf(context).bottom + 24),
                         children: [
                           if (recents.isNotEmpty) ...[
@@ -211,6 +219,7 @@ class _FindAnythingScreenState extends State<FindAnythingScreen> {
                     : results.isEmpty
                         ? _NoResults(query: query)
                         : ListView.builder(
+                            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag, // v3.62 QA
                             padding: EdgeInsets.fromLTRB(16, 12, 16, MediaQuery.paddingOf(context).bottom + 24),
                             itemCount: results.length,
                             itemBuilder: (_, i) => _ResultTile(

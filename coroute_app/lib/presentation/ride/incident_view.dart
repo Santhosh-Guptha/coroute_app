@@ -8,6 +8,7 @@ import '../../data/models/safety_wire.dart';
 import '../../data/models/timeline_event_model.dart';
 import '../../data/services/timeline_service.dart';
 import '../../domain/notify/alert_policy.dart';
+import '../../domain/notify/status_text.dart';
 import '../../domain/timeline/timeline_text.dart';
 
 /// What kind of emergency an [IncidentView] is, most urgent first.
@@ -146,10 +147,10 @@ class IncidentView {
 
   /// First word of the name, or "the rider".
   String get firstName {
-    final n = subjectName.trim();
-    if (n.isEmpty) return 'the rider';
-    final i = n.indexOf(' ');
-    return i > 0 ? n.substring(0, i) : n;
+    // v3.62 QA5: not "Navigate to QA" for both "QA Captain" and "QA Rookie"; now "QA C." / "QA R." (no surname).
+    // v3.62 review: the safety name is never cut to "Chandrase."; a name of punctuation only gets the fallback.
+    final n = StatusText.safetyName(subjectName);
+    return n.isEmpty ? 'the rider' : n;
   }
 
   /// A rider-down report by a member or a nearby rider (3.15 REPORT_DOWN).

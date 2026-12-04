@@ -59,7 +59,7 @@ const Map<String, Map<String, String>> v362Strings = {
     'v362.rc.awards.empty.title': 'Your shelf is waiting',
     'v362.rc.awards.empty.sub': 'Sweep, host or ride the most club rides in a month to win a title.',
     // Screen names and hub
-    'v362.rc.hub.who': 'Who sees it',
+    'v362.rc.hub.who': 'Who sees what',
     'v362.rc.hub.pointsLine': '{n} Road points · for patches',
     'v362.rc.hub.allLevels': 'All levels',
     'v362.rc.hub.howLink': 'How points work',
@@ -127,11 +127,12 @@ const Map<String, Map<String, String>> v362Strings = {
     'v362.set.rewards.title': 'Rewards and patches',
     'v362.rc.card.sub': '{name} chooses what shows. A lock means they keep it to themselves.',
     // Riding privacy
-    'v362.privacy.title': 'Who sees my riding',
-    'v362.privacy.sub': 'Pick who sees each part of your Road cred',
+    // v3.62 QA: the one privacy screen's name ("Who sees what", ProfilePrivacyV362Screen.title).
+    'v362.privacy.title': 'Who sees what',
+    'v362.privacy.sub': 'Everyone sees your ride summary; you choose what friends see',
     'v362.privacy.hidden': 'Hidden by rider',
     'v362.privacy.pick': 'Pick for each item. New riders start on Club members.',
-    'v362.privacy.off': 'Who sees my riding is turned off for now. Everything shows to your club members.',
+    'v362.privacy.off': 'Who sees what is turned off for now. Everything shows to your club members.',
     'v362.privacy.preview': 'A club member sees',
     'v362.privacy.note': 'Hidden items show a small lock, never a gap. Clubs you ask to join can check you qualify, without seeing the numbers.',
     'v362.privacy.lockNote': 'Hidden items show others a lock: "Hidden by rider".',

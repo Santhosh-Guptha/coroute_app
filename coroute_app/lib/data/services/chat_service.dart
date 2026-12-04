@@ -9,6 +9,7 @@ import 'api_client.dart';
 import '../../domain/net/offline_policy.dart'; // v3.57.8 offline sync
 import 'feature_flags_service.dart';
 import 'realtime_service.dart';
+import '../../domain/net/resume_throttle.dart';
 
 String? _avatar(Object? v) {
   final s = v?.toString() ?? '';
@@ -181,6 +182,7 @@ class ChatService extends ChangeNotifier {
   bool Function()? isRiding;
   StreamSubscription<Map<String, dynamic>>? _sub;
   AppLifecycleListener? _lifecycle;
+  final ResumeThrottle _resumeGate = ResumeThrottle(); // v3.62 QA
   final StreamController<ChatMessage> _incoming = StreamController<ChatMessage>.broadcast();
   final StreamController<(String, String)> _deleted = StreamController<(String, String)>.broadcast();
   bool _started = false;
@@ -230,7 +232,10 @@ class ChatService extends ChangeNotifier {
     // v3.57.8 offline sync: queued messages were sent: reload the lists.
     _offlineSub = _api.offline?.reconnected.listen((_) => refresh());
     try {
-      _lifecycle = AppLifecycleListener(onResume: () => refresh());
+      // v3.62 QA: at most one resume refresh per 30 s (a dialog loop made a 429 storm).
+      _lifecycle = AppLifecycleListener(onResume: () {
+        if (_resumeGate.allow()) refresh().ignore();
+      });
     } catch (_) {}
     if (_api.hasToken) refresh();
   }

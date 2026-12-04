@@ -58,20 +58,33 @@ extension _AccountV362 on _AccountScreenState {
       });
     }
     final clubs = clubsOn ? _clubs?.clubs : null;
+    // v3.62 QA: crews count as clubs too (the header said "0 Clubs" for a crew member).
+    final crewsSvc = context.watch<CrewsService?>();
+    final crewsKnown = crewsSvc != null && context.featureOn(CrewsService.crewsFlag) && crewsSvc.loaded;
+    final clubCount = ProfileStats.clubCount(
+      crewIds: crewsKnown ? [for (final c in crewsSvc.crews) c.crewId] : null,
+      clubCrewIds: clubs == null ? null : [for (final c in clubs) c.crewId.isEmpty ? 'op:${c.operatorId}' : c.crewId],
+    );
 
     // Rides and km as on Home: the server's totals, never below the rides saved on this phone.
     final stats = social?.stats;
+    final (serverKm, serverRides) = ProfileStats.serverTotals(
+      statsKm: social?.statsLoaded == true ? stats?.totalKm : null,
+      statsRides: social?.statsLoaded == true ? stats?.trips : null,
+      credKm: cred?.counters.km.toDouble(),
+      credRides: cred?.counters.rides,
+    );
     final miles = HomeMiles.pick(
       localKm: trips.fold<double>(0, (a, t) => a + t.totalDistanceKm),
       localRides: trips.length,
-      serverKm: social?.statsLoaded == true ? stats?.totalKm : null,
-      serverRides: social?.statsLoaded == true ? stats?.trips : null,
+      serverKm: serverKm,
+      serverRides: serverRides,
     );
     final headerStats = ProfileStats.own(
       rides: miles.rides,
       km: miles.km,
       friends: social != null && social.listsLoaded ? social.friends.length : null,
-      clubs: clubs?.length,
+      clubs: clubCount,
     );
 
     void openEdit() => social != null ? MyProfileScreen.open(context) : _push(const EditProfileScreen());

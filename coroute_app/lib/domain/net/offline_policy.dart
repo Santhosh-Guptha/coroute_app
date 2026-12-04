@@ -304,6 +304,10 @@ class OfflinePolicy {
   /// True for an answer from [queuedAnswer].
   static bool isQueued(Object? res) => res is Map && res['queued'] == true && res['offline'] == true;
 
+  /// v3.62 QA: the pill only for a signed-in rider (signed out there is no saved data, and Welcome / Sign in have
+  /// their buttons where the pill would sit).
+  static bool showStatusPill({required bool signedIn, required bool riding, required String line}) => signedIn && !riding && line.isNotEmpty;
+
   /// "Waiting to sync" line: "3 changes waiting to sync", "1 change could not be saved".
   static String statusLine({required bool online, required int waiting, required int failed}) {
     if (failed > 0) return failed == 1 ? '1 change could not be saved' : '$failed changes could not be saved';

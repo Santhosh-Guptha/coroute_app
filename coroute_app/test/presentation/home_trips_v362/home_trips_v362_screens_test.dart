@@ -42,6 +42,7 @@ import 'package:coroute_app/domain/trips/trips_v362.dart';
 import 'package:coroute_app/presentation/commute/commute_screen.dart';
 import 'package:coroute_app/presentation/onboarding/permissions_screen.dart';
 import 'package:coroute_app/presentation/home_trips_v362/explore_v362_screen.dart';
+import 'package:coroute_app/presentation/finding/find_anything_catalog.dart';
 import 'package:coroute_app/presentation/home_trips_v362/home_v362_screen.dart';
 import 'package:coroute_app/presentation/home_trips_v362/ht_widgets_v362.dart' show HtLevelChip;
 import 'package:coroute_app/presentation/home_trips_v362/ride_key_sheet.dart';
@@ -550,6 +551,15 @@ void main() {
         expect(tester.getSize(find.byWidget(e.widget)).height, greaterThanOrEqualTo(48));
       }
     });
+  });
+
+  // v3.62 QA: Find anything "Explore" pushed the old 3.58 Explore screen.
+  testWidgets('Find anything Explore opens the v3.62 Explore (no shell: pushed)', (tester) async {
+    final entry = FindAnythingCatalog.build().firstWhere((e) => e.id == 'action:explore');
+    await _pump(tester, () => _launcher((ctx) => FindAnythingCatalog.openEntry(ctx, entry)));
+    await _go(tester);
+    expect(find.byType(ExploreV362Screen), findsOneWidget);
+    expect(find.byKey(const Key('explore_v362')), findsWidgets);
   });
 
   group('Road cred off', () {

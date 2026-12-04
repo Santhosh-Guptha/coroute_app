@@ -44,6 +44,24 @@ class ProfileStats {
         if (clubs != null) ProfileStat('clubs', clubs == 1 ? 'Club' : 'Clubs', '$clubs'),
       ];
 
+  /// v3.62 QA: the server's ride totals for my header: the larger of the profile totals (GET /me/profile, from the
+  /// rides stored) and the Road cred counters (verified km and finished rides), each null until it answered. The
+  /// profile totals alone showed "1 Ride · 3 km" for a rider with 60 rides on the Road cred record.
+  static (double?, int?) serverTotals({double? statsKm, int? statsRides, double? credKm, int? credRides}) {
+    double? km = statsKm;
+    if (credKm != null && (km == null || credKm > km)) km = credKm;
+    int? rides = statsRides;
+    if (credRides != null && (rides == null || credRides > rides)) rides = credRides;
+    return (km, rides);
+  }
+
+  /// v3.62 QA: my clubs = the clubs and crews I am in (crews from GET /crews, operator clubs from GET /clubs; one
+  /// club listed by both counts once). Null while neither list has answered (the cell is left out, never "0").
+  static int? clubCount({Iterable<String>? crewIds, Iterable<String>? clubCrewIds}) {
+    if (crewIds == null && clubCrewIds == null) return null;
+    return {...?crewIds, ...?clubCrewIds}.length;
+  }
+
   /// Another rider's header. [trips] / [km] are null when the rider keeps totals for friends (a lock). Their own
   /// friend and club counts are not sent by the gateway, so the header shows what we share: mutual friends and crews
   /// in common.
@@ -56,8 +74,9 @@ class ProfileStats {
       [
         ProfileStat('rides', trips == 1 ? 'Ride' : 'Rides', trips == null ? null : '$trips', locked: trips == null),
         ProfileStat('km', 'km', km == null ? null : thousands(km), locked: km == null),
-        ProfileStat('mutual', 'Mutual friends', '$mutualFriends'),
-        if (crewsInCommon > 0) ProfileStat('crews', 'Crews in common', '$crewsInCommon'),
+        // v3.62 QA: "1 crews in common" read wrong: singular for one.
+        ProfileStat('mutual', mutualFriends == 1 ? 'Mutual friend' : 'Mutual friends', '$mutualFriends'),
+        if (crewsInCommon > 0) ProfileStat('crews', crewsInCommon == 1 ? 'Crew in common' : 'Crews in common', '$crewsInCommon'),
       ];
 
   /// "4,820"; non-finite or negative values are 0.

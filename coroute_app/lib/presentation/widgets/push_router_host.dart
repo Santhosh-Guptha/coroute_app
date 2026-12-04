@@ -23,6 +23,7 @@ import '../../domain/notify/foreground_notice.dart';
 import '../../domain/notify/notice_dedupe.dart';
 import '../../data/services/safety_service.dart';
 import '../../domain/notify/push_routing.dart';
+import '../../domain/notify/status_text.dart';
 import '../../domain/notify/sos_push_twin.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import '../../domain/notify/push_kinds.dart';
@@ -35,6 +36,8 @@ import '../social/profile_screen.dart';
 import '../../data/services/engagement_service.dart';
 import '../social/friends_screen.dart';
 import '../../data/services/feature_flags_service.dart';
+import '../../data/services/place_review_service.dart';
+import '../reviews_after_v362/rev_my_reviews_v362.dart';
 import '../../data/services/road_cred_service.dart';
 import '../road_cred/rew_hub_screen.dart';
 import 'feature_switch.dart';
@@ -67,7 +70,8 @@ class PushRouterHost extends StatefulWidget {
   static ({String title, String body})? groupSosInboxText(SosAlertModel a, {String? myUserId}) {
     if (a.resolved || a.userId == myUserId || a.isChecking) return null;
     final full = a.userName.trim();
-    final first = full.isEmpty ? 'a rider' : full.split(RegExp(r'\s+')).first;
+    final short = StatusText.safetyName(full);
+    final first = short.isEmpty ? 'a rider' : short; // v3.62 QA5: "QA Captain" is not just "QA"
     final crash = a.alertType.contains('CRASH');
     return (
       title: crash ? 'Crash alert for $first' : 'SOS from $first',
@@ -266,6 +270,14 @@ class _PushRouterHostState extends State<PushRouterHost> {
         await Navigator.of(navContext).push(MaterialPageRoute<void>(builder: (_) => const AccountScreen()));
       case PushDestination.profile:
         await MyProfileScreen.open(navContext);
+      // v3.62 QA: a moderated review opens My reviews (reviewsV2); off, my profile as before.
+      case PushDestination.myReviews:
+        final reviews = navContext.read<PlaceReviewService?>();
+        if (reviews != null && navContext.featureOnNow(FeatureFlagsService.reviewsV2Flag)) {
+          await MyReviewsScreenV362.open(navContext, reviews);
+        } else {
+          await MyProfileScreen.open(navContext);
+        }
       // v3.62 Road cred pushes: the hub while `roadCred` is on; with it off nothing happens, as for any type the app
       // did not know before (the gateway sends these only while its own Road cred switch is on).
       case PushDestination.roadCred:
@@ -337,6 +349,7 @@ class _PushRouterHostState extends State<PushRouterHost> {
       case PushDestination.settings:
       case PushDestination.security:
       case PushDestination.profile:
+      case PushDestination.myReviews:
       case PushDestination.appUpdate:
       case PushDestination.none:
         break;

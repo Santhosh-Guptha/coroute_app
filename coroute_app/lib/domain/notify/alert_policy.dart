@@ -11,6 +11,7 @@ import '../tracking/bearing.dart';
 import '../tracking/geo_math.dart';
 import 'alert_priority.dart';
 import 'relation.dart';
+import 'status_text.dart';
 
 /// Which notification channel an alert uses. [hazard]: accident warnings on my route
 /// (amber); [social]: other riding groups nearby (silent).
@@ -229,7 +230,10 @@ class AlertPolicy {
     for (final e in events) {
       if (!e.open || e.userId == null) continue;
       final mine = e.userId == me.userId;
-      final who = e.userName.isNotEmpty ? e.userName : 'A rider';
+      // v3.62 QA5: short name in SOS / alert texts ("QA Captain", not "QA" and not a full surname).
+      // v3.62 review: the safety name (as the gateway's, never "Chandrase."); '' for a name of punctuation only.
+      final name = StatusText.safetyName(e.userName);
+      final who = name.isNotEmpty ? name : 'A rider';
       final dur = e.durationAt(nowMs);
       final where = e.placeName.isNotEmpty ? ' near ${e.placeName}' : '';
       switch (e.type) {

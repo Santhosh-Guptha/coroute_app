@@ -498,21 +498,22 @@ class HudTripChart extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // v3.62 QA5 (B37: an empty "Speed over the ride" box): no card until there is something to draw (two points and
+    // some movement; an all-zero trace drew nothing).
+    if (trace.length < 2 || !trace.any((v) => v > 0)) return const SizedBox.shrink();
     final minutes = (trace.length * stepMs / 60000).round();
     return _Card(
       cardKey: const Key('hud_trip_chart'),
       title: 'Speed over the ride',
-      trailing: Text(trace.isEmpty ? '' : '$minutes min', style: AppText.caption),
+      trailing: Text('$minutes min', style: AppText.caption),
       child: SizedBox(
         height: 96,
-        child: trace.length < 2
-            ? Center(child: Text('The chart starts after a few minutes of riding.', style: AppText.caption, textAlign: TextAlign.center))
-            : RepaintBoundary(
-                child: CustomPaint(
-                  painter: _TracePainter(trace: trace, limit: limitKmh, line: AppTheme.primary, area: AppTheme.primary.withValues(alpha: 0.14), grid: AppTheme.border, limitColor: AppTheme.danger),
-                  size: Size.infinite,
-                ),
-              ),
+        child: RepaintBoundary(
+          child: CustomPaint(
+            painter: _TracePainter(trace: trace, limit: limitKmh, line: AppTheme.primary, area: AppTheme.primary.withValues(alpha: 0.14), grid: AppTheme.border, limitColor: AppTheme.danger),
+            size: Size.infinite,
+          ),
+        ),
       ),
     );
   }

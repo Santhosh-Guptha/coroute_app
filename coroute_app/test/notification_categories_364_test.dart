@@ -80,7 +80,8 @@ void main() {
     expect(PushRouting.routeFor('CREW_RIDE_ANSWER', {'crewId': 'c_1'}).destination, PushDestination.crewPoll);
     expect(PushRouting.routeFor('CREW_DELETED', {'crewId': 'c_1'}).destination, PushDestination.crewInvites);
     expect(PushRouting.routeFor('SECURITY_NEW_DEVICE', const {}).destination, PushDestination.security);
-    expect(PushRouting.routeFor('REVIEW_MODERATED', const {}).destination, PushDestination.profile);
+    // v3.62 QA: My reviews (the host falls back to my profile while reviewsV2 is off).
+    expect(PushRouting.routeFor('REVIEW_MODERATED', const {}).destination, PushDestination.myReviews);
     expect(PushRouting.routeFor('APP_UPDATE', const {}).destination, PushDestination.appUpdate);
     final fr = PushRouting.routeFor('FRIEND_REQUEST', {'requestId': 'fr_1', 'action': 'accept'});
     expect(fr.action, 'accept');

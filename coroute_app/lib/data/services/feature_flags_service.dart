@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'api_client.dart';
 import 'realtime_service.dart';
+import '../../domain/net/resume_throttle.dart';
 
 /// 3.55 admin feature switches ("kill switches").
 ///
@@ -36,6 +37,7 @@ class FeatureFlagsService extends ChangeNotifier {
   StreamSubscription<Map<String, dynamic>>? _sub;
   Timer? _timer;
   AppLifecycleListener? _lifecycle;
+  final ResumeThrottle _resumeGate = ResumeThrottle(); // v3.62 QA
   bool _hadToken = false;
   bool _started = false;
   bool _disposed = false;
@@ -141,7 +143,10 @@ class FeatureFlagsService extends ChangeNotifier {
     _api.addListener(_onApiChanged);
     _timer = Timer.periodic(refreshEvery, (_) => refresh());
     try {
-      _lifecycle = AppLifecycleListener(onResume: () => refresh());
+      // v3.62 QA: at most one resume refresh per 30 s (a dialog loop made a 429 storm).
+      _lifecycle = AppLifecycleListener(onResume: () {
+        if (_resumeGate.allow()) refresh().ignore();
+      });
     } catch (_) {
       // No binding (pure unit tests): resume refresh is not needed there.
     }

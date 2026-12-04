@@ -416,6 +416,14 @@ class CoRouteApp extends StatelessWidget {
           final queue = SqfliteTrackQueue();
           // 3.56 (round 6): nothing is recorded within 300 m of a private place (phone-only list).
           PrivatePlacesStore.shared.load().ignore();
+          // v3.62 QA (privacy): the zones follow the signed-in rider (each rider's own; none in use when signed out).
+          final auth = ctx.read<AuthService>();
+          void followZones() {
+            if (!auth.isLoading) PrivatePlacesStore.shared.useRider(auth.currentUserId).ignore();
+          }
+
+          auth.addListener(followZones);
+          followZones();
           return TrackRecorder(queue, TrackUploader(ctx.read<ApiClient>(), queue))..isPrivate = PrivatePlacesStore.shared.isNear;
         }),
         ChangeNotifierProvider<P2pMeshService>(create: (_) => P2pMeshService()),
@@ -461,7 +469,20 @@ class CoRouteApp extends StatelessWidget {
         // v3.64 planned trips: My trips, invitations, RSVP, Start ride / Join ride (a plan is never the live ride).
         // v3.57.7 trips in the phone calendar, and the daily commute's saved places (both on this phone).
         ChangeNotifierProvider<TripCalendarSync>(create: (_) => TripCalendarSync()),
-        ChangeNotifierProvider<SavedPlacesStore>(create: (_) => SavedPlacesStore()),
+        // v3.62 QA (privacy): saved places follow the signed-in rider (another rider never sees their home / work).
+        // v3.62 review: bound at start-up (not when Commute first opens), so the start-up read moves the old list
+        // to the rider signed in, and a sign-out clears the places (and their reminders) even if Commute never opened.
+        ChangeNotifierProvider<SavedPlacesStore>(lazy: false, create: (ctx) {
+          final store = SavedPlacesStore();
+          final auth = ctx.read<AuthService>();
+          void follow() {
+            if (!auth.isLoading) store.useRider(auth.currentUserId).ignore();
+          }
+
+          auth.addListener(follow);
+          follow();
+          return store;
+        }),
         ChangeNotifierProvider<TripPlansService>(
             create: (ctx) => TripPlansService(ctx.read<ApiClient>(), ctx.read<ConvoyService>(), realtime: ctx.read<RealtimeService>())..calendar = ctx.read<TripCalendarSync>()),
         // v3.64 push notifications for everything: categories and quiet hours (GET/PUT /api/me/notification-prefs).
@@ -1478,6 +1499,8 @@ class _SessionBinderState extends State<_SessionBinder> with WidgetsBindingObser
     auth.beforeSignOut.add(push.unregisterNow);
     auth.afterSignOut.add(trips.clearLocal);
     auth.afterSignOut.add(StartupWarmup.reset); // round 7: screen caches (profiles, crews, leaderboard) forgotten at sign-out
+    // v3.62 review (privacy): the OS keeps scheduled commute reminders ("Time to leave for Home") after sign-out.
+    auth.afterSignOut.add(SavedPlacesStore.cancelAllReminders);
     SessionGuard.instance.addListener(_guardChanged);
   }
 

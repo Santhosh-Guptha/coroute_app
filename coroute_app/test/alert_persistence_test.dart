@@ -175,7 +175,7 @@ void main() {
 
       expect(engine.spokenLines.length, 1, reason: 'Alert should be spoken once on initial occurrence');
       final firstSpoken = engine.spokenLines.first;
-      expect(firstSpoken, contains('Pack Rider'));
+      expect(firstSpoken, contains('Pack has been stopped'));
 
       // Check SharedPreferences directly to confirm persistence
       final prefs = await SharedPreferences.getInstance();

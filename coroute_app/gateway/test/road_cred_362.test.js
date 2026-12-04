@@ -275,3 +275,24 @@ test('ride hook is wired after the rider score and never throws into the ride pa
   await broken.onTripFinished(ride({ riders: ['u_x'] }));
   await broken.onTripFinished({ meta: null, perMember: null, events: null });
 });
+
+// v3.62 QA (QA5 #6): the club page named "qa_private" as Sweeper of the month to another member although that rider
+// keeps patches and awards to themselves. Hidden riders are not named; the others show their display name.
+test('club awards: a rider who hides patches is not named to other members; display name otherwise', async () => {
+  const a = await rider('QA Captain');
+  const b = await rider('QA Private');
+  const crew = (await t.api('POST', '/crews', { name: 'Award Privacy Riders', visibility: 'public' }, a.token)).json.crew;
+  assert.equal((await t.api('POST', `/communities/${crew.crewId}/join`, null, b.token)).json.status, 'MEMBER');
+  const r = ride({ riders: [a.user.userId, b.user.userId], lead: a.user.userId, sweep: b.user.userId, startedAt: Date.now() - 5 * 3600e3 });
+  r.meta.crewId = crew.crewId;
+  await rc().onTripFinished(r);
+  const shown = (await t.api('GET', `/crews/${crew.crewId}/road-cred`, null, a.token)).json.awards.find((x) => x.id === 'sweeper_of_month');
+  assert.equal(shown.rider.displayName, 'QA P.', 'the short display name (never "QA" for both riders, never the surname)');
+  assert.equal(shown.rider.username, b.user.username, 'older apps read the username');
+  assert.equal((await t.api('PATCH', '/me/privacy', { friendsSee: { patches: false } }, b.token)).status, 200);
+  const hidden = (await t.api('GET', `/crews/${crew.crewId}/road-cred`, null, a.token)).json.awards.find((x) => x.id === 'sweeper_of_month');
+  assert.deepEqual(hidden.rider, { hidden: true });
+  assert.ok(!JSON.stringify(hidden).includes(b.user.username), 'the username is not sent');
+  const own = (await t.api('GET', `/crews/${crew.crewId}/road-cred`, null, b.token)).json.awards.find((x) => x.id === 'sweeper_of_month');
+  assert.equal(own.rider.displayName, 'QA P.', 'the rider still sees their own award');
+});

@@ -383,7 +383,8 @@ extension _PermissionsV362 on _PermissionsScreenState {
               children: [
                 DsScreenHeader(
                   title: 'Permissions',
-                  onBack: widget.gate ? null : () => Navigator.maybePop(context),
+                  // v3.62 QA5 (B1): the start flow's gate has a back arrow too (back = the ride does not start, same as Android Back).
+                  onBack: () => Navigator.maybePop(context),
                 ),
                 const SizedBox(height: Space.s12),
                 ...body,

@@ -79,7 +79,11 @@ class _SettingEntry {
     this.trailingWidget,
     this.searchOnly = false,
     this.badge,
+    this.opensDialog = false,
   });
+
+  /// v3.62 QA: the row opens a dialog (no chevron, which promises a page).
+  final bool opensDialog;
 
   _SettingEntry copyWith({String? title, String? valueLine, bool? changedByYou}) => _SettingEntry(
         id: id,
@@ -95,6 +99,7 @@ class _SettingEntry {
         trailingWidget: trailingWidget,
         searchOnly: searchOnly,
         badge: badge,
+        opensDialog: opensDialog,
       );
 
   bool matches(String query, Set<String> synonyms) {
@@ -631,24 +636,37 @@ mixin _SettingsIndex<T extends StatefulWidget> on State<T> {
               icon: Icons.military_tech_rounded,
               title: SetRewardsScreen.rowTitle,
               valueLine: SetRewardsScreen.rowSubtitle,
-              keywords: const ['road cred', 'road points', 'patches', 'badges', 'level', 'who sees my riding'],
+              keywords: const ['road cred', 'road points', 'patches', 'badges', 'level', 'who sees what'],
               onTap: () => SetRewardsScreen.open(context),
             ),
+          // v3.62 QA: one leaderboard switch. With the redesign on it lives in "Who sees what" and this row opens it
+          // (same label); off, the switch stays here.
           if (friends != null && publicLeaderboard != null)
-            _SettingEntry(
-              id: 'public_leaderboard',
-              rowKey: 'settings_public_leaderboard',
-              icon: Icons.emoji_events_rounded,
-              title: 'Public leaderboard',
-              valueLine: publicLeaderboard ? 'Visible on leaderboards' : 'Hidden',
-              changedByYou: !publicLeaderboard,
-              keywords: const ['score', 'rank', 'privacy'],
-              switchValue: publicLeaderboard,
-              onSwitchChanged: (v) async {
-                final err = await friends.setPublicLeaderboard(v);
-                if (err != null) host.onSay(err);
-              },
-            ),
+            context.featureOn(FeatureFlagsService.redesignV362Flag)
+                ? _SettingEntry(
+                    id: 'public_leaderboard',
+                    rowKey: 'settings_public_leaderboard',
+                    icon: Icons.emoji_events_rounded,
+                    title: ProfilePrivacyV362Screen.leaderboardLabel,
+                    valueLine: '${publicLeaderboard ? 'On' : 'Off'} · in ${ProfilePrivacyV362Screen.title}',
+                    changedByYou: !publicLeaderboard,
+                    keywords: const ['score', 'rank', 'privacy', 'leaderboard', 'who sees what'],
+                    onTap: () => ProfilePrivacyV362Screen.open(context),
+                  )
+                : _SettingEntry(
+                    id: 'public_leaderboard',
+                    rowKey: 'settings_public_leaderboard',
+                    icon: Icons.emoji_events_rounded,
+                    title: ProfilePrivacyV362Screen.leaderboardLabel,
+                    valueLine: publicLeaderboard ? 'Visible on leaderboards' : 'Hidden',
+                    changedByYou: !publicLeaderboard,
+                    keywords: const ['score', 'rank', 'privacy', 'leaderboard'],
+                    switchValue: publicLeaderboard,
+                    onSwitchChanged: (v) async {
+                      final err = await friends.setPublicLeaderboard(v);
+                      if (err != null) host.onSay(err);
+                    },
+                  ),
           // v3.62 "Who sees what" (owner, 4 Dec 2026): the one profile privacy screen (redesign only).
           if (friends != null && context.featureOn(FeatureFlagsService.redesignV362Flag))
             _SettingEntry(
@@ -656,8 +674,8 @@ mixin _SettingsIndex<T extends StatefulWidget> on State<T> {
               rowKey: 'settings_who_sees_what',
               icon: Icons.visibility_rounded,
               title: ProfilePrivacyV362Screen.title,
-              valueLine: 'Everyone sees your ride summary; you choose what friends see',
-              keywords: const ['privacy', 'profile', 'bio', 'city', 'ride stats', 'friends', 'garage', 'patches', 'who sees my riding', 'ride totals'],
+              valueLine: ProfilePrivacyV362Screen.subtitle,
+              keywords: const ['privacy', 'profile', 'bio', 'city', 'ride stats', 'friends', 'garage', 'patches', 'who sees what', 'leaderboard', 'ride totals'],
               onTap: () => ProfilePrivacyV362Screen.open(context),
             ),
           _SettingEntry(
@@ -830,6 +848,16 @@ class _SettingsSearchBodyState extends State<SettingsSearchBody> with _SettingsI
         ));
       }
     }
+    // v3.62 QA: the pages one level down are found by their names ("reset", "defaults" found nothing).
+    if (widget.v362 && _query.trim().isNotEmpty) {
+      final q = _query.trim().toLowerCase();
+      final pages = [
+        for (final c in SettingsSearchBody.v2Cards)
+          for (final r in _v2Rows(c, _lastById))
+            if (r.id.startsWith('group_') && r.title.toLowerCase().contains(q)) r,
+      ];
+      if (pages.isNotEmpty) filtered.insert(0, _SettingSection(id: 'pages', title: 'Pages', entries: pages));
+    }
 
     final textScale = MediaQuery.textScalerOf(context).scale(1);
 
@@ -850,7 +878,9 @@ class _SettingsSearchBodyState extends State<SettingsSearchBody> with _SettingsI
                     DsScreenHeader(
                       title: SettingsScreen.title,
                       onBack: () => Navigator.maybePop(context),
-                      trailing: context.featureOn('findAnything')
+                      // v3.62 QA: one way to search on the v3.62 Settings (the field below); the Find button stays on
+                      // the older layout only.
+                      trailing: context.featureOn('findAnything') && !widget.v362
                           ? DsRoundButton(
                               key: const Key('settings_find_anything'),
                               icon: Icons.manage_search_rounded,
@@ -1191,11 +1221,15 @@ class _SettingsGroupPageState extends State<_SettingsGroupPage> with _SettingsIn
               icon: Icons.restart_alt_rounded,
               title: 'Reset ${sec.title.toLowerCase()}',
               valueLine: _resetWhat[sec.id] ?? sec.title,
+              opensDialog: true,
               onTap: () async {
                 if (!await _confirmReset(sec.title, _resetWhat[sec.id] ?? sec.title)) return;
                 await sec.onReset!();
-                host.onSay('${sec.title} reset to defaults');
-                if (mounted) setState(() {});
+                // v3.62 QA: the confirmation on this page (the Settings screen's own messenger sat under it).
+                if (mounted) {
+                  setState(() {});
+                  showAppToast(context, '${sec.title} reset to defaults');
+                }
               },
             ),
       ];
@@ -1212,7 +1246,7 @@ class _SettingsGroupPageState extends State<_SettingsGroupPage> with _SettingsIn
       pageKey: Key('settings_group_page_${g.id}'),
       title: g.title,
       children: [
-        _V2CardHeader(icon: g.icon, title: g.title),
+        // v3.62 QA: the page title once (a section label with the same words repeated it).
         const SizedBox(height: Space.s8),
         DsCard(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
@@ -1329,7 +1363,7 @@ class _SettingsSearchTile extends StatelessWidget {
                   const SizedBox(width: Space.s8),
                   Flexible(child: OsChip(badge, tone: OsChipTone.ok)),
                 ],
-                Icon(Icons.chevron_right_rounded, color: AppTheme.muted),
+                if (!entry.opensDialog) Icon(Icons.chevron_right_rounded, color: AppTheme.muted),
               ],
             ],
           ),

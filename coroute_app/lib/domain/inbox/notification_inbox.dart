@@ -99,6 +99,11 @@ InboxKind kindOfPush(String type, {String? cat}) {
   }
 }
 
+/// v3.62 QA: a past group SOS / crash push ("SOS from…", "Crash alert for…") once no ride is active: its live card
+/// went with the ride, so the row says "Ride ended" and opens nothing (during the ride it still opens the ride).
+bool inboxRideEnded(InboxItem i, {required bool inRide}) =>
+    !inRide && i.kind == InboxKind.safety && i.target.kind == InboxTargetKind.push;
+
 bool inboxMatches(InboxItem i, InboxFilter f) => switch (f) {
       InboxFilter.all => true,
       InboxFilter.rides => i.kind == InboxKind.rides,
