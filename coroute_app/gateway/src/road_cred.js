@@ -210,7 +210,8 @@ function streakWeeksOf(rides, now = Date.now()) {
 
 // ------------------------------------------------------------------ badges (patches)
 const TIERS = Object.freeze(['common', 'rare', 'epic', 'legendary']);
-const b = (id, tier, name, hint, counter, total) => Object.freeze({ id, tier, name, hint, rule: Object.freeze({ counter, total }) });
+// v3.62: `detail` is what an Epic / Legendary patch was for, sent only once it is earned (its `hint` is a teaser).
+const b = (id, tier, name, hint, counter, total, detail = '') => Object.freeze({ id, tier, name, hint, detail: detail || hint, rule: Object.freeze({ counter, total }) });
 const BADGES = Object.freeze([
   b('km100_ride', 'common', '100 km club', 'One ride of 100 km, start to finish', 'longestRideKm', 100),
   b('km300_ride', 'common', '300 km club', 'One ride of 300 km, start to finish', 'longestRideKm', 300),
@@ -227,13 +228,13 @@ const BADGES = Object.freeze([
   b('km1000', 'rare', '1,000 km club', '1,000 verified km', 'km', 1000),
   b('dawn_patrol', 'rare', 'Dawn patrol', '10 rides that start before 6:30 am', 'sunriseRides', 10),
   b('trusted_reviewer', 'rare', 'Trusted reviewer', 'Riders marked your reviews helpful 10 times', 'helpfulReceived', 10),
-  b('chai_legend', 'epic', 'Chai stop legend', 'Something waits after 25 food stop reviews', 'foodReviews', 25),
-  b('tail_gunner', 'epic', 'Tail gunner', 'Something waits on your 5th sweep', 'swept', 5),
-  b('km5000', 'epic', 'Five thousand', 'Something waits past 5,000 km', 'km', 5000),
-  b('first_multi_day', 'epic', 'First multi-day trip', 'Something waits on a trip of two days or more', 'multiDay', 1),
-  b('long_hauler', 'legendary', 'Long hauler', 'Something waits past 15,000 km', 'km', 15000),
-  b('road_marshal', 'legendary', 'Road marshal', 'Something waits after 25 rides led', 'led', 25),
-  b('founder', 'legendary', 'Founder', 'Something waits for a club you start', 'foundedClub', 1),
+  b('chai_legend', 'epic', 'Chai stop legend', 'Something waits after 25 food stop reviews', 'foodReviews', 25, 'Reviewed 25 food stops'),
+  b('tail_gunner', 'epic', 'Tail gunner', 'Something waits on your 5th sweep', 'swept', 5, 'Swept 5 group rides'),
+  b('km5000', 'epic', 'Five thousand', 'Something waits past 5,000 km', 'km', 5000, 'Rode past 5,000 km'),
+  b('first_multi_day', 'epic', 'First multi-day trip', 'Something waits on a trip of two days or more', 'multiDay', 1, 'Rode a trip of two days or more'),
+  b('long_hauler', 'legendary', 'Long hauler', 'Something waits past 15,000 km', 'km', 15000, 'Rode past 15,000 km'),
+  b('road_marshal', 'legendary', 'Road marshal', 'Something waits after 25 rides led', 'led', 25, 'Led 25 rides'),
+  b('founder', 'legendary', 'Founder', 'Something waits for a club you start', 'foundedClub', 1, 'Started a club'),
 ]);
 const BADGE_BY_ID = new Map(BADGES.map((x) => [x.id, x]));
 const MYSTERY = new Set(['epic', 'legendary']);
@@ -258,6 +259,9 @@ function badgeList(counters, earned = {}, pins = []) {
       earnedAt: e ? e.earnedAt : null, revealSeen: !!(e && e.revealSeen), pinned: pins.includes(x.id),
     };
     if (state === 'earned' || !MYSTERY.has(x.tier)) out.name = x.name;
+    // v3.62: once earned, the real line (`detail`, and `hint` too so older apps stop showing the teaser). A locked or
+    // in-progress Epic / Legendary patch keeps only its teaser.
+    if (state === 'earned') { out.detail = x.detail; out.hint = x.detail; }
     return out;
   });
 }
@@ -894,7 +898,7 @@ class RoadCred {
     const p = this.privacy(target);
     const doc = await this.riderDoc(target.userId);
     const level = riderLevel(doc.counters, doc.levelHigh);
-    const earned = BADGES.filter((x) => doc.badges && doc.badges[x.id]).map((x) => ({ id: x.id, tier: x.tier, name: x.name, earnedAt: doc.badges[x.id].earnedAt, pinned: (doc.pins || []).includes(x.id) }));
+    const earned = BADGES.filter((x) => doc.badges && doc.badges[x.id]).map((x) => ({ id: x.id, tier: x.tier, name: x.name, detail: x.detail, earnedAt: doc.badges[x.id].earnedAt, pinned: (doc.pins || []).includes(x.id) }));
     const show = (k, v) => (canSee(p[k], rel) ? v : HIDDEN);
     return {
       username: target.username || '',

@@ -225,6 +225,8 @@ function buildTripReport({ meta, tracksByUser, events, deviceStatsByUser = null,
       topSpeedKmh: stats.maxKmh,
       avgSpeedKmh: stats.avgMovingKmh,
       riderCount: members.length,
+      // v3.62: the room's seats and whether it was a group ride (a group ride one rider joined is not "solo").
+      ...(() => { const s = tripSeatsOf(meta, members.length); return { ...(s.seats > 0 ? { seats: s.seats } : {}), group: s.group }; })(),
       stopCount: stats.stops,
       movingMs: stats.movingMs,
       restMs: stats.restMs,
@@ -267,4 +269,49 @@ function rawDevPillion(raw) {
   return raw && typeof raw === 'object' ? raw.pillionDistanceM : undefined;
 }
 
-module.exports = { buildTripReport, deviceStats, destinationByTrack, sosRecap, sosClosedHow, partlyRecorded, pillionIntervals, splitSeatDistance, REPORT_VERSION: 2 };
+/**
+ * v3.62: the seats of a ride room and whether it was a group (pack) ride, for the trip records the app syncs. The
+ * ride log said "solo" for a group ride that only one rider joined, because the records carried only riderCount.
+ * `seats` is the capacity stored on the convoy (never the server ceiling: rides from before capacities were stored
+ * have none, so 0). `group` follows the server's own solo rule (`ConvoysService.isSoloRide`): solo only when payments
+ * are on and the stored capacity is one seat; a ride with no stored capacity was a group ride. Pure.
+ */
+function tripSeatsOf(meta, riderCount = 0, { paymentsEnabled = config.paymentsEnabled } = {}) {
+  const cap = Number(meta && meta.capacity);
+  const seats = Number.isFinite(cap) && cap >= 1 ? Math.min(1000, Math.floor(cap)) : 0;
+  const riders = Number(riderCount) || 0;
+  if (!meta) return { seats: 0, group: riders >= 2 };
+  const solo = paymentsEnabled !== false && seats === 1;
+  return { seats, group: riders >= 2 || !solo };
+}
+
+/**
+ * v3.62: a stored trip record as the app reads it, with `seats` and `group` (additive: older apps ignore them).
+ * `meta` is the ride room's convoy meta when the trip has a groupId and no stored seats (read only, never written
+ * back); undefined when not looked up. A record that already carries seats / group keeps them. Pure.
+ */
+function tripWire(trip, meta, opts) {
+  if (!trip || typeof trip !== 'object') return trip;
+  const riders = Number(trip.riderCount) || 0;
+  let seats = Number.isFinite(Number(trip.seats)) && Number(trip.seats) > 0 ? Math.min(1000, Math.floor(Number(trip.seats))) : 0;
+  let group = typeof trip.group === 'boolean' ? trip.group : null;
+  if (meta && (seats === 0 || group === null)) {
+    const fromMeta = tripSeatsOf(meta, riders, opts);
+    if (seats === 0) seats = fromMeta.seats;
+    if (group === null) group = fromMeta.group;
+  }
+  if (group === null) group = riders >= 2 || seats >= 2;
+  return { ...trip, ...(seats > 0 ? { seats } : {}), group };
+}
+
+/** v3.62: the groupIds of trips that need their convoy meta for `tripWire` (no stored seats or group flag). */
+function tripsNeedingMeta(trips) {
+  const ids = new Set();
+  for (const t of trips || []) {
+    if (!t || !t.groupId) continue;
+    if (!(Number(t.seats) > 0) || typeof t.group !== 'boolean') ids.add(String(t.groupId));
+  }
+  return [...ids];
+}
+
+module.exports = { buildTripReport, deviceStats, destinationByTrack, sosRecap, sosClosedHow, partlyRecorded, pillionIntervals, splitSeatDistance, tripSeatsOf, tripWire, tripsNeedingMeta, REPORT_VERSION: 2 };

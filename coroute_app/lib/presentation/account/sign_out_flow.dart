@@ -90,7 +90,8 @@ class SignOutFlow {
             const SizedBox(height: 12),
             DsCard(
               tinted: true,
-              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+              // v3.62 polish: 16 dp on the right so the hint does not run into the card edge.
+              padding: const EdgeInsets.fromLTRB(4, 4, 16, 4),
               child: CheckboxListTile(
                 key: const Key('signout_keep_emergency'),
                 contentPadding: EdgeInsets.zero,

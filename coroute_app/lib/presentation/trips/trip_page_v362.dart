@@ -125,7 +125,8 @@ extension _TripPageV362 on _TripPageScreenState {
             Padding(
               padding: const EdgeInsets.fromLTRB(8, 4, 8, 0),
               child: Row(children: [
-                IconButton(tooltip: 'Back', onPressed: () => Navigator.of(context).maybePop(), constraints: const BoxConstraints(minWidth: 48, minHeight: 48), icon: const Icon(Icons.arrow_back_rounded)),
+                // v3.62 polish: the shared round back button of the design kit.
+                const DsBackButton(key: Key('trip_v362_back')),
                 const Spacer(),
                 if (s.joinCode.isNotEmpty && !over)
                   IconButton(key: const Key('trip_v362_share'), tooltip: 'Share invite link', onPressed: () => shareTripInvite(context, s), constraints: const BoxConstraints(minWidth: 48, minHeight: 48), icon: const Icon(Icons.ios_share_rounded)),
@@ -184,7 +185,8 @@ extension _TripPageV362 on _TripPageScreenState {
                             child: TextButton(
                               key: const Key('trip_v362_whos_riding'),
                               onPressed: () => InviteStatusScreen.open(context, s.tripId),
-                              style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+                              // v3.62 polish: shared left-aligned style, lines up with the text above.
+                              style: dsLeadingTextButtonStyle(),
                               child: const Text("Who's riding"),
                             ),
                           ),
@@ -214,7 +216,9 @@ extension _TripPageV362 on _TripPageScreenState {
                       ),
                     ]),
                   ],
-                  if (!over) ...[const SizedBox(height: 12), _ridersCard(s, d)],
+                  // v3.62 polish: the pack card above already has the limit and counts.
+                  if (!over && (c.declined > 0 || (d?.riders ?? const <TripRider>[]).any((x) => x.rsvp == TripRsvp.going || x.rsvp == TripRsvp.maybe || x.rsvp == TripRsvp.invited)))
+                    ...[const SizedBox(height: 12), _ridersCard(s, d, packShown: true)],
                   if (s.chatAccess != TripChatAccess.none) ...[const SizedBox(height: 12), _chatRow(s)],
                   if (!over) ...[
                     const SizedBox(height: 12),

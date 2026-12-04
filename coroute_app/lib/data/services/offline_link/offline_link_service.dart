@@ -142,7 +142,6 @@ class OfflineLinkService extends ChangeNotifier implements MeshVoiceGate {
   int _lastDownlinkAt = 0;
   int _lastUplinkAt = 0;
   int _lastUdpRxMs = -1 << 40;
-  bool _permAsked = false;
   bool _started = false;
   bool _busy = false;
   int _capsAt = 0;
@@ -182,19 +181,12 @@ class OfflineLinkService extends ChangeNotifier implements MeshVoiceGate {
     _convoy.addListener(_onConvoy);
     _slow = Timer.periodic(const Duration(seconds: 1), (_) => _onSecond());
     _restoreKey().ignore();
-    _loadPermAsked().ignore();
   }
 
   Future<void> _restoreKey() async {
     final k = await _keys.load();
     final gid = _convoy.activeConvoy?.groupId;
     if (k != null && gid != null && k.groupId == gid && _keyring == null) _setKey(gid, k.key, k.epoch, persist: false);
-  }
-
-  Future<void> _loadPermAsked() async {
-    try {
-      _permAsked = await NearbyPermission.wasAsked();
-    } catch (_) {}
   }
 
   void _onConvoy() {
@@ -316,11 +308,24 @@ class OfflineLinkService extends ChangeNotifier implements MeshVoiceGate {
     final now = _clock();
     if (!_inGroupRide) {
       if (_mode != OfflineLinkMode.off) _setMode(OfflineLinkMode.off);
+      if (_needsNearby) {
+        _needsNearby = false; // v3.62: the "Allow nearby devices" action belongs to a group ride only
+        notifyListeners();
+      }
       return;
     }
     // Bluetooth turned on / permission granted later: looked at again every 30 s while not usable.
     if (_capsAt == 0 || (!_bleCaps.usable && now - _capsAt >= 30000)) await _loadCaps();
-    if (!_bleCaps.usable && !_permAsked && _bleCaps.available) await _askPermissionsOnce();
+    // v3.62 QA: no automatic system prompt from the ride loop any more. It fired on the first tick after a second
+    // rider joined (isSolo flips), which is exactly when a rider who joins and presses SOS at once makes the ride a
+    // group, so Android's full-screen "Nearby devices" dialog covered the incoming SOS. The mesh stays on UDP until
+    // the rider taps "Allow nearby devices" ([needsNearbyAccess] / [requestNearbyAccess]) or the pre-ride phone
+    // check asks; the radios start by themselves on the next caps read once it is granted.
+    final needs = _computeNeedsNearby();
+    if (needs != _needsNearby) {
+      _needsNearby = needs;
+      notifyListeners();
+    }
     final next = _switch.update(
       nowMs: now,
       inGroupRide: _inGroupRide && _keyring != null,
@@ -365,14 +370,28 @@ class OfflineLinkService extends ChangeNotifier implements MeshVoiceGate {
     _refreshChip();
   }
 
-  /// Shared with the pre-ride phone check and the rescue finder ([NearbyPermission]): the system prompt shows at
-  /// most once across the app, and not at all when the phone check already got it granted.
-  Future<void> _askPermissionsOnce() async {
-    _permAsked = true;
+  bool _needsNearby = false;
+
+  /// v3.62: Bluetooth LE is there but the "Nearby devices" permission is missing, during a group ride. The UI shows a
+  /// small "Allow nearby devices" action for it; nothing here ever opens the system dialog by itself.
+  bool get needsNearbyAccess => _needsNearby;
+
+  bool _computeNeedsNearby() {
+    final c = _bleCaps;
+    if (!_inGroupRide || !c.available || c.usable) return false;
+    return !(c.scanPermission && c.advertisePermission && c.connectPermission);
+  }
+
+  /// v3.62: the rider tapped "Allow nearby devices" (shared with the pre-ride phone check and the rescue finder
+  /// through [NearbyPermission]; opens app settings when Android will not ask again). Only ever from a tap.
+  Future<void> requestNearbyAccess() async {
     try {
-      await NearbyPermission.requestOnce(sdk: _bleCaps.sdk);
+      await NearbyPermission.request(sdk: _bleCaps.sdk);
     } catch (_) {}
     await _loadCaps();
+    final needs = _computeNeedsNearby();
+    if (needs != _needsNearby) _needsNearby = needs;
+    notifyListeners();
   }
 
   void _setMode(OfflineLinkMode m) {

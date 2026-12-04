@@ -197,6 +197,18 @@ class AuthService extends ChangeNotifier {
   bool get isAuthenticated => (_api.hasToken || _endedDuringRide) && _userId != null && !isGuest;
   bool get isMasterAdmin => roleIsAdmin(_role);
 
+  /// v3.62: a rider is saved on this phone but the keystore could not be read (a failed read, not "nothing saved"),
+  /// so the session is probably still there. The splash reads again instead of showing the sign-in screen.
+  bool get sessionUnread => !_isLoading && _api.storageReadFailed && !_api.hasToken && _userId != null && !isGuest;
+
+  /// v3.62: reads the saved session again after [sessionUnread]. Never clears anything. True when signed in now.
+  Future<bool> retrySavedSession() async {
+    if (!sessionUnread) return isAuthenticated;
+    final found = await _api.reloadFromStorage();
+    if (found) notifyListeners();
+    return isAuthenticated;
+  }
+
   /// True if the user is registered or designated as a pillion passenger.
   bool get isPillion =>
       (_vehicleType ?? '').trim().toLowerCase() == 'pillion rider' ||

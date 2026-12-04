@@ -112,9 +112,8 @@ class SetAppLockV362Screen extends StatelessWidget {
               onChanged: (on) async {
                 final err = await lock.setEnabled(on);
                 if (err != null && context.mounted) {
-                  ScaffoldMessenger.of(context)
-                    ..clearSnackBars()
-                    ..showSnackBar(SnackBar(content: Text(err)));
+                  // v3.62 polish: the shared error toast (icon, floating) instead of a hand-built snackbar.
+                  showAppToast(context, err, error: true);
                 }
               },
             ),

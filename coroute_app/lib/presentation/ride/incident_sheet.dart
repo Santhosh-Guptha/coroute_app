@@ -1,5 +1,6 @@
 import '../rescue/find_rider_button.dart'; // Round 10 rescue finder
 import '../rescue/rescue_beacon_panel.dart'; // Round 10 rescue beacon
+import '../offline_link/offline_link_widgets.dart'; // v3.62 "Allow nearby devices" action
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -73,6 +74,17 @@ class IncidentSheetBody extends StatelessWidget {
   const IncidentSheetBody({super.key, required this.convoyId, required this.subjectUserId, this.alertId, this.nowMs});
 
   static Future<void> _dial(BuildContext context, String phone) => dialNumber(context, phone);
+
+  /// v3.62: the line shown after "Mark as handled" (pure, for tests). Null when nothing needs saying.
+  static String? handledNote(CloseSosOutcome outcome, String riderName) {
+    final first = _first(riderName);
+    return switch (outcome) {
+      CloseSosOutcome.vetoStarted => 'Closing in about 10 s unless $first keeps the SOS open.',
+      CloseSosOutcome.failed => 'Could not close the SOS. Check your signal and try again.',
+      CloseSosOutcome.stillOpen => 'Your OK was counted. The SOS stays open until $first or a second rider confirms.',
+      _ => null,
+    };
+  }
 
   static String _first(String name) {
     final n = name.trim();
@@ -237,6 +249,7 @@ class IncidentSheetBody extends StatelessWidget {
                 : openMaps,
           ),
         if (emergency && id != null) FindRiderButton(alertId: id), // Round 10 rescue finder
+        if (emergency) const AllowNearbyDevicesAction(), // v3.62: asked only on this tap, never on SOS arrival
         if (phone.isNotEmpty) ...[
           const SizedBox(height: Space.s8),
           _BigButton(icon: Icons.call_outlined, label: L10n.t('incident.call', {'name': _first(inc.who)}), outlined: true, onPressed: () => _dial(context, phone)),
@@ -305,6 +318,15 @@ class IncidentSheetBody extends StatelessWidget {
                 );
                 return;
               }
+              // v3.62 QA: say what happened instead of closing the sheet silently (the SOS used to stay open
+              // with no word, and "End ride" stayed blocked).
+              final note = handledNote(outcome, inc.who);
+              if (note != null) {
+                final messenger = ScaffoldMessenger.maybeOf(context);
+                messenger?.clearSnackBars();
+                messenger?.showSnackBar(SnackBar(content: Text(note)));
+              }
+              if (outcome == CloseSosOutcome.failed) return; // keep the sheet so the rider can try again
               Navigator.of(context).maybePop();
             },
             icon: const Icon(Icons.task_alt_rounded),

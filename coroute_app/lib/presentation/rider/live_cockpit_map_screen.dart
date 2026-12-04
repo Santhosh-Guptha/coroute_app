@@ -12,6 +12,7 @@ import 'package:coroute_app/presentation/ride/guardian_sheet.dart';
 import 'package:coroute_app/presentation/ride/roll_call_card.dart';
 import 'package:coroute_app/data/services/solo_guardian_service.dart';
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:battery_plus/battery_plus.dart';
 import '../ride/navigate_to.dart';
@@ -66,6 +67,7 @@ import '../../data/services/weather_service.dart';
 import '../../domain/safety/ride_warning_mute.dart';
 import '../../domain/notify/alert_policy.dart';
 import '../../domain/notify/alert_priority.dart';
+import '../../data/services/road_cred_service.dart';
 import '../../domain/ride/ride_facts.dart';
 import '../../domain/road/cockpit_layout.dart';
 import '../../domain/safety/effective_speed_limit.dart';
@@ -242,6 +244,15 @@ class LiveCockpitMapScreen extends StatefulWidget {
   final bool isVisible;
   final RouteObserver<ModalRoute<void>>? routeObserver;
 
+  /// v3.62 QA tests: answers "is the fuel level unknown or stale?" in place of SafetyService (no SafetyService in the
+  /// cockpit widget tests).
+  @visibleForTesting
+  final Future<bool> Function()? debugFuelGaugeNeeded;
+
+  /// v3.62 safety audit tests: the ride safety prompts ("SLOW DOWN"...) in place of SafetyService's.
+  @visibleForTesting
+  final List<SafetyPrompt>? debugSafetyPrompts;
+
   const LiveCockpitMapScreen({
     super.key,
     required this.convoyId,
@@ -249,6 +260,8 @@ class LiveCockpitMapScreen extends StatefulWidget {
     this.focus,
     this.isVisible = true,
     this.routeObserver,
+    this.debugFuelGaugeNeeded,
+    this.debugSafetyPrompts,
   });
 
   /// Heading to draw for me: the compass while slow (GPS course is unreliable below 10 km/h).
@@ -280,6 +293,10 @@ class _Slot {
   /// A banner of its own (incident, assistance, hazard, discovery) instead of a [RideAlert].
   final Widget? child;
 
+  /// v3.62 owner QA: whose emergency this is (a rider id, or an assistance incident), null for other cards. "+N more"
+  /// next to a critical card counts different subjects only, so one rider's SOS never reads as two.
+  final String? subject;
+
   _Slot({
     required this.key,
     required this.tier,
@@ -292,6 +309,7 @@ class _Slot {
     AlertPriority? priority,
     int? order,
     this.child,
+    this.subject,
   })  : priority = priority ?? (tier == AlertTier.normal ? AlertPriority.routeInfo : AlertPriority.groupSafety),
         order = order ?? (tier == AlertTier.critical ? 300 : (tier == AlertTier.important ? 200 : 100));
 }
@@ -329,6 +347,18 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
   /// v3.62 QA (S2): where a critical alert card (my SOS, another rider's SOS / crash) ends (screen y), 0 when none
   /// shows. The control column and the Orbit button never cover it.
   final ValueNotifier<double> _criticalBottom = ValueNotifier<double>(0);
+
+  /// v3.62 QA (sos_landscape.png): where the combined top bar ends (screen y). In landscape the control column (with the
+  /// chat bubble on top) must end below it.
+  final ValueNotifier<double> _topBarBottom = ValueNotifier<double>(0);
+
+  /// v3.62 QA: the right-hand control column as drawn (screen rect, chat bubble included), null while it is hidden,
+  /// faded or stepped aside. Floating cards on its side (the map pill "SOS: name · Tap to locate", the fuel question)
+  /// keep its width free while they reach down to it.
+  final ValueNotifier<Rect?> _columnRect = ValueNotifier<Rect?>(null);
+
+  /// v3.62 QA: the fuel gauge question waiting to show in the cockpit (inline, never a modal over SOS); null when none.
+  ({String? title, bool ev})? _fuelAsk;
   late final Listenable _sheetMotion = Listenable.merge(<Listenable>[_sheetTop, _sheetExpansion]);
   final AlertPolicy _policy = AlertPolicy();
   final Set<String> _dismissed = {};
@@ -600,6 +630,18 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
   /// time (an open one is closed first, never stacked) and the same button
   /// closes its own pop-up again. A tap outside or Back closes it (the
   /// pop-ups are barrier-dismissible); [protected] ones are never replaced.
+  /// v3.62 QA: the narrowest the cockpit lets the map pill ("SOS: QA · Tap to locate") get beside the control column.
+  static const double _minPillW = 160;
+
+  /// v3.62 QA: publishes the control column's rect after this frame (never during build), only when it changed.
+  void _publishColumnRect(Rect? r) {
+    final old = _columnRect.value;
+    if (r == null ? old == null : (old != null && (old.left - r.left).abs() < 1 && (old.top - r.top).abs() < 1 && (old.width - r.width).abs() < 1 && (old.height - r.height).abs() < 1)) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _columnRect.value = r;
+    });
+  }
+
   Future<T?> _popup<T>(Object key, Future<T?> Function() open, {bool protected = false}) =>
       SheetCoordinator.instance.present<T>(context, key: key, open: open, protected: protected);
 
@@ -830,12 +872,23 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
       _trailSub = s.myFixes.listen(_onMyFix); // v3.64 ridden track drawn from my own fixes at once
       // v3.64 fuel (A1): the fuel level is unknown or stale -> one-tap gauge, after the cockpit is up.
       _fuelGaugePromptTimer?.cancel();
-      _fuelGaugePromptTimer = Timer(const Duration(seconds: 2), () {
+      // v3.62 QA (the modal "How much fuel is in the tank?" sheet covered the SOS button on cockpit resume): the question
+      // is an inline card under the top cards (the SOS button is drawn above it), held back while any SOS / crash alert
+      // is open (mine or another rider's) and shown once it ends. See [FuelGaugeCard.mayShow].
+      _fuelGaugePromptTimer = Timer(const Duration(seconds: 2), () async {
         if (!mounted || (_lockCockpit?.locked ?? false)) return;
         final fuelSafety = context.read<SafetyService?>();
-        if (fuelSafety == null) return;
-        _popup<void>('fuel-gauge', () => FuelGaugeSheet.maybeAskAtRideStart(context, fuelSafety,
-            ev: fuelSafety.fuelAhead?.type == BikeFuelType.ev)).ignore();
+        final ev = fuelSafety?.fuelAhead?.type == BikeFuelType.ev;
+        final bool needed;
+        if (widget.debugFuelGaugeNeeded != null) {
+          needed = await widget.debugFuelGaugeNeeded!();
+        } else {
+          if (fuelSafety == null) return;
+          await fuelSafety.ensureFuelLoaded();
+          needed = fuelSafety.needsFuelGauge;
+        }
+        if (!mounted || !needed) return;
+        setState(() => _fuelAsk = (title: null, ev: ev));
       });
       // v3.64 route weather (#53): live WEATHER_UPDATE badges / changes; spoken at normal priority, never during an SOS.
       _routeWeather = context.read<RouteWeatherService?>();
@@ -1318,6 +1371,8 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
     _sheetExpansion.dispose();
     _topCardsBottom.dispose();
     _criticalBottom.dispose();
+    _topBarBottom.dispose();
+    _columnRect.dispose();
     if (_intercomService?.onMicChunk == _sirenDetector?.processPcmChunk) {
       _intercomService?.onMicChunk = null;
     }
@@ -1922,7 +1977,8 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
     final res = await RefuelAmountSheet.showFillAmount(context, tankL: settings?.fuelProfile.capacityL ?? 0);
     if (!mounted || res == null) return;
     if (!safety.answerRefuelPartial(res.litres, full: res.full)) {
-      await FuelGaugeSheet.show(context, safety, title: 'How much fuel is in the tank now?');
+      // v3.62 QA: the cockpit's inline gauge card (never a modal over the SOS button).
+      setState(() => _fuelAsk = (title: 'How much fuel is in the tank now?', ev: safety.fuelAhead?.type == BikeFuelType.ev));
     }
   }
 
@@ -3207,6 +3263,10 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
   }) {
     final calmOn = context.featureOn('calmAlerts');
     final out = <_Slot>[];
+    // v3.62 safety audit (3): my SOS, another rider's SOS / crash and assistance requests; they always sort above
+    // everything else (the overspeed "SLOW DOWN" card used to outrank another rider's crash and hide it).
+    final emergencyKeys = <String>{};
+    final incidentSubjects = <String>{};
     final incidentKeys = {for (final i in incidents) i.key};
     final mySos = convoy.activeAlerts.where((a) => !a.resolved && a.userId == uid).toList();
     final myCheckingOnly = calmOn && mySos.isNotEmpty && mySos.every((a) => a.isChecking);
@@ -3214,7 +3274,9 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
     final waitingChecking = calmOn && waiting && service.pendingSos?.countdownEndsAt != null && !(service.pendingSos?.immediateRed ?? false);
     if ((mySos.isNotEmpty && !myCheckingOnly) || (waiting && !waitingChecking)) {
       final delivered = mySos.isNotEmpty && !waiting;
+      emergencyKeys.add('MY_SOS');
       out.add(_Slot(
+        subject: uid,
         key: 'MY_SOS',
         tier: AlertTier.critical,
         title: delivered ? 'Your SOS is on' : (service.isOnline ? 'Sending your SOS' : 'SOS waiting to send'),
@@ -3233,7 +3295,12 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
           ? null
           : convoy.activeAlerts.where((a) => a.alertId == i.alertId).firstOrNull;
       if (live != null && live.isChecking) continue;
+      // v3.62 owner QA ("+1 more" with a single SOS): one banner per rider; a second alert of the same rider (an SOS
+      // and a crash, or an older alert still open) is the same emergency, not one more.
+      if (!incidentSubjects.add(i.subjectUserId)) continue;
+      emergencyKeys.add(i.key);
       out.add(_Slot(
+        subject: i.subjectUserId,
         key: i.key,
         tier: AlertTier.critical,
         title: i.title,
@@ -3261,7 +3328,9 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
     }
     for (var k = 0; k < assists.length; k++) {
       final a = assists[k];
+      emergencyKeys.add('ASSIST:${a.incidentId}');
       out.add(_Slot(
+        subject: 'ASSIST:${a.incidentId}',
         key: 'ASSIST:${a.incidentId}',
         tier: AlertTier.critical,
         title: AssistTexts.requestTitle,
@@ -3552,7 +3621,12 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
         onAction: () => PlaceReviewPromptBanner.rate(context, placeReviews, placePrompt),
         dismissible: true,
         onDismiss: placeReviews.dismissPrompt,
-        child: PlaceReviewPromptBanner(prompt: placePrompt, service: placeReviews),
+        // v3.62 safety audit (5): no points on the cockpit ("+10 RP" on the stop card): the card reads the points from
+        // RoadCredService, which is hidden from it here (the rating sheet it opens is a route of its own).
+        child: Provider<RoadCredService?>.value(
+          value: null,
+          child: PlaceReviewPromptBanner(prompt: placePrompt, service: placeReviews),
+        ),
       ));
     }
     // v3.64 r31: a place riders liked, a few km ahead on the route (never spoken; buttons only when it is safe to tap).
@@ -3919,20 +3993,24 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
     }
     // DEDUPLICATION: Suppress offer/convoy-duplicate fuel alerts when their dedicated card or pill
     // already owns them; never strip explicit "Turn back" passed-pump or simple-range prompts.
-    out.removeWhere((s) =>
-        (s.key == SafetyConstants.promptFuel && hasFuelOfferCard) ||
-        (s.key == SafetyConstants.promptRefuelCheck && hasRefuelCard) ||
-        (s.key != SafetyConstants.promptFuel &&
-            s.key != SafetyConstants.promptRefuelCheck &&
-            (s.key.toLowerCase().contains('fuel') ||
-                s.title.toLowerCase().contains('fuel') ||
-                (s.message?.toLowerCase().contains('fuel') ?? false) ||
-                (s.message?.toLowerCase().contains('bunk') ?? false))));
+    // v3.62 safety audit (4): never a safety card (see [cockpitDropsAsFuelDuplicate]).
+    out.removeWhere((s) => cockpitDropsAsFuelDuplicate(
+          key: s.key,
+          tier: s.tier,
+          priority: s.priority,
+          title: s.title,
+          message: s.message,
+          emergency: emergencyKeys.contains(s.key),
+          fuelOfferCard: hasFuelOfferCard,
+          refuelCard: hasRefuelCard,
+        ));
     _activeAlertCount = out.length;
     final visible = out.where((s) => !_dismissed.contains(s.key)).toList();
     // Priority first (SOS, assistance, hazard, group safety, route, social), then
     // critical before important before normal; within that the order above (stable).
-    return AlertArbiter.arrange<_Slot>(visible, (s) => s.priority, newest: (s) => s.order);
+    // v3.62 safety audit (3): emergencies (mine, another rider's SOS / crash, assistance) before everything else.
+    return arrangeCockpitSlots<_Slot>(visible,
+        priority: (s) => s.priority, order: (s) => s.order, emergency: (s) => emergencyKeys.contains(s.key));
   }
 
   /// v3.62 wave 7 (board Ride_Alerts): a SEPARATED or STOPPED slot drawn as [RidePackAlertV362], or null to keep
@@ -3971,7 +4049,7 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
     final controlsLeft = context.select<SettingsService?, bool>((s) => s?.cockpitControlsLeft ?? false);
     _v362 = rideV362On(context); // v3.62 wave 7: look only (see [_v362]).
     // This phone's ride safety prompts ("Are you OK?", "Time for a break").
-    final prompts = safetyPromptsOf(context);
+    final prompts = widget.debugSafetyPrompts ?? safetyPromptsOf(context);
     // 3.55 engine care: rebuild when the "give your engine a rest" notice comes or goes.
     context.select<SafetyService?, Object?>((s) => s?.engineNotice);
     // 3.55 no-signal ahead cards (lib/data/services/solo_guardian_service.dart).
@@ -3984,8 +4062,8 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
     // 3.16: the fuel reminder row, the weather line and the route map prefetch state.
     final fuelRangeKm = context.select<SettingsService?, int>((s) => s?.fuelRangeKm ?? 0);
     final riddenKm = context.select<SafetyService?, int>((s) => ((s?.riddenSinceFillM ?? 0) / 1000).round());
-    final weatherService = context.watch<WeatherService?>();
-    final isWeatherUnavailable = weatherService?.isUnavailable ?? false;
+    // v3.62 QA (fix_portrait2.png): weather being off (gateway 503 WEATHER_OFF) no longer counts as "Offline mode", so
+    // the cockpit does not watch WeatherService as a whole any more (only the rain line below).
     final weatherLine = context.select<WeatherService?, String?>((w) {
       final last = w?.last;
       return (last != null && last.rain) ? last.line : null;
@@ -3998,7 +4076,9 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
     if (convoy == null || convoy.tripStatus == 'ENDED') return _ended(context);
 
     final isOffline = !service.isOnline || rtState != RealtimeState.connected;
-    final isOfflineMode = isOffline || isWeatherUnavailable;
+    // v3.62 QA: "Offline mode" only when the app is really offline (no network or no live link). Weather alone being
+    // unavailable shows nothing here: the ride sheet simply has no weather line.
+    final isOfflineMode = isOffline;
 
     final uid = auth.currentUserId ?? service.myUserId ?? '';
     final me = convoy.riders[uid] ??
@@ -4150,7 +4230,11 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
       _lastAlertKey = topSlot?.key;
       if (topSlot != null && topSlot.tier != AlertTier.normal) _noteAlert();
     }
-    final extra = slots.length - 1;
+    // v3.62 owner QA: with a critical card on top, "+N more" counts only OTHER emergencies (different riders /
+    // assistance incidents); the non-critical cards wait (Alerts tab) until it is over.
+    final extra = criticalTop
+        ? slots.skip(1).where((s) => s.subject != null && s.subject != topSlot.subject).map((s) => s.subject).toSet().length
+        : slots.length - 1;
     const dismissSec = NetworkConstants.mapAlertDismissSeconds;
 
     if (topSlot != null) {
@@ -4303,6 +4387,33 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
                   ),
                 ),
             ];
+
+        // v3.62 QA (fix_portrait2.png: the control column covered the right end of "SOS: QA · Tap to locate"): a floating
+        // card keeps the column's width (plus a gap) free on the column's side while the column reaches up beside it.
+        // In portrait the map pill also keeps the SOS button's side free ([sosSide]) so on a narrow phone it never
+        // reaches over the SOS button; when the two leave too little room the column steps aside during a critical
+        // alert instead (see [_minPillW] in the column below).
+        // v3.62 owner QA: in landscape the SOS button sits at the bottom-left of the map pane, under the HUD, so a card
+        // that can reach down that far ([sosLandscape]) keeps the SOS button's width free on the left.
+        Widget clearOfColumn(Widget child, {bool sosSide = false, bool sosLandscape = false}) => ListenableBuilder(
+              listenable: Listenable.merge(<Listenable>[_columnRect, _topCardsBottom]),
+              builder: (_, c) {
+                final col = _columnRect.value;
+                final colGap = col == null || col.top >= _topCardsBottom.value ? 0.0 : col.width + Space.s8;
+                final colLeft = col != null && col.center.dx < w / 2;
+                final room = (side ? w - panelW : w - leftInset) - rightInset - 2 * Space.s12;
+                var sosGap = (sosSide && !side) || (sosLandscape && side) ? sosSize + Space.s8 : 0.0;
+                // v3.62 owner QA: a card never gets narrower than a short pill (320 dp phone at x1.3 while the column
+                // reaches up beside it); the SOS reserve gives way first, the column's room is kept.
+                if (room - colGap - sosGap < _minPillW) sosGap = 0.0;
+                final sosLeft = side || !controlsLeft;
+                final left = (colLeft ? colGap : 0.0) + (sosLeft ? sosGap : 0.0);
+                final right = (colLeft ? 0.0 : colGap) + (sosLeft ? 0.0 : sosGap);
+                // Always a Padding, so the card keeps its state when the column comes and goes.
+                return Padding(padding: EdgeInsets.only(left: left, right: right), child: c);
+              },
+              child: child,
+            );
 
         return Stack(
           children: [
@@ -4469,21 +4580,10 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
                             ),
                           ),
                   ),
-                  // v3.62 QA (S2): a critical alert right under the top bar, above every lower-priority card; the
-                  // marker under it keeps the control column and the Orbit button off it.
-                  if (criticalTop) ...[
-                    // Landscape: the control column fills the map's right edge (placed with `right:`), so the
-                    // critical card and its "+N more" keep the column's width plus a gap free on that side.
-                    Padding(
-                      padding: EdgeInsets.only(right: side ? kHudGlove + Space.s8 : 0),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: alertBlock(),
-                      ),
-                    ),
-                    _EdgeReporter(onEdge: (y) => _criticalBottom.value = y),
-                  ],
+                  // v3.62 QA (sos_landscape.png): where the top bar ends; the landscape control column stays below it.
+                  _EdgeReporter(onEdge: (y) => _topBarBottom.value = y),
+                  // v3.62 owner QA: the group row ("Group · 2 bikes") has a fixed place right under the top bar (it used to
+                  // float between the alert cards).
                   Builder(
                     builder: (ctx) {
                       final rtSvc = ctx.watch<RideTogetherService?>();
@@ -4523,8 +4623,31 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
                       );
                     },
                   ),
+                  // v3.62 QA (S2): a critical alert right under the top bar, above every lower-priority card; the
+                  // marker under it keeps the control column and the Orbit button off it.
+                  if (criticalTop) ...[
+                    // Landscape: the control column fills the map's right edge (placed with `right:`), so the
+                    // critical card and its "+N more" keep the column's width plus a gap free on that side (v3.62 QA:
+                    // its real width, which is wider when the chat bubble sits beside it).
+                    ValueListenableBuilder<Rect?>(
+                      valueListenable: _columnRect,
+                      builder: (_, col, block) => Padding(
+                        padding: EdgeInsets.only(right: side ? math.max(kHudGlove, col?.width ?? 0) + Space.s8 : 0),
+                        child: block,
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: alertBlock(),
+                      ),
+                    ),
+                    _EdgeReporter(onEdge: (y) => _criticalBottom.value = y),
+                  ],
                   HudSafetyStrip(view: _roadCareSafety?.roadCare.roadView),
-                  if (boardRows != null)
+                  // v3.62 owner QA: one clear alert stack. While a critical card (my SOS, another rider's SOS / crash,
+                  // assistance) shows, the non-critical cards below wait; the permission warning stays as a one-line
+                  // pill.
+                  if (!criticalTop && boardRows != null)
                     Padding(
                       padding: const EdgeInsets.only(top: Space.s8),
                       child: ArrivalBoardCard(
@@ -4568,7 +4691,7 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
                         },
                       ),
                     )
-                  else if (gather != null)
+                  else if (!criticalTop && gather != null)
                     Padding(
                       padding: const EdgeInsets.only(top: Space.s8),
                       child: GatheringCard(
@@ -4596,7 +4719,8 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
                         },
                       ),
                     ),
-                  if (convoy.rideKind == RideKind.commute &&
+                  if (!criticalTop &&
+                      convoy.rideKind == RideKind.commute &&
                       service.commuteArrivalPlace != null &&
                       convoy.destinationLat != 0 &&
                       convoy.destinationLng != 0 &&
@@ -4635,7 +4759,7 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
                       ),
                     ),
                   // v3.58: meet-up Phase 2 latecomer quick catch-up to moving Lead.
-                  if (convoy.rideKind == RideKind.meetup && convoy.gathering != null && !convoy.gathering!.active)
+                  if (!criticalTop && convoy.rideKind == RideKind.meetup && convoy.gathering != null && !convoy.gathering!.active)
                     Builder(builder: (_) {
                       final leadRider = RideFacts.findLead(convoy);
                       if (leadRider == null || leadRider.userId == uid || !RideFacts.hasPosition(me) || !RideFacts.hasPosition(leadRider)) {
@@ -4666,7 +4790,8 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
                       );
                     }),
                   // v3.58: Ride Together pre-start roll call at the start point.
-                  if (gather == null &&
+                  if (!criticalTop &&
+                      gather == null &&
                       convoy.notStarted &&
                       convoy.rideKind == RideKind.together &&
                       !convoy.isSolo &&
@@ -4690,7 +4815,7 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
                       ),
                     ),
                   // v3.64 rider-started rides: planned / scheduled until the host taps Start ride (asks when riding).
-                  if (gather == null && convoy.notStarted)
+                  if (!criticalTop && gather == null && convoy.notStarted)
                     Padding(
                       padding: const EdgeInsets.only(top: Space.s8),
                       child: RideNotStartedCard(
@@ -4703,7 +4828,7 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
                         },
                       ),
                     ),
-                  if (pendingJoins.isNotEmpty)
+                  if (!criticalTop && pendingJoins.isNotEmpty)
                     Padding(
                       padding: const EdgeInsets.only(top: Space.s8),
                       child: JoinRequestsCard(
@@ -4726,7 +4851,7 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
                         ),
                       ),
                     ),
-                  if (me.isTunnelCoasting)
+                  if (!criticalTop && me.isTunnelCoasting)
                     Container(
                       key: const Key('tunnel_mode_banner'),
                       margin: const EdgeInsets.only(top: Space.s8),
@@ -4758,19 +4883,29 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
                       ),
                     ),
                   // Public ride: road warnings ahead, requests to my ride, open chats, "Warn riders".
-                  const PublicRideHud(),
-                  if (connection != null && prefetcher != null)
+                  if (!criticalTop) const PublicRideHud(),
+                  if (!criticalTop && connection != null && prefetcher != null)
                     CockpitDualStateBanner(
                       isOffline: true,
                       isPackActive: prefetcher.isRouteCached(convoy.routeLine),
                       peerCount: service.p2pMeshPeerCount,
                       margin: const EdgeInsets.only(top: Space.s8),
                     ),
-                  const CockpitPermissionWarningBanner(
-                    margin: EdgeInsets.only(top: Space.s8),
+                  // v3.62 QA (fix_portrait2.png): informational, so a one-line pill while a critical alert shows (the
+                  // control column keeps its room) and after its first minute; the key keeps its state when the
+                  // critical slot above it comes and goes.
+                  KeyedSubtree(
+                    key: const ValueKey('cockpit_permission_card'),
+                    // v3.62 owner QA: always the one-line pill during a ride (tap to open); a critical alert folds it again.
+                    child: clearOfColumn(sosLandscape: true, CockpitPermissionWarningBanner(
+                      margin: const EdgeInsets.only(top: Space.s8),
+                      compact: true,
+                      autoCollapse: true,
+                      alertOpen: criticalTop,
+                    )),
                   ),
                   // Round 10 offline link: "Offline link: 5 riders, 2 hops", voice-message and chain-keeper notes.
-                  const OfflineLinkChip(margin: EdgeInsets.only(top: Space.s8)),
+                  if (!criticalTop) const OfflineLinkChip(margin: EdgeInsets.only(top: Space.s8)),
                   // Calm Alerts v3.58.2: slim 1-line top banners under the turn banner (never covering it).
                   if (!convoy.isSolo) ..._buildCalmTopBanners(convoy, uid, service),
                   // In-cockpit alert slot (a critical one sits under the top bar instead, v3.62 QA S2).
@@ -4795,7 +4930,7 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
                         if (mounted) _routeToFuelCandidate(service, me, pending);
                       });
                     }
-                    if (safety.emergencyOpen) return const SizedBox.shrink();
+                    if (safety.emergencyOpen || criticalTop) return const SizedBox.shrink();
                     final offer = safety.fuelOffer;
                     if (offer != null) {
                       final groupLead = lead && convoy.riders.length > 1;
@@ -4828,10 +4963,43 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
                     }
                     return const SizedBox.shrink();
                   }),
+                  // v3.62 QA: the one-tap fuel gauge question, inline (not a modal: the SOS button stays above it and
+                  // takes touches). It waits while any SOS / crash alert is open, mine or another rider's.
+                  if (_fuelAsk != null)
+                    Builder(builder: (ctx) {
+                      final safety = ctx.watch<SafetyService?>();
+                      final ask = _fuelAsk!;
+                      final show = FuelGaugeCard.mayShow(
+                        myEmergencyOpen: (safety?.emergencyOpen ?? false) || SosHoldScreen.isOpen,
+                        criticalAlert: criticalTop,
+                        anyRiderSos: convoy.activeAlerts.any((a) => !a.resolved),
+                      );
+                      if (!show) return const SizedBox.shrink();
+                      return clearOfColumn(sosLandscape: true, Padding(
+                        padding: const EdgeInsets.only(top: Space.s8),
+                        child: FuelGaugeCard(
+                          ev: ask.ev,
+                          title: ask.title,
+                          onPick: (level) {
+                            setState(() => _fuelAsk = null);
+                            safety?.setFuelGauge(level);
+                          },
+                          // "Not now": not asked again for a while (SafetyService.skipFuelGauge). Waiting for an
+                          // emergency to end never counts as "Not now".
+                          onSkip: () {
+                            setState(() => _fuelAsk = null);
+                            safety?.skipFuelGauge();
+                          },
+                        ),
+                      ));
+                    }),
                   // Round 7: the road's limit sign and the bend chip sit at the start edge of the row
                   // whose end edge holds the action stack, so they share the row without overlapping
                   // and nothing below is pushed down. They repaint on their own (RepaintBoundary +
                   // their own listenable) and are empty during an emergency.
+                  // v3.62 owner QA: hidden while a critical card shows: its "SOS: <name> · Tap to locate" pill repeated
+                  // the banner, and its Fuel chip was cut by the sheet; both come back when the alert is over.
+                  if (!criticalTop)
                   Stack(
                     children: [
                   // Disciplined right-side fuel & action stack (flows under top bar & alerts without
@@ -4842,7 +5010,7 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
                     child: Builder(
                     builder: (ctx) {
                       final safety = ctx.watch<SafetyService?>();
-                      return Align(
+                      return clearOfColumn(sosSide: true, Align(
                         alignment: AlignmentDirectional.centerEnd,
                         child: Padding(
                           padding: const EdgeInsets.only(top: Space.s8),
@@ -4869,7 +5037,7 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
                             onOpenStopsSheet: () => _openStops(convoy),
                           ),
                         ),
-                      );
+                      ));
                     },
                     ),
                   ),
@@ -4900,13 +5068,15 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
                 );
               },
               child: ListenableBuilder(
-                listenable: Listenable.merge(<Listenable>[_navCam, _topCardsBottom, _sheetTop, _criticalBottom]),
+                listenable: Listenable.merge(<Listenable>[_navCam, _topCardsBottom, _sheetTop, _criticalBottom, _topBarBottom]),
                 builder: (context, _) {
                   // v3.60.0 review (P2, D-2: the column ran up into the Fuel chip on small phones): the column
                   // must end below the top cards. Short of room it first leaves out the quick toggles (also in
                   // quick settings), then puts the chat button beside the column instead of on top.
                   final colBottom = _clampSafe(side ? bottomInset + Space.s16 : _sheetTop.value + Space.s12, bottomInset + Space.s12, h - zoomH - topInset - Space.s16);
-                  final cards = side ? 0.0 : _topCardsBottom.value;
+                  // v3.62 QA (sos_landscape.png: the chat bubble sat ~3 dp over the top bar): in landscape the column ends
+                  // below the top bar (the cards there sit beside it).
+                  final cards = side ? _topBarBottom.value : _topCardsBottom.value;
                   final room = cards > 0 ? h - colBottom - (cards + Space.s8) : double.infinity;
                   final withoutExtras = zoomH - (quickToggles.isEmpty ? 0 : HudControlColumn.heightFor(group: groupMap, recenter: false, zoom: false, extras: quickToggles.length) - HudControlColumn.heightFor(group: groupMap, recenter: false, zoom: false));
                   final chatH = showChat ? RideChatButton.size + 8.0 : 0.0;
@@ -4972,19 +5142,33 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
                   // never covers a critical alert (my SOS, another rider's SOS / crash): short of room the column steps
                   // aside (faded, no touches; the map still pans and pinch-zooms) until the alert is gone. Landscape
                   // keeps the alert beside the column instead (the critical slot's right inset).
-                  final critical = side ? 0.0 : _criticalBottom.value;
-                  if (critical > 0) {
-                    final colH = switch (fit) {
-                      CockpitColumnFit.full => zoomH,
-                      CockpitColumnFit.noExtras => withoutExtras,
-                      CockpitColumnFit.chatBeside => beside ? (withoutExtras - chatH).clamp(RideChatButton.size, double.infinity).toDouble() : withoutExtras,
-                    };
-                    if (h - colBottom - colH < critical + Space.s8) {
-                      return IgnorePointer(
-                        key: const ValueKey('cockpit_column_yields_to_alert'),
-                        child: ExcludeSemantics(child: Opacity(opacity: 0, child: built)),
-                      );
-                    }
+                  // v3.62 QA: during a critical alert in portrait the top cards under the alert (the map pill "SOS: QA ·
+                  // Tap to locate", the permission pill) move aside for the column; when the map pill would be left
+                  // narrower than [_minPillW] between the SOS button and the column, the column steps aside instead.
+                  final beside0 = fit == CockpitColumnFit.chatBeside && chat != null;
+                  final pillRoom = w - leftInset - rightInset - 2 * Space.s12 - (sosSize + Space.s8) - ((beside0 ? kHudGlove * 2 + Space.s8 : kHudGlove) + Space.s8);
+                  final critical = side || _criticalBottom.value <= 0
+                      ? 0.0
+                      : (pillRoom < _minPillW ? math.max(_criticalBottom.value, _topCardsBottom.value) : _criticalBottom.value);
+                  final colH = switch (fit) {
+                    CockpitColumnFit.full => zoomH,
+                    CockpitColumnFit.noExtras => withoutExtras,
+                    CockpitColumnFit.chatBeside => beside ? (withoutExtras - chatH).clamp(RideChatButton.size, double.infinity).toDouble() : withoutExtras,
+                  };
+                  if (critical > 0 && h - colBottom - colH < critical + Space.s8) {
+                    _publishColumnRect(null);
+                    return IgnorePointer(
+                      key: const ValueKey('cockpit_column_yields_to_alert'),
+                      child: ExcludeSemantics(child: Opacity(opacity: 0, child: built)),
+                    );
+                  }
+                  // v3.62 QA: where the column is drawn, so floating cards on its side keep clear of it.
+                  if (_chromeHidden) {
+                    _publishColumnRect(null);
+                  } else {
+                    final colW = beside ? kHudGlove * 2 + Space.s8 : kHudGlove;
+                    final left = mirror ? leftInset + Space.s12 : w - rightInset - Space.s12 - colW;
+                    _publishColumnRect(Rect.fromLTWH(left, h - colBottom - colH, colW, colH));
                   }
                   return built;
                 },
@@ -5544,7 +5728,8 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
             stopReasonText: riderReasonText(me),
             // v3.64 (A1/A5/A6): unknown level -> the one-tap gauge; otherwise the nearby fuel sheet.
             onOpenFuel: () => safety != null && safety.needsFuelGaugeAvailable && safety.fuelEstimateConfidence == FuelConfidence.unknown
-                ? _popup<void>('fuel-gauge', () => FuelGaugeSheet.show(context, safety, ev: safety.fuelAhead?.type == BikeFuelType.ev))
+                // v3.62 QA: the inline gauge card (never a modal over the SOS button).
+                ? setState(() => _fuelAsk = (title: null, ev: safety.fuelAhead?.type == BikeFuelType.ev))
                 : _openNearbyFuelSheet(service, me),
             estimatedUsableKm: estimate,
             fuelLabel: fuelTileLabel(safety, ev: safety?.fuelAhead?.type == BikeFuelType.ev),
@@ -6611,4 +6796,39 @@ enum CockpitColumnFit {
     if (withoutExtras <= room || chatH <= 0) return CockpitColumnFit.noExtras;
     return CockpitColumnFit.chatBeside;
   }
+}
+
+/// v3.62 safety audit (3): the cockpit's alert slots in drawing order (only the first is drawn in full).
+/// [AlertArbiter.arrange] (priority, then [order]), then every [emergency] slot (my SOS, another rider's SOS / crash,
+/// an assistance request) moved ahead, order kept: the overspeed "SLOW DOWN" card (SOS priority, order 960) used to
+/// outrank another rider's SOS / crash (order 900) or a crash at group-safety priority, so "Crash detected: Ravi" was
+/// hidden from a rider over the limit.
+@visibleForTesting
+List<T> arrangeCockpitSlots<T>(Iterable<T> slots,
+    {required AlertPriority Function(T) priority, required int Function(T) order, required bool Function(T) emergency}) {
+  final arranged = AlertArbiter.arrange<T>(slots, priority, newest: order);
+  return [...arranged.where(emergency), ...arranged.where((s) => !emergency(s))];
+}
+
+/// v3.62 safety audit (4): a slot dropped because a fuel card / pill already says it. The known fuel prompts go while
+/// their own card shows; any other slot that only mentions fuel ("fuel", "bunk") goes only when it is plain route
+/// information or social. A critical card, an emergency (SOS / crash / assistance), a hazard or a group-safety card
+/// (an OFFLINE "Last seen near HP Petrol Bunk", a safety broadcast, a rider named "Bunkar") always stays.
+@visibleForTesting
+bool cockpitDropsAsFuelDuplicate({
+  required String key,
+  required AlertTier tier,
+  required AlertPriority priority,
+  required String title,
+  String? message,
+  bool emergency = false,
+  required bool fuelOfferCard,
+  required bool refuelCard,
+}) {
+  if (key == SafetyConstants.promptFuel) return fuelOfferCard;
+  if (key == SafetyConstants.promptRefuelCheck) return refuelCard;
+  if (emergency || tier == AlertTier.critical) return false;
+  if (priority != AlertPriority.routeInfo && priority != AlertPriority.social) return false;
+  final m = message?.toLowerCase() ?? '';
+  return key.toLowerCase().contains('fuel') || title.toLowerCase().contains('fuel') || m.contains('fuel') || m.contains('bunk');
 }

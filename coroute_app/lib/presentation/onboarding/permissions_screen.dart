@@ -4,7 +4,6 @@ import 'dart:io' show Platform;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
-import 'package:permission_handler/permission_handler.dart' show openAppSettings;
 import 'package:provider/provider.dart';
 
 import '../../core/theme/app_theme.dart';
@@ -13,6 +12,7 @@ import '../../data/services/device_diagnostic_service.dart';
 import '../../data/services/permissions_service.dart';
 import '../../data/services/safety_native.dart';
 import '../../domain/diagnostics/device_compatibility.dart';
+import '../../domain/permissions/permission_ask_guard.dart';
 import '../safety/emergency_texts_disclosure.dart';
 import '../safety/oem_battery_guide.dart';
 import '../onboarding_settings_v362/os_widgets_v362.dart';
@@ -26,7 +26,12 @@ part 'permissions_v362.dart';
 class PermissionsScreen extends StatefulWidget {
   /// When true the screen pops with `true` once all mandatory permissions/settings are granted.
   final bool gate;
-  const PermissionsScreen({super.key, this.gate = false});
+
+  /// v3.62 permissions QA fix, tests only: the status list, the ask and the settings page (defaults: [PermissionsService]).
+  final Future<List<PermissionItem>> Function()? loadStatus;
+  final Future<bool> Function(String key)? requestPermission;
+  final Future<void> Function(String key)? openSettings;
+  const PermissionsScreen({super.key, this.gate = false, this.loadStatus, this.requestPermission, this.openSettings});
 
   static bool _isEnsuring = false;
 
@@ -38,6 +43,8 @@ class PermissionsScreen extends StatefulWidget {
   static String progressLine(int ready, int total) => '$ready of $total ready';
   static String allowAllLabel(int n) => 'Allow all needed ($n)';
   static const String askingLabel = 'Asking...';
+  // v3.62 permissions QA fix: Android will not ask again, so the row's one action opens the settings page.
+  static const String openSettingsLabel = 'Open settings';
   static const String neededSection = 'Needed to ride';
   static const String recommendedSection = 'Recommended';
   static const String neededChip = 'Needed';
@@ -94,6 +101,24 @@ class _PermissionsScreenState extends State<PermissionsScreen> with WidgetsBindi
   int _v362Stage = 0;
   int _v362Index = 0;
   String? _v362OutcomeKey;
+  // v3.62 permissions QA fix: the ask that is running (ends on the first of answer / no dialog / came back / cap),
+  // the key it is for, keys where no dialog showed and the item stayed off, and the refresh in flight.
+  PermissionAskGuard? _askGuard;
+  String? _askingKey;
+  final Set<String> _noDialogKeys = <String>{};
+  Future<void>? _refreshInFlight;
+  static const Duration _platformWait = Duration(seconds: 4);
+  static const Set<String> _dialogKeys = {'location', 'locationAlways', 'notification', 'microphone', 'bluetooth'};
+
+  Future<List<PermissionItem>> Function() get _loadStatus => widget.loadStatus ?? PermissionsService.status;
+  Future<bool> _ask(String key) =>
+      (widget.requestPermission ?? (k) => PermissionsService.request(k, openSettingsWhenBlocked: false))(key);
+
+  /// The service's items with the screen's own "no dialog showed" finding folded into [PermissionItem.blocked].
+  List<PermissionItem> _withBlocked(List<PermissionItem> items) => [
+        for (final p in items)
+          if (!p.granted && !p.blocked && _noDialogKeys.contains(p.key)) p.copyWith(blocked: true) else p,
+      ];
 
   @override
   void initState() {
@@ -106,6 +131,7 @@ class _PermissionsScreenState extends State<PermissionsScreen> with WidgetsBindi
   void dispose() {
     _autoCheckTimer?.cancel();
     _autoCheckTimer = null;
+    _askGuard?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -113,8 +139,18 @@ class _PermissionsScreenState extends State<PermissionsScreen> with WidgetsBindi
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     // Immediate fast re-check when coming back from Android Settings dialogs.
-    if (state == AppLifecycleState.resumed) {
-      _refresh(silent: true);
+    // v3.62 permissions QA fix: the running ask also learns that the app left (a dialog or settings page showed) and
+    // came back, so it ends even when the plugin never answers.
+    switch (state) {
+      case AppLifecycleState.resumed:
+        _askGuard?.appResumed();
+        _refresh(silent: true);
+      case AppLifecycleState.inactive:
+      case AppLifecycleState.hidden:
+      case AppLifecycleState.paused:
+        _askGuard?.appLeft();
+      case AppLifecycleState.detached:
+        break;
     }
   }
 
@@ -131,8 +167,20 @@ class _PermissionsScreenState extends State<PermissionsScreen> with WidgetsBindi
     });
   }
 
-  Future<void> _refresh({bool silent = false}) async {
-    if (_refreshing) return;
+  /// v3.62 permissions QA fix: a caller that comes while a refresh runs waits for that one (it used to return at
+  /// once, before the new status was read), and every platform call below has a time limit, so a refresh always ends
+  /// and the latch can never stick.
+  Future<void> _refresh({bool silent = false}) {
+    final running = _refreshInFlight;
+    if (running != null) return running;
+    final f = _refreshNow(silent: silent).timeout(const Duration(seconds: 10), onTimeout: () {}).catchError((Object _) {});
+    _refreshInFlight = f;
+    return f.whenComplete(() {
+      if (identical(_refreshInFlight, f)) _refreshInFlight = null;
+    });
+  }
+
+  Future<void> _refreshNow({bool silent = false}) async {
     _refreshing = true;
     if (mounted && !silent && _items.isNotEmpty) {
       setState(() {});
@@ -141,22 +189,21 @@ class _PermissionsScreenState extends State<PermissionsScreen> with WidgetsBindi
       final diag = Provider.of<DeviceDiagnosticService?>(context, listen: false);
       final android = !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
       final ios = !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
+      Future<T> limit<T>(Future<T> f, T fallback) => f.timeout(_platformWait, onTimeout: () => fallback).catchError((Object _) => fallback);
       final results = await Future.wait([
-        PermissionsService.status(),
-        SafetyNative.deviceInfo().catchError((_) => DeviceSafetyInfo.unknown),
-        android ? SafetyNative.quickState().catchError((_) => const <String, dynamic>{}) : Future.value(const <String, dynamic>{}),
-        !kIsWeb && (Platform.isAndroid || Platform.isIOS)
-            ? Geolocator.isLocationServiceEnabled().catchError((_) => true)
-            : Future.value(true),
+        limit<List<PermissionItem>>(_loadStatus(), _items),
+        limit(SafetyNative.deviceInfo(), DeviceSafetyInfo.unknown),
+        android ? limit(SafetyNative.quickState(), const <String, dynamic>{}) : Future.value(const <String, dynamic>{}),
+        !kIsWeb && (Platform.isAndroid || Platform.isIOS) ? limit(Geolocator.isLocationServiceEnabled(), true) : Future.value(true),
       ]);
       if (!mounted) return;
 
-      final items = results[0] as List<PermissionItem>;
+      final items = _withBlocked(results[0] as List<PermissionItem>);
       final info = results[1] as DeviceSafetyInfo;
       final quick = results[2] as Map<String, dynamic>;
       final locServiceOn = results[3] as bool;
 
-      await diag?.loadCompatState();
+      if (diag != null) await limit<void>(diag.loadCompatState(), null);
       if (!mounted) return;
 
       bool grantedFor(String key, {bool def = true}) {
@@ -218,6 +265,7 @@ class _PermissionsScreenState extends State<PermissionsScreen> with WidgetsBindi
         _canonicalOem = CanonicalOem.resolve(manufacturer: info.manufacturer, brand: info.brand);
         _initialLoading = false;
       });
+      _v362AfterRefresh();
 
       if (widget.gate && requiredOk && !_autoCompleted && !silent) {
         await _completeGate();
@@ -244,29 +292,65 @@ class _PermissionsScreenState extends State<PermissionsScreen> with WidgetsBindi
     }
   }
 
+  /// v3.62 permissions QA fix: one guarded ask. Never awaits the bare plugin future (it can stay open for good); ends
+  /// on the first of answer / no dialog / came back / 60 s cap, then the real status is read again. When no dialog
+  /// showed and the item is still off, the row offers "Open settings".
+  Future<void> _askOne(PermissionItem p) async {
+    if (!mounted) return;
+    final sms = p.key == 'sms';
+    // The emergency texts disclosure is an in-app page the rider reads first: no "no dialog" limit for it.
+    final guard = _askGuard = PermissionAskGuard(noDialogAfter: sms ? null : const Duration(seconds: 3));
+    setState(() => _askingKey = p.key);
+    final end = await guard.run(() => sms && widget.requestPermission == null ? EmergencyTextsDisclosure.show(context) : _ask(p.key));
+    if (identical(_askGuard, guard)) _askGuard = null;
+    if (!mounted) return;
+    await _refresh();
+    if (!mounted) return;
+    final now = _items.where((x) => x.key == p.key).firstOrNull;
+    final granted = now?.granted ?? true;
+    // Only the runtime-dialog keys: the settings-page keys (Turn on, Fix it, battery, lock screen) start a page and
+    // answer at once, before Android pauses the app, so "no dialog" says nothing about them.
+    if (_dialogKeys.contains(p.key) && PermissionAskGuard.looksBlocked(end, leftApp: guard.leftApp, granted: granted)) {
+      _noDialogKeys.add(p.key);
+      setState(() => _items = _withBlocked(_items));
+    }
+  }
+
   Future<void> _request(PermissionItem p) async {
     if (_isRequesting || _isGrantingAll) return;
-    _isRequesting = true;
+    // v3.62 permissions QA fix: Android will not ask again; the row's action opens the settings page instead.
+    if (p.blocked) return _openSettings(p);
+    setState(() => _isRequesting = true);
     try {
-      if (p.key == 'sms') {
-        await EmergencyTextsDisclosure.show(context);
-      } else {
-        await PermissionsService.request(p.key);
-      }
-      await _refresh();
+      await _askOne(p);
     } finally {
       _isRequesting = false;
+      _askingKey = null;
       if (mounted) setState(() {});
     }
+  }
+
+  /// "Open settings" for a blocked item; the status is read again now and when the rider comes back (resume).
+  Future<void> _openSettings(PermissionItem p) async {
+    await (widget.openSettings ?? PermissionsService.openSettingsFor)(p.key);
+    if (mounted) await _refresh(silent: true);
   }
 
   Future<void> _grantAllRequired() async {
     if (_isGrantingAll || _isRequesting) return;
     setState(() => _isGrantingAll = true);
     try {
-      await PermissionsService.requestAllRequired();
-      await _refresh();
+      // v3.62 permissions QA fix: one guarded ask per missing needed item (it was the service's unguarded loop, which
+      // could hang on any one of them). Blocked items are skipped: they need the settings page.
+      for (final p in _items.where((x) => x.required && !x.granted && !x.blocked).toList()) {
+        if (!mounted) return;
+        final still = _items.where((x) => x.key == p.key).firstOrNull;
+        if (still == null || still.granted || still.blocked) continue;
+        await _askOne(still);
+      }
+      if (mounted) await _refresh();
     } finally {
+      _askingKey = null;
       if (mounted) setState(() => _isGrantingAll = false);
     }
   }
@@ -377,6 +461,8 @@ class _PermissionsScreenState extends State<PermissionsScreen> with WidgetsBindi
                       PermissionRow(
                         item: p,
                         onAllow: () => _request(p),
+                        asking: _askingKey == p.key,
+                        enabled: !_isRequesting && !_isGrantingAll,
                       ),
                   ],
                   if (optionalItems.isNotEmpty) ...[
@@ -387,6 +473,8 @@ class _PermissionsScreenState extends State<PermissionsScreen> with WidgetsBindi
                       PermissionRow(
                         item: p,
                         onAllow: () => _request(p),
+                        asking: _askingKey == p.key,
+                        enabled: !_isRequesting && !_isGrantingAll,
                         secondaryLabel: (p.key == 'battery' && !p.granted && showOemShortcut) ? PermissionsScreen.phoneStepsLabel : null,
                         onSecondary: (p.key == 'battery' && !p.granted && showOemShortcut)
                             ? () async {
@@ -419,12 +507,18 @@ class PermissionRow extends StatelessWidget {
   final VoidCallback onAllow;
   final String? secondaryLabel;
   final VoidCallback? onSecondary;
+
+  /// v3.62 permissions QA fix: this row's ask is running ("Asking..."); [enabled] false while any ask runs.
+  final bool asking;
+  final bool enabled;
   const PermissionRow({
     super.key,
     required this.item,
     required this.onAllow,
     this.secondaryLabel,
     this.onSecondary,
+    this.asking = false,
+    this.enabled = true,
   });
 
   /// One outline icon per permission, so the list reads at a glance.
@@ -491,14 +585,18 @@ class PermissionRow extends StatelessWidget {
                           constraints: const BoxConstraints(minWidth: 120, maxWidth: 200),
                           child: DsButton(
                             key: ValueKey('permission_action_${p.key}'),
-                            label: switch (p.key) {
-                              'locationService' => PermissionsScreen.turnOnLabel,
-                              'bgRestricted' => PermissionsScreen.fixLabel,
-                              _ => PermissionsScreen.allowLabel,
-                            },
+                            label: asking
+                                ? PermissionsScreen.askingLabel
+                                : p.blocked
+                                    ? PermissionsScreen.openSettingsLabel
+                                    : switch (p.key) {
+                                        'locationService' => PermissionsScreen.turnOnLabel,
+                                        'bgRestricted' => PermissionsScreen.fixLabel,
+                                        _ => PermissionsScreen.allowLabel,
+                                      },
                             height: 48,
                             fontSize: 15,
-                            onPressed: onAllow,
+                            onPressed: (asking || !enabled) ? null : onAllow,
                           ),
                         ),
                         if (secondaryLabel != null && onSecondary != null)

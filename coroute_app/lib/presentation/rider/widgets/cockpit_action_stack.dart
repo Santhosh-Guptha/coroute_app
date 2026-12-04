@@ -1041,13 +1041,19 @@ class _SideFuelButton extends StatelessWidget {
                   color: iconColor,
                 ),
                 const SizedBox(width: 6),
-                Text(
-                  rangeText,
-                  style: AppText.caption.copyWith(
-                    color: AppText.body.color,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 13,
-                    letterSpacing: 0.3,
+                // v3.62 owner QA: Flexible, so when the stack keeps clear of the SOS button and the control column on a
+                // 320 dp phone at large text the label shortens instead of overflowing the chip.
+                Flexible(
+                  child: Text(
+                    rangeText,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppText.caption.copyWith(
+                      color: AppText.body.color,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 13,
+                      letterSpacing: 0.3,
+                    ),
                   ),
                 ),
               ],

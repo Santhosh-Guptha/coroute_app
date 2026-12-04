@@ -31,7 +31,10 @@ String? _permNo(PermissionItem p) {
   return t == k ? null : t;
 }
 
-String _actionLabel(PermissionItem p) => switch (p.key) {
+// v3.62 permissions QA fix: a blocked item (Android will not ask again) says "Open settings".
+String _actionLabel(PermissionItem p) => p.blocked
+    ? PermissionsScreen.openSettingsLabel
+    : switch (p.key) {
       'locationService' => PermissionsScreen.turnOnLabel,
       'bgRestricted' => PermissionsScreen.fixLabel,
       _ => PermissionsScreen.allowLabel,
@@ -301,6 +304,16 @@ extension _PermissionsV362 on _PermissionsScreenState {
     });
   }
 
+  /// v3.62 permissions QA fix: after any refresh (the resume re-check, the 2 s auto-check), a step whose "not allowed
+  /// yet" card shows but is now on (turned on in Settings) moves to the next step, instead of a green card with no
+  /// button.
+  void _v362AfterRefresh() {
+    final key = _v362OutcomeKey;
+    if (key == null || _v362Stage != 1 || _isRequesting || _isGrantingAll) return;
+    final now = _items.where((x) => x.key == key).firstOrNull;
+    if (now == null || now.granted) _v362Go(_v362NextFrom(_v362Index + 1));
+  }
+
   Future<void> _v362Allow(PermissionItem p) async {
     await _request(p);
     if (!mounted) return;
@@ -341,10 +354,8 @@ extension _PermissionsV362 on _PermissionsScreenState {
           outcome: _v362OutcomeKey == p.key
               ? PermOutcomeV362(
                   item: p,
-                  onOpenSettings: () async {
-                    await openAppSettings();
-                    await _refresh(silent: true);
-                  },
+                  // v3.62 permissions QA fix: the item's own page (notifications: CoRoute's notification page).
+                  onOpenSettings: () => _openSettings(p),
                   onNext: () => _v362Go(_v362NextFrom(_v362Index + 1)),
                 )
               : null,
@@ -419,7 +430,8 @@ extension _PermissionsV362 on _PermissionsScreenState {
         const SizedBox(height: Space.s16),
         DsSectionHeader(PermissionsScreen.neededSection),
         const SizedBox(height: Space.s8),
-        for (final p in requiredItems) PermissionRow(item: p, onAllow: () => _request(p)),
+        for (final p in requiredItems)
+          PermissionRow(item: p, onAllow: () => _request(p), asking: _askingKey == p.key, enabled: !_isRequesting && !_isGrantingAll),
       ],
       if (optionalItems.isNotEmpty) ...[
         const SizedBox(height: Space.s16),
@@ -429,6 +441,8 @@ extension _PermissionsV362 on _PermissionsScreenState {
           PermissionRow(
             item: p,
             onAllow: () => _request(p),
+            asking: _askingKey == p.key,
+            enabled: !_isRequesting && !_isGrantingAll,
             secondaryLabel: (p.key == 'battery' && !p.granted && showOemShortcut) ? PermissionsScreen.phoneStepsLabel : null,
             onSecondary: (p.key == 'battery' && !p.granted && showOemShortcut)
                 ? () async {

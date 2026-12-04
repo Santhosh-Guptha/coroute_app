@@ -8,6 +8,7 @@ const { ConvoyError, falseAlarmCount, sha256 } = require('./convoys');
 const config = require('./config');
 const { featurePolicy } = require('./feature_policy');
 const { visibleWindow, eventVisible, publicEvent } = require('./timeline');
+const { tripWire, tripsNeedingMeta } = require('./report'); // v3.62: seats / group on synced trip records
 const { toWire, toGpx, filterPoints, validateChunk, uploadPermission, TrackError } = require('./tracks');
 const { registerSubscriptionPublicRoutes, registerSubscriptionAuthRoutes } = require('./subscription_routes');
 const { registerMembershipPublicRoutes, registerMembershipAuthRoutes } = require('./membership_routes');
@@ -671,6 +672,31 @@ function buildRouter({ auth, convoys, repo, soda, hub, startedAt, tracks, timeli
     const alertId = String(req.params.alertId);
     res.json(await convoys.askOk(gid, req.user, alertId));
   }));
+  // v3.62 QA: the REST twin of SOS_RESOLVE that the app's "Mark as handled" (ConvoyService.closeRemoteSos) calls.
+  // It was missing, so a helper's close answered 404 and the incident sheet closed with nothing done (the SOS
+  // stayed open and blocked "End ride"). The rule-7 guard in resolveSos stays the only gate: a far member who is
+  // not "with them" / Lead / admin gets 403 CLOSE_NEEDS_PRESENCE. An accepted close by someone else gives the
+  // rider the 10 s veto; the answer then carries pendingClose so the helper's phone keeps the alert open meanwhile.
+  r.post('/convoys/:groupId/sos/:alertId/resolve', sosAbuseLimiter, wrap(async (req, res) => {
+    const gid = String(req.params.groupId);
+    const alertId = String(req.params.alertId);
+    const reason = req.body && typeof req.body === 'object' && typeof req.body.reason === 'string' ? req.body.reason : 'RESOLVED';
+    const out = await convoys.resolveSos(gid, req.user, alertId, reason);
+    if (out && typeof out === 'object' && out.pendingVeto) {
+      const a = convoys.rooms.get(gid)?.alerts.get(alertId);
+      const pc = a && a.pendingClose;
+      return res.json({
+        ok: true,
+        closed: false,
+        pendingClose: pc ? { by: pc.by, byName: pc.byName, vetoUntil: pc.vetoUntil } : { by: req.user.userId, vetoUntil: out.vetoUntil },
+      });
+    }
+    // resolveSos answers true also when nothing closed (a non-owner's "handled" during CHECKING is only an OK vote),
+    // so say what the alert really is now: the phone keeps showing an alert that is still open.
+    const a = convoys.rooms.get(gid)?.alerts.get(alertId);
+    if (!a) return res.json({ ok: out !== false, closed: out !== false, ...(out === false ? { gone: true } : {}) });
+    res.json({ ok: out !== false, closed: !!a.resolved, status: a.status || null });
+  }));
   // Phase 1 voice commands REST twins (for mesh / queued offline replay alongside socket frames).
   r.post('/convoys/:groupId/voice-note', wrap(async (req, res) => {
     if (!hub || typeof hub.ingestVoiceNote !== 'function') return res.status(503).json({ error: 'Relay unavailable.' });
@@ -721,16 +747,34 @@ function buildRouter({ auth, convoys, repo, soda, hub, startedAt, tracks, timeli
   // Trips (summary records are kept forever; GPS trails are trimmed by retention)
   // ?summary=1: the list without GPS trails (each trail is fetched on demand with GET /trips/:tripId).
   // Older app builds call without the flag and still get the trails.
+  // v3.62: every trip record carries `seats` (the ride room's seats, when known) and `group` (a group ride, also when
+  // only one rider joined it). Older records have neither: they are filled at read time from the convoy meta (one
+  // lookup per ride, read only, never written back; a missing meta only leaves seats out).
+  const tripMetas = async (trips) => {
+    const metas = new Map();
+    const ids = tripsNeedingMeta(trips);
+    // At most 8 reads at a time: a first sync can list up to 100 old rides.
+    for (let i = 0; i < ids.length; i += 8) {
+      await Promise.all(ids.slice(i, i + 8).map(async (gid) => {
+        try { const m = await repo.getConvoyMeta(gid); if (m) metas.set(gid, m); } catch { /* seats stay unknown */ }
+      }));
+    }
+    return metas;
+  };
   r.get('/trips', wrap(async (req, res) => {
-    const trips = await repo.listTripsForUser(req.user.userId);
+    const stored = await repo.listTripsForUser(req.user.userId);
+    const metas = await tripMetas(stored);
+    const trips = stored.map((t) => tripWire(t, t && t.groupId ? metas.get(String(t.groupId)) : undefined));
     if (String(req.query.summary || '') !== '1') return res.json({ trips });
     res.json({
       trips: trips.map(({ breadcrumbTrail, ...rest }) => ({ ...rest, trailPoints: Array.isArray(breadcrumbTrail) ? breadcrumbTrail.length : 0 })),
     });
   }));
   r.get('/trips/:tripId', wrap(async (req, res) => {
-    const trip = await repo.getTrip(String(req.params.tripId));
-    if (!trip || trip.userId !== req.user.userId) return res.status(404).json({ error: 'Trip not found.' });
+    const stored = await repo.getTrip(String(req.params.tripId));
+    if (!stored || stored.userId !== req.user.userId) return res.status(404).json({ error: 'Trip not found.' });
+    const metas = await tripMetas([stored]);
+    const trip = tripWire(stored, stored.groupId ? metas.get(String(stored.groupId)) : undefined);
     res.json({ trip: { ...trip, trailPoints: Array.isArray(trip.breadcrumbTrail) ? trip.breadcrumbTrail.length : 0 } });
   }));
   r.post('/trips', wrap(async (req, res) => {
@@ -884,10 +928,11 @@ function buildRouter({ auth, convoys, repo, soda, hub, startedAt, tracks, timeli
   }));
 
   r.get('/trips/:tripId/report', wrap(async (req, res) => {
-    const trip = await repo.getTrip(String(req.params.tripId));
-    if (!trip || trip.userId !== req.user.userId) return res.status(404).json({ error: 'Trip not found.' });
-    if (!trip.groupId) return res.json({ trip, report: null, events: [] });
-    const meta = await repo.getConvoyMeta(trip.groupId);
+    const stored = await repo.getTrip(String(req.params.tripId));
+    if (!stored || stored.userId !== req.user.userId) return res.status(404).json({ error: 'Trip not found.' });
+    if (!stored.groupId) return res.json({ trip: tripWire(stored), report: null, events: [] });
+    const meta = await repo.getConvoyMeta(stored.groupId);
+    const trip = tripWire(stored, meta || undefined); // v3.62: seats / group
     const win = visibleWindow(meta, req.user);
     if (!win) return res.json({ trip, report: null, events: [] });
     staleReport(meta);

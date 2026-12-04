@@ -638,6 +638,43 @@ void main() {
     });
   });
 
+  // v3.62 polish (audit): the "Pack dares" bar fills the card width, the level pill stays inside 60% of the screen
+  // on one line, and club stamp names get two lines on the community hub.
+  group('v3.62 polish', () {
+    testWidgets('club dare progress bar spans the card', (tester) async {
+      await _pump(tester, (_) => const ClubPageScreen(crewId: kClub), size: const Size(360, 2400));
+      final bar = find.byKey(const Key('club_challenge_bar_club_all_home_20'));
+      expect(bar, findsOneWidget);
+      final card = tester.getRect(find.byKey(const Key('club_challenge_club_all_home_20')));
+      // DsCard default padding 16 on each side.
+      expect(tester.getSize(bar).width, moreOrLessEquals(card.width - 32, epsilon: 1));
+    });
+
+    for (final scale in [1.0, 2.0]) {
+      testWidgets('club level pill: at most 60% of the screen, one line (text x$scale)', (tester) async {
+        await _pump(tester, (_) => const ClubPageScreen(crewId: kClub), scale: scale, size: const Size(360, 2400));
+        final pill = find.byKey(const Key('club_level_pill'));
+        expect(pill, findsOneWidget);
+        expect(tester.getSize(pill).width, lessThanOrEqualTo(360 * 0.6 + 0.5));
+        final text = tester.widget<Text>(find.descendant(of: pill, matching: find.byType(Text)));
+        expect(text.maxLines, 1);
+        expect(text.overflow, TextOverflow.ellipsis);
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    testWidgets('hub: club stamp names wrap to two lines', (tester) async {
+      await _pump(tester, (_) => const ComHubScreen(), size: const Size(360, 3200));
+      final stamp = find.byKey(const Key('com_hub_stamp_$kClub'));
+      expect(stamp, findsOneWidget);
+      final name = find.descendant(of: stamp, matching: find.text('Deccan Riders Club'));
+      expect(tester.widget<Text>(name).maxLines, 2);
+      // 88 dp tile: "Deccan Riders Club" needs the second line instead of an ellipsis.
+      expect(tester.getSize(name).height, greaterThan(12 * 1.4 + 1));
+      expect(tester.takeException(), isNull);
+    });
+  });
+
   group('pure rules', () {
     test('hub order: pinned first in pin order, then the rest', () {
       const p = HubPrefs(pinned: ['b', 'x']);

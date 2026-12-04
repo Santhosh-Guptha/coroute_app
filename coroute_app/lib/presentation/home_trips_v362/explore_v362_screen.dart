@@ -352,7 +352,8 @@ class _ExploreV362ScreenState extends State<ExploreV362Screen> {
                     onPressed: () => FindAnythingScreen.open(context),
                     icon: const Icon(Icons.manage_search_rounded, size: 18),
                     label: const Text('Find settings, safety, trips, crews'),
-                    style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+                    // v3.62 polish: shared left-aligned style, lines up with the text above.
+                    style: dsLeadingTextButtonStyle(),
                   ),
                 ),
               if (chips.isNotEmpty) ...[
@@ -363,6 +364,8 @@ class _ExploreV362ScreenState extends State<ExploreV362Screen> {
                       key: Key('exp_mood_${c.id}'),
                       avatar: Icon(categoryIconOf(c.id), size: 18),
                       label: Text(c.label),
+                      // v3.62 polish: the icon already marks the chip; no checkmark over it.
+                      showCheckmark: false,
                       selected: _cat == c.id,
                       materialTapTargetSize: MaterialTapTargetSize.padded,
                       onSelected: (_) => setState(() => _cat = c.id),

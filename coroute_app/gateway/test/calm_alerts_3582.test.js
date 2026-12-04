@@ -579,3 +579,80 @@ test('v3.62 (peerCheck ON by default): a rider on a pre-calm1 app is never asked
     await closeRideWs(G);
   }
 });
+
+// v3.62 QA: "Mark as handled" in the incident sheet calls POST /convoys/:gid/sos/:alertId/resolve. The route was
+// missing (404), so a helper who said "I'm with them" could not close the SOS and "End ride" stayed blocked.
+test('v3.62: REST /resolve keeps the rule-7 guard; a far member "with them" closes after the rider veto', async () => {
+  const lng = lane();
+  const G = await setupRide(lng, ['FarHelper', 'FarRandom']);
+  const [helper, random] = G.members;
+  const [wHelper] = G.wMembers;
+  // Both 3 km away, neither Lead nor admin.
+  h.place(G.gid, helper, E_LAT + 0.03, lng, 0, 40);
+  h.place(G.gid, random, E_LAT + 0.03, lng + 0.001, 0, 40);
+  try {
+    G.wSub.sendJson({ type: 'SOS', lat: E_LAT, lng, source: 'MANUAL', clientId: 'v362-rest-resolve' });
+    const al = await G.wLead.next((m) => m.type === 'ALERT' && m.alert.clientId === 'v362-rest-resolve');
+    const id = al.alert.alertId;
+    const room = h.t.gw.convoys.rooms.get(G.gid);
+
+    // A far member who never said "with them": 403 CLOSE_NEEDS_PRESENCE, the SOS stays open.
+    const refused = await h.t.api('POST', `/convoys/${G.gid}/sos/${id}/resolve`, { reason: 'RESOLVED' }, random.token);
+    assert.equal(refused.status, 403);
+    assert.equal(refused.json.code, 'CLOSE_NEEDS_PRESENCE');
+    assert.equal(room.alerts.get(id).resolved, false);
+
+    // The helper says "I'm with them", then marks it handled: accepted, the rider gets the 10 s (here 1 s) veto.
+    wHelper.sendJson({ type: 'SOS_RESPOND', alertId: id, kind: 'WITH_THEM', clientId: 'v362-with' });
+    await wHelper.next((m) => m.type === 'ACK' && m.clientId === 'v362-with');
+    const first = await h.t.api('POST', `/convoys/${G.gid}/sos/${id}/resolve`, { reason: 'RESOLVED' }, helper.token);
+    assert.equal(first.status, 200);
+    assert.equal(first.json.closed, false);
+    assert.equal(first.json.pendingClose.by, helper.user.userId);
+    assert.ok(first.json.pendingClose.vetoUntil > 0);
+    await G.wSub.next((m) => m.type === 'SOS_ASK_OK' && m.closing === true && m.alertId === id);
+
+    // The rider keeps it open: still open after the veto window.
+    const keep = await h.t.api('POST', `/convoys/${G.gid}/sos/${id}/veto`, {}, G.subject.token);
+    assert.equal(keep.status, 200);
+    await sleep(1100);
+    assert.equal(room.alerts.get(id).resolved, false, 'the rider veto keeps the SOS open');
+
+    // Marked handled again and no veto this time: closed as RESOLVED for everyone.
+    const second = await h.t.api('POST', `/convoys/${G.gid}/sos/${id}/resolve`, { reason: 'RESOLVED' }, helper.token);
+    assert.equal(second.status, 200);
+    assert.ok(second.json.pendingClose);
+    const closed = await G.wLead.next((m) => m.type === 'ALERT_RESOLVED' && m.alertId === id);
+    assert.equal(closed.status, 'RESOLVED');
+    assert.equal(room.alerts.get(id).resolved, true);
+
+    // A repeat after the close is harmless.
+    const again = await h.t.api('POST', `/convoys/${G.gid}/sos/${id}/resolve`, { reason: 'RESOLVED' }, helper.token);
+    assert.equal(again.status, 200);
+  } finally {
+    await closeRideWs(G);
+  }
+});
+
+test('v3.62: REST /resolve during CHECKING is only an OK vote and answers closed:false (the phone keeps the alert)', async () => {
+  const lng = lane();
+  const G = await setupRide(lng, ['AskedPeer']);
+  const [asked] = G.members;
+  const room = h.t.gw.convoys.rooms.get(G.gid);
+  h.place(G.gid, asked, E_LAT + 0.0005, lng, 0, 0);
+  const sub = room.riders.get(G.subject.user.userId);
+  sub.speedKmh = 0; sub.fastSince = 0; sub.lastSeenEpochMs = Date.now();
+  try {
+    G.wSub.sendJson({ type: 'SOS', lat: E_LAT, lng, source: 'CRASH_AUTO', auto: true, countdownEndsAt: Date.now() + 4000, clientId: 'v362-rest-checking' });
+    const ask = await G.wMembers[0].next((m) => m.type === 'SOS_CHECK_ASK');
+    const r = await h.t.api('POST', `/convoys/${G.gid}/sos/${ask.alertId}/resolve`, { reason: 'RESOLVED' }, asked.token);
+    assert.equal(r.status, 200);
+    assert.equal(r.json.closed, false);
+    assert.equal(r.json.status, 'CHECKING');
+    assert.equal(r.json.pendingClose, undefined);
+    assert.equal(room.alerts.get(ask.alertId).resolved, false);
+    await h.t.gw.convoys.resolveSos(G.gid, G.subject.user, ask.alertId, 'CANCELLED');
+  } finally {
+    await closeRideWs(G);
+  }
+});

@@ -54,7 +54,8 @@ class _PlaceReviewsV362State extends State<PlaceReviewsV362> {
     final ok = await widget.reviews.markHelpful(r.reviewId);
     if (!ok && mounted) {
       setState(() => _voted.remove(r.reviewId));
-      ScaffoldMessenger.maybeOf(context)?.showSnackBar(const SnackBar(content: Text('Not saved. Try again.')));
+      // v3.62 polish: the shared error toast (icon, floating) instead of a hand-built snackbar.
+      showAppToast(context, 'Not saved. Try again.', error: true);
     }
   }
 

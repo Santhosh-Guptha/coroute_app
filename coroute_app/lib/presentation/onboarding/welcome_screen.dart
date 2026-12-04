@@ -5,6 +5,7 @@ import '../../core/constants/safety_constants.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/ui/ui.dart';
 import '../auth/login_screen.dart';
+import '../auth/signed_in_entry.dart';
 import 'onboarding_screen.dart';
 import 'package:coroute_app/core/ui/coroute_logo.dart';
 import '../onboarding_settings_v362/os_widgets_v362.dart' show osV362On;
@@ -30,6 +31,12 @@ class WelcomeScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // v3.62 (QA: Welcome over the first live ride, no SOS button): Welcome never stays on top while the rider is
+    // signed in; it hands over to Home (cockpit during a ride). lib/presentation/auth/signed_in_entry.dart.
+    return SignedInRedirect(child: _buildWelcome(context));
+  }
+
+  Widget _buildWelcome(BuildContext context) {
     // v3.62 wave 6 (boards Start_Welcome, Start_Points): the carousel while redesignV362 is on, with the same [_go].
     if (osV362On(context)) return StartWelcomeV362(onGo: (register) => _go(context, register: register));
     return Scaffold(

@@ -73,6 +73,29 @@ Owner-only (not for agents): device QA of Calm Alerts (section 6) and Voice Comm
 6. Keep entries short and factual: what changed, which files, which tests ran and their results.
 
 ### Log 
+### 2026-12-04 (2) · Claude · cockpit declutter, safety audit fixes, polish (owner: "resolve all those issues", "make it look good and safe")
+
+**Safety**
+- **Welcome screen during a ride (root cause found):** after a fresh install, sign-in replaced only itself, so Welcome stayed under Home; "Start ride and open cockpit" pops to the first route and landed on Welcome (no SOS on screen). Sign-in now clears the stack; a Welcome guard sends a signed-in rider to Home / the cockpit; a failed keystore read is retried before the sign-in screen. `start_route_policy.dart`, `signed_in_entry.dart`, `login_screen.dart`, `welcome_screen.dart`, `splash_screen.dart`, `auth_service.dart`. Test: `start_route_gate_v362_test.dart`. Device repro for QA: clear data, Welcome, "I already have an account", sign in, start a ride.
+- **"Mark as handled" did nothing:** the app called `/api/convoys/:gid/sos/:alertId/resolve`, which did not exist. Route added (LIVE in route_split.md, Caddyfile regenerated), same guard as the socket close (403 `CLOSE_NEEDS_PRESENCE` for a far rider, 10 s keep-open window); the app falls back to the socket on 404 (live 3.59 gateway) and shows what happened.
+- **Nearby-devices system prompt on an incoming SOS:** the offline link asked for it when a second rider joined. Now only from a tap ("Allow nearby devices" in the incident sheet; pre-ride check, Home and Account already have it).
+- **Check-on-rider ask turning red was silent for the nearest rider:** the ask now has its own key (`SOS:CHECK:<id>`), so the red SOS rings with sound, full-screen and speech; repeat INCIDENT / NO_REPLY / NO_SIGNAL alerts ring again inside 10 min; voice "I'm OK" no longer says "Marked safe" when nothing was closed.
+- **Cockpit:** another rider's SOS sorts above overspeed; the fuel de-dup no longer removes critical alerts that mention fuel; no "+RP" on the live cockpit.
+
+**Cockpit declutter (owner screenshot)**
+- One emergency = one surface: the banner; its map pill and the Fuel chip hide while it shows; "+N more" counts other riders only (deduped by rider/alert).
+- The permission warning is always a compact one-line pill during a ride; other non-critical cards hide while a critical alert shows.
+- Fixed order under the top bar (group row, status, critical card); nothing overlaps SOS, banner actions, the column, chat, Fuel or Orbit (portrait, landscape, 360/411 dp, x1.0/x1.3, switch on/off; `cockpit_incident_overlap_test.dart`, 85 tests).
+- "Offline mode" only when actually offline (not for weather off); fuel question never covers SOS and never shows during an alert.
+
+**Other fixes:** permissions page never stuck on "Asking..." (guarded asks, "Open settings"); Home "Your miles" uses the server totals; gateway trip records carry `seats` / `group` (old group rides stop saying solo); earned Epic/Legendary patches get their real line from the gateway; 17 visual polish fixes (dark-mode text on teal, club pill / dare bar / stamps, trip page duplicate counts, back buttons, error toasts, settings rider strip, wrap-up "Skip all", Home greeting one line).
+
+**Tests:** app `flutter test` 4,946 / 4,946, `dart analyze lib test` clean, play policy scan 0. Gateway 1,950 / 1,954 in a full run under heavy load; the 4 (jobs8_producers x2, server_reliability_3573 lanes, timeline_tick_load_355) are timing tests and pass 28 / 28 when run alone.
+
+**Device:** Medical ID tile opens the ICE card over the lock screen (pass). The fresh-install sign-in -> ride check and the new SOS layout were NOT re-checked on the emulator: the PC ran out of memory (460 MB free of 16 GB) and the emulator's System UI froze. Antigravity: run both on the V362 build.
+
+**Needs the owner:** "Delete crew" style and wording on the club page, labels for the club page icon row, Home "Your trips" header style; PROGRESS.md decisions; 3.61 QA rows (your sign-in on 5554).
+
 ### 2026-12-04 · Claude · fixes after the v3.62 switches-ON emulator QA
 
 **Ride sign-in bug (Welcome screen during a ride): not reproduced.** Tried four times on emulator-5556 with all switches on: the exact path (new pack ride, in-app "Let app always run in background?" at ride start, Allow), the same prompt opened mid-ride, the prompt on ride restore after a force-stop, and an activity re-create during the ride. Every time the cockpit and the SOS button stayed up. The second Flutter engine in the log is the ride service's own engine (normal). Keep it on Antigravity's real-phone list; not fixed because not found.

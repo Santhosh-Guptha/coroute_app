@@ -15,13 +15,27 @@ class PermissionItem {
   final String reason;
   final bool required;
   final bool granted;
+
+  /// v3.62 permissions QA fix: Android will not show its dialog again (denied for good, or no dialog appeared), so
+  /// the screen offers "Open settings" instead of an Allow that does nothing.
+  final bool blocked;
   const PermissionItem({
     required this.key,
     required this.title,
     required this.reason,
     required this.required,
     required this.granted,
+    this.blocked = false,
   });
+
+  PermissionItem copyWith({bool? granted, bool? blocked}) => PermissionItem(
+        key: key,
+        title: title,
+        reason: reason,
+        required: required,
+        granted: granted ?? this.granted,
+        blocked: blocked ?? this.blocked,
+      );
 }
 
 class PermissionsService {
@@ -29,6 +43,26 @@ class PermissionsService {
   static const _doneKey = 'coroute_permissions_intro_done';
 
   static bool get _mobile => !kIsWeb && (Platform.isAndroid || Platform.isIOS);
+
+  // v3.62 permissions QA fix: keys whose last ask came back "denied for good" (Android may report plain "denied" on
+  // a later status read). Cleared as soon as the permission is granted.
+  static final Set<String> _blockedAfterAsk = <String>{};
+
+  static void _noteAsk(String key, {required bool granted, required bool permanentlyDenied}) {
+    if (granted) {
+      _blockedAfterAsk.remove(key);
+    } else if (permanentlyDenied) {
+      _blockedAfterAsk.add(key);
+    }
+  }
+
+  static bool _blockedNow(String key, bool granted, {bool permanentlyDenied = false}) {
+    if (granted) {
+      _blockedAfterAsk.remove(key);
+      return false;
+    }
+    return permanentlyDenied || _blockedAfterAsk.contains(key);
+  }
 
   static Future<void> markIntroShown() async => (await SharedPreferences.getInstance()).setBool(_doneKey, true);
 
@@ -104,6 +138,7 @@ class PermissionsService {
         reason: 'We need your location so your riding group can see your position during an active ride.',
         required: true,
         granted: loc.isGranted,
+        blocked: _blockedNow('location', loc.isGranted, permanentlyDenied: loc.isPermanentlyDenied),
       ),
       // Google Play prominent disclosure: what is collected, that it happens when the app is closed
       // or not in use, and why. Shown on the permissions screen before the system prompt.
@@ -114,6 +149,7 @@ class PermissionsService {
             'CoRoute collects your location to share your live position with your riding group and to send it with an SOS or crash alert, even when the app is closed or not in use. Only during an active ride. Choose "Allow all the time".',
         required: true,
         granted: always.isGranted,
+        blocked: _blockedNow('locationAlways', always.isGranted, permanentlyDenied: always.isPermanentlyDenied),
       ),
       PermissionItem(
         key: 'notification',
@@ -121,6 +157,7 @@ class PermissionsService {
         reason: 'Required to keep background ride tracking alive and show SOS or crash alerts immediately.',
         required: notifRequired,
         granted: notif.isGranted,
+        blocked: _blockedNow('notification', notif.isGranted, permanentlyDenied: notif.isPermanentlyDenied),
       ),
       if (bgRestricted)
         const PermissionItem(
@@ -146,6 +183,7 @@ class PermissionsService {
         reason: 'Used only when you turn Voice mic on for group talk.',
         required: false,
         granted: mic.isGranted,
+        blocked: _blockedNow('microphone', mic.isGranted, permanentlyDenied: mic.isPermanentlyDenied),
       ),
       PermissionItem(
         key: 'bluetooth',
@@ -153,6 +191,7 @@ class PermissionsService {
         reason: 'Connects to handlebar remotes, helmet headsets, airbag vests, and the offline mesh.',
         required: false,
         granted: btGranted,
+        blocked: _blockedNow('bluetooth', btGranted),
       ),
       // 3.57 phone-first emergency texts. The reason is the prominent disclosure (the permissions
       // screen also opens the one-screen disclosure before the system prompt).
@@ -163,6 +202,7 @@ class PermissionsService {
           reason: emergencyTextsDisclosure,
           required: false,
           granted: sms,
+          blocked: _blockedNow('sms', sms),
         ),
       if (sdk >= 34)
         PermissionItem(
@@ -176,8 +216,17 @@ class PermissionsService {
   }
 
   /// Requests one permission or opens the relevant OS setting. Returns current granted state.
-  static Future<bool> request(String key) async {
+  ///
+  /// v3.62 permissions QA fix: [openSettingsWhenBlocked] false (the permissions screen) does not jump to the settings
+  /// page when Android says "denied for good"; the screen offers "Open settings" on the row instead. Every other
+  /// caller keeps the old jump. The screen also wraps this in a PermissionAskGuard, because the plugin future can
+  /// stay open for good.
+  static Future<bool> request(String key, {bool openSettingsWhenBlocked = true}) async {
     if (!_mobile) return true;
+    Future<void> blockedFor(String k, PermissionStatus r) async {
+      _noteAsk(k, granted: r.isGranted, permanentlyDenied: r.isPermanentlyDenied);
+      if (r.isPermanentlyDenied && openSettingsWhenBlocked) await openSettingsFor(k);
+    }
     switch (key) {
       case 'locationService':
         if (Platform.isAndroid && await SafetyNative.openLocationSettings()) {
@@ -190,24 +239,21 @@ class PermissionsService {
         final quick = await SafetyNative.quickState();
         return quick['bgRestricted'] != true;
       case 'location':
-        return (await Permission.locationWhenInUse.request()).isGranted;
+        final r = await Permission.locationWhenInUse.request();
+        _noteAsk(key, granted: r.isGranted, permanentlyDenied: r.isPermanentlyDenied);
+        return r.isGranted;
       case 'locationAlways':
         // Android needs "while in use" first; the second request shows the "all the time" option.
         if (!(await Permission.locationWhenInUse.status).isGranted) await Permission.locationWhenInUse.request();
-        final r = await Permission.locationAlways.request();
-        if (r.isPermanentlyDenied) await openAppSettings();
+        await blockedFor(key, await Permission.locationAlways.request());
         // Immediately re-check actual status from the OS; never assume granted just because settings was opened
         return (await Permission.locationAlways.status).isGranted;
       case 'microphone':
-        final r = await Permission.microphone.request();
-        if (r.isPermanentlyDenied) await openAppSettings();
+        await blockedFor(key, await Permission.microphone.request());
         return (await Permission.microphone.status).isGranted;
       case 'notification':
-        final r = await Permission.notification.request();
-        // Blocked for good: CoRoute's own notification page (Android), not the app settings root.
-        if (r.isPermanentlyDenied && !(Platform.isAndroid && await SafetyNative.openNotificationSettings())) {
-          await openAppSettings();
-        }
+        // Blocked for good: CoRoute's own notification page (Android), not the app settings root ([openSettingsFor]).
+        await blockedFor(key, await Permission.notification.request());
         return (await Permission.notification.status).isGranted;
       case 'bluetooth':
         if (Platform.isAndroid) {
@@ -217,16 +263,17 @@ class PermissionsService {
               Permission.bluetoothScan,
               Permission.bluetoothAdvertise,
             ].request();
-            if (statuses.values.any((s) => s.isPermanentlyDenied)) await openAppSettings();
-            return await isBluetoothGranted();
+            final ok = await isBluetoothGranted();
+            final blocked = statuses.values.any((s) => s.isPermanentlyDenied);
+            _noteAsk(key, granted: ok, permanentlyDenied: blocked);
+            if (blocked && openSettingsWhenBlocked) await openAppSettings();
+            return ok;
           } catch (_) {
-            final r = await Permission.bluetooth.request();
-            if (r.isPermanentlyDenied) await openAppSettings();
+            await blockedFor(key, await Permission.bluetooth.request());
             return (await Permission.bluetooth.status).isGranted;
           }
         }
-        final r = await Permission.bluetooth.request();
-        if (r.isPermanentlyDenied) await openAppSettings();
+        await blockedFor(key, await Permission.bluetooth.request());
         return (await Permission.bluetooth.status).isGranted;
       case 'battery':
         await BackgroundService.requestIgnoreBatteryOptimizations();
@@ -235,8 +282,7 @@ class PermissionsService {
         // 3.57: SEND_SMS, asked only after the in-app disclosure ([emergencyTextsDisclosure],
         // EmergencyTextsDisclosure). Denied: the SOS text opens in the messages app instead.
         if (!Platform.isAndroid) return false;
-        final r = await Permission.sms.request();
-        if (r.isPermanentlyDenied) await openAppSettings();
+        await blockedFor(key, await Permission.sms.request());
         return isSmsGranted();
       case 'fullScreen':
         // A system page: the result is read again when the rider comes back.
@@ -245,6 +291,34 @@ class PermissionsService {
         return SafetyNative.canUseFullScreenIntent();
     }
     return false;
+  }
+
+  /// v3.62 permissions QA fix: the page where the rider can turn [key] on by hand when Android will not ask again.
+  /// Notifications go to CoRoute's own notification page (Android); system-page items reopen their page.
+  static Future<void> openSettingsFor(String key) async {
+    if (!_mobile) return;
+    try {
+      switch (key) {
+        case 'notification':
+          if (Platform.isAndroid && await SafetyNative.openNotificationSettings()) return;
+        case 'locationService':
+          if (Platform.isAndroid && await SafetyNative.openLocationSettings()) return;
+          await Geolocator.openLocationSettings();
+          return;
+        case 'bgRestricted':
+          await SafetyNative.openAppBatterySettings();
+          return;
+        case 'battery':
+          await BackgroundService.requestIgnoreBatteryOptimizations();
+          return;
+        case 'fullScreen':
+          await SafetyNative.openFullScreenIntentSettings();
+          return;
+      }
+      await openAppSettings();
+    } catch (_) {
+      // Nothing to open on this phone; the screen re-reads the status on return either way.
+    }
   }
 
   /// Immediately walks through every missing mandatory permission in sequence.

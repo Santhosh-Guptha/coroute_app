@@ -5510,6 +5510,9 @@ class ConvoyService extends ChangeNotifier {
         }
         return CloseSosOutcome.vetoStarted;
       }
+      // v3.62: the gateway says the alert is still open (a "handled" during CHECKING only counts as an OK vote):
+      // keep it on screen; it closes when ALERT_RESOLVED arrives.
+      if (res is Map && res['closed'] == false && res['gone'] != true) return CloseSosOutcome.stillOpen;
       _guardedResolveStash.remove(alertId);
       final c = _allConvoys[gid];
       if (c != null) {
@@ -5518,7 +5521,16 @@ class ConvoyService extends ChangeNotifier {
       }
       return CloseSosOutcome.closed;
     } on ApiException catch (e) {
-      if (e.statusCode == 403 && _featureOn('calmAlerts') && _featureOn('guardedClose')) {
+      // v3.62 QA: gateways before 3.62 have no REST /resolve (404) and answered "Mark as handled" with nothing
+      // done. Close over the socket instead: SOS_RESOLVE carries the same rule-7 guard and its ERROR
+      // CLOSE_NEEDS_PRESENCE frame puts the alert back and opens the guarded prompt (see _onEvent).
+      if (e.statusCode == 404 || e.statusCode == 405) {
+        resolveSosAlert(alertId, reason: reason);
+        return CloseSosOutcome.closed;
+      }
+      // v3.62: only the presence refusal opens GuardedClose (a 403 NOT_MEMBER is not "go closer").
+      final presence = e.code == 'CLOSE_NEEDS_PRESENCE' || e.reason == 'CLOSE_NEEDS_PRESENCE' || (e.code == null && e.reason == null);
+      if (e.statusCode == 403 && presence && _featureOn('calmAlerts') && _featureOn('guardedClose')) {
         final c = _allConvoys[gid];
         final target = c?.activeAlerts.where((a) => a.alertId == alertId).firstOrNull;
         _guardedClosePrompt = GuardedClosePrompt(

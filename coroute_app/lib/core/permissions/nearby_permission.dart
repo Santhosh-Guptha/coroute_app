@@ -75,8 +75,10 @@ class NearbyPermission {
     return status(sdk: sdk);
   }
 
-  /// Automatic ask (the offline link at a group ride): at most once ever across the app, and never when it is
-  /// already granted or only settings could change it. Returns the state afterwards.
+  /// Automatic ask: at most once ever across the app, and never when it is already granted or only settings could
+  /// change it. Returns the state afterwards.
+  /// v3.62 QA: the offline link no longer calls this from its ride loop (the dialog covered an incoming SOS); it
+  /// shows an "Allow nearby devices" action instead. Never call it while a ride or an alert can be on screen.
   static Future<NearbyAccess> requestOnce({required int sdk}) async {
     final now = await status(sdk: sdk);
     if (!NearbyPolicy.mayAutoPrompt(now, askedBefore: await wasAsked())) return now;

@@ -219,6 +219,7 @@ class AlertService with WidgetsBindingObserver {
     _spoken.clear();
     _shownKeys.clear();
     _repeat.clear();
+    _lastChecking.clear();
     _lastEventCount = 0;
     _networkRevision = _convoys.networkRevision;
     _clearAll();
@@ -273,6 +274,9 @@ class AlertService with WidgetsBindingObserver {
   static bool _isNetworkKey(String k) =>
       k.startsWith(AlertPolicy.assistPrefix) || k.startsWith(AlertPolicy.assistTakenPrefix) || k.startsWith(AlertPolicy.hazardPrefix) || k.startsWith(AlertPolicy.encounterPrefix);
 
+  /// v3.62 safety: calm-alerts alert ids last seen CHECKING (see [_reconcile]: a cleared check never shows red).
+  final Set<String> _lastChecking = <String>{};
+
   /// v3.57.4: alerts whose push notification copy was already removed (see [_reconcile]).
   final Set<String> _pushTwinsCleared = <String>{};
 
@@ -317,6 +321,26 @@ class AlertService with WidgetsBindingObserver {
         a.key: a,
     };
 
+    // v3.62 safety: a calm-alerts check cleared (all clear / peer verified safe / cancelled) leaves the convoy's live
+    // alerts before its timeline SOS entry closes. In that gap the open entry alone would read as a red SOS, now under
+    // its own key (no longer an update of the ask): a full-screen alarm on an all clear. An alert last seen CHECKING
+    // that left the live list is not shown red from the timeline. A red upgrade arrives as a live alert, so it rings.
+    final liveIds = <String>{for (final a in alerts) a.alertId};
+    for (final a in alerts) {
+      if (!a.resolved && a.isChecking) {
+        _lastChecking.add(a.alertId);
+      } else {
+        _lastChecking.remove(a.alertId);
+      }
+    }
+    if (timelineReady) {
+      final openSos = <String>{for (final e in events) if (e.open && e.type == 'SOS') e.dataString('alertId')};
+      _lastChecking.removeWhere((id) => !liveIds.contains(id) && !openSos.contains(id));
+    }
+    for (final id in _lastChecking) {
+      if (!liveIds.contains(id)) want.remove('${AlertPolicy.sosPrefix}$id');
+    }
+
     for (final a in want.values) {
       if (!_diagKeys.contains(a.key)) _diagAlert(a, oneShot: false);
     }
@@ -342,6 +366,31 @@ class AlertService with WidgetsBindingObserver {
       }
     }
 
+    // v3.62 safety: an alert that turned into the SOS channel under the same key (for example an older build's
+    // calm-alerts ask that shared `SOS:<alertId>` with the red SOS) is a new alarm, not an update: forget that it was
+    // spoken and shown, so it rings, vibrates, takes the lock screen and is spoken.
+    final escalated = <String>{
+      for (final a in want.values)
+        if (a.channel == AlertChannel.sos && _shown[a.key] != null && _shown[a.key]!.channel != AlertChannel.sos) a.key,
+    };
+    if (escalated.isNotEmpty) {
+      if (_spoken.any(escalated.contains)) {
+        _spoken.removeAll(escalated);
+        _persistSpoken();
+      }
+      if (_shownKeys.any(escalated.contains)) {
+        _shownKeys.removeAll(escalated);
+        _persistShown();
+      }
+    }
+
+    // v3.62 safety: INCIDENT / NO_REPLY / NO_SIGNAL coming back within 10 min ring again (AlertRepeatGate). The voice
+    // keeps its own 10 min per-key dedupe, so such a repeat is never posted as "the voice says it" (silent).
+    final ringAgain = <String>{
+      for (final a in want.values)
+        if (!_spoken.contains(a.key) && !_shownKeys.contains(a.key) && AlertRepeatGate.alwaysRings(a.key) && _repeat.isRecentRepeat(a.key, now)) a.key,
+    };
+
     // v3.64: an alert that came back within 10 min of going away is not spoken again (it shows silently below).
     final again = <String>{
       for (final a in want.values)
@@ -351,7 +400,8 @@ class AlertService with WidgetsBindingObserver {
       _spoken.addAll(again);
       _persistSpoken();
     }
-    _speak(want.values); // also where notifications are not available
+    _speak(want.values, ringAgain: ringAgain, nowMs: now); // also where notifications are not available
+    _voicedNow.removeAll(ringAgain);
     if (_ready) {
       for (final key in _shown.keys.toList()) {
         // Timeline not loaded yet for this ride: keep its alerts until it is.
@@ -364,7 +414,7 @@ class AlertService with WidgetsBindingObserver {
         final quiet = _foreground && a.channel != AlertChannel.sos;
         if (quiet || _shown[a.key] == a) continue;
         // Already showing (for example only the distance changed): update it without ringing again.
-        final isUpdate = _shown.containsKey(a.key) || _shownKeys.contains(a.key);
+        final isUpdate = !escalated.contains(a.key) && (_shown.containsKey(a.key) || _shownKeys.contains(a.key));
         _show(a, sticky: a.channel == AlertChannel.sos, update: isUpdate, quiet: again.contains(a.key));
       }
       // v3.57.4: the same SOS may also sit in the shade as the system notification of its push (app was closed,
@@ -372,7 +422,9 @@ class AlertService with WidgetsBindingObserver {
       // so one alert never rings twice. (Its close push later shows "SOS is closed" as before.)
       for (final al in alerts) {
         if (al.resolved || al.userId == me.userId || al.alertId.isEmpty) continue;
-        if (_pushTwinsCleared.add(al.alertId)) {
+        // v3.62 safety: per stage (checking / red): the red push that reached a phone after its ask was cleared is
+        // removed too, so the in-app red alarm does not ring twice.
+        if (_pushTwinsCleared.add('${al.alertId}|${al.isChecking ? 'checking' : 'red'}')) {
           _plugin.cancel(SosPushTwin.notificationId(alertId: al.alertId), tag: SosPushTwin.tag).ignore();
         }
       }
@@ -402,7 +454,9 @@ class AlertService with WidgetsBindingObserver {
   }
 
   /// Speaks each alert's line once (critical ones interrupt; the voice service applies the settings).
-  void _speak(Iterable<AlertSpec> specs) {
+  /// [ringAgain] (v3.62 safety): always-ring repeats, spoken under a fresh voice key so the voice's own 10 min
+  /// per-key dedupe does not swallow them.
+  void _speak(Iterable<AlertSpec> specs, {Set<String> ringAgain = const {}, int nowMs = 0}) {
     final voice = _voice;
     if (voice == null) return;
     var changed = false;
@@ -416,7 +470,8 @@ class AlertService with WidgetsBindingObserver {
       final p = speechPriority(a);
       if (voice.willSpeak(p)) _voicedNow.add(a.key);
       // v3.64: the SOS channel (SOS, crash, rider down) pauses music; everything else ducks it.
-      voice.speak(line, priority: p, key: a.key, pauseOthers: a.channel == AlertChannel.sos).ignore();
+      final voiceKey = ringAgain.contains(a.key) ? '${a.key}#$nowMs' : a.key;
+      voice.speak(line, priority: p, key: voiceKey, pauseOthers: a.channel == AlertChannel.sos).ignore();
     }
     if (changed) _persistSpoken();
   }

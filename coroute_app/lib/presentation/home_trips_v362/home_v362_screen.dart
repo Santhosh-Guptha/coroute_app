@@ -24,6 +24,7 @@ import '../../data/services/trip_plans_service.dart';
 import '../../data/services/trip_storage_service.dart';
 import '../../domain/explore/destinations.dart';
 import '../../domain/home/home_feed.dart';
+import '../../domain/home/home_miles.dart';
 import '../../domain/home/home_layout_v362.dart';
 import '../../domain/trips/trip_plan.dart';
 import '../account/edit_profile_screen.dart';
@@ -120,6 +121,9 @@ class _HomeV362ScreenState extends State<HomeV362Screen> {
     final f = context.read<SafetyService?>()?.lastFix;
     if (f != null) _fix = (f.lat, f.lng);
     final rc = htCredOn(context) ? context.read<RoadCredService>() : null;
+    // v3.62 Home "Your miles": the server totals were not read since sign-in (offline then): try once more.
+    final friends = context.read<FriendsService?>();
+    if (friends != null && !friends.statsLoaded && !friends.loading) friends.refreshProfile().ignore();
     final facts = DeviceSafetyFacts.load(context);
     final cached = await ExploreService.cached();
     if (!mounted) return;
@@ -153,6 +157,9 @@ class _HomeV362ScreenState extends State<HomeV362Screen> {
       if (context.read<CrewsService?>() != null) context.read<CrewsService>().refresh(),
       if (context.read<RideInvitesService?>() != null) context.read<RideInvitesService>().refresh(autoCheck: false),
       if (context.read<TripPlansService?>() != null) context.read<TripPlansService>().refresh(),
+      // v3.62 Home "Your miles": pull to refresh also reads the server totals again (only on a pull: /me/profile is
+      // rate limited).
+      if (context.read<FriendsService?>()?.statsLoaded ?? false) context.read<FriendsService>().refreshProfile(),
     ]);
   }
 
@@ -306,16 +313,21 @@ class _HomeV362ScreenState extends State<HomeV362Screen> {
       case HomeCard.crews:
         return _CrewsCard(clubs: _clubs, onMenu: () => _cardMenu(c, [('community', 'Community settings', () => RiderHomeScreen.selectTab(context, HomeTab.people))]));
       case HomeCard.stats:
-        if (history.isEmpty) return null;
+        // v3.62 Home "Your miles" fix: the rider's server totals (GET /me/profile `stats`, as on Profile), the rides
+        // saved on this phone while they load or offline. It counted only this phone's rides (3 km / 1 ride for a
+        // rider with level 4 on Road cred). Distance and rides only: no speed, no ranking.
         final a = HomeAnalytics.of(history);
-        final km = a.totalDistanceKm;
+        final friends = context.watch<FriendsService?>();
+        final server = friends != null && friends.statsLoaded ? friends.stats : null;
+        final miles = HomeMiles.pick(localKm: a.totalDistanceKm, localRides: a.rides, serverKm: server?.totalKm, serverRides: server?.trips);
+        if (!miles.hasAny) return null;
         return HtCard(
           key: const Key('home_card_stats'),
           title: htT('v362.home.stats.title'),
           menu: () => _cardMenu(c, [('trips', 'Ride history', () => RiderHomeScreen.selectTab(context, HomeTab.trips))]),
           child: Row(children: [
-            Expanded(child: HtStat(value: km >= 1000 ? '${(km / 1000).toStringAsFixed(1)}k' : km.toStringAsFixed(0), label: 'km ridden')),
-            Expanded(child: HtStat(value: '${a.rides}', label: a.rides == 1 ? 'ride' : 'rides')),
+            Expanded(child: HtStat(key: const Key('home_stats_km'), value: HomeMiles.kmLabel(miles.km), label: 'km ridden')),
+            Expanded(child: HtStat(key: const Key('home_stats_rides'), value: '${miles.rides}', label: miles.rides == 1 ? 'ride' : 'rides')),
           ]),
         );
       case HomeCard.bike:
@@ -401,7 +413,7 @@ class _Header extends StatelessWidget {
       HomeMode.normal => htT('v362.home.greet', {'part': RideStartView.greetingFor(now.hour)}),
     };
     final name = Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-      Text(greet, key: const Key('home_greeting'), style: AppText.label),
+      Text(greet, key: const Key('home_greeting'), style: AppText.label, maxLines: 1, overflow: TextOverflow.ellipsis), // v3.62 polish: one line beside the header buttons
       Semantics(header: true, child: Text(first, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.headline.copyWith(fontSize: 26, fontWeight: FontWeight.w800, color: AppTheme.accentText))),
     ]);
     // v3.62: no Road points on the live-ride Home. v3.62 QA fix: the chip sits under the whole header row, not in the

@@ -175,7 +175,7 @@ class DsScreenHeader extends StatelessWidget {
       children: [
         if (onBack != null) ...[
           // 48 dp: the back button is pressed with gloves on.
-          DsRoundButton(icon: Icons.chevron_left_rounded, label: backLabel, onTap: onBack!, size: 48),
+          DsBackButton(onTap: onBack!, label: backLabel),
           const SizedBox(width: 12),
         ],
         Expanded(
@@ -195,6 +195,30 @@ class DsScreenHeader extends StatelessWidget {
     );
   }
 }
+
+/// v3.62 polish: the shared round back button (the one in [DsScreenHeader]),
+/// for screens that build their own header row. 48 dp for gloves.
+class DsBackButton extends StatelessWidget {
+  final VoidCallback? onTap;
+  final String label;
+  const DsBackButton({super.key, this.onTap, this.label = 'Back'});
+
+  @override
+  Widget build(BuildContext context) => DsRoundButton(
+        icon: Icons.chevron_left_rounded,
+        label: label,
+        size: 48,
+        onTap: onTap ?? () => Navigator.of(context).maybePop(),
+      );
+}
+
+/// v3.62 polish: a left-aligned [TextButton] ("Who's riding", "Read more") that
+/// lines up with the text above it: no horizontal padding, still 48 dp tall.
+ButtonStyle dsLeadingTextButtonStyle() => TextButton.styleFrom(
+      padding: EdgeInsets.zero,
+      minimumSize: const Size(48, 48),
+      alignment: Alignment.centerLeft,
+    );
 
 /// 44 px round icon button on a card with a hairline border.
 class DsRoundButton extends StatelessWidget {

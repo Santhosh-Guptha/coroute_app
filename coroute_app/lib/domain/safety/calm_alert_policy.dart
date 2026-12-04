@@ -290,7 +290,8 @@ class CalmAlertCopy {
 }
 
 /// Outcome of a remote non-owner attempt to close an open SOS (Rule 7).
-enum CloseSosOutcome { closed, vetoStarted, guardedNeedsPresence, failed }
+/// v3.62: [stillOpen] = accepted but nothing closed yet (during CHECKING a "handled" is only an OK vote).
+enum CloseSosOutcome { closed, vetoStarted, guardedNeedsPresence, failed, stillOpen }
 
 /// Pack-wide green banner when a rider is cleared (auto-fades after 20 s).
 class CalmClearNotice {

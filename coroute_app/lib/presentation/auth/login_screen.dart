@@ -10,13 +10,12 @@ import '../../core/ui/ui.dart';
 import '../../data/services/auth_service.dart';
 import '../../data/services/meta_service.dart';
 import '../account/change_password_screen.dart';
-import '../admin/master_admin_dashboard.dart';
-import '../rider/rider_home_screen.dart';
 import '../../domain/auth/account_flows.dart';
 import '../security/secure_screen.dart';
 import 'check_inbox_screen.dart';
 import 'complete_profile_screen.dart';
 import 'ride_lock_dialog.dart';
+import 'signed_in_entry.dart';
 import 'package:coroute_app/core/ui/coroute_logo.dart';
 import '../account/profile_form.dart' show ProfileForm;
 import '../onboarding_settings_v362/os_widgets_v362.dart';
@@ -128,14 +127,15 @@ class _LoginScreenState extends State<LoginScreen> {
       if (changed != true || !mounted) return;
     }
     if (!mounted) return;
+    // v3.62 (QA: Welcome over the first live ride): the signed-in screen replaces the WHOLE stack, not only this
+    // screen. Opened from Welcome (first launch, after a sign-out) the stack was [Welcome, Home], and every
+    // `popUntil(isFirst)` to Home ("Start ride and open cockpit", Join ride, push actions) landed on Welcome.
+    final nav = Navigator.of(context);
     if (fresh && !isAdmin && osV362OnNow(context)) {
-      Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => StartReadyScreen(name: context.read<AuthService>().currentUserName ?? '')));
+      SignedInStack.replaceAll<void>(nav, MaterialPageRoute(builder: (_) => StartReadyScreen(name: context.read<AuthService>().currentUserName ?? '')));
       return;
     }
-    Navigator.pushReplacement(
-      context,
-      MaterialPageRoute(builder: (_) => isAdmin ? const MasterAdminDashboard() : const RiderHomeScreen()),
-    );
+    SignedInStack.replaceAll<void>(nav, MaterialPageRoute(builder: (_) => SignedInStack.homeFor(isAdmin: isAdmin)));
   }
 
   String get _privacyUrl => context.read<MetaService>().meta?.privacyUrl.isNotEmpty == true

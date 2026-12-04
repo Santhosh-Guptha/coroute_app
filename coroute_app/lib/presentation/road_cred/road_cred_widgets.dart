@@ -226,7 +226,13 @@ class LevelRing extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fg = onPrimary ? AppTheme.onPrimary : AppTheme.text;
+    // v3.62 polish: the brand hero stays teal in dark mode, where onPrimary is
+    // near-black, so the ring on the hero uses white text (kit rule:
+    // white-on-teal) and a white 25% track.
+    final fg = onPrimary ? Colors.white : AppTheme.text;
+    // v3.62 polish: below 80 dp the fixed-size level name was scaled down to
+    // 7-8 sp by the FittedBox; small rings show only "L4" (semantics keep the name).
+    final showName = size >= 80;
     return Semantics(
       label: semantic,
       excludeSemantics: true,
@@ -236,7 +242,7 @@ class LevelRing extends StatelessWidget {
         child: CustomPaint(
           painter: _RingPainter(
             progress: levelProgress(level),
-            track: onPrimary ? AppTheme.onPrimary.withValues(alpha: 0.25) : AppTheme.border,
+            track: onPrimary ? Colors.white.withValues(alpha: 0.25) : AppTheme.border,
             fill: AppTheme.accentStrong,
           ),
           child: Center(
@@ -248,7 +254,7 @@ class LevelRing extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text('L${level.n}', style: TextStyle(fontSize: size * 0.26, fontWeight: FontWeight.w800, color: fg, height: 1)),
-                    Text(level.name, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: fg)),
+                    if (showName) Text(level.name, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: fg)),
                   ],
                 ),
               ),

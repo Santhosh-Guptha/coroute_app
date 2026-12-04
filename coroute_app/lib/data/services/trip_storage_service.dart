@@ -118,11 +118,22 @@ class TripStorageService extends ChangeNotifier {
   /// the same route (same number of points), so the phone does not download it again.
   @visibleForTesting
   static TripHistoryModel mergeServerTrip(TripHistoryModel server, TripHistoryModel? local) {
-    // v3.62: the server's copy has no seats; keep the phone's, so a group ride with one rider still reads "group".
-    if (local != null && server.seats == 0 && local.seats > 0) server = server.withSeats(local.seats);
+    // v3.62: the server's copy now carries `seats` / `group` (older rides filled by the gateway from the ride room), so
+    // a local trip saved without seats is backfilled by this merge. A server copy from an older gateway has neither:
+    // keep the phone's, so a group ride with one rider still reads "group".
+    if (local != null) server = keepLocalSeats(server, local);
     if (local == null || server.breadcrumbTrail.isNotEmpty || local.breadcrumbTrail.isEmpty) return server;
     if (server.trailPoints != 0 && server.trailPoints != local.breadcrumbTrail.length) return server;
     return server.withTrail(local.breadcrumbTrail);
+  }
+
+  /// v3.62: [server] with the phone's seats / group flag where the server sent none (an older gateway).
+  @visibleForTesting
+  static TripHistoryModel keepLocalSeats(TripHistoryModel server, TripHistoryModel local) {
+    var out = server;
+    if (out.seats == 0 && local.seats > 0) out = out.withSeats(local.seats);
+    if (!out.group && local.group) out = out.withGroup(true);
+    return out;
   }
 
   /// The trip with its full trail: from memory, from the small cache, or from the server
@@ -140,9 +151,9 @@ class TripStorageService extends ChangeNotifier {
     final raw = res is Map ? res['trip'] : null;
     if (raw is! Map) throw const ApiException(404, 'Trip not found.');
     var full = TripHistoryModel.fromJson(Map<String, dynamic>.from(raw));
-    // v3.62: the server copy has no seats; keep the phone's (group ride with one rider).
+    // v3.62: an older gateway's copy has no seats / group; keep the phone's (group ride with one rider).
     final local = _trips.where((t) => t.tripId == tripId).firstOrNull;
-    if (full.seats == 0 && (local?.seats ?? 0) > 0) full = full.withSeats(local!.seats);
+    if (local != null) full = keepLocalSeats(full, local);
     _fullCache[tripId] = full;
     while (_fullCache.length > _fullCacheSize) {
       _fullCache.remove(_fullCache.keys.first);

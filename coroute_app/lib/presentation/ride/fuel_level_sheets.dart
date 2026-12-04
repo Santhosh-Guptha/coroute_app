@@ -95,6 +95,99 @@ class FuelGaugeSheet extends StatelessWidget {
   }
 }
 
+/// v3.62 QA (the modal gauge sheet opened on cockpit resume and covered the SOS button): the same one-tap question
+/// as an inline cockpit card. It is not a route, so nothing blocks the map or the SOS button (which the cockpit draws
+/// above it); "Not now" uses [onSkip] (never pops the cockpit). One row of 48 dp buttons so large text still fits.
+class FuelGaugeCard extends StatelessWidget {
+  const FuelGaugeCard({super.key, required this.onPick, required this.onSkip, this.ev = false, this.title});
+
+  final void Function(GaugeLevel level) onPick;
+  final VoidCallback onSkip;
+  final bool ev;
+  final String? title;
+
+  /// v3.62 QA: the question waits while any SOS / crash alert is open, mine ([myEmergencyOpen]) or another rider's
+  /// ([anyRiderSos], or a [criticalAlert] card on screen), and shows once it ends.
+  static bool mayShow({required bool myEmergencyOpen, required bool criticalAlert, required bool anyRiderSos}) =>
+      !myEmergencyOpen && !criticalAlert && !anyRiderSos;
+
+  @override
+  Widget build(BuildContext context) {
+    final noun = ev ? 'battery' : 'fuel';
+    return Container(
+      key: const ValueKey('cockpit_fuel_gauge_card'),
+      padding: const EdgeInsets.fromLTRB(Space.s12, Space.s4, Space.s4, Space.s12),
+      decoration: BoxDecoration(
+        color: AppTheme.card.withValues(alpha: 0.98),
+        borderRadius: BorderRadius.circular(Radii.md),
+        border: Border.all(color: AppTheme.border, width: 1.5),
+        boxShadow: dsFloatingShadow(),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Icon(ev ? Icons.battery_std_rounded : Icons.local_gas_station_rounded, size: 18, color: AppTheme.accentText),
+              const SizedBox(width: Space.s8),
+              Expanded(
+                child: Text(
+                  title ?? 'How much $noun is in the ${ev ? 'battery' : 'tank'}?',
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppText.label.copyWith(color: AppTheme.text, fontWeight: FontWeight.w700),
+                ),
+              ),
+              TextButton(
+                key: const ValueKey('gauge-skip'),
+                style: TextButton.styleFrom(minimumSize: const Size(48, 44)),
+                onPressed: onSkip,
+                child: const Text('Not now', maxLines: 1),
+              ),
+            ],
+          ),
+          const SizedBox(height: Space.s4),
+          Padding(
+            padding: const EdgeInsets.only(right: Space.s8),
+            child: Row(
+              children: [
+                for (final l in GaugeLevel.values)
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 2),
+                      child: Semantics(
+                        button: true,
+                        label: l == GaugeLevel.reserve ? (ev ? 'Battery very low' : 'On reserve') : '${l.label} ${ev ? 'battery' : 'tank'}',
+                        excludeSemantics: true,
+                        child: SizedBox(
+                          height: 48,
+                          child: l == GaugeLevel.reserve
+                              ? OutlinedButton(
+                                  key: const ValueKey('gauge-reserve'),
+                                  style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 4), minimumSize: const Size(0, 48)),
+                                  onPressed: () => onPick(l),
+                                  child: FittedBox(child: Text(ev ? 'Very low' : 'Reserve', maxLines: 1)),
+                                )
+                              : ElevatedButton(
+                                  key: ValueKey('gauge-${l.name}'),
+                                  style: ElevatedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 4), minimumSize: const Size(0, 48)),
+                                  onPressed: () => onPick(l),
+                                  child: FittedBox(child: Text(l.label, maxLines: 1, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16))),
+                                ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 /// "How much did you fill?" after a pump stop (A3). Returns litres, or null when skipped.
 class RefuelAmountSheet extends StatefulWidget {
   const RefuelAmountSheet({super.key, this.tankL = 0, this.pricePerLitre = 105, this.allowFullToggle = false});

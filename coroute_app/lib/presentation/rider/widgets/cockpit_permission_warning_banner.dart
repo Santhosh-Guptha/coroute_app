@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -15,19 +17,111 @@ import '../../../../data/services/permission_revocation_safety_service.dart';
 /// - Displays affected feature title, why the permission is required, and a direct button
 ///   to open Android App Settings (`openAppSettings()`).
 /// - Guaranteed trip safety: Active ride is NEVER terminated on permission revocation.
-class CockpitPermissionWarningBanner extends StatelessWidget {
+///
+/// v3.62 QA (fix_portrait2.png): the full card is big and stayed on screen for the whole ride, and during another
+/// rider's SOS it pushed the right-hand control column off the map. It is informational (never a safety action), so it
+/// folds to a one-line pill (tap to open again; "Fix it" and X stay on the pill):
+/// - [compact]: while a critical alert (my SOS, another rider's SOS / crash) is on screen;
+/// - [autoCollapse] (cockpit): an optional permission's full card shows once per app run, for [fullFor], then the pill.
+///   Essential ones (location) keep the full card unless a critical alert needs the room.
+class CockpitPermissionWarningBanner extends StatefulWidget {
   final PermissionRevocationSafetyService? service;
   final EdgeInsetsGeometry? margin;
+
+  /// v3.62 QA: a critical alert is on screen, show the one-line pill (unless the rider opened it).
+  final bool compact;
+
+  /// v3.62 QA: fold an optional warning to the pill after it was shown once (or after [fullFor]).
+  final bool autoCollapse;
+
+  /// v3.62 owner QA: a critical alert is open; when one opens, a card the rider had opened folds back to the pill.
+  final bool alertOpen;
 
   const CockpitPermissionWarningBanner({
     super.key,
     this.service,
     this.margin,
+    this.compact = false,
+    this.autoCollapse = false,
+    this.alertOpen = false,
   });
+
+  /// How long an optional warning shows as the full card before it folds to the pill.
+  static const Duration fullFor = Duration(minutes: 1);
+
+  /// Optional warnings already shown as the full card in this app run (v3.62 QA: "shown once").
+  static final Set<TripPermission> _shownFull = <TripPermission>{};
+
+  /// Tests start from a fresh app run.
+  @visibleForTesting
+  static void resetShownForTest() => _shownFull.clear();
+
+  @override
+  State<CockpitPermissionWarningBanner> createState() => _CockpitPermissionWarningBannerState();
+}
+
+class _CockpitPermissionWarningBannerState extends State<CockpitPermissionWarningBanner> {
+  /// The rider tapped the pill: the full card until they fold it (or [CockpitPermissionWarningBanner.fullFor]).
+  bool _expanded = false;
+
+  /// The permission whose first full showing is running now (it folds when [_timer] fires).
+  TripPermission? _fullWindow;
+  Timer? _timer;
+
+  @override
+  void didUpdateWidget(CockpitPermissionWarningBanner old) {
+    super.didUpdateWidget(old);
+    // v3.62 QA: a new critical alert folds the card again even if the rider had opened it.
+    if (_expanded && ((widget.compact && !old.compact) || (widget.alertOpen && !old.alertOpen))) _expanded = false;
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  void _foldLater() {
+    _timer?.cancel();
+    _timer = Timer(CockpitPermissionWarningBanner.fullFor, () {
+      if (!mounted) return;
+      setState(() {
+        _fullWindow = null;
+        _expanded = false;
+      });
+    });
+  }
+
+  void _expand() {
+    setState(() => _expanded = true);
+    if (widget.autoCollapse) _foldLater();
+  }
+
+  void _fold() {
+    _timer?.cancel();
+    setState(() {
+      _expanded = false;
+      _fullWindow = null;
+    });
+  }
+
+  /// Pill or full card for [perm] now.
+  bool _compactFor(TripPermission perm, bool isEssential) {
+    if (_expanded) return false;
+    if (widget.compact) return true;
+    if (!widget.autoCollapse || isEssential) return false;
+    if (_fullWindow == perm) return false;
+    if (CockpitPermissionWarningBanner._shownFull.contains(perm)) return true;
+    // First time in this app run: the full card, folding after [fullFor].
+    CockpitPermissionWarningBanner._shownFull.add(perm);
+    _fullWindow = perm;
+    _foldLater();
+    return false;
+  }
 
   @override
   Widget build(BuildContext context) {
-    PermissionRevocationSafetyService? safety = service;
+    PermissionRevocationSafetyService? safety = widget.service;
     if (safety == null) {
       try {
         safety = Provider.of<PermissionRevocationSafetyService?>(context);
@@ -75,11 +169,15 @@ class CockpitPermissionWarningBanner extends StatelessWidget {
         final semanticLabel =
             'Permission Warning: $badgeText. Affected Feature: $feature. Reason: $reason';
 
+        if (_compactFor(perm, isEssential)) {
+          return _pill(safety, perm, isEssential: isEssential, feature: feature, badgeText: badgeText, icon: iconData, color: borderColor);
+        }
+
         return Semantics(
           container: true,
           label: semanticLabel,
           child: Container(
-            margin: margin ?? const EdgeInsets.symmetric(horizontal: Space.s12, vertical: Space.s4),
+            margin: widget.margin ?? const EdgeInsets.symmetric(horizontal: Space.s12, vertical: Space.s4),
             decoration: BoxDecoration(
               color: AppTheme.card.withValues(alpha: 0.98),
               borderRadius: BorderRadius.circular(Radii.md),
@@ -126,6 +224,21 @@ class CockpitPermissionWarningBanner extends StatelessWidget {
                         ),
                         ),
                       ),
+                      // v3.62 QA: the rider opened the pill; one tap folds it back.
+                      if (_expanded)
+                        Semantics(
+                          button: true,
+                          label: 'Show less',
+                          child: InkWell(
+                            key: const Key('cockpit_permission_fold_button'),
+                            onTap: _fold,
+                            borderRadius: BorderRadius.circular(16),
+                            child: Padding(
+                              padding: const EdgeInsets.all(4),
+                              child: Icon(Icons.expand_less_rounded, size: 20, color: AppTheme.muted),
+                            ),
+                          ),
+                        ),
                       if (!isEssential)
                         Semantics(
                           button: true,
@@ -261,6 +374,90 @@ class CockpitPermissionWarningBanner extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+
+  /// v3.62 QA: the one-line pill: icon, "`<feature>` · Some features off" (tap to open the card), Fix it, and X for an
+  /// optional permission. 48 dp tall for gloves.
+  Widget _pill(PermissionRevocationSafetyService safety, TripPermission perm,
+      {required bool isEssential, required String feature, required String badgeText, required IconData icon, required Color color}) {
+    final line = isEssential ? badgeText : '$feature · Some features off';
+    return Semantics(
+      container: true,
+      label: 'Permission Warning: $line. Tap for details',
+      child: Container(
+        key: const Key('cockpit_permission_compact'),
+        margin: widget.margin ?? const EdgeInsets.symmetric(horizontal: Space.s12, vertical: Space.s4),
+        constraints: const BoxConstraints(minHeight: 48),
+        decoration: BoxDecoration(
+          color: AppTheme.card.withValues(alpha: 0.98),
+          borderRadius: BorderRadius.circular(Radii.md),
+          border: Border.all(color: color, width: 2.0),
+          boxShadow: dsFloatingShadow(),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: InkWell(
+                key: const Key('cockpit_permission_expand'),
+                onTap: _expand,
+                borderRadius: BorderRadius.circular(Radii.md),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 44),
+                  // v3.62 owner QA: on a small phone in landscape at x1.3 the pill keeps clear of SOS and the column, so
+                  // the tap area can be narrow; then the chevron goes and the line shortens instead of overflowing.
+                  child: LayoutBuilder(builder: (context, box) {
+                    final narrow = box.maxWidth < 96;
+                    return Padding(
+                      padding: EdgeInsets.only(left: narrow ? Space.s8 : Space.s12, right: Space.s4),
+                      child: Row(
+                        children: [
+                          Icon(icon, size: 16, color: color),
+                          SizedBox(width: narrow ? Space.s4 : Space.s8),
+                          Expanded(
+                            child: Text(
+                              line,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppText.caption.copyWith(color: AppTheme.text, fontWeight: FontWeight.w600),
+                            ),
+                          ),
+                          if (!narrow) Icon(Icons.expand_more_rounded, size: 18, color: AppTheme.muted),
+                        ],
+                      ),
+                    );
+                  }),
+                ),
+              ),
+            ),
+            TextButton(
+              key: const Key('cockpit_permission_settings_button'),
+              onPressed: () async {
+                await safety.openSettings();
+                // Never assume granted just because settings was opened; re-check the real state.
+                await safety.recheckPermissions();
+              },
+              style: TextButton.styleFrom(
+                minimumSize: const Size(48, 48),
+                backgroundColor: color,
+                foregroundColor: AppTheme.card,
+                padding: const EdgeInsets.symmetric(horizontal: Space.s12),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Radii.sm)),
+              ),
+              child: const Text('Fix it', maxLines: 1, style: TextStyle(fontWeight: FontWeight.bold)),
+            ),
+            if (!isEssential)
+              IconButton(
+                key: const Key('cockpit_permission_dismiss_button'),
+                tooltip: 'Dismiss optional warning',
+                onPressed: () => safety.dismissOptionalWarning(perm),
+                icon: Icon(Icons.close_rounded, size: 18, color: AppTheme.muted),
+              )
+            else
+              const SizedBox(width: Space.s4),
+          ],
+        ),
+      ),
     );
   }
 

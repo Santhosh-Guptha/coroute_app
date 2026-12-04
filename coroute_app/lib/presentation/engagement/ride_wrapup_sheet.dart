@@ -254,16 +254,31 @@ class _RideWrapUpSheetState extends State<RideWrapUpSheet> {
     // the v2 chips. Read once per build; the old layout is unchanged while redesignV362 is off.
     _v362 = context.revRedesign;
     _v2Chips = _v362 && context.revV2;
+    final showTitle = _v362 && widget.items.any((i) => i.kind == WrapUpKind.trip);
+    final skipAll = TextButton(
+      key: const ValueKey('wrapup_skip_all'),
+      onPressed: _sending ? null : () => Navigator.of(context).pop(WrapUpResult(tripReviewed: _tripReviewed, placesRated: _placesRated, skipped: true, tripReview: _tripReview)),
+      style: TextButton.styleFrom(minimumSize: const Size(88, 48)),
+      child: const Text(RideWrapUpSheet.skipAllLabel),
+    );
+    // v3.62 polish: with one card there is no "Card N of n" line, so "Skip all" sits on the title row instead of a
+    // row of its own (no empty 48 dp gap under "Wheels down!").
+    final skipOnTitle = showTitle && n == 1;
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (_v362 && widget.items.any((i) => i.kind == WrapUpKind.trip))
+        if (showTitle)
           Padding(
             padding: const EdgeInsets.only(bottom: Space.s4),
-            child: Semantics(header: true, child: Text(revT('v362.after.wrap.title'), key: const Key('wrapup_v362_title'), style: AppText.headline.copyWith(fontWeight: FontWeight.w800))),
+            child: Row(children: [
+              Expanded(
+                child: Semantics(header: true, child: Text(revT('v362.after.wrap.title'), key: const Key('wrapup_v362_title'), style: AppText.headline.copyWith(fontWeight: FontWeight.w800))),
+              ),
+              if (skipOnTitle) skipAll,
+            ]),
           ),
-        Row(children: [
+        if (!skipOnTitle) Row(children: [
           if (_v362 && n > 1)
             Flexible(
               child: Text(wrapUpCardLabel(_index, n), key: const Key('wrapup_card_n'), maxLines: 2, style: AppText.label.copyWith(fontWeight: FontWeight.w800, color: AppTheme.text)),
@@ -283,16 +298,11 @@ class _RideWrapUpSheetState extends State<RideWrapUpSheet> {
               ]),
             ),
           const Spacer(),
-          TextButton(
-            key: const ValueKey('wrapup_skip_all'),
-            onPressed: _sending ? null : () => Navigator.of(context).pop(WrapUpResult(tripReviewed: _tripReviewed, placesRated: _placesRated, skipped: true, tripReview: _tripReview)),
-            style: TextButton.styleFrom(minimumSize: const Size(88, 48)),
-            child: const Text(RideWrapUpSheet.skipAllLabel),
-          ),
+          skipAll,
         ]),
         SizedBox(
           // v3.62 wave 5: the cards give up the room of the "Wheels down!" line, so the sheet keeps its height.
-          height: _v362 && widget.items.any((i) => i.kind == WrapUpKind.trip) ? height - 56 : height,
+          height: showTitle ? height - 56 : height,
           child: PageView.builder(
             controller: _pages,
             itemCount: n,

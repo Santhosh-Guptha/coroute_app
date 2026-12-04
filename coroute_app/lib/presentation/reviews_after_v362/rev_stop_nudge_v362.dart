@@ -151,7 +151,8 @@ class _StopNudgeCardV362State extends State<StopNudgeCardV362> {
                             await openPlaceReviewFlow(context, widget.service, _p);
                           }
                         : (_rating < 1 ? null : () => _send(v2)),
-                style: FilledButton.styleFrom(minimumSize: const Size(120, 48), backgroundColor: AppTheme.brand),
+                // v3.62 polish: white-on-teal in dark mode too (theme onPrimary is near-black there).
+                style: FilledButton.styleFrom(minimumSize: const Size(120, 48), backgroundColor: AppTheme.brand, foregroundColor: Colors.white),
                 child: Text(_p.askReason ? 'Answer' : (_rating < 1 ? revT('v362.rev.nudge.tap') : revT('v362.rev.send'))),
               ),
             ]),

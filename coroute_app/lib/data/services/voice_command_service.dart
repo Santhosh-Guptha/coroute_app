@@ -22,6 +22,7 @@ import '../models/convoy_model.dart';
 import '../models/network_wire.dart';
 import '../models/road_hazard_telemetry.dart';
 import '../models/rider_model.dart';
+import '../models/sos_alert_model.dart';
 import 'convoy_service.dart';
 import 'feature_flags_service.dart';
 import 'intercom_service.dart';
@@ -695,6 +696,28 @@ class VoiceCommandService extends ChangeNotifier {
     _speak('Sending SOS.', priority: VoicePriority.critical).ignore();
   }
 
+  /// v3.62 safety: the calm-alerts check this rider was asked about (same rule as the cockpit's ask card): another
+  /// rider's unresolved CHECKING alert whose `asked` list holds me, with calmAlerts and peerCheck on. Null: no ask.
+  SosAlertModel? calmAskFor(ConvoyModel? convoy, String uid) {
+    bool on(String id) => featureOn != null ? _isFeatureOn(id) : (convoyService.featureOn?.call(id) ?? FeatureFlagsService.on(id));
+    if (convoy == null || uid.isEmpty || !on('calmAlerts') || !on('peerCheck')) return null;
+    for (final a in convoy.activeAlerts) {
+      if (!a.resolved && a.userId != uid && a.isChecking && (a.check?.asked.contains(uid) ?? false)) return a;
+    }
+    return null;
+  }
+
+  /// v3.62 safety: sends a check vote; the answer is "Sent." (the vote has no acknowledgement to wait for), and a
+  /// failure says so instead of a confirmation.
+  Future<void> _sendVote(String alertId, CalmCheckVoteKind vote, {required String title}) async {
+    try {
+      await convoyService.voteCheck(alertId, vote);
+      _showDone(title, spoken: VoiceCalmCopy.sent, safetyAnswer: true);
+    } catch (_) {
+      _showDone('Not sent', spoken: VoiceCalmCopy.notSent, safetyAnswer: true);
+    }
+  }
+
   Future<void> _executeSafeIntent(VoiceIntent intent) async {
     final uid = convoyService.myUserId ?? 'unknown';
     final convoy = convoyService.activeConvoy;
@@ -703,33 +726,43 @@ class VoiceCommandService extends ChangeNotifier {
     switch (intent.kind) {
       case VoiceIntentKind.calmOk:
         if (safetyService?.alarm != null) {
+          // The crash countdown on this phone: "I'm OK" stops it (nothing is sent).
           safetyService?.alarmImOk();
           _showDone('Alarm off', spoken: 'Marked safe.');
+          return;
+        }
+        // v3.62 safety: my own open SOS is never closed by voice (a stray "I'm OK" must not end it) and is never
+        // reported as "Marked safe." when nothing was closed.
+        if (convoy?.activeAlerts.any((a) => !a.resolved && a.userId == uid) ?? false) {
+          _showDone('SOS still on', spoken: VoiceCalmCopy.ownSosStillOn, safetyAnswer: true);
+          return;
+        }
+        final ask = calmAskFor(convoy, uid);
+        if (ask != null) {
+          // v3.62 safety: a vote only on the alert this rider was asked about (the cockpit's rule).
+          await _sendVote(ask.alertId, CalmCheckVoteKind.ok, title: "He's OK");
         } else {
-          final ask = convoy?.activeAlerts.where((a) => !a.resolved && a.userId != uid).firstOrNull;
-          if (ask != null) {
-            await convoyService.voteCheck(ask.alertId, CalmCheckVoteKind.ok);
-            _showDone("He's OK", spoken: 'Marked safe.');
-          } else {
-            _showDone("I'm OK", spoken: 'Marked safe.');
-          }
+          _showDone('Nothing to answer', spoken: VoiceCalmCopy.noCheck, safetyAnswer: true);
         }
         return;
 
       case VoiceIntentKind.calmNeedsHelp:
-        final ask = convoy?.activeAlerts.where((a) => !a.resolved && a.userId != uid).firstOrNull;
+        final ask = calmAskFor(convoy, uid);
         if (ask != null) {
-          await convoyService.voteCheck(ask.alertId, CalmCheckVoteKind.help);
+          await _sendVote(ask.alertId, CalmCheckVoteKind.help, title: 'Help sent');
+        } else {
+          // v3.62 safety: no check open: never claim "Help sent." when nothing was sent.
+          _showDone('Nothing to answer', spoken: VoiceCalmCopy.noCheckSayHelp, safetyAnswer: true);
         }
-        _showDone('Help sent', spoken: 'Help sent.');
         return;
 
       case VoiceIntentKind.calmCantSee:
-        final ask = convoy?.activeAlerts.where((a) => !a.resolved && a.userId != uid).firstOrNull;
+        final ask = calmAskFor(convoy, uid);
         if (ask != null) {
-          await convoyService.voteCheck(ask.alertId, CalmCheckVoteKind.notInSight);
+          await _sendVote(ask.alertId, CalmCheckVoteKind.notInSight, title: 'Noted unseen');
+        } else {
+          _showDone('Nothing to answer', spoken: VoiceCalmCopy.noCheck, safetyAnswer: true);
         }
-        _showDone('Noted unseen', spoken: 'Alerting group.');
         return;
 
       case VoiceIntentKind.silenceSiren:
@@ -1401,12 +1434,14 @@ class VoiceCommandService extends ChangeNotifier {
     }
   }
 
-  void _showDone(String shortTitle, {required String spoken}) {
+  /// [safetyAnswer] (v3.62 safety): the reply to a calm-alerts answer is said even while an alert is open (the
+  /// safety interrupt mutes other replies then); without it "Your SOS is still on" would never be heard.
+  void _showDone(String shortTitle, {required String spoken, bool safetyAnswer = false}) {
     _doneTitle = _cap4Words(shortTitle);
     _phase = VoiceCommandPhase.done;
     notifyListeners();
     _armAutoClear(seconds: 3);
-    _speak(spoken, priority: VoicePriority.important).ignore();
+    _speak(spoken, priority: VoicePriority.important, safetyAnswer: safetyAnswer).ignore();
   }
 
   void _showAnswer(AssistantAnswerView view, {required String spoken}) {
@@ -1431,9 +1466,9 @@ class VoiceCommandService extends ChangeNotifier {
     });
   }
 
-  Future<void> _speak(String text, {required VoicePriority priority}) async {
+  Future<void> _speak(String text, {required VoicePriority priority, bool safetyAnswer = false}) async {
     if (voiceService == null) return;
-    if (isSafetyInterruptActive && priority != VoicePriority.critical) return;
+    if (isSafetyInterruptActive && priority != VoicePriority.critical && !safetyAnswer) return;
     try {
       await voiceService!.speak(
         text,
@@ -1478,4 +1513,14 @@ class VoiceCommandService extends ChangeNotifier {
     _recognizer.dispose();
     super.dispose();
   }
+}
+
+/// v3.62 safety: the spoken answers of the calm-alerts voice commands (tests check the wording).
+class VoiceCalmCopy {
+  VoiceCalmCopy._();
+  static const String ownSosStillOn = 'Your SOS is still on. Open the app to close it.';
+  static const String sent = 'Sent.';
+  static const String notSent = 'Not sent. Use the buttons on the screen.';
+  static const String noCheck = 'No check to answer.';
+  static const String noCheckSayHelp = 'No check to answer. Say CoRoute SOS if you need help.';
 }

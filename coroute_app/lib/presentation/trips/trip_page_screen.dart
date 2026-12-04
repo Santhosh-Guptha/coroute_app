@@ -554,7 +554,10 @@ class _TripPageScreenState extends State<TripPageScreen> {
     );
   }
 
-  Widget _ridersCard(TripSummary s, TripDetail? d) {
+  // v3.62 polish: [packShown] is the v3.62 page, where "Round up the pack" already
+  // shows the limit and the Going / Maybe / Invited counts: no repeated header or
+  // chips there, only the rider lists, with the 16 dp card padding.
+  Widget _ridersCard(TripSummary s, TripDetail? d, {bool packShown = false}) {
     final c = s.counts;
     final riders = d?.riders ?? const <TripRider>[];
     // v3.64 profiles everywhere: each rider with their picture; a tap opens their profile (shared trip = allowed).
@@ -565,23 +568,28 @@ class _TripPageScreenState extends State<TripPageScreen> {
           if (x.ready != null && x.ready!.total > 0) x.ready!.label, // v3.57.7 checklist progress
         ].join(' · ');
 
+    final groups = [for (final r in const [TripRsvp.going, TripRsvp.maybe, TripRsvp.invited]) if (riders.any((x) => x.rsvp == r)) r];
     return DsCard(
-      padding: const EdgeInsets.all(14),
+      key: const Key('trip_riders_card'),
+      padding: EdgeInsets.all(packShown ? 16 : 14),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          Expanded(child: Text('Riders', style: AppText.body.copyWith(fontWeight: FontWeight.w700))),
-          if (s.riderLimit > 0) Text('limit ${s.riderLimit}', style: AppText.caption),
-        ]),
-        const SizedBox(height: 8),
-        Wrap(spacing: 8, runSpacing: 8, children: [
-          DsChip('Going ${c.going}'),
-          DsChip('Maybe ${c.maybe}'),
-          DsChip('Invited ${c.invited}'),
-          DsChip("Can't go ${c.declined}"),
-        ]),
-        for (final r in const [TripRsvp.going, TripRsvp.maybe, TripRsvp.invited])
-          if (riders.any((x) => x.rsvp == r)) ...[
-            const SizedBox(height: 10),
+        if (!packShown) ...[
+          Row(children: [
+            Expanded(child: Text('Riders', style: AppText.body.copyWith(fontWeight: FontWeight.w700))),
+            if (s.riderLimit > 0) Text('limit ${s.riderLimit}', style: AppText.caption),
+          ]),
+          const SizedBox(height: 8),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            DsChip('Going ${c.going}'),
+            DsChip('Maybe ${c.maybe}'),
+            DsChip('Invited ${c.invited}'),
+            DsChip("Can't go ${c.declined}"),
+          ]),
+        ],
+        // The pack card has no "Can't go" count, so it stays here on the v3.62 page.
+        if (packShown && c.declined > 0) DsChip(key: const Key('trip_riders_cant_go'), "Can't go ${c.declined}"),
+        for (final r in groups) ...[
+            if (!packShown || r != groups.first || c.declined > 0) const SizedBox(height: 10),
             Text(switch (r) { TripRsvp.going => 'Going', TripRsvp.maybe => 'Maybe', _ => 'Invited' }, style: AppText.caption.copyWith(color: AppTheme.text2, fontWeight: FontWeight.w700)),
             for (final x in riders.where((x) => x.rsvp == r).take(30))
               Row(children: [

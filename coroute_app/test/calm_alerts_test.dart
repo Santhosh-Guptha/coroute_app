@@ -36,6 +36,7 @@ import 'package:coroute_app/domain/safety/calm_alert_policy.dart';
 import 'package:coroute_app/domain/safety/crash_detector.dart';
 import 'package:coroute_app/domain/safety/emergency_texts.dart';
 import 'package:coroute_app/domain/tracking/track_point.dart';
+import 'package:coroute_app/presentation/ride/incident_sheet.dart';
 
 class _TestPort extends ChangeNotifier implements SafetyPort, SafetyCalmPort, SafetySourcePort, SafetyLinkPort, SafetyCalmTextPort {
   final StreamController<TrackPoint> fixes = StreamController<TrackPoint>.broadcast();
@@ -644,6 +645,91 @@ void main() {
       convoys.dropLateSosSafe();
       expect(convoys.lateSosPrompt, isNull);
       expect(convoys.pendingSos, isNull);
+
+      convoys.dispose();
+    });
+
+    // v3.62 QA: "Mark as handled" by a helper who said "I'm with them" did nothing (the gateway had no REST
+    // /resolve, the 404 became `failed` and the sheet just closed). Now: accepted close = veto running and the
+    // alert stays open on my phone; an old gateway (404) closes over the socket; NOT_MEMBER never opens GuardedClose.
+    test('v3.62: closeRemoteSos handles pendingClose, an old gateway 404 and a non-presence 403', () async {
+      SharedPreferences.setMockInitialValues({});
+      FlutterSecureStorage.setMockInitialValues({});
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
+        const MethodChannel('dev.fluttercommunity.plus/charging'),
+        (call) async => null,
+      );
+      const now = 1700000000000;
+      const gid = 'GRP-HANDLED';
+      final convoy = ConvoyModel(
+        groupId: gid,
+        name: 'Handled Pack',
+        joinCode: '778899',
+        createdByUserId: 'usr_me',
+        createdByUserName: 'Captain',
+        createdAtEpochMs: 1,
+        riders: {
+          'usr_me': RiderModel(userId: 'usr_me', name: 'Captain', lat: 12.9, lng: 77.5, lastSeenEpochMs: now),
+          'usr_b': RiderModel(userId: 'usr_b', name: 'Bala Rao', lat: 12.95, lng: 77.55, lastSeenEpochMs: now),
+        },
+        activeAlerts: [
+          SosAlertModel(alertId: 'SOS-B', userId: 'usr_b', userName: 'Bala Rao', lat: 12.95, lng: 77.55, timestamp: now, status: EmergencyStatus.assistanceArrived),
+        ],
+      );
+      late http.Response Function() resolveAnswer;
+      final resolveCalls = <Map<String, dynamic>>[];
+      final rt = _FakeRt({ProtocolFeatures.safetyNet, ProtocolFeatures.ack, ProtocolFeatures.respond, ProtocolFeatures.calmAlerts});
+      final api = ApiClient(
+        httpClient: MockClient((req) async {
+          if (req.url.path.endsWith('/convoys/active')) return http.Response(jsonEncode({'convoy': convoy.toJson()}), 200);
+          if (req.url.path.endsWith('/sos/SOS-B/resolve')) {
+            resolveCalls.add(jsonDecode(req.body) as Map<String, dynamic>);
+            return resolveAnswer();
+          }
+          return http.Response('{}', 200);
+        }),
+        storage: const FlutterSecureStorage(),
+      );
+      await api.setToken('tok');
+      final convoys = ConvoyService(api, rt, TripStorageService(api), clock: () => now);
+      await convoys.startSession(token: 'tok', userId: 'usr_me');
+      await Future<void>.delayed(const Duration(milliseconds: 40));
+      bool open() => convoys.activeConvoy!.activeAlerts.any((a) => a.alertId == 'SOS-B');
+
+      // Accepted (with them): the rider's 10 s veto runs, so the alert stays open here until ALERT_RESOLVED.
+      resolveAnswer = () => http.Response(jsonEncode({'ok': true, 'closed': false, 'pendingClose': {'by': 'usr_me', 'byName': 'Captain', 'vetoUntil': now + 10000}}), 200);
+      expect(await convoys.closeRemoteSos('SOS-B'), CloseSosOutcome.vetoStarted);
+      expect(resolveCalls.last['reason'], 'RESOLVED');
+      expect(open(), isTrue);
+      expect(convoys.guardedClosePrompt, isNull);
+      // Accepted but nothing closed (during CHECKING a "handled" is only an OK vote): the alert stays on screen.
+      resolveAnswer = () => http.Response(jsonEncode({'ok': true, 'closed': false, 'status': 'CHECKING'}), 200);
+      expect(await convoys.closeRemoteSos('SOS-B'), CloseSosOutcome.stillOpen);
+      expect(open(), isTrue);
+      rt.emit({'type': 'ALERT_RESOLVED', 'alertId': 'SOS-B', 'status': 'RESOLVED', 'by': 'usr_me'});
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(open(), isFalse);
+
+      // A 403 that is not about presence (NOT_MEMBER) is a failure, never the GuardedClose sheet.
+      rt.emit({'type': 'SNAPSHOT', 'convoy': convoy.toJson()});
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(open(), isTrue);
+      resolveAnswer = () => http.Response(jsonEncode({'error': 'Not a member', 'code': 'NOT_MEMBER', 'reason': 'NOT_MEMBER'}), 403);
+      expect(await convoys.closeRemoteSos('SOS-B'), CloseSosOutcome.failed);
+      expect(convoys.guardedClosePrompt, isNull);
+      expect(open(), isTrue);
+
+      // A gateway without the REST route (404): closed over the socket, which carries the same rule-7 guard.
+      resolveAnswer = () => http.Response(jsonEncode({'error': 'Not found'}), 404);
+      rt.sent.clear();
+      expect(await convoys.closeRemoteSos('SOS-B'), CloseSosOutcome.closed);
+      expect(rt.sent.any((m) => m['type'] == 'SOS_RESOLVE' && m['alertId'] == 'SOS-B'), isTrue);
+
+      // The incident sheet says what happened instead of closing silently.
+      expect(IncidentSheetBody.handledNote(CloseSosOutcome.vetoStarted, 'Bala Rao'), contains('Bala'));
+      expect(IncidentSheetBody.handledNote(CloseSosOutcome.failed, 'Bala Rao'), isNotNull);
+      expect(IncidentSheetBody.handledNote(CloseSosOutcome.stillOpen, 'Bala Rao'), contains('stays open'));
+      expect(IncidentSheetBody.handledNote(CloseSosOutcome.closed, 'Bala Rao'), isNull);
 
       convoys.dispose();
     });

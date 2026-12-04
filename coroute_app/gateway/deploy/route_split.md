@@ -73,6 +73,7 @@ Path syntax: `:param` = one segment, trailing `/*` = the path itself and everyth
 | LIVE | POST | /api/convoys/:groupId/sos/:alertId/vote | routes.js | v3.58.2 Calm Alerts: peer confirmation vote (`OK` / `HELP` / `NOT_IN_SIGHT`) REST twin (`convoys.checkVote`) |
 | LIVE | POST | /api/convoys/:groupId/sos/:alertId/veto | routes.js | v3.58.2 Calm Alerts: rider keeps alert open during veto REST twin (`convoys.vetoKeep`) |
 | LIVE | POST | /api/convoys/:groupId/sos/:alertId/ask-ok | routes.js | v3.58.2 Calm Alerts: ask rider if OK REST twin (`convoys.askOk`) |
+| LIVE | POST | /api/convoys/:groupId/sos/:alertId/resolve | routes.js | v3.62: "Mark as handled" REST twin of `SOS_RESOLVE` (`convoys.resolveSos`, rule-7 guarded close, `pendingClose` while the rider's veto runs) |
 | LIVE | POST | /api/convoys/:groupId/voice-note | routes.js | Phase 1 voice commands: ephemeral short voice note REST twin (`hub.ingestVoiceNote`) |
 | LIVE | POST | /api/convoys/:groupId/road-hazards/gone | routes.js | Phase 1 voice commands: live spoken report "gone" vote REST twin (`hub.voteRoadHazardGone`) |
 | LIVE | POST | /api/share/email-invite | share_kit_emails.js | Share Kit transactional e-mail invite (host check via `convoys.rooms` / `tripPlans`, 10/ride/day cap, `brandedEmails` + `shareKit`) |

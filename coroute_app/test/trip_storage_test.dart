@@ -79,6 +79,29 @@ void main() {
       expect(TripStorageService.mergeServerTrip(t(seats: 2), t(seats: 6)).seats, 2, reason: 'a server value wins');
     });
 
+    // v3.62: the gateway sends `group` (and `seats`) on trip records, also for rides saved before seats existed.
+    test('group flag: read from the server, kept through JSON and merges', () {
+      TripHistoryModel t({int seats = 0, bool group = false}) =>
+          TripHistoryModel(tripId: 'TRIP-G', tripName: 'R', startTimeEpochMs: 1, endTimeEpochMs: 2, totalDistanceKm: 1, topSpeedKmh: 0, avgSpeedKmh: 0, groupId: 'GRP-G', seats: seats, group: group);
+      final fromServer = TripHistoryModel.fromJson({'tripId': 'TRIP-G', 'riderCount': 1, 'group': true});
+      expect(fromServer.group, isTrue);
+      expect(fromServer.isGroupRide, isTrue, reason: 'a group ride one rider joined is not solo');
+      expect(TripHistoryModel.fromJson({'tripId': 'TRIP-G', 'riderCount': 1, 'group': false, 'seats': 1}).isGroupRide, isFalse);
+      expect(TripHistoryModel.fromJson({'tripId': 'TRIP-G', 'group': 'yes'}).group, isFalse);
+      expect(TripHistoryModel.fromJson(t(group: true).toStorageJson()).group, isTrue);
+      expect(t().toJson().containsKey('group'), isFalse);
+      expect(t(group: true).withTrail(trail(3)).group, isTrue);
+      expect(t(group: true).withSeats(4).group, isTrue);
+      // Backfill: a local trip saved without seats takes the server's seats and flag.
+      final backfilled = TripStorageService.mergeServerTrip(t(seats: 5, group: true), t());
+      expect(backfilled.seats, 5);
+      expect(backfilled.isGroupRide, isTrue);
+      // An older gateway (no seats, no flag): the phone's values stay.
+      final kept = TripStorageService.mergeServerTrip(t(), t(seats: 3, group: true));
+      expect(kept.seats, 3);
+      expect(kept.group, isTrue);
+    });
+
     test('server refusals that will never succeed are not retried', () {
       expect(TripStorageService.isPermanentRefusal(409), isTrue);
       expect(TripStorageService.isPermanentRefusal(413), isTrue);
@@ -151,6 +174,31 @@ void main() {
       final full = await svc.loadFull('S2');
       expect(full.breadcrumbTrail.length, 30);
       expect(full.seats, 6);
+    });
+
+    // v3.62: an old group ride stored without seats on the phone is backfilled from the server record and saved.
+    test('sync backfills seats / group on an old local trip and persists them', () async {
+      final local = TripHistoryModel(tripId: 'S3', tripName: 'Ride S3', startTimeEpochMs: 1000, endTimeEpochMs: 2000, totalDistanceKm: 12, topSpeedKmh: 80, avgSpeedKmh: 40, groupId: 'GRP-S3');
+      expect(local.isGroupRide, isFalse);
+      SharedPreferences.setMockInitialValues({AppConstants.keyTripHistory: jsonEncode([local.toStorageJson()])});
+      final client = MockClient((req) async {
+        if (req.url.path.endsWith('/trips') && req.method == 'GET') {
+          final summary = {...trip('S3', trailPoints: 30).toStorageJson(), 'groupId': 'GRP-S3', 'seats': 5, 'group': true};
+          return http.Response(jsonEncode({'trips': [summary]}), 200);
+        }
+        return http.Response('{}', 200);
+      });
+      final api = ApiClient(httpClient: client, storage: const FlutterSecureStorage());
+      await api.setToken('jwt');
+      final svc = TripStorageService(api);
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      expect(svc.trips.single.seats, 5);
+      expect(svc.trips.single.group, isTrue);
+      expect(svc.trips.single.isGroupRide, isTrue);
+      final prefs = await SharedPreferences.getInstance();
+      final stored = (jsonDecode(prefs.getString(AppConstants.keyTripHistory)!) as List).single as Map;
+      expect(stored['seats'], 5);
+      expect(stored['group'], isTrue);
     });
 
     test('offline, a trail that is not on the phone cannot be loaded', () async {

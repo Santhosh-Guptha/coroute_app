@@ -7,6 +7,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/ui/ui.dart';
 import '../../core/widgets/devmonks_branding.dart';
 import '../../data/services/auth_service.dart';
+import '../../domain/auth/start_route_policy.dart';
 import '../account/change_password_screen.dart';
 import '../admin/master_admin_dashboard.dart';
 import '../auth/access_gate_screen.dart';
@@ -69,6 +70,17 @@ class _SplashScreenState extends State<SplashScreen> {
     final auth = context.read<AuthService>();
     await _authReady(auth);
     if (!mounted || _navigated) return;
+    // v3.62: a saved session the keystore could not read yet (AuthService already tried for ~10 s) is read again
+    // here, on the neutral splash, before anything shows the sign-in screen. A live ride / SOS never waits for it
+    // (StartRoutePolicy sends it to Home at once).
+    for (var i = 0; i < _unreadRetries; i++) {
+      final step = _decide(auth, onboarded: true, retriesLeft: true);
+      if (step != StartRoute.wait) break;
+      await Future<void>.delayed(const Duration(seconds: 2));
+      if (!mounted || _navigated) return;
+      await auth.retrySavedSession();
+      if (!mounted || _navigated) return;
+    }
 
     if (_checkMandatoryUpdate()) return;
 
@@ -100,14 +112,35 @@ class _SplashScreenState extends State<SplashScreen> {
       if (!mounted || _navigated) return;
 
       if (_checkMandatoryUpdate()) return;
+      // v3.62: decided by StartRoutePolicy (pure, tested): a saved session that is still unreadable with a live ride
+      // goes to Home (cockpit, SOS), never to Welcome or the sign-in screen.
+      final step = _decide(auth, onboarded: onboarded, retriesLeft: false);
       _navigated = true;
       Navigator.pushReplacement(
         context,
         // v3.58: first launch opens the Welcome screen (Get started / I already have an account).
-        appFadeRoute((_) => onboarded ? const AccessGateScreen() : const WelcomeScreen()),
+        appFadeRoute((_) => switch (step) {
+              StartRoute.home => const RiderHomeScreen(),
+              StartRoute.admin => const MasterAdminDashboard(),
+              StartRoute.welcome => const WelcomeScreen(),
+              StartRoute.signIn || StartRoute.wait => const AccessGateScreen(),
+            }),
       );
     }
   }
+
+  /// v3.62: extra keystore reads on the splash (2 s apart) after AuthService's own retries.
+  static const int _unreadRetries = 8;
+
+  StartRoute _decide(AuthService auth, {required bool onboarded, required bool retriesLeft}) => StartRoutePolicy.decide(
+        authLoading: auth.isLoading,
+        authenticated: auth.isAuthenticated,
+        isAdmin: auth.isMasterAdmin,
+        sessionUnread: auth.sessionUnread,
+        unreadRetriesLeft: retriesLeft,
+        rideBusy: SessionGuard.instance.busy,
+        onboarded: onboarded,
+      );
 
   @override
   Widget build(BuildContext context) {

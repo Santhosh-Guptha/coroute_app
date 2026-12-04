@@ -6,6 +6,14 @@
 // phone (411x914 dp at dpr 2.625) in portrait, in landscape and after turning portrait -> landscape, and on a 360x740
 // phone, at text scale 1.0 and 1.3, with the v3.62 ride switch off and on. The SOS button's rect is pinned to its
 // place before this fix.
+//
+// v3.62 QA round 2 (fix_portrait2.png, s2_after_dialog.png, sos_landscape.png), the group at the end: the permission
+// card folds to a one-line pill during a critical alert (the control column stays up) and after its first minute; the
+// column never covers the "SOS: name · Tap to locate" map pill; in landscape the column (chat bubble on top) ends
+// below the top bar; the fuel gauge question is an inline card that waits for an SOS / crash to end and never covers
+// the SOS button; "Offline mode" only when the app is offline (not for weather off). Plus the safety audit fixes:
+// another rider's SOS / crash outranks the overspeed card, the fuel de-dup never removes a safety card, and the stop
+// review card shows no points on the cockpit.
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -13,6 +21,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
+import 'package:provider/single_child_widget.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 import 'package:wakelock_plus_platform_interface/wakelock_plus_platform_interface.dart';
@@ -30,6 +39,18 @@ import 'package:coroute_app/data/services/api_client.dart';
 import 'package:coroute_app/data/services/auth_service.dart';
 import 'package:coroute_app/data/services/convoy_service.dart';
 import 'package:coroute_app/data/services/feature_flags_service.dart';
+import 'package:coroute_app/data/services/place_review_service.dart';
+import 'package:coroute_app/data/services/road_cred_service.dart';
+import 'package:coroute_app/data/services/safety_service.dart';
+import 'package:coroute_app/data/services/weather_service.dart';
+import 'package:coroute_app/core/constants/safety_constants.dart';
+import 'package:coroute_app/domain/notify/alert_priority.dart';
+import 'package:coroute_app/domain/places/poi_category.dart';
+import 'package:coroute_app/presentation/reviews_after_v362/rev_stop_nudge_v362.dart';
+import 'package:coroute_app/presentation/ride/fuel_level_sheets.dart';
+import 'package:coroute_app/presentation/rider/hud/hud_top.dart';
+import 'package:coroute_app/core/ui/ride_alert.dart' show AlertTier;
+import 'package:coroute_app/domain/places/place_poi.dart';
 import 'package:coroute_app/data/services/permission_revocation_safety_service.dart';
 import 'package:coroute_app/data/services/settings_service.dart';
 import 'package:coroute_app/domain/safety/calm_alert_policy.dart';
@@ -42,6 +63,7 @@ import 'package:coroute_app/presentation/rider/widgets/cockpit_action_stack.dart
 import 'package:coroute_app/presentation/rider/widgets/cockpit_permission_warning_banner.dart';
 
 import '../../helpers/new_screens_off.dart';
+import '../road_cred/road_cred_fixtures.dart';
 
 class _MockWakelock extends WakelockPlusPlatformInterface {
   bool isEnabled = false;
@@ -145,15 +167,15 @@ class _FakeConvoyService extends ChangeNotifier implements ConvoyService {
   @override
   String? get sosOkNotice => null;
   @override
-  String? get systemBroadcastMessage => null;
+  String? systemBroadcastMessage;
   @override
   bool supports(dynamic feature) => true;
   @override
   dynamic noSuchMethod(Invocation invocation) => invocation.isGetter ? null : super.noSuchMethod(invocation);
 }
 
-RiderModel _rider(String id, String name, double lat, double lng, {String role = 'PACK', String phone = ''}) =>
-    RiderModel(userId: id, name: name, lat: lat, lng: lng, speedKmh: 40, lastSeenEpochMs: 0, role: role, phone: phone);
+RiderModel _rider(String id, String name, double lat, double lng, {String role = 'PACK', String phone = '', double speedKmh = 40}) =>
+    RiderModel(userId: id, name: name, lat: lat, lng: lng, speedKmh: speedKmh, lastSeenEpochMs: 0, role: role, phone: phone);
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -172,6 +194,7 @@ void main() {
         (call) async => Directory.systemTemp.path,
       ));
   setUp(() {
+    CockpitPermissionWarningBanner.resetShownForTest();
     SharedPreferences.setMockInitialValues({});
     final w = _MockWakelock();
     WakelockPlusPlatformInterface.instance = w;
@@ -188,7 +211,7 @@ void main() {
   const bigDpr = 2.625;
 
   /// The group ride: QA Rookie (and, with [secondSos], Kiran) in SOS.
-  ConvoyModel buildConvoy({required bool otherSos, bool secondSos = false}) => ConvoyModel(
+  ConvoyModel buildConvoy({required bool otherSos, bool secondSos = false, String sosName = 'QA Rookie', bool mySos = false, double mySpeed = 40, bool sameRiderTwice = false}) => ConvoyModel(
         groupId: 'GRP-QA',
         name: 'QA group ride',
         joinCode: '456789',
@@ -197,13 +220,17 @@ void main() {
         createdByUserName: 'Test Rider',
         createdAtEpochMs: 0,
         riders: {
-          'rider_me': _rider('rider_me', 'Test Rider', 17.4330, 78.3782),
+          'rider_me': _rider('rider_me', 'Test Rider', 17.4330, 78.3782, speedKmh: mySpeed),
           'r_lead': _rider('r_lead', 'Kiran Varma', 17.4390, 78.3820, role: 'LEAD'),
-          'r_qa': _rider('r_qa', 'QA Rookie', 17.4280, 78.3700, phone: '+919800000000'),
+          'r_qa': _rider('r_qa', sosName, 17.4280, 78.3700, phone: '+919800000000'),
         },
         activeAlerts: [
           if (otherSos)
-            SosAlertModel(alertId: 'A1', userId: 'r_qa', userName: 'QA Rookie', lat: 17.4280, lng: 78.3700, timestamp: DateTime.now().millisecondsSinceEpoch),
+            SosAlertModel(alertId: 'A1', userId: 'r_qa', userName: sosName, lat: 17.4280, lng: 78.3700, timestamp: DateTime.now().millisecondsSinceEpoch),
+          if (sameRiderTwice)
+            SosAlertModel(alertId: 'A0', userId: 'r_qa', userName: sosName, lat: 17.4280, lng: 78.3700, timestamp: DateTime.now().millisecondsSinceEpoch - 600000),
+          if (mySos)
+            SosAlertModel(alertId: 'A9', userId: 'rider_me', userName: 'Test Rider', lat: 17.4330, lng: 78.3782, timestamp: DateTime.now().millisecondsSinceEpoch),
           if (secondSos)
             SosAlertModel(alertId: 'A2', userId: 'r_lead', userName: 'Kiran Varma', lat: 17.4390, lng: 78.3820, timestamp: DateTime.now().millisecondsSinceEpoch),
         ],
@@ -225,7 +252,7 @@ void main() {
 
   /// The SOS ends: the convoy has no alerts any more.
   Future<void> clearAlerts(WidgetTester tester) async {
-    final c = buildConvoy(otherSos: false);
+    final c = buildConvoy(otherSos: false, mySpeed: lastConvoys.activeConvoy?.riders['rider_me']?.speedKmh ?? 40);
     lastConvoys.allConvoys[c.groupId] = c;
     lastConvoys.activeConvoy = c;
     lastConvoys.notifyListeners();
@@ -239,7 +266,18 @@ void main() {
       bool otherSos = true,
       bool secondSos = false,
       Size physical = big,
-      double dpr = bigDpr}) async {
+      double dpr = bigDpr,
+      bool online = true,
+      bool weatherOff = false,
+      bool mySos = false,
+      double mySpeed = 40,
+      bool sameRiderTwice = false,
+      String sosName = 'QA Rookie',
+      String? broadcast,
+      Future<bool> Function()? fuelNeeded,
+      List<SafetyPrompt>? prompts,
+      Map<String, bool>? flagsOverride,
+      List<SingleChildWidget> extraProviders = const []}) async {
     AppTheme.use(AppPalette.dark);
     setView(tester, physical, dpr);
     addTearDown(tester.view.reset);
@@ -248,7 +286,8 @@ void main() {
     FlutterError.onError = (d) {
       final s = d.toString();
       if (s.contains('overflowed')) {
-        overflows.add(s.split('\n').first);
+        // v3.62 owner QA: the overflow line and the widget that overflowed (the first line is only the banner).
+        overflows.add(s.split('\n').where((l) => l.contains('overflowed') || l.contains('file:///')).take(2).join(' '));
       } else {
         old?.call(d);
       }
@@ -258,12 +297,14 @@ void main() {
     FeatureFlagsService.instance = null;
     final flags = FeatureFlagsService(ApiClient(), autoStart: false)
       ..applyPayload({
-        'flags': on ? {FeatureFlagsService.redesignV362Flag: true} : newScreensOff,
+        'flags': flagsOverride ?? (on ? {FeatureFlagsService.redesignV362Flag: true} : newScreensOff),
         'updatedAt': 1,
       }, persist: false);
-    final convoys = _FakeConvoyService();
+    final convoys = _FakeConvoyService()
+      ..isOnline = online
+      ..systemBroadcastMessage = broadcast;
     lastConvoys = convoys;
-    final convoy = buildConvoy(otherSos: otherSos, secondSos: secondSos);
+    final convoy = buildConvoy(otherSos: otherSos, secondSos: secondSos, sosName: sosName, mySos: mySos, mySpeed: mySpeed, sameRiderTwice: sameRiderTwice);
     convoys.allConvoys[convoy.groupId] = convoy;
     convoys.activeConvoy = convoy;
     // "Handlebar Remote & Smart Airbag · Some features off": an optional permission card, as on the QA phone.
@@ -277,11 +318,14 @@ void main() {
         ChangeNotifierProvider<AuthService>.value(value: _FakeAuthService()),
         ChangeNotifierProvider<ConvoyService>.value(value: convoys),
         ChangeNotifierProvider<PermissionRevocationSafetyService?>.value(value: permissions),
+        // v3.62 QA: gateway weather off (503 WEATHER_OFF) while the app is online.
+        if (weatherOff) ChangeNotifierProvider<WeatherService?>.value(value: WeatherService(ApiClient(), SettingsService())..setUnavailable(true)),
+        ...extraProviders,
       ],
       child: MaterialApp(
         theme: AppTheme.themeFor(AppPalette.dark),
         builder: (context, child) => MediaQuery(data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(scale)), child: child!),
-        home: const LiveCockpitMapScreen(convoyId: 'GRP-QA'),
+        home: LiveCockpitMapScreen(convoyId: 'GRP-QA', debugFuelGaugeNeeded: fuelNeeded, debugSafetyPrompts: prompts),
       ),
     ));
     await settle(tester);
@@ -491,5 +535,352 @@ void main() {
     }
     expect(rects.last, rects.first, reason: 'the SOS button never moves or resizes');
     expect(rects.first.size, const Size(82, 82), reason: 'the 68 dp button in its 14 dp ring');
+  });
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // v3.62 QA round 2.
+
+  /// Every control of the right-hand column (and the chat bubble) shows and takes a touch.
+  void expectColumnUp(WidgetTester tester, String where, {bool zoom = true}) {
+    expect(find.byKey(const ValueKey('cockpit_column_yields_to_alert')), findsNothing, reason: '$where: the column must not step aside');
+    for (final k in ['hud_orientation', 'hud_layers', 'hud_night', 'hud_fit_group', 'cockpit_chat_button', if (zoom) 'cockpit_zoom_in_button', if (zoom) 'cockpit_zoom_out_button']) {
+      expect(find.byKey(Key(k)).hitTestable(), findsOneWidget, reason: '$where: $k must show and take a touch');
+    }
+  }
+
+  /// The column's controls and the chat bubble (only those that take a touch).
+  List<(String, Rect)> columnRects(WidgetTester tester) =>
+      floatingRects(tester).where((f) => f.$1.startsWith('control') || f.$1 == 'chat bubble').toList();
+
+  for (final on in [false, true]) {
+    final sw = on ? 'on' : 'off';
+    for (final scale in const [1.0, 1.3]) {
+      // Item 1 (fix_portrait2.png): another rider's SOS + "Handlebar Remote & Smart Airbag · Some features off" card
+      // (+ gateway weather off, which showed "Offline mode" on the QA phone): the card is a one-line pill and the
+      // column stays up.
+      testWidgets('item 1: SOS + permission card, portrait: card is a pill, the column stays up, switch $sw, x$scale', (tester) async {
+        final overflows = await pumpCockpit(tester, on: on, scale: scale, weatherOff: true);
+        expect(find.byKey(const Key('cockpit_permission_compact')), findsOneWidget, reason: 'a pill while the SOS shows');
+        expect(find.text('RECHECK'), findsNothing);
+        expect(find.byKey(const Key('cockpit_permission_settings_button')).hitTestable(), findsOneWidget, reason: '"Fix it" stays one tap away');
+        expectColumnUp(tester, 'portrait x$scale');
+        final pill = tester.getRect(find.byKey(const Key('cockpit_permission_compact')));
+        for (final c in columnRects(tester)) {
+          expect(c.$2.overlaps(pill), isFalse, reason: '${c.$1} ${c.$2} covers the permission pill $pill (Fix it, X)');
+        }
+        expectPinned(tester, 'portrait');
+        expectBannerClear(tester, 'portrait', permissionCard: true);
+        expectSosClear(tester, 'portrait');
+        expect(overflows, isEmpty, reason: overflows.join('\n'));
+        await unmount(tester);
+      });
+
+      // Item 3 + owner QA: one emergency, one surface. While the banner shows QA's SOS, the map pill "SOS: QA · Tap to
+      // locate" (and the rest of the action stack, Fuel chip included) waits, the permission warning is the one-line
+      // pill, and nothing floating covers the banner, the pill or the SOS button. Big and small phone, both
+      // orientations.
+      for (final (name, physical, dpr, pinned) in [
+        ('portrait', big, bigDpr, 'portrait'),
+        ('landscape', bigLandscape, bigDpr, 'landscape'),
+        ('small phone', const Size(720, 1480), 2.0, 'small'),
+        ('small phone landscape', const Size(1480, 720), 2.0, null),
+      ]) {
+        testWidgets('owner QA: one SOS = one banner, no map pill, no "+1 more", pill warning, nothing covered, $name, switch $sw, x$scale', (tester) async {
+          final overflows = await pumpCockpit(tester, on: on, scale: scale, physical: physical, dpr: dpr);
+          expect(find.byType(IncidentBanner), findsOneWidget);
+          expect(find.text('SOS: QA'), findsNothing, reason: '$name: the banner already says it; no second surface');
+          expect(find.byType(CockpitActionStack), findsNothing, reason: '$name: the action stack (Fuel chip) waits');
+          expect(find.textContaining(RegExp(r'^\+\d+ more$')), findsNothing, reason: '$name: one SOS is not "+1 more"');
+          expect(find.byKey(const Key('cockpit_permission_compact')), findsOneWidget, reason: '$name: the warning is a pill');
+          expect(find.text('RECHECK'), findsNothing);
+          if (pinned != null) expectPinned(tester, pinned);
+          final banner = tester.getRect(find.byType(IncidentBanner));
+          final pill = tester.getRect(find.byKey(const Key('cockpit_permission_compact')));
+          expect(banner.bottom, lessThanOrEqualTo(pill.top), reason: '$name: the banner sits above the pill');
+          for (final f in floatingRects(tester)) {
+            expect(f.$2.overlaps(pill), isFalse, reason: '$name: ${f.$1} ${f.$2} covers the permission pill $pill');
+            expect(f.$2.overlaps(banner), isFalse, reason: '$name: ${f.$1} ${f.$2} covers the banner $banner');
+          }
+          expectSosClear(tester, name);
+          final sos = sosRect(tester);
+          expect(sos.overlaps(pill), isFalse, reason: '$name: the permission pill $pill runs under the SOS button $sos');
+          expect(overflows, isEmpty, reason: overflows.join('\n'));
+          // The SOS ends: the map pills and the Fuel chip come back.
+          await clearAlerts(tester);
+          expect(find.byType(CockpitActionStack), findsOneWidget, reason: '$name: the action stack is back');
+          await unmount(tester);
+        });
+      }
+
+      // Item 4 (sos_landscape.png): the chat bubble sat ~3 dp over the top bar.
+      for (final sos in [true, false]) {
+        testWidgets('item 4: landscape, the chat bubble and the column end below the top bar, SOS $sos, switch $sw, x$scale', (tester) async {
+          final overflows = await pumpCockpit(tester, on: on, scale: scale, physical: bigLandscape, otherSos: sos, permissionCard: sos);
+          final bar = tester.getRect(find.byType(HudCombinedBar));
+          expect(find.byKey(const Key('cockpit_chat_button')).hitTestable(), findsOneWidget, reason: 'the chat bubble shows');
+          final rects = columnRects(tester);
+          expect(rects, isNotEmpty);
+          for (final c in rects) {
+            expect(c.$2.top, greaterThanOrEqualTo(bar.bottom - 0.5), reason: '${c.$1} ${c.$2} sits over the top bar $bar');
+          }
+          expectPinned(tester, 'landscape');
+          expectSosClear(tester, 'landscape');
+          if (sos) expectBannerClear(tester, 'landscape', permissionCard: true);
+          expect(overflows, isEmpty, reason: overflows.join('\n'));
+          await unmount(tester);
+        });
+      }
+    }
+
+    // Item 6: weather off is not "Offline mode".
+    testWidgets('item 6: weather off while online shows no "Offline mode"; really offline does, switch $sw', (tester) async {
+      await pumpCockpit(tester, on: on, scale: 1.0, otherSos: false, permissionCard: false, weatherOff: true);
+      expect(find.byKey(const Key('cockpit_pill_offline_mode')), findsNothing, reason: 'online, only weather is unavailable');
+      expect(find.text('Offline mode'), findsNothing);
+      await unmount(tester);
+      await pumpCockpit(tester, on: on, scale: 1.0, otherSos: false, permissionCard: false, online: false);
+      expect(find.byKey(const Key('cockpit_pill_offline_mode')), findsOneWidget, reason: 'no network: Offline mode');
+      await unmount(tester);
+    });
+
+    // Item 5: the fuel question never covers SOS and waits for an SOS / crash to end.
+    for (final mine in [false, true]) {
+      testWidgets('item 5: the fuel question waits while ${mine ? 'my' : 'another rider\'s'} SOS is open, then shows inline, switch $sw', (tester) async {
+        var asked = 0;
+        await pumpCockpit(tester, on: on, scale: 1.0, permissionCard: false, otherSos: !mine, mySos: mine, fuelNeeded: () async {
+          asked++;
+          return true;
+        });
+        await tester.pump(const Duration(seconds: 3));
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(asked, 1, reason: 'the cockpit asked whether the level is unknown');
+        expect(find.byType(FuelGaugeCard), findsNothing, reason: 'never while an SOS is open');
+        expect(find.byType(BottomSheet), findsNothing, reason: 'never a modal sheet');
+        expect(find.text('How much fuel is in the tank?'), findsNothing);
+        sosRect(tester);
+        await clearAlerts(tester);
+        expect(find.byType(FuelGaugeCard), findsOneWidget, reason: 'the question shows once the SOS ends');
+        expect(find.byType(BottomSheet), findsNothing);
+        expect(find.text('How much fuel is in the tank?'), findsOneWidget);
+        final card = tester.getRect(find.byType(FuelGaugeCard));
+        final sos = sosRect(tester);
+        expect(card.overlaps(sos), isFalse, reason: 'the card $card covers the SOS button $sos');
+        expectPinned(tester, 'portrait');
+        for (final c in columnRects(tester)) {
+          expect(c.$2.overlaps(card), isFalse, reason: '${c.$1} ${c.$2} covers the fuel card $card');
+        }
+        await tester.tap(find.byKey(const ValueKey('gauge-half')));
+        await tester.pump();
+        expect(find.byType(FuelGaugeCard), findsNothing, reason: 'one tap answers it');
+        await unmount(tester);
+      });
+    }
+
+    testWidgets('item 5: landscape, the fuel question leaves SOS visible and tappable, switch $sw', (tester) async {
+      await pumpCockpit(tester, on: on, scale: 1.3, permissionCard: false, otherSos: false, physical: bigLandscape, fuelNeeded: () async => true);
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pump(const Duration(milliseconds: 600));
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(find.byType(FuelGaugeCard), findsOneWidget);
+      final card = tester.getRect(find.byType(FuelGaugeCard));
+      final sos = sosRect(tester);
+      expect(card.overlaps(sos), isFalse, reason: 'the card $card covers the SOS button $sos');
+      expectPinned(tester, 'landscape');
+      for (final c in columnRects(tester)) {
+        expect(c.$2.overlaps(card), isFalse, reason: '${c.$1} ${c.$2} covers the fuel card $card');
+      }
+      await tester.tap(find.byKey(const ValueKey('gauge-skip')));
+      await tester.pump();
+      expect(find.byType(FuelGaugeCard), findsNothing, reason: '"Not now" closes it and never pops the cockpit');
+      expect(find.byType(LiveCockpitMapScreen), findsOneWidget);
+      await unmount(tester);
+    });
+
+    // Safety audit (3): the overspeed card never hides another rider's SOS.
+    testWidgets('audit 3: over the limit + another rider\'s SOS: the SOS banner is drawn first, switch $sw', (tester) async {
+      const slowDown = SafetyPrompt(
+          key: SafetyConstants.promptOverspeed, kind: SafetyPromptKind.overspeed, title: 'SLOW DOWN', message: 'You are over the limit.', primaryLabel: 'OK');
+      await pumpCockpit(tester, on: on, scale: 1.0, permissionCard: false, prompts: const [slowDown]);
+      expect(find.byType(IncidentBanner), findsOneWidget, reason: 'another rider\'s SOS is the card drawn');
+      expect(find.text('SLOW DOWN'), findsNothing, reason: 'overspeed waits behind the SOS');
+      expect(find.text('+1 more'), findsNothing, reason: '"+N more" counts other emergencies only');
+      await clearAlerts(tester);
+      expect(find.text('SLOW DOWN'), findsOneWidget, reason: 'with the SOS over, overspeed shows');
+      await unmount(tester);
+    });
+
+    // Owner QA: "+1 more" with a single SOS. Two open alerts of the same rider (an older SOS still open and a crash)
+    // are one emergency: one banner, no "+1 more".
+    testWidgets('owner QA: two alerts of the same rider = one banner, no "+1 more", switch $sw', (tester) async {
+      await pumpCockpit(tester, on: on, scale: 1.0, sameRiderTwice: true);
+      expect(find.byType(IncidentBanner), findsOneWidget);
+      expect(find.textContaining(RegExp(r'^\+\d+ more$')), findsNothing);
+      await unmount(tester);
+    });
+
+    // Owner QA: the permission warning, a fuel question and another rider's SOS: only the banner and the pill.
+    testWidgets('owner QA: permission warning + fuel question + SOS = only the banner and the one-line pill, switch $sw', (tester) async {
+      await pumpCockpit(tester, on: on, scale: 1.0, fuelNeeded: () async => true);
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(find.byType(IncidentBanner), findsOneWidget);
+      expect(find.byKey(const Key('cockpit_permission_compact')), findsOneWidget);
+      expect(find.byType(FuelGaugeCard), findsNothing);
+      expect(find.byType(CockpitActionStack), findsNothing);
+      expect(find.textContaining(RegExp(r'^\+\d+ more$')), findsNothing);
+      // No alert: the permission warning is still the pill (never the big card on the map); the fuel question shows.
+      await clearAlerts(tester);
+      expect(find.byKey(const Key('cockpit_permission_compact')), findsOneWidget);
+      expect(find.text('RECHECK'), findsNothing);
+      expect(find.byType(FuelGaugeCard), findsOneWidget);
+      await unmount(tester);
+    });
+
+    // Safety audit (4): the fuel de-dup never removes a safety card.
+    testWidgets('audit 4: a safety broadcast about a petrol bunk and an SOS from "Kiran Fuelwala" both show, switch $sw', (tester) async {
+      await pumpCockpit(tester, on: on, scale: 1.0, permissionCard: false, otherSos: false, broadcast: 'Ravi last seen near HP Petrol Bunk');
+      expect(find.textContaining('HP Petrol Bunk'), findsOneWidget, reason: 'a critical broadcast is never a fuel duplicate');
+      await unmount(tester);
+      await pumpCockpit(tester, on: on, scale: 1.0, permissionCard: false, sosName: 'Kiran Fuelwala');
+      expect(find.byType(IncidentBanner), findsOneWidget, reason: 'an SOS whose rider name says "fuel" still shows');
+      await unmount(tester);
+    });
+  }
+
+  // Item 2: the permission card on its own.
+  group('item 2: permission card folds to a pill', () {
+    Future<PermissionRevocationSafetyService> pumpCard(WidgetTester tester, {bool compact = false, TripPermission perm = TripPermission.bluetooth, Key? key}) async {
+      AppTheme.use(AppPalette.dark);
+      final s = PermissionRevocationSafetyService(checkInterval: Duration.zero)..setPermissionStateForTest(perm, false);
+      await tester.pumpWidget(MaterialApp(
+        theme: AppTheme.themeFor(AppPalette.dark),
+        home: Scaffold(body: CockpitPermissionWarningBanner(key: key, service: s, compact: compact, autoCollapse: true)),
+      ));
+      return s;
+    }
+
+    testWidgets('full card once, a pill after a minute and on the next showing; X and Fix it on the pill', (tester) async {
+      await pumpCard(tester);
+      expect(find.text('RECHECK'), findsOneWidget, reason: 'first showing: the full card');
+      expect(find.byKey(const Key('cockpit_permission_compact')), findsNothing);
+      await tester.pump(const Duration(seconds: 61));
+      expect(find.byKey(const Key('cockpit_permission_compact')), findsOneWidget, reason: 'after a minute: the pill');
+      expect(find.text('RECHECK'), findsNothing);
+      expect(find.textContaining('Some features off'), findsOneWidget);
+      final fix = find.byKey(const Key('cockpit_permission_settings_button'));
+      expect(fix.hitTestable(), findsOneWidget, reason: 'Fix it on the pill');
+      expect(tester.getSize(fix).height, greaterThanOrEqualTo(48));
+      expect(tester.getSize(find.byKey(const Key('cockpit_permission_compact'))).height, lessThan(72), reason: 'one line');
+      // Tap the pill: the full card, and the fold button brings the pill back.
+      await tester.tap(find.byKey(const Key('cockpit_permission_expand')));
+      await tester.pump();
+      expect(find.text('RECHECK'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('cockpit_permission_fold_button')));
+      await tester.pump();
+      expect(find.byKey(const Key('cockpit_permission_compact')), findsOneWidget);
+      // A new cockpit (same app run): the pill at once.
+      await tester.pumpWidget(const SizedBox());
+      final s = await pumpCard(tester, key: const Key('again'));
+      expect(find.byKey(const Key('cockpit_permission_compact')), findsOneWidget, reason: 'shown once already');
+      // X dismisses from the pill.
+      await tester.tap(find.byKey(const Key('cockpit_permission_dismiss_button')));
+      await tester.pump();
+      expect(s.hasActiveWarning, isFalse);
+      expect(find.byKey(const Key('cockpit_permission_compact')), findsNothing);
+    });
+
+    testWidgets('during a critical alert: a pill from the first showing, essential ones too', (tester) async {
+      await pumpCard(tester, compact: true);
+      expect(find.byKey(const Key('cockpit_permission_compact')), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+      await pumpCard(tester, compact: true, perm: TripPermission.location, key: const Key('loc'));
+      expect(find.byKey(const Key('cockpit_permission_compact')), findsOneWidget);
+      expect(find.byKey(const Key('cockpit_permission_dismiss_button')), findsNothing, reason: 'an essential warning cannot be dismissed');
+      expect(find.byKey(const Key('cockpit_permission_settings_button')).hitTestable(), findsOneWidget);
+    });
+
+    testWidgets('an essential warning keeps the full card after a minute when no alert needs the room', (tester) async {
+      await pumpCard(tester, perm: TripPermission.location);
+      await tester.pump(const Duration(seconds: 61));
+      expect(find.text('RECHECK'), findsOneWidget);
+      expect(find.byKey(const Key('cockpit_permission_compact')), findsNothing);
+    });
+  });
+
+  group('safety audit, pure rules', () {
+    test('audit 3: emergencies (another rider\'s SOS / crash, assistance) sort above the overspeed card', () {
+      // (key, priority, order): overspeed is SOS priority with order 960; a crash can be group-safety priority.
+      final slots = [
+        ('LOCAL:OVERSPEED', AlertPriority.sos, 960),
+        ('HAZARD:1', AlertPriority.hazard, 200),
+        ('INCIDENT:crash:r_qa', AlertPriority.groupSafety, 900),
+        ('ASSIST:9', AlertPriority.assistRequest, 900),
+        ('SOS:r_lead', AlertPriority.sos, 900),
+      ];
+      const emergency = {'INCIDENT:crash:r_qa', 'ASSIST:9', 'SOS:r_lead'};
+      final out = arrangeCockpitSlots(slots, priority: (s) => s.$2, order: (s) => s.$3, emergency: (s) => emergency.contains(s.$1));
+      expect(out.map((s) => s.$1).toList(), ['SOS:r_lead', 'ASSIST:9', 'INCIDENT:crash:r_qa', 'LOCAL:OVERSPEED', 'HAZARD:1']);
+    });
+
+    test('audit 4: only the known fuel prompts and plain route / social fuel lines are de-duplicated', () {
+      bool drop(String key, AlertTier tier, AlertPriority p, String title, {String? message, bool emergency = false, bool offer = true, bool refuel = true}) =>
+          cockpitDropsAsFuelDuplicate(key: key, tier: tier, priority: p, title: title, message: message, emergency: emergency, fuelOfferCard: offer, refuelCard: refuel);
+      expect(drop(SafetyConstants.promptFuel, AlertTier.important, AlertPriority.groupSafety, 'Fuel'), isTrue);
+      expect(drop(SafetyConstants.promptFuel, AlertTier.important, AlertPriority.groupSafety, 'Fuel', offer: false), isFalse);
+      expect(drop(SafetyConstants.promptRefuelCheck, AlertTier.important, AlertPriority.groupSafety, 'Filled up?'), isTrue);
+      expect(drop('OFFLINE:r_qa', AlertTier.important, AlertPriority.groupSafety, 'Ravi is offline', message: 'Last seen near HP Petrol Bunk'), isFalse);
+      expect(drop('BROADCAST', AlertTier.critical, AlertPriority.groupSafety, 'Safety message', message: 'Fuel spill on NH44'), isFalse);
+      expect(drop('INCIDENT:sos:r_qa', AlertTier.critical, AlertPriority.sos, 'Kiran Fuelwala needs help', emergency: true), isFalse);
+      expect(drop('ASSIST:1', AlertTier.important, AlertPriority.assistRequest, 'Fuel help needed', emergency: true), isFalse);
+      expect(drop('GS:missing', AlertTier.important, AlertPriority.groupSafety, 'Fuel stop: Ravi missing'), isFalse);
+      expect(drop('ROUTE:fuel_tip', AlertTier.normal, AlertPriority.routeInfo, 'Fuel stop ahead'), isTrue, reason: 'plain route info duplicate');
+    });
+  });
+
+  // Safety audit (5): no points on the cockpit.
+  testWidgets('audit 5: the stop review card in the cockpit shows no "+N RP" (it does outside the cockpit)', (tester) async {
+    const dhaba = PlacePoi(id: 'n101', lat: 17.4330, lng: 78.3782, category: PoiCategory.food, tags: {'name': 'Sri Sai Dhaba', 'amenity': 'restaurant'});
+    const flags = {
+      FeatureFlagsService.redesignV362Flag: true,
+      FeatureFlagsService.reviewsV2Flag: true,
+      FeatureFlagsService.roadCredFlag: true,
+    };
+    final api = FakeRcApi(answers: FakeRcApi.defaultAnswers());
+    FeatureFlagsService.instance = null;
+    final ff = FeatureFlagsService(ApiClient(), autoStart: false)..applyPayload({'flags': {...newScreensOff, ...flags}, 'updatedAt': 1}, persist: false);
+    final rc = RoadCredService(api, featureOn: ff.isOn);
+    addTearDown(rc.dispose);
+    await tester.runAsync(rc.refresh);
+    var now = kNow;
+    final places = PlaceReviewService(api, clock: () => now, loadPrefs: false, featureOn: (_) => true)
+      ..placesSource = (() => const [dhaba])
+      ..rideActive = (() => true)
+      ..emergencyOpen = (() => false);
+    for (var i = 0; i <= 13; i++) {
+      now += 60000;
+      places.onFix(TrackPoint(ts: now, lat: dhaba.lat + 0.0001, lng: dhaba.lng, speedKmh: 0));
+    }
+    expect(places.prompt, isNotNull);
+    // Outside the cockpit the card carries the points tag (so the check below means something).
+    await tester.pumpWidget(MultiProvider(
+      providers: [
+        ChangeNotifierProvider<FeatureFlagsService>.value(value: ff),
+        ChangeNotifierProvider<RoadCredService>.value(value: rc),
+      ],
+      child: MaterialApp(home: Scaffold(body: StopNudgeCardV362(prompt: places.prompt!, service: places))),
+    ));
+    await tester.pump();
+    expect(find.byKey(const Key('rev_rp_tag')), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+
+    // Stopped at the dhaba (the card only shows when the bike is still).
+    await pumpCockpit(tester, on: true, scale: 1.0, permissionCard: false, otherSos: false, mySpeed: 0, flagsOverride: flags, extraProviders: [
+      ChangeNotifierProvider<RoadCredService>.value(value: rc),
+      ChangeNotifierProvider<PlaceReviewService?>.value(value: places),
+    ]);
+    expect(find.byKey(const Key('rev_stop_nudge')), findsOneWidget, reason: 'the stop card shows in the cockpit');
+    expect(find.byKey(const Key('rev_rp_tag')), findsNothing, reason: 'no points on the cockpit');
+    expect(find.textContaining(RegExp(r'\bRP\b')), findsNothing);
+    await unmount(tester);
   });
 }

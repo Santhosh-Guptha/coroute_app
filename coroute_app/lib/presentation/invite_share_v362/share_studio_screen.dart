@@ -203,7 +203,8 @@ class ShareStudioScreenState extends State<ShareStudioScreen> {
       body: SafeArea(
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(children: [
-            IconButton(tooltip: 'Back', onPressed: () => Navigator.of(context).maybePop(), constraints: const BoxConstraints(minWidth: 48, minHeight: 48), icon: const Icon(Icons.arrow_back_rounded)),
+            // v3.62 polish: the shared round back button of the design kit.
+            Padding(padding: const EdgeInsets.fromLTRB(8, 4, 8, 4), child: DsBackButton(key: const Key('studio_back'))),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
                 Semantics(header: true, child: Text('Share card', style: AppText.title.copyWith(fontWeight: FontWeight.w800))),

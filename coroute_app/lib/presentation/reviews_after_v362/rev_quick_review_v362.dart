@@ -272,7 +272,8 @@ class _QuickReviewSheetV362State extends State<QuickReviewSheetV362> {
               child: FilledButton(
                 key: const ValueKey('rev_send'),
                 onPressed: _rating < 1 || _sending ? null : () => _send(v2),
-                style: FilledButton.styleFrom(minimumSize: const Size(0, 52), backgroundColor: AppTheme.brand),
+                // v3.62 polish: white-on-teal in dark mode too (theme onPrimary is near-black there).
+                style: FilledButton.styleFrom(minimumSize: const Size(0, 52), backgroundColor: AppTheme.brand, foregroundColor: Colors.white),
                 child: _sending
                     ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white))
                     : Text(_rating < 1

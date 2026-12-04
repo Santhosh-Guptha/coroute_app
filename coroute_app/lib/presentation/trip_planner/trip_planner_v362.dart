@@ -159,7 +159,8 @@ extension _TripPlannerV362 on _TripPlannerScreenState {
             child: TextButton.icon(
               key: const Key('v362_add_stop'),
               onPressed: _addStop,
-              style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+              // v3.62 polish: shared left-aligned style, lines up with the text above.
+              style: dsLeadingTextButtonStyle(),
               icon: const Icon(Icons.add_location_alt_outlined),
               label: Text(htT('v362.trip.addStop')),
             ),
@@ -309,7 +310,8 @@ extension _TripPlannerV362 on _TripPlannerScreenState {
                   ),
                   Align(
                     alignment: Alignment.centerLeft,
-                    child: TextButton(key: const Key('v362_kind_all'), onPressed: _v362Kinds, style: TextButton.styleFrom(minimumSize: const Size(48, 48)), child: const Text('See all')),
+                    // v3.62 polish: shared left-aligned style, lines up with the text above.
+                    child: TextButton(key: const Key('v362_kind_all'), onPressed: _v362Kinds, style: dsLeadingTextButtonStyle(), child: const Text('See all')),
                   ),
                   Text(_kind.subtitle, style: AppText.caption),
                   const SizedBox(height: 10),

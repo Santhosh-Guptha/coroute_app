@@ -100,3 +100,26 @@ class OfflineLinkCapabilityLine extends StatelessWidget {
     );
   }
 }
+
+/// v3.62 QA: the small "Allow nearby devices" action that replaces the automatic system prompt of the offline link
+/// (it used to pop up over an incoming SOS). Shown only while a group ride's Bluetooth link lacks the permission;
+/// the system dialog opens only from this tap.
+class AllowNearbyDevicesAction extends StatelessWidget {
+  const AllowNearbyDevicesAction({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final link = context.watch<OfflineLinkService?>();
+    if (link == null || !link.needsNearbyAccess) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: Space.s8),
+      child: TextButton.icon(
+        key: const Key('allow_nearby_devices'),
+        style: TextButton.styleFrom(minimumSize: const Size.fromHeight(48), alignment: Alignment.centerLeft),
+        onPressed: () => link.requestNearbyAccess(),
+        icon: const Icon(Icons.bluetooth_searching_rounded, size: 20),
+        label: const Text('Allow nearby devices (find riders without signal)', maxLines: 2, overflow: TextOverflow.ellipsis),
+      ),
+    );
+  }
+}

@@ -211,6 +211,11 @@ function tripRecord(t, { maxPoints = config.tripMaxTrailPoints } = {}) {
     if (t[k] !== undefined && t[k] !== null) out[k] = String(t[k]).replace(/[\u0000-\u001F\u007F-\u009F\u2028\u2029]/g, ' ').slice(0, max);
   }
   for (const k of TRIP_NUM) if (t[k] !== undefined && t[k] !== null) out[k] = finite(t[k]);
+  // v3.62: the ride room's seats (1 = a solo ride, 2+ = a group ride) and the group flag the phone saw. Both used to
+  // be dropped here, so the server copy of a group ride with one rider read as "solo".
+  const seats = Math.floor(finite(t.seats));
+  if (seats > 0) out.seats = Math.min(1000, seats);
+  if (typeof t.group === 'boolean') out.group = t.group;
   const trail = Array.isArray(t.breadcrumbTrail) ? t.breadcrumbTrail : [];
   out.breadcrumbTrail = downsample(
     trail.filter((p) => p && typeof p === 'object' && Number.isFinite(Number(p.lat)) && Number.isFinite(Number(p.lng))),

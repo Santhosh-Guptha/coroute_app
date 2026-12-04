@@ -73,7 +73,8 @@ function registerRoadCredRoutes({ r, repo, hub = null, wrap, flagsOf = () => nul
     if (!RC.BADGE_BY_ID.has(id) || !(doc.badges || {})[id]) return res.status(404).json({ error: 'Patch not earned yet.', code: 'NOT_EARNED' });
     await rc._mutate(req.user.userId, (d) => { d.badges[id] = { ...d.badges[id], revealSeen: true }; return d; });
     const x = RC.BADGE_BY_ID.get(id);
-    noStore(res).json({ ok: true, badge: { id, tier: x.tier, name: x.name, hint: x.hint, revealSeen: true } });
+    // v3.62: earned, so the real line (`detail`, and `hint` for older apps), never the teaser.
+    noStore(res).json({ ok: true, badge: { id, tier: x.tier, name: x.name, hint: x.detail, detail: x.detail, revealSeen: true } });
   }));
 
   r.put('/me/road-cred/equip', roadCred, writeLimiter, wrap(async (req, res) => {

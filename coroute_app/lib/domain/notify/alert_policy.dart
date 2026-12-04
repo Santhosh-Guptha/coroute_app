@@ -126,6 +126,13 @@ class AlertPolicy {
 
   /// Key prefixes of the 3.14 safety alerts (the UI and the tiers use them).
   static const String sosPrefix = 'SOS:';
+
+  /// v3.62 safety (calm-alerts audit): the gentle "check on Ravi" ask to the nearest rider has its own key, still
+  /// under [sosPrefix] (the cockpit, tiers and priorities keep treating it as the SOS family), but never the red
+  /// SOS's `SOS:<alertId>`. Sharing that key made the later red SOS an *update* of the ask: no sound, no vibration,
+  /// no full-screen lock alert and no speech (the key was already spoken). Now the red SOS is a fresh full alarm and
+  /// the ask notification goes away by itself (its key leaves the standing set when the alert turns red or clears).
+  static const String checkPrefix = '${sosPrefix}CHECK:';
   static const String incidentPrefix = 'INCIDENT:';
   static const String noSignalPrefix = 'NO_SIGNAL:';
   static const String closedPrefix = 'CLOSED:';
@@ -228,7 +235,8 @@ class AlertPolicy {
       switch (e.type) {
         case 'SOS':
           final kind = e.dataString('alertType');
-          final key = '$sosPrefix${e.dataString('alertId').isEmpty ? e.eventId : e.dataString('alertId')}';
+          final sosId = e.dataString('alertId').isEmpty ? e.eventId : e.dataString('alertId');
+          final key = '$sosPrefix$sosId';
           final a = live[e.dataString('alertId')];
           if (isReportEntry(e, a)) {
             // "Rider down here" by another rider: never "may have met with an accident".
@@ -244,7 +252,7 @@ class AlertPolicy {
             final askedMe = calmAlertsOn && peerCheckOn && (a.check?.asked.contains(me.userId) == true);
             if (askedMe) {
               out.add(AlertSpec(
-                key,
+                '$checkPrefix$sosId', // v3.62 safety: never the red SOS's key (see [checkPrefix])
                 AlertChannel.alerts,
                 CalmAlertCopy.nearbyAskTitle(who),
                 CalmAlertCopy.nearbyAskBody,

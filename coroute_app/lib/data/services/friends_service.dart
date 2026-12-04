@@ -246,6 +246,10 @@ class FriendsService extends ChangeNotifier {
   MyProfile? get profile => _profile;
   RideTotals get stats => _stats;
 
+  /// v3.62 Home "Your miles": [stats] came from the server since sign-in (false while loading, offline, signed out).
+  bool get statsLoaded => _statsLoaded;
+  bool _statsLoaded = false;
+
   /// GET /me/score body ({score, level, components, ridesCounted, updatedAt}) or null while absent.
   Map<String, dynamic>? get score => _score;
   int? get scoreValue => _score?['score'] is num ? (_score!['score'] as num).round() : null;
@@ -371,6 +375,7 @@ class FriendsService extends ChangeNotifier {
     _originalBytes = null;
     _originalTag = null;
     _stats = const RideTotals();
+    _statsLoaded = false;
     _score = null;
     _friends = const [];
     _incoming = const [];
@@ -397,6 +402,8 @@ class FriendsService extends ChangeNotifier {
       if (res is Map && res['profile'] is Map) {
         _profile = MyProfile.fromJson(res['profile'] as Map);
         _stats = RideTotals.fromJson(res['stats']);
+        // v3.62 Home "Your miles": the zero default is not "the server says 0".
+        _statsLoaded = res['stats'] is Map;
       }
     } catch (e) {
       debugPrint('Profile not refreshed: $e');

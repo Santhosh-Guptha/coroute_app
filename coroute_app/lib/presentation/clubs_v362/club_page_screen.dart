@@ -352,9 +352,18 @@ class _ClubPageScreenState extends State<ClubPageScreen> {
               angle: 0.05,
               child: Container(
                 key: const Key('club_level_pill'),
+                // v3.62 polish: long level names (and large text) ran the pill
+                // across the cover; cap it at 60% of the screen, one line.
+                constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.6),
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                 decoration: BoxDecoration(color: AppTheme.warnTint, borderRadius: BorderRadius.circular(999), border: Border.all(color: AppTheme.warnBorder)),
-                child: Text(rcT('v362.club.levelPill', {'n': level.n, 'name': level.name}), style: AppText.caption.copyWith(fontWeight: FontWeight.w800, color: AppTheme.warnText)),
+                child: Text(
+                  rcT('v362.club.levelPill', {'n': level.n, 'name': level.name}),
+                  maxLines: 1,
+                  softWrap: false,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppText.caption.copyWith(fontWeight: FontWeight.w800, color: AppTheme.warnText),
+                ),
               ),
             ),
           ),
@@ -509,7 +518,9 @@ class _ClubPageScreenState extends State<ClubPageScreen> {
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(ch.title, style: AppText.body.copyWith(fontWeight: FontWeight.w700)),
                   const SizedBox(height: 6),
-                  DsProgressBar(value: ch.fraction, height: 8),
+                  // v3.62 polish: the column is start-aligned, so the bar got loose
+                  // width and collapsed (or filled to its own width); stretch it.
+                  SizedBox(width: double.infinity, child: DsProgressBar(key: Key('club_challenge_bar_${ch.id}'), value: ch.fraction, height: 8)),
                   const SizedBox(height: 4),
                   Text([ch.progressLine, if (ch.rewardRp > 0) '+${ch.rewardRp} RP club', if (ch.rewardBadgeName.isNotEmpty) ch.rewardBadgeName].where((s) => s.isNotEmpty).join(' · '), style: AppText.caption),
                 ]),
@@ -551,7 +562,8 @@ class _ClubPageScreenState extends State<ClubPageScreen> {
             alignment: Alignment.centerLeft,
             child: TextButton(
               key: const Key('club_about_more'),
-              style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+              // v3.62 polish: shared left-aligned style, lines up with the text above.
+              style: dsLeadingTextButtonStyle(),
               onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
                 builder: (_) => ClubAboutRulesScreen(
                   clubName: _name,
@@ -784,7 +796,7 @@ class _ClubPageScreenState extends State<ClubPageScreen> {
   Future<bool> _vote(CrewPoll p, List<String> ids) async {
     final (updated, err) = await context.read<CrewsService>().vote(widget.crewId, p, ids);
     if (err != null) {
-      if (mounted) _actions.say(err);
+      if (mounted) _actions.say(err, error: true); // v3.62 polish: error toast
       return false;
     }
     if (updated != null && mounted) setState(() => _polls = [for (final x in _polls) x.pollId == updated.pollId ? updated : x]);

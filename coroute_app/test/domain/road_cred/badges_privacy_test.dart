@@ -141,6 +141,36 @@ void main() {
     });
   });
 
+  // v3.62: the gateway now sends the real line (`detail`) for an earned Epic / Legendary patch.
+  group('earned patch line from the gateway', () {
+    test('the server detail wins once earned; the phone map stays the fallback', () {
+      final earned = RiderBadge.fromJson({'id': 'km5000', 'tier': 'epic', 'state': 'earned', 'name': 'Five thousand', 'hint': 'Rode past 5,000 km', 'detail': 'Rode past 5,000 km on CoRoute'})!;
+      expect(earned.detail, 'Rode past 5,000 km on CoRoute');
+      expect(earned.detailLine, 'Rode past 5,000 km on CoRoute');
+      expect(earned.copyWith(revealSeen: true).detailLine, 'Rode past 5,000 km on CoRoute');
+      // An older gateway: no detail, teaser hint: the phone's own line.
+      final old = RiderBadge.fromJson({'id': 'km5000', 'tier': 'epic', 'state': 'earned', 'name': 'Five thousand', 'hint': 'Something waits past 5,000 km'})!;
+      expect(old.detailLine, 'Rode past 5,000 km');
+      // A new patch from a newer gateway the phone has no line for: the server line.
+      final fresh = RiderBadge.fromJson({'id': 'new_epic', 'tier': 'legendary', 'state': 'earned', 'hint': 'Something waits', 'detail': 'Crossed three states'})!;
+      expect(fresh.detailLine, 'Crossed three states');
+      // A teaser sent as detail by mistake is never shown as the real line.
+      final teaser = RiderBadge.fromJson({'id': 'km5000', 'tier': 'epic', 'state': 'earned', 'hint': 'Something waits past 5,000 km', 'detail': 'Something waits past 5,000 km'})!;
+      expect(teaser.detailLine, 'Rode past 5,000 km');
+    });
+
+    test('a mystery patch never shows a detail, even if one is sent', () {
+      for (final state in [BadgeState.locked, BadgeState.progress]) {
+        final b = RiderBadge.fromJson({'id': 'km5000', 'tier': 'epic', 'state': state.wire, 'hint': 'Something waits past 5,000 km', 'detail': 'Rode past 5,000 km'})!;
+        expect(b.detail, isEmpty);
+        expect(b.detailLine, 'Something waits past 5,000 km');
+      }
+      // Built directly with a detail: still the teaser while a mystery.
+      const direct = RiderBadge(id: 'km5000', tier: BadgeTier.epic, state: BadgeState.progress, hint: 'Something waits past 5,000 km', detail: 'Rode past 5,000 km');
+      expect(direct.detailLine, 'Something waits past 5,000 km');
+    });
+  });
+
   group('looks', () {
     test('equip only unlocked items of the right kind', () {
       const unlocks = [

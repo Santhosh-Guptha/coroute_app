@@ -52,6 +52,7 @@ class RiderBadge {
     required this.state,
     String? name,
     this.hint = '',
+    this.detail = '',
     this.done = 0,
     this.total = 0,
     this.earnedAt = 0,
@@ -69,6 +70,10 @@ class RiderBadge {
   final BadgeState state;
   final String? _name;
   final String hint;
+
+  /// v3.62: what an earned patch was for, sent by the gateway once it is earned (`detail`); '' from older gateways and
+  /// for patches not earned yet. Read only through [detailLine], which never shows it on a mystery patch.
+  final String detail;
   final int done;
   final int total;
   final int earnedAt;
@@ -100,8 +105,9 @@ class RiderBadge {
   /// Earned, and the reveal animation not seen yet.
   bool get needsReveal => earned && !revealSeen;
 
-  /// v3.62 QA fix: what an earned Epic / Legendary patch was for. The gateway sends only the teaser `hint`
-  /// ("Something waits past 5,000 km") for these, also once earned, so the revealed patch kept its mystery line.
+  /// v3.62 QA fix: what an earned Epic / Legendary patch was for. Older gateways send only the teaser `hint`
+  /// ("Something waits past 5,000 km") for these, also once earned, so the revealed patch kept its mystery line. The
+  /// gateway now sends [detail]; this map is the fallback for older gateways.
   /// Read only through [detailLine], which never uses it while the patch is still a mystery.
   static const Map<String, String> earnedLines = {
     'chai_legend': 'Reviewed 25 food stops',
@@ -117,9 +123,11 @@ class RiderBadge {
   static const String earnedFallback = 'Earned on the road';
 
   /// The line under the patch name: the teaser while it is a mystery, what it was for once an Epic / Legendary patch
-  /// is earned, else the gateway's hint ("Ride 3 ghat roads").
+  /// is earned (the gateway's [detail] first, then [earnedLines]), else the gateway's hint ("Ride 3 ghat roads").
   String get detailLine {
     if (!earned || !tier.isMysteryTier) return hint;
+    final server = detail.trim();
+    if (server.isNotEmpty && !server.toLowerCase().startsWith('something waits')) return server;
     final known = earnedLines[id];
     if (known != null) return known;
     final h = hint.trim();
@@ -132,6 +140,7 @@ class RiderBadge {
         state: state,
         name: _name,
         hint: hint,
+        detail: detail,
         done: done,
         total: total,
         earnedAt: earnedAt,
@@ -151,6 +160,8 @@ class RiderBadge {
       state: state,
       name: j['name']?.toString(),
       hint: j['hint']?.toString() ?? '',
+      // v3.62: only an earned patch keeps the gateway's real line (a mystery patch never shows it).
+      detail: state == BadgeState.earned ? (j['detail']?.toString() ?? '') : '',
       done: readCount(p['done']),
       total: readCount(p['total']),
       earnedAt: readCount(j['earnedAt']),

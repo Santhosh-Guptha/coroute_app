@@ -58,7 +58,8 @@ class _MyReviewsScreenV362State extends State<MyReviewsScreenV362> {
     if (!mounted) return;
     if (at == null) {
       setState(() => _gone.remove(r.reviewId));
-      messenger?.showSnackBar(const SnackBar(persist: false, content: Text('Not deleted. Try again.')));
+      // v3.62 polish: the shared error toast (icon, floating) instead of a hand-built snackbar.
+      showAppToast(context, 'Not deleted. Try again.', error: true);
       return;
     }
     messenger

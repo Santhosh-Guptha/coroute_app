@@ -17,16 +17,16 @@ class ClubActions {
   final CrewsService svc;
   final Future<void> Function() reload;
 
-  void say(String? text) {
+  /// v3.62 polish: the shared error toast (icon, floating) instead of a hand-built snackbar.
+  /// [error] adds the error icon (failed calls); confirmations stay plain.
+  void say(String? text, {bool error = false}) {
     if (text == null || !context.mounted) return;
-    ScaffoldMessenger.of(context)
-      ..clearSnackBars()
-      ..showSnackBar(SnackBar(content: Text(text)));
+    showAppToast(context, text, error: error);
   }
 
   Future<void> _after(Future<String?> call, String done) async {
     final err = await call;
-    say(err ?? done);
+    say(err ?? done, error: err != null);
     await reload();
   }
 
@@ -70,7 +70,7 @@ class ClubActions {
       if (!ok) return false;
       final err = await svc.leave(c.crewId, transferTo: pick.isEmpty ? null : pick);
       if (err != null) {
-        say(err);
+        say(err, error: true);
         return false;
       }
       return true;
@@ -83,7 +83,7 @@ class ClubActions {
     if (!ok) return false;
     final err = await svc.leave(c.crewId);
     if (err != null) {
-      say(err);
+      say(err, error: true);
       return false;
     }
     return true;
@@ -99,7 +99,7 @@ class ClubActions {
     if (!ok) return false;
     final err = await svc.deleteCrew(c.crewId);
     if (err != null) {
-      say(err);
+      say(err, error: true);
       return false;
     }
     return true;

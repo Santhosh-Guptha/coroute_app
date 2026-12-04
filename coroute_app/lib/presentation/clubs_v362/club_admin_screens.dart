@@ -39,6 +39,8 @@ class ClubLookEditor extends StatelessWidget {
         avatar: dot == null ? null : Container(width: 16, height: 16, decoration: BoxDecoration(shape: BoxShape.circle, color: dot)),
         label: Text(label),
         selected: selected,
+        // v3.62 polish: the checkmark replaced the colour dot; chips with a dot keep the dot.
+        showCheckmark: dot == null,
         materialTapTargetSize: MaterialTapTargetSize.padded,
         onSelected: (_) => onTap(),
       );

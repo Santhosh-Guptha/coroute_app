@@ -16,9 +16,9 @@ import '../../domain/road_cred/road_cred_levels.dart';
 import '../../domain/road_cred/road_cred_models.dart';
 import '../../domain/social/club_fields.dart' show ClubPoints;
 import '../../domain/social/community_hub.dart';
-import '../road_cred/rew_hub_screen.dart';
 import '../road_cred/rew_social_screens.dart';
 import '../invite_share_v362/club_invite_v362.dart'; // v3.62 wave 4
+import '../home_trips_v362/ht_widgets_v362.dart' show HtLevelChip; // v3.62 polish
 import '../road_cred/road_cred_widgets.dart';
 import '../score/leaderboard_screen.dart';
 import '../score/rider_score_card.dart';
@@ -191,14 +191,8 @@ class _ComHubScreenState extends State<ComHubScreen> {
                     materialTapTargetSize: MaterialTapTargetSize.padded,
                     onPressed: _customise,
                   ),
-                  if (summary != null)
-                    ActionChip(
-                      key: const Key('com_hub_cred'),
-                      avatar: Icon(Icons.military_tech_rounded, size: 18, color: AppTheme.warnText),
-                      label: Text('${summary.level.name} · ${fmtThousands(summary.roadPoints)} RP'),
-                      materialTapTargetSize: MaterialTapTargetSize.padded,
-                      onPressed: () => RewHubScreen.open(context),
-                    ),
+                  // v3.62 polish: the same star level chip as Home, Explore and Settings (was a medal chip).
+                  if (summary != null) const HtLevelChip(key: Key('com_hub_cred')),
                 ]),
                 if (badges.requests > 0) ...[
                   const SizedBox(height: Space.s12),
@@ -335,7 +329,8 @@ class _ComHubScreenState extends State<ComHubScreen> {
               child: Column(children: [
                 art,
                 const SizedBox(height: 4),
-                Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: AppText.caption.copyWith(color: AppTheme.text, fontWeight: FontWeight.w700)),
+                // v3.62 polish: two lines for club names ("Hyderabad Night Riders") before the ellipsis.
+                Text(label, maxLines: 2, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: AppText.caption.copyWith(color: AppTheme.text, fontWeight: FontWeight.w700)),
                 if (sub.isNotEmpty) Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.caption.copyWith(color: AppTheme.accentText)),
               ]),
             ),
@@ -367,7 +362,8 @@ class _ComHubScreenState extends State<ComHubScreen> {
     ];
     final scale = MediaQuery.textScalerOf(context).scale(1);
     return SizedBox(
-      height: 64 + 4 + 36 * scale + 8,
+      // v3.62 polish: room for a two-line name plus the status line (three caption lines).
+      height: 64 + 4 + 54 * scale + 8,
       child: ListView.separated(
         key: const Key('com_hub_stamps'),
         scrollDirection: Axis.horizontal,
@@ -428,23 +424,30 @@ class _ComHubScreenState extends State<ComHubScreen> {
       DsCard(
         key: const Key('com_hub_code'),
         dashed: true,
-        child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-          Row(children: [
+        // v3.62 polish: "Join with code" sits at the end of the text row, not on a row of its own.
+        // At large text the button takes at most half the row and its label wraps to two lines.
+        child: LayoutBuilder(
+          builder: (context, box) => Row(children: [
             Icon(Icons.qr_code_2_rounded, color: AppTheme.accentText),
             const SizedBox(width: 12),
             Expanded(child: Text(rcT('v362.com.hub.code'), style: AppText.body)),
+            const SizedBox(width: 8),
+            ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: box.maxWidth / 2),
+              child: TextButton(
+                key: const Key('com_hub_join_code'),
+                style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+                onPressed: api == null
+                    ? null
+                    : () async {
+                        final joined = await JoinClubSheet.show(context);
+                        if (joined == true) await _refresh();
+                      },
+                child: const Text('Join with code', maxLines: 2, textAlign: TextAlign.center, overflow: TextOverflow.ellipsis),
+              ),
+            ),
           ]),
-          TextButton(
-            style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-            onPressed: api == null
-                ? null
-                : () async {
-                    final joined = await JoinClubSheet.show(context);
-                    if (joined == true) await _refresh();
-                  },
-            child: const Text('Join with code'),
-          ),
-        ]),
+        ),
       ),
     ];
   }

@@ -43,6 +43,7 @@ import 'voice_settings_screen.dart';
 import '../home_trips_v362/ht_widgets_v362.dart' show HtLevelChip;
 import '../onboarding_settings_v362/os_widgets_v362.dart';
 import '../onboarding_settings_v362/settings_v362_screens.dart';
+import '../social/user_avatar.dart'; // v3.62 polish
 
 class _SettingEntry {
   final String id;
@@ -291,7 +292,7 @@ class _SettingsSearchBodyState extends State<SettingsSearchBody> {
                     if (widget.v362 && _query.trim().isEmpty)
                       SliverPadding(
                         padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-                        sliver: SliverToBoxAdapter(child: _v362Top(auth, profile?.name)),
+                        sliver: SliverToBoxAdapter(child: _v362Top(auth, profile?.name, context.featureOn(FriendsService.photosFlag) ? profile?.avatarUrl : null)),
                       ),
                     // v3.62 Set_Search: under an empty search, the line that SOS and crash detection have no switch.
                     if (filtered.isEmpty && widget.v362)
@@ -828,16 +829,20 @@ class _SettingsSearchBodyState extends State<SettingsSearchBody> {
   }
 
   /// v3.62 Set_Home top: "Tune the machine" and who is signed in, with the level chip while `roadCred` is on.
-  Widget _v362Top(AuthService? auth, String? profileName) {
+  Widget _v362Top(AuthService? auth, String? profileName, [String? avatarUrl]) {
     final name = (profileName ?? '').trim().isNotEmpty ? profileName!.trim() : (auth?.currentUserName ?? '').trim();
     return Column(key: const Key('settings_v362_top'), crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       OsHero(kicker: osT('v362.set.home.kicker'), title: osT('v362.set.home.title'), sub: osT('v362.set.home.sub'), icon: Icons.tune_rounded),
       if (name.isNotEmpty) ...[
         const SizedBox(height: Space.s12),
+        // v3.62 polish: the same avatar as Home and Profile (photo or initials), and the card opens My profile.
         DsCard(
+          key: const Key('settings_v362_rider'),
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          semanticsLabel: 'My profile, $name',
+          onTap: () => RiderHomeScreen.hasShell(context) ? RiderHomeScreen.selectTab(context, HomeTab.profile) : _push(const AccountScreen()),
           child: Row(children: [
-            DsAvatar(name.characters.first.toUpperCase(), size: 40, filled: true),
+            UserAvatar(label: name, avatarUrl: avatarUrl, size: 40, filled: true),
             const SizedBox(width: 12),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -845,6 +850,7 @@ class _SettingsSearchBodyState extends State<SettingsSearchBody> {
                 const HtLevelChip(),
               ]),
             ),
+            Icon(Icons.chevron_right_rounded, color: AppTheme.text2),
           ]),
         ),
       ],
