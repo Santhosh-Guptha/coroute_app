@@ -28,6 +28,8 @@ import '../settings/feature_catalog.dart';
 import '../settings/features_guide_screen.dart';
 import '../settings/map_around_me_sheet.dart';
 import '../settings/notification_settings_screen.dart';
+import '../notifications/notification_center_screen.dart';
+import '../alerts/alerts_screen.dart';
 import '../settings/road_safety_screen.dart';
 import '../settings/settings_screen.dart';
 import '../settings/voice_settings_screen.dart';
@@ -66,11 +68,14 @@ class FindAnythingCatalog {
     'setting:data_saver': Icons.data_saver_on_rounded,
     'setting:offline_map': Icons.download_for_offline_rounded,
     'setting:notifications': Icons.notifications_active_rounded,
+    'action:notification_center': Icons.notifications_none_rounded,
+    'action:ride_alerts': Icons.warning_amber_rounded,
     'setting:language': Icons.translate_rounded,
     'setting:appearance': Icons.palette_outlined,
     'setting:app_lock': Icons.fingerprint_rounded,
     'setting:privacy_terms': Icons.privacy_tip_outlined,
     'setting:public_leaderboard': Icons.leaderboard_rounded,
+    'setting:who_sees_what': Icons.visibility_rounded, // v3.62
     'setting:garage': Icons.two_wheeler_rounded,
     'setting:fuel': Icons.local_gas_station_outlined,
     'setting:permissions': Icons.verified_user_outlined,
@@ -197,12 +202,13 @@ class FindAnythingCatalog {
       ),
       const FindEntry(
         id: 'setting:notifications',
-        title: 'Notifications & quiet hours',
-        subtitle: 'Configure non-safety updates and bedtime quiet hours.',
+        // v3.62 alerts vs notifications: the settings of the Notifications centre (ride alerts always ring).
+        title: 'Notification settings',
+        subtitle: 'Choose what reaches you outside a ride, and quiet hours.',
         breadcrumb: 'Settings > Notifications',
         source: FindSourceKind.setting,
         target: FindTargetRoute('settings', highlightKey: 'settings_notifications'),
-        keywords: ['alerts', 'push', 'quiet hours', 'mute', 'sound'],
+        keywords: ['notifications', 'push', 'quiet hours', 'mute', 'sound'],
       ),
       const FindEntry(
         id: 'setting:language',
@@ -240,6 +246,16 @@ class FindAnythingCatalog {
         target: FindTargetRoute('settings', highlightKey: 'settings_public_leaderboard'),
         keywords: ['score', 'rank', 'privacy', 'hide'],
       ),
+      // v3.62 "Who sees what": the one profile privacy screen (Settings > Privacy & account).
+      const FindEntry(
+        id: 'setting:who_sees_what',
+        title: 'Who sees what',
+        subtitle: 'Everyone sees your ride summary. Choose what friends see: ride stats, rides, garage, patches.',
+        breadcrumb: 'Settings > Account & privacy',
+        source: FindSourceKind.setting,
+        target: FindTargetRoute('settings', highlightKey: 'settings_who_sees_what'),
+        keywords: ['privacy', 'profile', 'bio', 'city', 'friends', 'ride totals', 'who sees my riding'],
+      ),
       const FindEntry(
         id: 'setting:privacy_terms',
         title: 'Privacy & terms',
@@ -270,6 +286,28 @@ class FindAnythingCatalog {
       ),
 
       // Direct rider actions
+      // v3.62 alerts vs notifications (owner, 4 Dec): the inbox outside the ride and the ride's live alerts. Only
+      // with the redesign switch on (off: no Notifications centre, and the tab is still called "Alerts").
+      if (isFlagOn(FeatureFlagsService.redesignV362Flag)) ...const [
+        FindEntry(
+          id: 'action:notification_center',
+          title: 'Notifications',
+          subtitle: 'Invites, messages, club news and trip updates.',
+          breadcrumb: 'Home > Notifications',
+          source: FindSourceKind.action,
+          target: FindTargetRoute('notification_center'),
+          keywords: ['inbox', 'bell', 'invites', 'unread', 'requests'],
+        ),
+        FindEntry(
+          id: 'action:ride_alerts',
+          title: 'Ride alerts',
+          subtitle: 'Live SOS, crash checks and stopped or separated riders during a ride.',
+          breadcrumb: 'Ride > Ride alerts',
+          source: FindSourceKind.action,
+          target: FindTargetRoute('ride_alerts'),
+          keywords: ['alerts', 'alert', 'separated', 'stopped', 'timeline'],
+        ),
+      ],
       const FindEntry(
         id: 'action:sos',
         title: 'Emergency SOS',
@@ -502,6 +540,14 @@ class FindAnythingCatalog {
         await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const RoadSafetyScreen()));
       case 'notifications':
         await NotificationSettingsScreen.open(context);
+      case 'notification_center':
+        await NotificationCenterScreen.open(context);
+      case 'ride_alerts':
+        if (RiderHomeScreen.hasShell(context)) {
+          RiderHomeScreen.selectTab(context, HomeTab.alerts);
+        } else {
+          await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const AlertsScreen()));
+        }
       case 'diagnostics':
         await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const DiagnosticsScreen()));
       case 'offline_maps':

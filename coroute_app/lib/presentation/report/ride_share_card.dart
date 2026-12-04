@@ -55,6 +55,9 @@ class RideShareData {
   /// v3.65 ride journey: the facts for the 9:16 journey story card (null: that card is not offered).
   final JourneyShare? journey;
 
+  /// v3.62 climb: metres climbed on the ride, 0 when not known or too small to say (share cards then leave it off).
+  final double climbM;
+
   const RideShareData({
     required this.tripName,
     required this.date,
@@ -73,6 +76,7 @@ class RideShareData {
     this.hazards,
     this.sos,
     this.journey,
+    this.climbM = 0,
   });
 
   bool get hasDistance => distanceM > 0 && distanceM.isFinite;
@@ -95,6 +99,7 @@ class RideShareData {
     final facts = <String>[
       if (hasDistance) 'Distance ${formatDistance(distanceM)}',
       if (hasRiding) 'riding ${formatDuration(Duration(milliseconds: ridingMs!))}',
+      if (climbM >= 1) 'climbed ${climbM.round()} m',
     ];
     final group = <String>[
       if (riders > 0) '$riders ${riders == 1 ? 'rider' : 'riders'}',

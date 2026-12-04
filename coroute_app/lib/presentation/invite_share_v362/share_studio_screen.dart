@@ -282,8 +282,13 @@ class ShareStudioScreenState extends State<ShareStudioScreen> {
           ]),
         ),
       const SizedBox(height: 8),
+      // v3.62 templates v2 (Share_Templates_v2): pick the size here too, so the thumbnails are the real card.
+      _sizeToggle(),
+      const SizedBox(height: 10),
       LayoutBuilder(builder: (ctx, box) {
-        final cols = box.maxWidth > 520 ? 3 : 2;
+        // Tall sizes fit three across on a phone, square and wide two across.
+        final tall = _c.size.tall;
+        final cols = box.maxWidth > 520 ? (tall ? 4 : 3) : (tall ? 3 : 2);
         final w = (box.maxWidth - (cols - 1) * 10) / cols;
         return Wrap(spacing: 10, runSpacing: 10, children: [
           for (final t in StudioTemplate.of(_group)) SizedBox(width: w, child: _templateTile(t)),
@@ -295,6 +300,29 @@ class ShareStudioScreenState extends State<ShareStudioScreen> {
       if (widget.input.source == StudioSource.clubInvite) const InvNote('Made from the club picture and name. Shown on every club card; members can move, size or tilt it.'),
       if (cred) const InvNote('Points come from finishing rides safely and helping the pack, never from speed.', icon: Icons.star_outline_rounded),
     ];
+  }
+
+  /// v3.62 templates v2: Story / Post / more sizes, on the Template tab (the same setting as the Size tab).
+  Widget _sizeToggle() {
+    final main = [StudioSize.story, StudioSize.post];
+    final other = !main.contains(_c.size);
+    return Wrap(spacing: 8, runSpacing: 4, children: [
+      for (final s in main)
+        ChoiceChip(
+          key: Key('studio_pick_size_${s.name}'),
+          label: Text('${s.label} ${s.ratio}'),
+          selected: _c.size == s,
+          materialTapTargetSize: MaterialTapTargetSize.padded,
+          onSelected: (_) => _set(_c.copyWith(size: s)),
+        ),
+      ChoiceChip(
+        key: const Key('studio_pick_size_more'),
+        label: Text(other ? '${_c.size.label} ${_c.size.ratio}' : 'More sizes'),
+        selected: other,
+        materialTapTargetSize: MaterialTapTargetSize.padded,
+        onSelected: (_) => setState(() => _tab = StudioTab.size),
+      ),
+    ]);
   }
 
   Widget _templateTile(StudioTemplate t) {
@@ -314,25 +342,42 @@ class ShareStudioScreenState extends State<ShareStudioScreen> {
         onTap: () => _pickTemplate(t),
         borderRadius: BorderRadius.circular(14),
         child: Container(
-          padding: const EdgeInsets.all(8),
+          padding: const EdgeInsets.all(6),
           decoration: BoxDecoration(
-            color: AppTheme.card,
+            // v3.62 templates v2: selected = accent frame, a tint and a tick (not colour alone).
+            color: selected ? AppTheme.tint : AppTheme.card,
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: selected ? AppTheme.accentText : AppTheme.border, width: selected ? 2 : 1),
+            border: Border.all(color: selected ? AppTheme.accentText : AppTheme.border, width: selected ? 2.5 : 1),
           ),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Opacity(
-              opacity: off ? 0.45 : 1,
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(10),
-                child: SizedBox(
-                  height: 110,
-                  child: off && need != null
-                      ? Container(color: AppTheme.tint, alignment: Alignment.center, child: Icon(Icons.image_not_supported_outlined, color: AppTheme.text2))
-                      : StudioCard(facts: _f, config: _c.copyWith(template: t, size: StudioSize.post), trail: widget.input.trail, trailBreaks: widget.input.breaks, look: widget.input.look, now: widget.now),
+            Stack(children: [
+              Opacity(
+                opacity: off ? 0.45 : 1,
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(10),
+                  // v3.62 templates v2: the thumbnail is the real card at the chosen size (it was always 1:1).
+                  child: AspectRatio(
+                    aspectRatio: _c.size.aspect,
+                    child: off && need != null
+                        ? Container(color: AppTheme.tint, alignment: Alignment.center, child: Icon(Icons.image_not_supported_outlined, color: AppTheme.text2))
+                        : StudioCard(facts: _f, config: _c.copyWith(template: t), trail: widget.input.trail, trailBreaks: widget.input.breaks, look: widget.input.look, now: widget.now),
+                  ),
                 ),
               ),
-            ),
+              if (selected)
+                Positioned(
+                  top: 6,
+                  right: 6,
+                  child: Container(
+                    key: Key('studio_template_tick_${t.name}'),
+                    width: 22,
+                    height: 22,
+                    decoration: BoxDecoration(color: AppTheme.accentText, shape: BoxShape.circle, border: Border.all(color: AppTheme.card, width: 2)),
+                    child: Icon(Icons.check_rounded, size: 14, color: AppTheme.card),
+                  ),
+                ),
+              if (lock != null) Positioned(top: 6, right: 6, child: Icon(Icons.lock_outline_rounded, size: 18, color: AppTheme.warnText)),
+            ]),
             const SizedBox(height: 6),
             Text(t.label, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppText.label.copyWith(fontWeight: FontWeight.w800)),
             if (lock != null)

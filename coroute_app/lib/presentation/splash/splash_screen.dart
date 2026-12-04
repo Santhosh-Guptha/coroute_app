@@ -9,6 +9,7 @@ import '../../core/widgets/devmonks_branding.dart';
 import '../../data/services/auth_service.dart';
 import '../../domain/auth/start_route_policy.dart';
 import '../account/change_password_screen.dart';
+import 'deferred_password_change.dart';
 import '../admin/master_admin_dashboard.dart';
 import '../auth/access_gate_screen.dart';
 import '../onboarding/onboarding_screen.dart';
@@ -84,7 +85,15 @@ class _SplashScreenState extends State<SplashScreen> {
 
     if (_checkMandatoryUpdate()) return;
 
-    if (auth.isAuthenticated && auth.mustChangePassword) {
+    // v3.62 audit: never the forced change-password screen in front of a ride / SOS being restored: Home (cockpit)
+    // first, the change is asked once the ride is over (DeferredPasswordChange).
+    if (StartRoutePolicy.forcedPasswordLater(
+      authenticated: auth.isAuthenticated,
+      mustChangePassword: auth.mustChangePassword,
+      rideBusy: SessionGuard.instance.busy,
+    )) {
+      DeferredPasswordChange.start(Navigator.of(context, rootNavigator: true), auth);
+    } else if (auth.isAuthenticated && auth.mustChangePassword) {
       final changed = await Navigator.push<bool>(context, MaterialPageRoute(builder: (_) => const ChangePasswordScreen(forced: true)));
       if (!mounted || _navigated) return;
 

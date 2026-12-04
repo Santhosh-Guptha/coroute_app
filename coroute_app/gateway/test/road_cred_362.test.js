@@ -204,7 +204,7 @@ test('patches: epic / legendary not yet earned carry no name; earned once, kept;
   const got = me.json.badges.filter((x) => x.state === 'earned').map((x) => x.id).sort();
   assert.deepEqual(got, ['km100_ride', 'sunrise']);
   assert.ok(me.json.badges.filter((x) => x.state !== 'earned' && ['epic', 'legendary'].includes(x.tier)).every((x) => !('name' in x)));
-  assert.deepEqual(Object.keys(me.json).sort(), ['awards', 'badges', 'counters', 'equipped', 'level', 'ok', 'privacy', 'roadPoints', 'streakWeeks', 'unlocks']);
+  assert.deepEqual(Object.keys(me.json).sort(), ['awards', 'badges', 'counters', 'equipped', 'friendsSee', 'level', 'ok', 'privacy', 'roadPoints', 'streakWeeks', 'unlocks']);
   assert.equal(me.json.level.n, 1);
   assert.ok(me.json.level.next.needs.find((x) => x.key === 'km'));
   assert.equal((await t.api('PUT', '/me/road-cred/pins', { badgeIds: ['sunrise', 'km100_ride', 'km300_ride'] }, a.token)).json.code, 'NOT_EARNED');

@@ -145,7 +145,7 @@ Path syntax: `:param` = one segment, trailing `/*` = the path itself and everyth
 | WEB | GET | /api/me/profile | social_routes.js | own profile card (database) |
 | WEB | GET | /api/me/stats | social_routes.js | own ride totals (database) |
 | WEB | PATCH | /api/me/username | social_routes.js | database (unique index) |
-| WEB | PATCH | /api/me/privacy | social_routes.js | database |
+| WEB | PATCH | /api/me/privacy | social_routes.js | database (v3.62: also "Who sees what" friendsSee / bioPublic) |
 | WEB | * | /api/me/avatar/* | social_routes.js, avatars.js | profile picture: upload, original, crop, delete (database / object storage) |
 | WEB | GET | /api/avatars/:avatarId | social_routes.js | profile picture bytes |
 | WEB | * | /api/me/cover/* | social_routes.js, covers.js | v3.58 profile cover photo: upload, private original, delete (database / object storage) |
@@ -160,7 +160,7 @@ Path syntax: `:param` = one segment, trailing `/*` = the path itself and everyth
 | WEB | GET | /api/admin/nearby-disabled | social_routes.js | Phase 1 Talk build 3: list accounts with Nearby disabled for admin review (database) |
 | WEB | POST | /api/admin/nearby-disabled/:userId/restore | social_routes.js | Phase 1 Talk build 3: admin restores Nearby access for an account (database; `hub.sendToUser` via mirror) |
 | WEB | GET | /api/admin/chat-reports | chat.js | v3.64 reported chat messages for admins (database) |
-| WEB | PATCH | /api/me/privacy/public-stats | social_routes.js | v3.64 show my ride totals to everyone (database) |
+| WEB | PATCH | /api/me/privacy/public-stats | social_routes.js | v3.64 show my ride totals to everyone (database; v3.62: older apps only, totals are public) |
 | WEB | * | /api/friends/* | social_routes.js | friends, requests, suggestions (database; `hub.sendToUser` notices are relayed to VM1 by the mirror) |
 | WEB | * | /api/blocks/* | social_routes.js | blocks (database) |
 | WEB | GET | /api/join/friend/:code | social_routes.js | friend invite lookup (database) |
@@ -187,7 +187,7 @@ Path syntax: `:param` = one segment, trailing `/*` = the path itself and everyth
 | WEB | GET | /api/crews/:crewId/road-cred | road_cred_routes.js | v3.62 club level, counters, challenges, awards (database) |
 | WEB | GET | /api/me/road-cred | road_cred_routes.js | v3.62 my level, road points, patches, awards, unlocks (database) |
 | WEB | GET | /api/me/road-cred/history | road_cred_routes.js | v3.62 road points logbook (database) |
-| WEB | PUT | /api/me/road-cred/privacy | road_cred_routes.js | v3.62 who sees my riding (database; switch ridingPrivacy) |
+| WEB | PUT | /api/me/road-cred/privacy | road_cred_routes.js | v3.62 who sees my riding (database; switch ridingPrivacy; older v3.62 builds, mapped to friendsSee) |
 | WEB | PUT | /api/me/road-cred/pins | road_cred_routes.js | v3.62 pinned patches (database) |
 | WEB | POST | /api/me/road-cred/reveal/:badgeId | road_cred_routes.js | v3.62 patch reveal seen (database) |
 | WEB | PUT | /api/me/road-cred/equip | road_cred_routes.js | v3.62 unlocked looks (database) |

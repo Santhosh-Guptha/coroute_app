@@ -16,6 +16,14 @@ import 'user_avatar.dart';
 import '../onboarding_settings_v362/os_widgets_v362.dart';
 import '../onboarding_settings_v362/profile_widgets_v362.dart';
 import '../road_cred/rew_social_screens.dart';
+// v3.62 Profile_Insta (owner, 4 Dec 2026): the photo-grid public view.
+import '../../data/services/road_cred_service.dart';
+import '../../domain/profile/profile_grid_v362.dart';
+import '../../domain/road_cred/badges.dart';
+import '../../domain/road_cred/riding_privacy.dart';
+import '../../domain/road_cred/road_cred_models.dart';
+import '../onboarding_settings_v362/profile_insta_v362.dart';
+import '../road_cred/road_cred_widgets.dart';
 
 part 'rider_profile_v362.dart';
 
@@ -50,6 +58,11 @@ class _RiderProfileScreenState extends State<RiderProfileScreen> {
   /// v3.60 rides we were both on (friends only): null = not loaded.
   List<Map<String, dynamic>>? _together;
   int _togetherCount = 0;
+
+  /// v3.62 Profile_Insta: the rider's Road cred card as I may see it (GET /riders/:username/card, privacy applied by
+  /// the gateway), only while `roadCred` is on. Null until it answered.
+  RiderCard? _card;
+  bool _cardAsked = false;
 
   @override
   void initState() {
@@ -95,6 +108,19 @@ class _RiderProfileScreenState extends State<RiderProfileScreen> {
     } catch (_) {
       if (mounted) setState(() => _together = const []);
     }
+  }
+
+  Future<void> _loadCardV362(String username) async {
+    _cardAsked = true;
+    RoadCredService? rc;
+    try {
+      rc = context.read<RoadCredService?>();
+    } catch (_) {
+      rc = null;
+    }
+    if (rc == null || username.isEmpty) return;
+    final c = await rc.riderCard(username);
+    if (mounted && c != null) setState(() => _card = c);
   }
 
   static String _day(int ms) {
@@ -294,10 +320,12 @@ class _RiderProfileScreenState extends State<RiderProfileScreen> {
     };
   }
 
-  List<Widget> _actionButtons(RiderProfile p, FriendsService svc) {
+  // v3.62 Profile_Insta: [skip] leaves out the actions already drawn in the top buttons row (no key or label twice).
+  List<Widget> _actionButtons(RiderProfile p, FriendsService svc, {Set<String> skip = const {}}) {
     final out = <Widget>[];
     void gap() => out.add(const SizedBox(height: 8));
     for (final a in _actionsOf(p)) {
+      if (skip.contains(a)) continue;
       switch (a) {
         case 'add_friend':
           out.add(DsButton(label: 'Add friend', icon: Icons.person_add_alt_1_rounded, onPressed: _busy ? null : () => _run(() async => (await svc.sendRequest(p.username, byCode: false)).error, 'Request sent')));

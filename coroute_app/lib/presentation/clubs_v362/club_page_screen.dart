@@ -564,22 +564,26 @@ class _ClubPageScreenState extends State<ClubPageScreen> {
               key: const Key('club_about_more'),
               // v3.62 polish: shared left-aligned style, lines up with the text above.
               style: dsLeadingTextButtonStyle(),
-              onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
-                builder: (_) => ClubAboutRulesScreen(
-                  clubName: _name,
-                  photoUrl: _photo,
-                  description: _description,
-                  isPublic: _isPublic,
-                  createdAt: _crew?.createdAt ?? 0,
-                  rules: rules,
-                  crewId: widget.crewId,
-                  houseRules: _houseRules,
-                  member: _member,
-                  rulesAcceptedAt: _crew?.rulesAcceptedAt ?? 0,
-                  rulesAccepted: _crew?.rulesAccepted ?? false,
-                  look: _look,
-                ),
-              )),
+              // v3.62 audit: wait for the rules page and reload, so house rules accepted there do not show "Accept" again.
+              onPressed: () async {
+                await Navigator.of(context).push(MaterialPageRoute<void>(
+                  builder: (_) => ClubAboutRulesScreen(
+                    clubName: _name,
+                    photoUrl: _photo,
+                    description: _description,
+                    isPublic: _isPublic,
+                    createdAt: _crew?.createdAt ?? 0,
+                    rules: rules,
+                    crewId: widget.crewId,
+                    houseRules: _houseRules,
+                    member: _member,
+                    rulesAcceptedAt: _crew?.rulesAcceptedAt ?? 0,
+                    rulesAccepted: _crew?.rulesAccepted ?? false,
+                    look: _look,
+                  ),
+                ));
+                if (mounted) await _load();
+              },
               child: Text(rcT('v362.club.about.more')),
             ),
           ),

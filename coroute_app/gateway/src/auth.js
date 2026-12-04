@@ -131,6 +131,9 @@ function selfUser(u) {
     // 3.55: hide my username from the website leaderboards (default shown); username change cooldown.
     publicLeaderboard: u.publicLeaderboard !== false,
     usernameChangedAt: Number(u.usernameChangedAt) || 0,
+    // v3.62 profile city and bio (owner only here; other riders get them through the public profile rules).
+    city: typeof u.city === 'string' ? u.city : '',
+    bio: typeof u.bio === 'string' ? u.bio : '',
   };
 }
 
@@ -907,7 +910,8 @@ class AuthService {
     const user = await this.repo.findUserById(userId);
     if (!user) throw new AuthError('This account no longer exists.', 404, 'ACCOUNT_GONE');
     patch = patch && typeof patch === 'object' ? patch : {};
-    const allowed = ['name', 'phone', 'vehicleType', 'vehicleNo', 'emergencyContact', 'emergencyContactName', 'bloodGroup', 'allergies', 'medicalNotes'];
+    // v3.62: city and bio (plain text, rules in src/profile_share.js; '' clears them).
+    const allowed = ['name', 'phone', 'vehicleType', 'vehicleNo', 'emergencyContact', 'emergencyContactName', 'bloodGroup', 'allergies', 'medicalNotes', 'city', 'bio'];
     // Only values that change are validated and written: a rider whose stored details predate
     // a rule can still update any other field. Older apps never send the medical keys or the
     // opt-out, so those are never cleared by them.

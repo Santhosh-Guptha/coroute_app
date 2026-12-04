@@ -5,6 +5,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/ui/ui.dart';
 import '../../data/services/road_cred_service.dart';
 import '../../domain/road_cred/riding_privacy.dart';
+import '../onboarding_settings_v362/profile_privacy_v362_screen.dart';
 import 'road_cred_widgets.dart';
 
 /// Plain line under each audience (board Rew_Customise).
@@ -43,7 +44,10 @@ Future<void> rcSavePrivacy(BuildContext context, RidingPrivacy next) async {
 class RewCustomiseSheet extends StatefulWidget {
   const RewCustomiseSheet({super.key});
 
-  static Future<void> show(BuildContext context) => showAppSheet<void>(context, isScrollControlled: true, builder: (_) => const RewCustomiseSheet());
+  // v3.62 "Who sees what" (owner, 4 Dec 2026): every "Who sees my riding" button now opens the one privacy screen
+  // (level and Road points are public there; patches are a friends switch). The sheet below is kept for older builds'
+  // tests only and is no longer opened.
+  static Future<void> show(BuildContext context) => ProfilePrivacyV362Screen.open(context);
 
   @override
   State<RewCustomiseSheet> createState() => _RewCustomiseSheetState();

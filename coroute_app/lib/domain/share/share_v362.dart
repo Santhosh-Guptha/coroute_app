@@ -27,7 +27,8 @@ enum StudioSource { rideRecap, rideInvite, clubInvite }
 
 /// Every template of Share_Templates, Share_FunTemplates, Share_ClubTemplates and Share_InviteTemplates.
 enum StudioTemplate {
-  // Share_Templates
+  // Share_Templates (v3.62 templates v2, board Share_Templates_v2: the route card leads the ride set)
+  routeCard(StudioGroup.ride, 'Route card', 'Route line, big distance, time and date'),
   classicPhoto(StudioGroup.ride, 'Classic photo', 'Photo full bleed, title and 3 stats', photo: true),
   mapOnly(StudioGroup.ride, 'Map only', 'Route on a soft map, start area hidden'),
   statsStrip(StudioGroup.ride, 'Stats strip', 'Photo on top, 4 stats in a band', photo: true),
@@ -86,7 +87,8 @@ enum StudioTemplate {
       };
 
   static StudioTemplate firstFor(StudioSource s) => switch (s) {
-        StudioSource.rideRecap => StudioTemplate.classicPhoto,
+        // v3.62 templates v2: a new recap opens on the route card; it looks finished without a photo.
+        StudioSource.rideRecap => StudioTemplate.routeCard,
         StudioSource.rideInvite => StudioTemplate.dateBadge,
         StudioSource.clubInvite => StudioTemplate.coverHero,
       };
@@ -143,7 +145,8 @@ enum StudioSize {
   bool get wide => widthPx > heightPx;
 }
 
-/// Share_StatsColours stats. Speed is never one of them. Climb is not tracked on the ride card data yet.
+/// Share_StatsColours stats. Speed is never one of them. Climb is not a pickable stat: the route card shows it on its own
+/// whenever the ride recorded it (StudioFacts.climbM).
 enum StudioStat {
   distance('Distance', 'Tarmac eaten'),
   rideTime('Ride time', 'In the saddle'),
@@ -205,6 +208,7 @@ class StudioFacts {
     this.stops = 0,
     this.riders = 0,
     this.places = 0,
+    this.climbM = 0,
     this.clubName = '',
     this.code = '',
     this.link = '',
@@ -229,6 +233,10 @@ class StudioFacts {
   final int stops;
   final int riders;
   final int places;
+
+  /// v3.62 templates v2: metres climbed on the ride; 0 = not known (the card then leaves it off). Filled from the ride
+  /// report (RideShareData.climbM: the track's GPS heights, lib/domain/ride/elevation_gain.dart).
+  final double climbM;
   final String clubName;
   final String code;
   final String link;
@@ -254,6 +262,9 @@ class StudioFacts {
   String get routeLine => [from.trim(), to.trim()].where((s) => s.isNotEmpty).join(' → ');
 
   String get distanceText => distanceKm <= 0 ? '' : (distanceKm >= 100 ? '${distanceKm.round()} km' : '${distanceKm.toStringAsFixed(distanceKm >= 10 ? 0 : 1)} km');
+
+  /// "640 m climb", or '' when not known.
+  String get climbText => climbM < 1 ? '' : '${climbM.round()} m';
 
   String get rideTimeText {
     if (rideMinutes <= 0) return '';
@@ -378,7 +389,8 @@ class StudioConfig {
     this.stickers = const [],
     this.stampOn = false,
     this.stampCorner = StampCorner.bottomRight,
-    this.stampSize = 22,
+    // v3.62 templates v2: 18 % (was 22 %) so the stamp sits beside the stats instead of covering them.
+    this.stampSize = 18,
     this.stampTilt = -14,
     this.showMark = true,
     this.addJoinLink = false,
@@ -530,7 +542,7 @@ class StudioConfig {
       stickers: stickers == null ? this.stickers : List.unmodifiable(stickers.toSet()),
       stampOn: stampOn ?? this.stampOn,
       stampCorner: stampCorner ?? this.stampCorner,
-      stampSize: _clampD(stampSize ?? this.stampSize, 10, 40, 22),
+      stampSize: _clampD(stampSize ?? this.stampSize, 10, 40, 18),
       stampTilt: _clampD(stampTilt ?? this.stampTilt, -30, 30, -14),
       showMark: showMark ?? this.showMark,
       addJoinLink: addJoinLink ?? this.addJoinLink,
@@ -720,6 +732,10 @@ class StudioAvailability {
         StudioTemplate.welcomeMembers => f.newMembers.isEmpty ? 'Needs new members this month' : null,
         StudioTemplate.nextRidePoster => f.date == null ? 'Needs a planned club ride' : null,
         StudioTemplate.monthlyRecap => 'Club month totals come later',
+        // v3.62 templates v2: cards built around the distance never print "0" or an empty sign.
+        StudioTemplate.minimal || StudioTemplate.odometer || StudioTemplate.nightRide => f.distanceKm > 0 ? null : 'Needs a distance',
+        StudioTemplate.roadSign => f.to.trim().isNotEmpty || f.distanceKm > 0 ? null : 'Needs a place or a distance',
+        StudioTemplate.boardingPass => f.from.trim().isNotEmpty && f.to.trim().isNotEmpty ? null : 'Needs start and end towns',
         _ => null,
       };
 }

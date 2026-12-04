@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Photo grid profile</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#2B7A8C}a:hover{color:#1F5F6E}
+</style>
+</helmet>
+<!-- v3.62 Profile_Insta (owner, 4 Dec 2026: "make it an Instagram profile kind of"). Original layout, no third-party
+     branding: own profile (light), own profile (dark, Patches tab) and another rider's public view (a stranger).
+     v3.62 (owner, 4 Dec 2026): city and bio are built (bio under the name, city with a pin); the public view follows
+     "Who sees what": totals, level, city and bio for everyone, friends items read "Friends only". -->
+<div style="width: 1330px; height: 1000px; box-sizing: border-box; background: #E9E6E0; font-family: Manrope, system-ui, sans-serif; color: #1F2328; overflow: hidden; display: flex; gap: 80px">
+
+<!-- 1. My profile, light, Rides tab -->
+<div style="width: 390px; height: 1000px; background: #F6F4F0; display: flex; flex-direction: column; gap: 12px; padding: 0 16px; box-sizing: border-box; overflow: hidden">
+<div style="display: flex; align-items: center; gap: 8px; padding-top: 10px">
+<button aria-label="Back to Home" style="width: 48px; height: 48px; border: 1px solid #E4E9E8; border-radius: 50%; background: #FFFFFF"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1F2328" stroke-width="2" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></button>
+<div style="flex: 1; font-weight: 800; font-size: 20px">@asha_rides</div>
+<button aria-label="Settings" style="width: 48px; height: 48px; border: 1px solid #E4E9E8; border-radius: 50%; background: #FFFFFF"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1F2328" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"></path></svg></button>
+</div>
+<div style="display: flex; align-items: center; gap: 16px">
+<div role="img" aria-label="Your profile picture, Level 3 Pack rider, 73% to Road captain. Edit profile" style="position: relative; width: 88px; height: 88px; flex: none">
+<svg width="88" height="88" viewBox="0 0 88 88" aria-hidden="true"><circle cx="44" cy="44" r="41" fill="none" stroke="#E4E9E8" stroke-width="4"></circle><circle cx="44" cy="44" r="41" fill="none" stroke="#1F5F6E" stroke-width="4" stroke-linecap="round" pathLength="100" stroke-dasharray="73 100" transform="rotate(-90 44 44)"></circle></svg>
+<div style="position: absolute; inset: 7px; border-radius: 50%; background: linear-gradient(160deg,#5FB3C4,#1F5F6E); color: #FFFFFF; font-weight: 800; font-size: 26px; display: flex; align-items: center; justify-content: center">AR</div>
+<span style="position: absolute; right: -2px; bottom: 0; background: #2B7A8C; color: #FFFFFF; font-size: 11px; font-weight: 800; padding: 2px 6px; border-radius: 999px; border: 2px solid #F6F4F0">L3</span>
+</div>
+<div style="flex: 1; display: grid; grid-template-columns: repeat(4,1fr); text-align: center">
+<div><div style="font-weight: 800; font-size: 20px">63</div><div style="font-size: 12px; color: #4A5A58">Rides</div></div>
+<div><div style="font-weight: 800; font-size: 20px">4,820</div><div style="font-size: 12px; color: #4A5A58">km</div></div>
+<div><div style="font-weight: 800; font-size: 20px">18</div><div style="font-size: 12px; color: #4A5A58">Friends</div></div>
+<div><div style="font-weight: 800; font-size: 20px">2</div><div style="font-size: 12px; color: #4A5A58">Clubs</div></div>
+</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 4px">
+<div style="font-weight: 800; font-size: 18px">Asha Rao</div>
+<div style="font-size: 13px; color: #4A5A58">Himalayan 450 · Riding since Mar 2024</div>
+<div style="font-size: 14px; color: #1F2328">Sunday rides and chai stops.</div>
+<div role="img" aria-label="City: Hyderabad" style="display: flex; align-items: center; gap: 4px; font-size: 13px; color: #4A5A58"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#4A5A58" stroke-width="2" aria-hidden="true"><path d="M12 22s7-7.5 7-12a7 7 0 0 0-14 0c0 4.5 7 12 7 12z"></path><circle cx="12" cy="10" r="2.5"></circle></svg>Hyderabad</div>
+<div><span style="display: inline-flex; align-items: center; gap: 6px; background: #E2EFF2; color: #1F5F6E; font-size: 13px; font-weight: 800; padding: 6px 10px; border-radius: 999px"><svg width="16" height="16" viewBox="0 0 24 24" fill="#1F5F6E" aria-hidden="true"><circle cx="12" cy="9" r="6"></circle><path d="M8 14l-2 8 6-3 6 3-2-8z"></path></svg>Level 3 · Pack rider · 2,140 RP</span></div>
+</div>
+<div style="display: flex; gap: 8px">
+<button style="flex: 1; min-height: 48px; border: 1px solid #AEB4B9; border-radius: 12px; background: #FFFFFF; color: #1F2328; font: 700 15px Manrope, sans-serif">Edit profile</button>
+<button style="flex: 1; min-height: 48px; border: 1px solid #AEB4B9; border-radius: 12px; background: #FFFFFF; color: #1F2328; font: 700 15px Manrope, sans-serif">Share profile</button>
+</div>
+<div style="background: #FBEBD8; border: 1px solid #E9A55B; border-radius: 14px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; gap: 10px; align-items: center; font-weight: 800; font-size: 14px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#6B3A0E" stroke-width="2" aria-hidden="true"><path d="M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z"></path><path d="M12 8v8M8 12h8"></path></svg>Complete your safety profile (1 of 7)</div>
+<div style="height: 6px; border-radius: 3px; background: #F6F4F0"><div style="width: 14%; height: 6px; border-radius: 3px; background: #6B3A0E"></div></div>
+<div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap">
+<button style="min-height: 48px; border: 1px solid #E9A55B; border-radius: 999px; background: #FFFFFF; font: 700 13px Manrope, sans-serif; padding: 0 12px">Emergency contact</button>
+<button style="min-height: 48px; border: 1px solid #E9A55B; border-radius: 999px; background: #FFFFFF; font: 700 13px Manrope, sans-serif; padding: 0 12px">Medical ID</button>
+<a href="#" style="font-size: 13px; font-weight: 700; padding: 14px 4px">See all steps</a>
+</div>
+</div>
+<div style="display: flex; gap: 8px; overflow: hidden">
+<div style="width: 70px; text-align: center; flex: none"><div style="width: 60px; height: 60px; margin: 0 auto; border-radius: 50%; border: 2px solid #4A5A58; padding: 3px; box-sizing: border-box"><div style="width: 100%; height: 100%; border-radius: 50%; background: #EFEDE8; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 800; color: #4A5A58">100</div></div><div style="font-size: 11px; margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">100 km club</div></div>
+<div style="width: 70px; text-align: center; flex: none"><div style="width: 60px; height: 60px; margin: 0 auto; border-radius: 50%; border: 2px solid #2B7A8C; padding: 3px; box-sizing: border-box"><div style="width: 100%; height: 100%; border-radius: 50%; background: #E2EFF2; display: flex; align-items: center; justify-content: center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#1F5F6E" stroke-width="2" aria-hidden="true"><path d="M3 18l6-9 4 5 3-4 5 8z"></path></svg></div></div><div style="font-size: 11px; margin-top: 4px">Ghats explorer</div></div>
+<div style="width: 70px; text-align: center; flex: none"><div style="width: 60px; height: 60px; margin: 0 auto; border-radius: 50%; border: 2px solid #4A5A58; padding: 3px; box-sizing: border-box"><div style="width: 100%; height: 100%; border-radius: 50%; background: #EFEDE8; display: flex; align-items: center; justify-content: center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#6B3A0E" stroke-width="2" aria-hidden="true"><circle cx="12" cy="14" r="5"></circle><path d="M12 3v4M4 14H2M22 14h-2"></path></svg></div></div><div style="font-size: 11px; margin-top: 4px">Sunrise rider</div></div>
+<div style="width: 70px; text-align: center; flex: none"><div style="width: 60px; height: 60px; margin: 0 auto; border-radius: 50%; border: 2px solid #2B7A8C; padding: 3px; box-sizing: border-box"><div style="width: 100%; height: 100%; border-radius: 50%; background: #E2EFF2; display: flex; align-items: center; justify-content: center; font-weight: 800; color: #1F5F6E">DR</div></div><div style="font-size: 11px; margin-top: 4px">Deccan Riders</div></div>
+<div style="width: 70px; text-align: center; flex: none"><div style="width: 60px; height: 60px; margin: 0 auto; border-radius: 50%; border: 2px solid #2B7A8C; padding: 3px; box-sizing: border-box"><div style="width: 100%; height: 100%; border-radius: 50%; background: #FFFFFF; display: flex; align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="#1F5F6E" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"></rect><rect x="14" y="3" width="7" height="7" rx="1"></rect><rect x="3" y="14" width="7" height="7" rx="1"></rect><rect x="14" y="14" width="7" height="7" rx="1"></rect></svg></div></div><div style="font-size: 11px; margin-top: 4px">All patches</div></div>
+</div>
+<div role="tablist" style="display: flex; border-bottom: 1px solid #E4E9E8">
+<div role="tab" aria-selected="true" style="flex: 1; min-height: 52px; display: flex; flex-direction: column; align-items: center; justify-content: center; border-bottom: 2.5px solid #2B7A8C; color: #1F5F6E; font-size: 12px; font-weight: 800"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="6" cy="19" r="2"></circle><circle cx="18" cy="5" r="2"></circle><path d="M8 19h6a4 4 0 0 0 0-8h-4a4 4 0 0 1 0-8h6"></path></svg>Rides</div>
+<div role="tab" aria-selected="false" style="flex: 1; min-height: 52px; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #4A5A58; font-size: 12px; font-weight: 600"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="9" r="6"></circle><path d="M8 14l-2 8 6-3 6 3-2-8"></path></svg>Patches</div>
+<div role="tab" aria-selected="false" style="flex: 1; min-height: 52px; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #4A5A58; font-size: 12px; font-weight: 600"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="6" cy="16" r="3"></circle><circle cx="18" cy="16" r="3"></circle><path d="M6 16l4-7h5l3 7M10 9l-1-3h-3"></path></svg>Garage</div>
+</div>
+<div style="display: grid; grid-template-columns: repeat(3,1fr); gap: 8px">
+<div style="background: #FFFFFF; border: 1px solid #E4E9E8; border-radius: 12px; overflow: hidden"><svg width="100%" height="74" viewBox="0 0 100 74" style="background: #EFEDE8; display: block" role="img" aria-label="Sunday chai run route"><path d="M18 60 C30 40 40 52 52 30 S78 20 84 12" fill="none" stroke="#1F5F6E" stroke-width="3" stroke-linecap="round"></path><circle cx="18" cy="60" r="4" fill="#2E7D4F"></circle><circle cx="84" cy="12" r="4" fill="#6B3A0E"></circle></svg><div style="padding: 6px 8px"><div style="font-weight: 800; font-size: 14px">82 km</div><div style="font-size: 11px; color: #4A5A58">28 Nov</div></div></div>
+<div style="background: #FFFFFF; border: 1px solid #E4E9E8; border-radius: 12px; overflow: hidden"><svg width="100%" height="74" viewBox="0 0 100 74" style="background: #EFEDE8; display: block" role="img" aria-label="Office commute route"><path d="M20 16 L40 16 L40 44 L70 44 L80 60" fill="none" stroke="#1F5F6E" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"></path><circle cx="20" cy="16" r="4" fill="#2E7D4F"></circle><circle cx="80" cy="60" r="4" fill="#6B3A0E"></circle></svg><div style="padding: 6px 8px"><div style="font-weight: 800; font-size: 14px">18 km</div><div style="font-size: 11px; color: #4A5A58">25 Nov</div></div></div>
+<div style="background: #FFFFFF; border: 1px solid #E4E9E8; border-radius: 12px; overflow: hidden"><svg width="100%" height="74" viewBox="0 0 100 74" style="background: #EFEDE8; display: block" role="img" aria-label="Srisailam loop route"><path d="M50 62 C20 60 14 30 34 18 S80 10 78 36 S62 64 50 62" fill="none" stroke="#1F5F6E" stroke-width="3"></path><circle cx="50" cy="62" r="4" fill="#2E7D4F"></circle></svg><div style="padding: 6px 8px"><div style="font-weight: 800; font-size: 14px">412 km</div><div style="font-size: 11px; color: #4A5A58">21 Nov</div></div></div>
+<div style="background: #FFFFFF; border: 1px solid #E4E9E8; border-radius: 12px; overflow: hidden"><svg width="100%" height="74" viewBox="0 0 100 74" style="background: #EFEDE8; display: block" role="img" aria-label="Ananthagiri route"><path d="M14 30 C30 34 44 20 60 30 S82 50 88 44" fill="none" stroke="#1F5F6E" stroke-width="3" stroke-linecap="round"></path><circle cx="14" cy="30" r="4" fill="#2E7D4F"></circle><circle cx="88" cy="44" r="4" fill="#6B3A0E"></circle></svg><div style="padding: 6px 8px"><div style="font-weight: 800; font-size: 14px">142 km</div><div style="font-size: 11px; color: #4A5A58">2 Nov</div></div></div>
+<div style="background: #FFFFFF; border: 1px solid #E4E9E8; border-radius: 12px; overflow: hidden"><div style="height: 74px; background: #EFEDE8; display: flex; align-items: center; justify-content: center"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#1F5F6E" stroke-width="2" role="img" aria-label="No track on this phone"><circle cx="6" cy="19" r="2"></circle><circle cx="18" cy="5" r="2"></circle><path d="M8 19h6a4 4 0 0 0 0-8h-4a4 4 0 0 1 0-8h6"></path></svg></div><div style="padding: 6px 8px"><div style="font-weight: 800; font-size: 14px">64 km</div><div style="font-size: 11px; color: #4A5A58">19 Oct</div></div></div>
+<div style="background: #FFFFFF; border: 1px solid #E4E9E8; border-radius: 12px; overflow: hidden"><svg width="100%" height="74" viewBox="0 0 100 74" style="background: #EFEDE8; display: block" role="img" aria-label="Night ride route"><path d="M16 56 L36 40 L50 48 L66 24 L86 20" fill="none" stroke="#1F5F6E" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"></path><circle cx="16" cy="56" r="4" fill="#2E7D4F"></circle><circle cx="86" cy="20" r="4" fill="#6B3A0E"></circle></svg><div style="padding: 6px 8px"><div style="font-weight: 800; font-size: 14px">96 km</div><div style="font-size: 11px; color: #4A5A58">12 Oct</div></div></div>
+</div>
+<div style="text-align: right"><a href="#" style="font-size: 14px; font-weight: 700">All my rides</a></div>
+<div style="font-size: 12px; color: #4A5A58; border-top: 1px dashed #AEB4B9; padding-top: 8px">Below, unchanged: Safety (Emergency contact &amp; Medical ID, amber until set), Privacy, Settings &amp; help, Sign out, Delete account.</div>
+</div>
+
+<!-- 2. My profile, dark, Patches tab -->
+<div style="width: 390px; height: 1000px; background: #15181C; color: #E7E3DC; display: flex; flex-direction: column; gap: 12px; padding: 0 16px; box-sizing: border-box; overflow: hidden">
+<div style="display: flex; align-items: center; gap: 8px; padding-top: 10px">
+<button aria-label="Back to Home" style="width: 48px; height: 48px; border: 1px solid #2C323A; border-radius: 50%; background: #1C2026"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#E7E3DC" stroke-width="2" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></button>
+<div style="flex: 1; font-weight: 800; font-size: 20px">@asha_rides</div>
+<button aria-label="Settings" style="width: 48px; height: 48px; border: 1px solid #2C323A; border-radius: 50%; background: #1C2026"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#E7E3DC" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"></path></svg></button>
+</div>
+<div style="display: flex; align-items: center; gap: 16px">
+<div role="img" aria-label="Your profile picture, Level 3 Pack rider" style="position: relative; width: 88px; height: 88px; flex: none">
+<svg width="88" height="88" viewBox="0 0 88 88" aria-hidden="true"><circle cx="44" cy="44" r="41" fill="none" stroke="#2C323A" stroke-width="4"></circle><circle cx="44" cy="44" r="41" fill="none" stroke="#5FB3C4" stroke-width="4" stroke-linecap="round" pathLength="100" stroke-dasharray="73 100" transform="rotate(-90 44 44)"></circle></svg>
+<div style="position: absolute; inset: 7px; border-radius: 50%; background: linear-gradient(160deg,#5FB3C4,#1F5F6E); color: #FFFFFF; font-weight: 800; font-size: 26px; display: flex; align-items: center; justify-content: center">AR</div>
+<span style="position: absolute; right: -2px; bottom: 0; background: #5FB3C4; color: #15181C; font-size: 11px; font-weight: 800; padding: 2px 6px; border-radius: 999px; border: 2px solid #15181C">L3</span>
+</div>
+<div style="flex: 1; display: grid; grid-template-columns: repeat(4,1fr); text-align: center">
+<div><div style="font-weight: 800; font-size: 20px">63</div><div style="font-size: 12px; color: #AEB4B9">Rides</div></div>
+<div><div style="font-weight: 800; font-size: 20px">4,820</div><div style="font-size: 12px; color: #AEB4B9">km</div></div>
+<div><div style="font-weight: 800; font-size: 20px">18</div><div style="font-size: 12px; color: #AEB4B9">Friends</div></div>
+<div><div style="font-weight: 800; font-size: 20px">2</div><div style="font-size: 12px; color: #AEB4B9">Clubs</div></div>
+</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 4px">
+<div style="font-weight: 800; font-size: 18px">Asha Rao</div>
+<div style="font-size: 13px; color: #AEB4B9">Himalayan 450 · Riding since Mar 2024</div>
+<div><span style="display: inline-flex; align-items: center; gap: 6px; background: #1E3A40; color: #5FB3C4; font-size: 13px; font-weight: 800; padding: 6px 10px; border-radius: 999px">Level 3 · Pack rider · 2,140 RP</span></div>
+</div>
+<div style="display: flex; gap: 8px">
+<button style="flex: 1; min-height: 48px; border: 1px solid #3A424C; border-radius: 12px; background: #1C2026; color: #E7E3DC; font: 700 15px Manrope, sans-serif">Edit profile</button>
+<button style="flex: 1; min-height: 48px; border: 1px solid #3A424C; border-radius: 12px; background: #1C2026; color: #E7E3DC; font: 700 15px Manrope, sans-serif">Share profile</button>
+</div>
+<div style="font-size: 12px; color: #AEB4B9; border: 1px dashed #3A424C; border-radius: 12px; padding: 8px 10px">Safety profile done: the banner is gone. The Emergency contact &amp; Medical ID row stays further down.</div>
+<div style="display: flex; gap: 8px; overflow: hidden">
+<div style="width: 70px; text-align: center; flex: none"><div style="width: 60px; height: 60px; margin: 0 auto; border-radius: 50%; border: 2px solid #AEB4B9; padding: 3px; box-sizing: border-box"><div style="width: 100%; height: 100%; border-radius: 50%; background: #20262C; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 800; color: #E7E3DC">100</div></div><div style="font-size: 11px; margin-top: 4px">100 km club</div></div>
+<div style="width: 70px; text-align: center; flex: none"><div style="width: 60px; height: 60px; margin: 0 auto; border-radius: 50%; border: 2px solid #5FB3C4; padding: 3px; box-sizing: border-box"><div style="width: 100%; height: 100%; border-radius: 50%; background: #1E3A40; display: flex; align-items: center; justify-content: center; color: #5FB3C4; font-weight: 800">DR</div></div><div style="font-size: 11px; margin-top: 4px">Deccan Riders</div></div>
+<div style="width: 70px; text-align: center; flex: none"><div style="width: 60px; height: 60px; margin: 0 auto; border-radius: 50%; border: 2px solid #5FB3C4; padding: 3px; box-sizing: border-box"><div style="width: 100%; height: 100%; border-radius: 50%; background: #1E3A40; display: flex; align-items: center; justify-content: center; color: #5FB3C4; font-weight: 800">HN</div></div><div style="font-size: 11px; margin-top: 4px">Hyd Night Owls</div></div>
+<div style="width: 70px; text-align: center; flex: none"><div style="width: 60px; height: 60px; margin: 0 auto; border-radius: 50%; border: 2px solid #5FB3C4; padding: 3px; box-sizing: border-box"><div style="width: 100%; height: 100%; border-radius: 50%; background: #1C2026; display: flex; align-items: center; justify-content: center; color: #5FB3C4">▦</div></div><div style="font-size: 11px; margin-top: 4px">All patches</div></div>
+</div>
+<div role="tablist" style="display: flex; border-bottom: 1px solid #2C323A">
+<div role="tab" aria-selected="false" style="flex: 1; min-height: 52px; display: flex; align-items: center; justify-content: center; color: #AEB4B9; font-size: 12px; font-weight: 600">Rides</div>
+<div role="tab" aria-selected="true" style="flex: 1; min-height: 52px; display: flex; align-items: center; justify-content: center; border-bottom: 2.5px solid #5FB3C4; color: #5FB3C4; font-size: 12px; font-weight: 800">Patches</div>
+<div role="tab" aria-selected="false" style="flex: 1; min-height: 52px; display: flex; align-items: center; justify-content: center; color: #AEB4B9; font-size: 12px; font-weight: 600">Garage</div>
+</div>
+<div style="display: grid; grid-template-columns: repeat(3,1fr); gap: 12px; text-align: center">
+<div><div style="width: 64px; height: 64px; margin: 0 auto; border-radius: 50%; background: #20262C; border: 1.5px solid #AEB4B9"></div><div style="font-size: 13px; font-weight: 700; margin-top: 6px">100 km club</div><div style="font-size: 11px; color: #AEB4B9">Common</div></div>
+<div><div style="width: 64px; height: 64px; margin: 0 auto; border-radius: 50%; background: #1E3A40; border: 1.5px solid #5FB3C4"></div><div style="font-size: 13px; font-weight: 700; margin-top: 6px">Ghats explorer</div><div style="font-size: 11px; color: #5FB3C4">Rare</div></div>
+<div><div style="width: 64px; height: 64px; margin: 0 auto; border-radius: 50%; background: #3A2A1A; border: 1.5px solid #E9A55B"></div><div style="font-size: 13px; font-weight: 700; margin-top: 6px">Tail gunner</div><div style="font-size: 11px; color: #E9A55B">Epic</div></div>
+<div><div style="width: 64px; height: 64px; margin: 0 auto; border-radius: 50%; background: #20262C; border: 1.5px solid #AEB4B9"></div><div style="font-size: 13px; font-weight: 700; margin-top: 6px">Sunrise rider</div><div style="font-size: 11px; color: #AEB4B9">Common</div></div>
+<div><div style="width: 64px; height: 64px; margin: 0 auto; border-radius: 50%; background: #1E3A40; border: 1.5px solid #5FB3C4"></div><div style="font-size: 13px; font-weight: 700; margin-top: 6px">Sweeper</div><div style="font-size: 11px; color: #5FB3C4">Rare</div></div>
+</div>
+<div style="text-align: right"><a href="#" style="color: #5FB3C4; font-size: 14px; font-weight: 700">All patches (16)</a></div>
+<div style="font-size: 12px; color: #AEB4B9">Garage tab: my bikes (name, make, model, year, "Riding now") and Open garage.</div>
+</div>
+
+<!-- 3. Another rider, public view, items hidden by the rider -->
+<div style="width: 390px; height: 1000px; background: #F6F4F0; display: flex; flex-direction: column; gap: 12px; padding: 0 16px; box-sizing: border-box; overflow: hidden">
+<div style="display: flex; align-items: center; gap: 8px; padding-top: 10px">
+<button aria-label="Back" style="width: 48px; height: 48px; border: 1px solid #E4E9E8; border-radius: 50%; background: #FFFFFF"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1F2328" stroke-width="2" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></button>
+<div style="flex: 1; font-weight: 800; font-size: 20px">@meera_on_wheels</div>
+</div>
+<div style="display: flex; align-items: center; gap: 16px">
+<div role="img" aria-label="Meera's profile picture" style="position: relative; width: 88px; height: 88px; flex: none">
+<svg width="88" height="88" viewBox="0 0 88 88" aria-hidden="true"><circle cx="44" cy="44" r="42" fill="none" stroke="#E4E9E8" stroke-width="2"></circle></svg>
+<div style="position: absolute; inset: 4px; border-radius: 50%; background: linear-gradient(160deg,#E9A55B,#6B3A0E); color: #FFFFFF; font-weight: 800; font-size: 26px; display: flex; align-items: center; justify-content: center">MN</div>
+</div>
+<div style="flex: 1; display: grid; grid-template-columns: repeat(4,1fr); text-align: center; align-items: start">
+<div><div style="font-weight: 800; font-size: 20px">41</div><div style="font-size: 12px; color: #4A5A58">Rides</div></div>
+<div><div style="font-weight: 800; font-size: 20px">3,660</div><div style="font-size: 12px; color: #4A5A58">km</div></div>
+<div><div style="font-weight: 800; font-size: 20px">2</div><div style="font-size: 12px; color: #4A5A58">Mutual friends</div></div>
+<div><div style="font-weight: 800; font-size: 20px">1</div><div style="font-size: 12px; color: #4A5A58">Crews in common</div></div>
+</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<div style="font-weight: 800; font-size: 18px">Meera Nair</div>
+<div style="font-size: 13px; color: #4A5A58">Rider since Mar 2024</div>
+<div style="font-size: 14px; color: #1F2328">Ghat roads before sunrise.</div>
+<div role="img" aria-label="City: Bengaluru" style="display: flex; align-items: center; gap: 4px; font-size: 13px; color: #4A5A58"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#4A5A58" stroke-width="2" aria-hidden="true"><path d="M12 22s7-7.5 7-12a7 7 0 0 0-14 0c0 4.5 7 12 7 12z"></path><circle cx="12" cy="10" r="2.5"></circle></svg>Bengaluru</div>
+<div style="display: flex; gap: 8px; flex-wrap: wrap">
+<span style="display: inline-flex; align-items: center; background: #E2EFF2; color: #1F5F6E; font-size: 13px; font-weight: 800; padding: 6px 10px; border-radius: 999px">Rider</span>
+<span style="display: inline-flex; align-items: center; background: #E2EFF2; color: #1F5F6E; font-size: 13px; font-weight: 800; padding: 6px 10px; border-radius: 999px">Level 4 · Road captain</span>
+</div>
+</div>
+<div style="display: flex; gap: 8px">
+<button style="flex: 1; min-height: 48px; border: 0; border-radius: 12px; background: #2B7A8C; color: #FFFFFF; font: 700 15px Manrope, sans-serif">Add friend</button>
+<button style="flex: 1; min-height: 48px; border: 1px solid #AEB4B9; border-radius: 12px; background: #FFFFFF; color: #1F2328; font: 700 15px Manrope, sans-serif">Message</button>
+</div>
+<div style="display: flex; gap: 8px">
+<div style="width: 70px; text-align: center; flex: none"><div style="width: 60px; height: 60px; margin: 0 auto; border-radius: 50%; border: 2px solid #2B7A8C; padding: 3px; box-sizing: border-box"><div style="width: 100%; height: 100%; border-radius: 50%; background: #E2EFF2; display: flex; align-items: center; justify-content: center; font-weight: 800; color: #1F5F6E">DT</div></div><div style="font-size: 11px; margin-top: 4px">Deccan Throttle</div></div>
+<div style="align-self: center; font-size: 12px; color: #4A5A58">Crews in common. Patches sit first for friends.</div>
+</div>
+<div role="tablist" style="display: flex; border-bottom: 1px solid #E4E9E8">
+<div role="tab" aria-selected="true" style="flex: 1; min-height: 52px; display: flex; align-items: center; justify-content: center; border-bottom: 2.5px solid #2B7A8C; color: #1F5F6E; font-size: 12px; font-weight: 800">Rides</div>
+<div role="tab" aria-selected="false" style="flex: 1; min-height: 52px; display: flex; align-items: center; justify-content: center; color: #4A5A58; font-size: 12px; font-weight: 600">Patches</div>
+<div role="tab" aria-selected="false" style="flex: 1; min-height: 52px; display: flex; align-items: center; justify-content: center; color: #4A5A58; font-size: 12px; font-weight: 600">Garage</div>
+</div>
+<div style="background: #FFFFFF; border: 1px solid #AEB4B9; border-radius: 14px; padding: 14px; display: flex; gap: 10px; font-size: 13px; color: #4A5A58"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#4A5A58" stroke-width="2" aria-hidden="true" style="flex: none"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V8a4 4 0 0 1 8 0v3"></path></svg>Ride stats and rides show here once you and meera_on_wheels are friends.</div>
+<div style="font-size: 12px; color: #4A5A58">Not a friend: Patches and Garage read "Friends only". A friend who turned an item off sees "Hidden by rider". Never a 0.</div>
+<div style="display: flex; flex-direction: column; gap: 2px; margin-top: auto; margin-bottom: 24px">
+<button style="display: flex; align-items: center; gap: 12px; min-height: 48px; border: 0; background: transparent; font: 700 15px Manrope, sans-serif; color: #1F2328; text-align: left">Invite to a trip</button>
+<button style="display: flex; align-items: center; gap: 12px; min-height: 48px; border: 0; background: transparent; font: 700 15px Manrope, sans-serif; color: #B3261E; text-align: left">Block this rider</button>
+<button style="display: flex; align-items: center; gap: 12px; min-height: 48px; border: 0; background: transparent; font: 700 15px Manrope, sans-serif; color: #6B3A0E; text-align: left">Report this rider</button>
+</div>
+</div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1330,"height":1000}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

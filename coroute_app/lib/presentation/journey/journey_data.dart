@@ -2,6 +2,7 @@ import '../../data/models/timeline_event_model.dart';
 import '../../data/models/trip_history_model.dart';
 import '../../data/models/trip_report_model.dart';
 import '../../domain/journey/journey_insights.dart';
+import '../../domain/ride/elevation_gain.dart';
 import '../../domain/tracking/replay_math.dart';
 
 /// v3.65 ride journey: one point of the rider's recorded route.
@@ -36,6 +37,9 @@ class JourneyData {
   final int stopCount;
   final int riders;
 
+  /// v3.62 climb: metres climbed, shown only when known and worth saying (ElevationRules.shown), else 0.
+  final double climbM;
+
   /// My recorded route, cut at signal gaps; empty when nothing was recorded (never the plan).
   final List<List<JourneyPoint>> route;
   final double? lat;
@@ -67,6 +71,7 @@ class JourneyData {
     required this.restMs,
     required this.stopCount,
     required this.riders,
+    this.climbM = 0,
     required this.route,
     required this.lat,
     required this.lng,
@@ -242,6 +247,7 @@ class JourneyData {
       restMs: rest,
       stopCount: me?.stops ?? trip.stopCount,
       riders: riders,
+      climbM: ElevationRules.shown(me?.climbM ?? trip.climbM),
       route: route,
       lat: lat,
       lng: lng,

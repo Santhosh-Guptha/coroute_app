@@ -127,12 +127,14 @@ class TripStorageService extends ChangeNotifier {
     return server.withTrail(local.breadcrumbTrail);
   }
 
-  /// v3.62: [server] with the phone's seats / group flag where the server sent none (an older gateway).
+  /// v3.62: [server] with the phone's seats / group flag (and climb) where the server sent none (an older gateway).
   @visibleForTesting
   static TripHistoryModel keepLocalSeats(TripHistoryModel server, TripHistoryModel local) {
     var out = server;
     if (out.seats == 0 && local.seats > 0) out = out.withSeats(local.seats);
     if (!out.group && local.group) out = out.withGroup(true);
+    // v3.62 climb: a server copy without a climb (its track had no heights, or an older gateway) keeps the phone's.
+    if (out.climbM <= 0 && local.climbM > 0) out = out.withClimb(local.climbM);
     return out;
   }
 

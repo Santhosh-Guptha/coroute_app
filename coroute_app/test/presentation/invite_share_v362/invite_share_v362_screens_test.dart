@@ -2,7 +2,7 @@
 //  * every new screen renders in light and dark, at text scale 1.0 and 1.3 on a small phone, without overflow;
 //  * with `redesignV362` off, every entry point opens the old screen, unchanged;
 //  * templates are locked only with `roadCred` on (and the invite "points" line shows only then);
-//  * no card, in any of the 26 templates, shows a speed or a phone number;
+//  * no card, in any of the 27 templates, shows a speed or a phone number;
 //  * the privacy texts on screen are word for word;
 //  * the Guardian live link keeps the old text-only Share Kit sheet even with `redesignV362` on.
 import 'package:flutter/material.dart';
@@ -304,6 +304,65 @@ void main() {
       await _pump(tester, () => ShareStudioScreen(input: _recap(), initialTab: tab, now: DateTime(2026, 11, 29)), scale: 1.3, size: const Size(360, 700));
       expect(tester.takeException(), isNull, reason: tab.name);
     }
+  });
+
+  // v3.62 templates v2 (Share_Templates_v2): the picker shows the real card at the chosen size, with a tick on the
+  // selected one, and the Story / Post toggle sits on the Template tab.
+  group('template picker', () {
+    testWidgets('opens on the route card, ticked; Story / Post change the thumbnails and the card', (tester) async {
+      await _pump(tester, () => ShareStudioScreen(input: _recap(), now: DateTime(2026, 11, 29)), size: const Size(360, 2400));
+      final st = tester.state<ShareStudioScreenState>(find.byType(ShareStudioScreen));
+      expect(st.config.template, StudioTemplate.routeCard);
+      expect(find.byKey(const Key('studio_template_tick_routeCard')), findsOneWidget);
+      expect(find.byKey(const Key('studio_template_tick_minimal')), findsNothing);
+      Size thumb() => tester.getSize(find.descendant(of: find.byKey(const Key('studio_template_minimal')), matching: find.byType(AspectRatio)).first);
+      expect(thumb().width / thumb().height, closeTo(1, 0.02)); // a recap opens at Post 1:1
+      await tester.tap(find.byKey(const Key('studio_pick_size_story')));
+      await _settle(tester);
+      expect(st.config.size, StudioSize.story);
+      expect(thumb().width / thumb().height, closeTo(9 / 16, 0.02));
+      await tester.ensureVisible(find.byKey(const Key('studio_template_minimal')));
+      await tester.tap(find.byKey(const Key('studio_template_minimal')));
+      await _settle(tester);
+      expect(st.config.template, StudioTemplate.minimal);
+      expect(find.byKey(const Key('studio_template_tick_minimal')), findsOneWidget);
+      expect(find.byKey(const Key('studio_template_tick_routeCard')), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('More sizes opens the Size tab', (tester) async {
+      await _pump(tester, () => ShareStudioScreen(input: _recap(), now: DateTime(2026, 11, 29)), size: const Size(360, 2400));
+      await tester.tap(find.byKey(const Key('studio_pick_size_more')));
+      await _settle(tester);
+      expect(find.byKey(const Key('studio_hide_start')), findsOneWidget);
+    });
+  });
+
+  // v3.62 audit: a failed friends load showed an empty list with no way to try again.
+  testWidgets('Invite_ClubInvite (sender): a failed load shows Try again, which loads the friends', (tester) async {
+    final env = await _pump(
+      tester,
+      () => Scaffold(
+        body: Builder(
+          builder: (ctx) => TextButton(
+            key: const Key('open_invite'),
+            onPressed: () => ClubInviteSheet.show(ctx, ctx.read<CrewsService>(), CrewDetail.fromJson(crewDetail())),
+            child: const Text('open'),
+          ),
+        ),
+      ),
+      size: const Size(360, 1400),
+    );
+    env.api.fail = true;
+    await tester.tap(find.byKey(const Key('open_invite')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('club_invite_load_error')), findsOneWidget);
+    expect(find.byKey(const Key('club_invite_meera.rides')), findsNothing);
+    env.api.fail = false;
+    await tester.tap(find.text('Try again'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('club_invite_load_error')), findsNothing);
+    expect(find.byKey(const Key('club_invite_meera.rides')), findsOneWidget);
   });
 
   group('privacy texts on screen are word for word', () {

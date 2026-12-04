@@ -9,11 +9,13 @@ import '../../data/models/network_models.dart';
 import '../../data/models/network_wire.dart';
 import '../../data/models/safety_wire.dart';
 import '../../data/models/sos_alert_model.dart';
+import '../../data/services/feature_flags_service.dart';
 import '../../data/services/convoy_service.dart';
 import '../../data/services/safety_service.dart';
 import '../../data/services/timeline_service.dart';
 import '../../domain/notify/alert_policy.dart';
 import '../../domain/notify/alert_priority.dart';
+import '../notifications/notification_center_screen.dart';
 import '../ride/assist_banner.dart';
 import '../ride/discovery_card.dart';
 import '../ride/emergency_guidance.dart';
@@ -22,8 +24,10 @@ import '../ride/incident_banner.dart';
 import '../ride/incident_sheet.dart';
 import '../ride/incident_view.dart';
 import '../rider/rider_home_screen.dart';
+import '../rider/trip_history_screen.dart';
 import '../timeline/live_timeline_screen.dart';
 import '../widgets/emergency_sos_sheet.dart';
+import '../widgets/feature_switch.dart';
 import 'alert_tiers.dart';
 
 /// The ride facts the alerts depend on. A record compares by value, so a
@@ -102,6 +106,15 @@ enum _Segment { alerts, timeline }
 class AlertsScreen extends StatefulWidget {
   const AlertsScreen({super.key});
 
+  /// v3.62: "Ride alerts", never just "Alerts", so it is not mistaken for the Notifications centre.
+  static const String title = 'Ride alerts';
+
+  /// With the v3.62 redesign switch off the old name stays (there is no Notifications centre then).
+  static const String legacyTitle = 'Alerts';
+
+  /// The title for this tree: [title] with the redesign switch on, else [legacyTitle].
+  static String titleOf(BuildContext context) => context.featureOn(FeatureFlagsService.redesignV362Flag) ? title : legacyTitle;
+
   @override
   State<AlertsScreen> createState() => _AlertsScreenState();
 }
@@ -118,8 +131,11 @@ class _AlertsScreenState extends State<AlertsScreen> {
     final facts = context.select<ConvoyService, AlertFacts>(alertFactsOf);
     final timeline = context.watch<TimelineService>();
     final attention = gid == null ? 0 : alertsBadgeCount(facts, timeline);
+    final v362 = context.featureOn(FeatureFlagsService.redesignV362Flag);
+    // v3.62 alerts vs notifications (owner, 4 Dec): this screen is the ride's live alerts only; invites, chats and
+    // club news are in Notifications (Home bell).
     final subtitle = gid == null
-        ? 'Alerts appear during a ride'
+        ? (v362 ? 'Live alerts appear during a ride' : 'Alerts appear during a ride')
         : attention == 0
             ? 'All caught up'
             : '$attention ${attention == 1 ? 'alert needs' : 'alerts need'} attention';
@@ -135,7 +151,7 @@ class _AlertsScreenState extends State<AlertsScreen> {
                 constraints: const BoxConstraints(maxWidth: 640),
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
-                  child: DsScreenHeader(title: 'Alerts', subtitle: subtitle),
+                  child: DsScreenHeader(title: v362 ? AlertsScreen.title : AlertsScreen.legacyTitle, subtitle: subtitle),
                 ),
               ),
             ),
@@ -166,11 +182,23 @@ class _AlertsScreenState extends State<AlertsScreen> {
                 ),
               ),
             Expanded(
-              child: gid == null
+              child: gid == null && !v362
                   ? const EmptyState(
                       icon: Icons.notifications_none_rounded,
                       title: 'No alerts right now',
                       message: 'Alerts appear during a ride.',
+                    )
+                  : gid == null
+                  ? EmptyState(
+                      icon: Icons.two_wheeler_rounded,
+                      title: 'No ride alerts',
+                      message: 'SOS, crash checks and stopped or separated riders show here during a ride. Invites, '
+                          'messages and club news are in Notifications.',
+                      primaryLabel: 'Open notifications',
+                      onPrimary: () => NotificationCenterScreen.open(context),
+                      // The last ride's events (stops, alerts) are in its ride report.
+                      secondaryLabel: 'Past rides',
+                      onSecondary: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const TripHistoryScreen())),
                     )
                   : switch (_segment) {
                       _Segment.alerts => _AlertsList(onOpenTimeline: () => setState(() => _segment = _Segment.timeline)),

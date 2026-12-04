@@ -1575,7 +1575,9 @@ class TimelineEngine {
       if (trip && trip.source === 'device' && trip.userId === m.userId) deviceTrips.set(m.userId, trip);
     }
     const deviceStatsByUser = new Map([...deviceTrips].map(([uid, trip]) => [uid, trip.clientStats]));
-    const { report, perMember } = buildTripReport({ meta, tracksByUser, events, deviceStatsByUser, only: onlySet, previous: onlySet ? meta.report : null });
+    // v3.62 climb: the climb on the phone's own trip record, for riders whose track never reached the server.
+    const deviceClimbByUser = new Map([...deviceTrips].map(([uid, trip]) => [uid, trip.climbM]));
+    const { report, perMember } = buildTripReport({ meta, tracksByUser, events, deviceStatsByUser, deviceClimbByUser, only: onlySet, previous: onlySet ? meta.report : null });
     this.stats.reportBuilds++;
     for (const pm of perMember) {
       if (pm.reused) { this.stats.reportRidersReused++; continue; }

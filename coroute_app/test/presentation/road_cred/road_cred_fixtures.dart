@@ -177,7 +177,12 @@ class FakeRcApi extends ApiClient {
     calls.add('$method $path${body == null ? '' : ' $body'}');
     if (fail) throw Exception('offline');
     final key = '$method ${path.split('?').first}';
-    if (answers.containsKey(key)) return answers[key];
+    if (answers.containsKey(key)) {
+      final a = answers[key];
+      // v3.62 a refusal to test (an ApiException answer is thrown, as the real client does).
+      if (a is ApiException) throw a;
+      return a;
+    }
     if (method == 'GET') throw Exception('not found: $key');
     return {'ok': true};
   }
@@ -190,6 +195,9 @@ class FakeRcApi extends ApiClient {
   Future<dynamic> put(String path, [Object? body, Duration timeout = const Duration(seconds: 12)]) => _answer('PUT', path, body);
   @override
   Future<dynamic> delete(String path) => _answer('DELETE', path);
+  // v3.62 Edit profile and "Who sees what" (PATCH /me, PATCH /me/privacy).
+  @override
+  Future<dynamic> patch(String path, Object? body) => _answer('PATCH', path, body);
   // v3.62 round 2: the club cover upload (the bytes are not recorded, only their length and type).
   @override
   Future<dynamic> postBytes(String path, Uint8List bytes, String contentType, {Duration timeout = const Duration(seconds: 60)}) =>

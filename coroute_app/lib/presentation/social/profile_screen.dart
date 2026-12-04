@@ -8,10 +8,12 @@ import 'package:provider/provider.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../../core/ui/ui.dart';
+import '../../data/services/auth_service.dart';
 import '../../data/services/friends_service.dart';
 import '../../data/services/garage_service.dart';
 import '../../data/services/place_review_service.dart';
 import '../../domain/media/avatar_crop.dart';
+import '../../domain/profile/profile_about_v362.dart';
 import '../../domain/social/username_rules.dart';
 import '../account/change_password_screen.dart';
 import '../account/edit_profile_screen.dart';
@@ -26,8 +28,8 @@ import 'user_avatar.dart';
 // v3.62 wave 6 Profile_EditInPlace (switch redesignV362): the edit-card layout lives in a part so it shares this State.
 import '../garage/garage_screen.dart';
 import '../onboarding_settings_v362/os_widgets_v362.dart';
+import '../onboarding_settings_v362/profile_insta_v362.dart';
 import '../onboarding_settings_v362/profile_privacy_v362_screen.dart';
-import '../onboarding_settings_v362/profile_widgets_v362.dart';
 
 part 'profile_edit_v362.dart';
 
@@ -292,18 +294,8 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
                                 if (err != null && mounted) _say(err);
                               },
                             ),
-                          // v3.64 profiles everywhere: other riders see my picture and cover; the totals are my choice.
-                          DsSwitchRow(
-                            key: const Key('profile_public_stats'),
-                            label: 'Show my ride totals to everyone',
-                            subtitle: 'Trips and kilometres on your profile. Friends always see them; score and hours stay with friends.',
-                            value: p.publicStats,
-                            divider: leaderboardOn,
-                            onChanged: (v) async {
-                              final err = await svc.setPublicStats(v);
-                              if (err != null && mounted) _say(err);
-                            },
-                          ),
+                          // v3.62 "Who sees what" (owner, 4 Dec 2026): ride totals are always public now, so the old
+                          // "Show my ride totals to everyone" switch is gone (it would no longer change anything).
                           if (leaderboardOn)
                             DsListRow(
                               key: const Key('profile_leaderboard'),

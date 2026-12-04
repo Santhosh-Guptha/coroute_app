@@ -64,4 +64,23 @@ class StartRoutePolicy {
     required bool rideBusy,
   }) =>
       authenticated && (!mustChangePassword || rideBusy);
+
+  /// v3.62 audit: the forced password change (an admin issued a temporary password) is a full screen that cannot be
+  /// dismissed. On a restart mid-ride it covered the cockpit and the SOS button. It shows now only when nothing
+  /// safety related runs; during a ride the app goes to Home first and asks once the ride is over
+  /// ([forcedPasswordLater]).
+  static bool forcedPasswordNow({
+    required bool authenticated,
+    required bool mustChangePassword,
+    required bool rideBusy,
+  }) =>
+      authenticated && mustChangePassword && !rideBusy;
+
+  /// True when the forced password change must wait for the ride to end (Home / cockpit first).
+  static bool forcedPasswordLater({
+    required bool authenticated,
+    required bool mustChangePassword,
+    required bool rideBusy,
+  }) =>
+      authenticated && mustChangePassword && rideBusy;
 }

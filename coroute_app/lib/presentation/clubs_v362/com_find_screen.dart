@@ -45,6 +45,9 @@ class _ComFindScreenState extends State<ComFindScreen> {
   Timer? _debounce;
   final Set<String> _busy = {};
 
+  /// v3.62 audit: each search gets a number; an answer to an older one is dropped, so it never overwrites newer results.
+  int _seq = 0;
+
   @override
   void initState() {
     super.initState();
@@ -59,11 +62,17 @@ class _ComFindScreenState extends State<ComFindScreen> {
   }
 
   Future<void> _load() async {
+    if (!mounted) return;
+    final my = ++_seq;
     final api = context.read<ApiClient?>();
-    if (api == null) return;
+    if (api == null) {
+      // v3.62 audit: no API client (signed out / offline start): say so instead of a spinner that never stops.
+      setState(() => _error = 'You are offline. Connect and try again.');
+      return;
+    }
     try {
       final list = await CommunitiesService(api).discover(q: _q.text, city: _city, sort: _sort);
-      if (mounted) {
+      if (mounted && my == _seq) {
         setState(() {
           _all = list;
           _error = null;
@@ -72,9 +81,9 @@ class _ComFindScreenState extends State<ComFindScreen> {
     } on ApiException catch (e) {
       // v3.62: BAD_SORT / BAD_CITY / FEATURE_OFF as plain words.
       final msg = ClubFieldError.from(status: e.statusCode, code: e.code, reason: e.reason, body: e.body, fallback: e.message).message;
-      if (mounted) setState(() => _error = msg);
+      if (mounted && my == _seq) setState(() => _error = msg);
     } catch (_) {
-      if (mounted) setState(() => _error = 'Could not load communities.');
+      if (mounted && my == _seq) setState(() => _error = 'Could not load communities.');
     }
   }
 

@@ -34,6 +34,7 @@ const F = require('./friends');
 const P = require('./people');
 const A = require('./avatars');
 const CV = require('./covers'); // v3.58 profile cover photo
+const PS = require('./profile_share'); // v3.62 "Who sees what"
 const { ChannelsManager } = require('./nearby_channel');
 const { stampEvent } = require('./push');
 
@@ -87,6 +88,50 @@ async function rideStatsOf(repo, userId, { fresh = false } = {}) {
   statsCache.set(userId, { at: Date.now(), stats });
   if (statsCache.size > 5000) statsCache.delete(statsCache.keys().next().value);
   return stats;
+}
+
+const IST_MS = 5.5 * 3600000;
+const monthKeyOf = (ms) => new Date(ms + IST_MS).toISOString().slice(0, 7);
+
+/**
+ * v3.62 ride details a FRIEND may see (each behind the rider's own switch): the ride list (name, km, date: never a
+ * place, a track, a shape or a speed; commutes are left out, they would show home and work), the last ride, the
+ * average ride and km per month for the last 6 months. Same one-ride-per-group rule as rideTotals.
+ */
+function rideDetail(trips, now = Date.now()) {
+  const byGroup = new Map();
+  const solo = [];
+  for (const t of trips || []) {
+    if (!t || typeof t !== 'object') continue;
+    if (!t.groupId) { solo.push(t); continue; }
+    const cur = byGroup.get(t.groupId);
+    if (!cur || (Number(t.totalDistanceKm) || 0) > (Number(cur.totalDistanceKm) || 0)) byGroup.set(t.groupId, t);
+  }
+  const rides = [...byGroup.values(), ...solo]
+    .map((t) => ({
+      name: String(t.tripName || '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 40),
+      km: round1(Math.max(0, Math.min(5000, Number(t.totalDistanceKm) || 0))),
+      endedAt: Number(t.endTimeEpochMs) || Number(t.startTimeEpochMs) || 0,
+      commute: String(t.rideKind || '') === 'commute',
+    }))
+    .sort((a, b) => b.endedAt - a.endedAt);
+  const shown = rides.filter((r) => !r.commute).map(({ commute, ...r }) => r); // eslint-disable-line no-unused-vars
+  const months = [];
+  const d = new Date(now + IST_MS);
+  for (let i = 5; i >= 0; i--) months.push(new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() - i, 1)).toISOString().slice(0, 7));
+  const kmBy = new Map(months.map((m) => [m, 0]));
+  for (const r of rides) {
+    if (!r.endedAt) continue;
+    const m = monthKeyOf(r.endedAt);
+    if (kmBy.has(m)) kmBy.set(m, kmBy.get(m) + r.km);
+  }
+  const total = rides.reduce((a, r) => a + r.km, 0);
+  return {
+    recent: shown.slice(0, 9),
+    last: shown.length ? { km: shown[0].km, endedAt: shown[0].endedAt } : null,
+    avgTripKm: rides.length ? round1(total / rides.length) : 0,
+    monthly: months.map((m) => ({ month: m, km: round1(kmBy.get(m)) })),
+  };
 }
 
 /** The stored rider score (scoring module's collection), or null. Read-only. */
@@ -285,7 +330,10 @@ function registerSocialRoutes({ r, repo, auth, hub = null, wrap, requireAdmin, f
         coverUrl: coverOf(u, flagsOf), coverAdjustable: !!(u.coverId && CV.isOriginalId(u.coverOriginalId)), coverCrop: (u.coverId && u.coverCrop) || null,
         publicLeaderboard: u.publicLeaderboard !== false,
         discoverable: u.discoverable !== false,
-        publicStats: u.publicStats !== false, // v3.64 trips / km on my public profile
+        publicStats: u.publicStats !== false, // v3.64 trips / km on my public profile (older apps; v3.62: always public)
+        // v3.62 profile city and bio, and "Who sees what" (src/profile_share.js): what friends see, bio to everyone.
+        city: typeof u.city === 'string' ? u.city : '', bio: typeof u.bio === 'string' ? u.bio : '',
+        friendsSee: PS.shareOf(u).friends, bioPublic: PS.shareOf(u).bioPublic,
         adultConfirmed: u.adultConfirmed === true,
         friendsChannelOn: u.friendsChannelOn === true,
         nearbyDisabled: u.nearbyDisabled === true,
@@ -317,20 +365,30 @@ function registerSocialRoutes({ r, repo, auth, hub = null, wrap, requireAdmin, f
   }));
 
   // publicLeaderboard (website leaderboards) and/or discoverable (search by username prefix and
-  // "People you rode with"); both default on.
+  // "People you rode with"); both default on. v3.62 "Who sees what" (src/profile_share.js): friendsSee (what friends
+  // see, each item on or off; a partial body is merged) and bioPublic ("Show bio to everyone").
   r.patch('/me/privacy', friendWriteLimiter, wrap(async (req, res) => {
     const body = req.body && typeof req.body === 'object' ? req.body : {};
     const patch = {};
-    for (const f of ['publicLeaderboard', 'discoverable']) {
+    for (const f of ['publicLeaderboard', 'discoverable', 'bioPublic']) {
       if (body[f] === undefined) continue;
       if (typeof body[f] !== 'boolean') return res.status(400).json({ error: `${f} must be on or off.`, code: 'BAD_REQUEST' });
       patch[f] = body[f];
     }
-    if (!Object.keys(patch).length) return res.status(400).json({ error: 'publicLeaderboard must be on or off.', code: 'BAD_REQUEST' });
     const u = await me(req);
+    if (body.friendsSee !== undefined) {
+      const out = PS.cleanFriendsSee(body.friendsSee, PS.shareOf(u).friends);
+      if (!out.ok) return res.status(400).json({ error: out.error, code: out.code });
+      patch.friendsSee = out.friends;
+    }
+    if (!Object.keys(patch).length) return res.status(400).json({ error: 'publicLeaderboard must be on or off.', code: 'BAD_REQUEST' });
     await repo.updateUser(u.key, patch);
     auth.gate?.invalidate?.(u.userId);
-    res.json({ ok: true, publicLeaderboard: patch.publicLeaderboard ?? u.publicLeaderboard !== false, discoverable: patch.discoverable ?? u.discoverable !== false });
+    const share = PS.shareOf({ ...u, ...patch });
+    res.json({
+      ok: true, publicLeaderboard: patch.publicLeaderboard ?? u.publicLeaderboard !== false, discoverable: patch.discoverable ?? u.discoverable !== false,
+      friendsSee: share.friends, bioPublic: share.bioPublic,
+    });
   }));
 
   // ---- profile pictures ----
@@ -466,8 +524,12 @@ function registerSocialRoutes({ r, repo, auth, hub = null, wrap, requireAdmin, f
 
   /**
    * v3.64 profiles everywhere (src/people.js): the public profile of `t` as the viewer sees it. Everyone signed in
-   * and not blocked: username, first name, picture, cover, member since, crews in common, mutual friends, trips and
-   * km (unless publicStats is off); friends and self: riding hours and score too. Blocked by me: a bare card.
+   * and not blocked: username, first name, picture, cover, member since, crews in common, mutual friends.
+   * v3.62 "Who sees what" (src/profile_share.js): trips, km and city always; the bio unless "Show bio to everyone"
+   * is off (then friends); friends (and self) get each friends item the rider left on: ride stats (hours, longest,
+   * average, km per month), the ride list, the last ride, garage, clubs, rider score. `visible` says which items this
+   * viewer gets (a stranger: none of the friends items, whatever the switches say). Never a place, a track, a speed,
+   * phone, e-mail or medical. Blocked by me: a bare card.
    */
   const publicProfile = async (req, t) => {
     const uid = req.user.userId;
@@ -483,8 +545,12 @@ function registerSocialRoutes({ r, repo, auth, hub = null, wrap, requireAdmin, f
       displayName: firstNameOf(t.name),
       coverUrl: P.coverUrlOf(t, photosOn),
       memberSince: P.monthOf(t.createdAt),
-      publicStats: t.publicStats !== false,
+      publicStats: true, // v3.62: ride totals are always public (older apps read this)
+      city: typeof t.city === 'string' ? t.city : '',
     });
+    const vis = PS.visibleTo(t, { self, friend: friendsView });
+    profile.visible = vis;
+    if (vis.bio && typeof t.bio === 'string' && t.bio) profile.bio = t.bio;
     // Crews in common (names only, at most 3) and mutual friends (count), never for myself.
     if (!self) {
       try {
@@ -508,13 +574,33 @@ function registerSocialRoutes({ r, repo, auth, hub = null, wrap, requireAdmin, f
         } catch { profile.mutualFriends = 0; }
       }
     }
-    if (friendsView || t.publicStats !== false) {
-      const s = await rideStatsOf(repo, t.userId);
-      profile.stats = { trips: s.trips, totalKm: s.totalKm };
-      if (friendsView) {
-        const score = await storedScoreOf(repo, t.userId);
-        Object.assign(profile.stats, { ridingHours: s.ridingHours, score: score ? score.score : null, level: score ? score.level : null });
-      }
+    const s = await rideStatsOf(repo, t.userId);
+    profile.stats = { trips: s.trips, totalKm: s.totalKm };
+    const detail = vis.rideStats || vis.rideList || vis.lastRide ? rideDetail(await repo.listTripsForUser(t.userId, 1000).catch(() => [])) : null;
+    if (vis.rideStats) Object.assign(profile.stats, { ridingHours: s.ridingHours, longestTripKm: s.longestTripKm, avgTripKm: detail.avgTripKm, monthly: detail.monthly });
+    if (vis.riderScore) {
+      const score = await storedScoreOf(repo, t.userId);
+      Object.assign(profile.stats, { score: score ? score.score : null, level: score ? score.level : null });
+    }
+    if (vis.rideList) profile.rides = detail.recent;
+    if (vis.lastRide) profile.lastRide = detail.last;
+    if (vis.garage) {
+      // The bike summary only (model, engine size, type): never the registration number.
+      const model = typeof t.bikeModel === 'string' ? t.bikeModel.trim().slice(0, 60) : '';
+      profile.garage = model ? [{ model, cc: Number(t.bikeCc) || 0, type: typeof t.bikeType === 'string' ? t.bikeType : '' }] : [];
+    }
+    if (vis.clubs) {
+      try {
+        const CR = require('./crews');
+        const clubs = [];
+        for (const m of (await CR.membershipsOf(soda, t.userId)).slice(0, 30)) {
+          const crew = await CR.getCrew(soda, m.crewId).catch(() => null);
+          // Public clubs only: a private club's name is its members' business.
+          if (crew && crew.name && CR.visibilityOf(crew) === 'public') clubs.push({ crewId: crew.crewId, name: String(crew.name).slice(0, 40) });
+          if (clubs.length >= 12) break;
+        }
+        profile.clubs = clubs;
+      } catch { profile.clubs = []; }
     }
     return profile;
   };
@@ -639,6 +725,8 @@ function registerSocialRoutes({ r, repo, auth, hub = null, wrap, requireAdmin, f
   }));
 
   // v3.64: "Show my ride totals to everyone" (trips and km on my public profile; friends always see them).
+  // v3.62 "Who sees what": ride totals are always public now. Older apps still save this (200); it is kept on the
+  // account but no longer hides anything.
   r.patch('/me/privacy/public-stats', friendWriteLimiter, wrap(async (req, res) => {
     if (typeof (req.body && req.body.publicStats) !== 'boolean') return res.status(400).json({ error: 'publicStats must be on or off.', code: 'BAD_REQUEST' });
     const u = await me(req);
@@ -655,6 +743,8 @@ function registerSocialRoutes({ r, repo, auth, hub = null, wrap, requireAdmin, f
     if (!isOn('friends') || await F.relationOf(soda, req.user.userId, t.userId) !== 'FRIENDS') {
       return noStore().status(403).json({ error: 'Rides together are shown to friends.', code: 'NOT_FRIENDS' });
     }
+    // v3.62 "Who sees what": the ride list is the rider's choice for friends too.
+    if (!PS.shareOf(t).friends.rideList) return noStore().status(403).json({ error: 'This rider keeps their rides to themselves.', code: 'RIDES_HIDDEN' });
     const mine = (await repo.listTripsForUser(req.user.userId, 200)).filter((x) => x.groupId);
     const theirs = new Map((await repo.listTripsForUser(t.userId, 200)).filter((x) => x.groupId).map((x) => [x.groupId, x]));
     const seen = new Set();

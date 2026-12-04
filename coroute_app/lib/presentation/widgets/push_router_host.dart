@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../../data/models/sos_alert_model.dart';
 import '../../data/services/realtime_service.dart';
 import '../../data/services/chat_service.dart';
 import '../chat/chat_thread_screen.dart';
@@ -14,6 +15,7 @@ import '../../data/services/crews_service.dart';
 import '../../data/services/friends_service.dart';
 import '../../data/services/membership_service.dart';
 import '../../data/services/push_service.dart';
+import '../../data/services/notification_inbox_store.dart';
 import '../../data/services/convoy_service.dart';
 import '../../data/services/trip_plans_service.dart';
 import '../trips/trip_push_actions.dart';
@@ -56,6 +58,23 @@ class PushRouterHost extends StatefulWidget {
   /// null, a tapped ride invite only brings the app to the front.
   static Future<void> Function(BuildContext context, String inviteId)? openRideInvite;
 
+  /// v3.62 Notifications centre: opens a logged push like a tapped notification (set while the host is mounted).
+  static Future<void> Function(String type, Map<String, String> payload, String title)? openPush;
+
+  /// v3.62 Notifications centre: the row for another rider's SOS seen on the ride socket, or null when it is not
+  /// listed (resolved, this rider's own, or still a CHECKING calm alert). First name only, and a neutral line.
+  @visibleForTesting
+  static ({String title, String body})? groupSosInboxText(SosAlertModel a, {String? myUserId}) {
+    if (a.resolved || a.userId == myUserId || a.isChecking) return null;
+    final full = a.userName.trim();
+    final first = full.isEmpty ? 'a rider' : full.split(RegExp(r'\s+')).first;
+    final crash = a.alertType.contains('CRASH');
+    return (
+      title: crash ? 'Crash alert for $first' : 'SOS from $first',
+      body: crash ? 'Crash alert for $first during the ride' : 'SOS from $first during the ride',
+    );
+  }
+
   @override
   State<PushRouterHost> createState() => _PushRouterHostState();
 }
@@ -84,10 +103,64 @@ class _PushRouterHostState extends State<PushRouterHost> {
   PushService? _push;
   StreamSubscription<PushMessage>? _openSub;
   StreamSubscription<PushMessage>? _msgSub;
+  AuthService? _auth;
+  String? _uid;
+  ConvoyService? _convoys;
+
+  /// SOS alerts of other riders already listed in the Notifications centre (this app run).
+  final Set<String> _sosListed = {};
+
+  @override
+  void initState() {
+    super.initState();
+    PushRouterHost.openPush = (type, payload, title) => _go(PushMessage(type, payload, title: title).route, title: title);
+  }
+
+  /// v3.62 Notifications centre: an SOS from the group that came on the ride socket (no push reaches Dart then) is
+  /// listed after the fact too. Read only: the alarm, its sound and the cockpit card are not touched here.
+  void _onConvoy() {
+    final s = _convoys;
+    final convoy = s?.activeConvoy;
+    if (s == null || convoy == null) return;
+    for (final a in convoy.activeAlerts) {
+      // A CHECKING alert (calm alerts: not confirmed yet) is not listed; it is listed if it turns into a real SOS.
+      final text = PushRouterHost.groupSosInboxText(a, myUserId: s.myUserId);
+      if (text == null || !_sosListed.add(a.alertId)) continue;
+      NotificationInboxStore.shared
+          .recordPush(type: 'GROUP_SOS', payload: {'alertId': a.alertId, 'groupId': convoy.groupId}, title: text.title, body: text.body)
+          .ignore();
+    }
+  }
+
+  /// v3.62 Notifications centre: load this rider's history; at sign-out it leaves the phone.
+  void _onAuth() {
+    final auth = _auth;
+    final uid = auth?.currentUserId;
+    // The first sign-in result says nobody is signed in: pushes held since the app started are dropped.
+    if (uid == null && auth != null && !auth.isLoading) NotificationInboxStore.shared.noRiderAtStart();
+    if (uid == _uid) return;
+    final before = _uid;
+    _uid = uid;
+    if (before != null) NotificationInboxStore.shared.clearFor(before).ignore();
+    if (uid != null) NotificationInboxStore.shared.ensureLoaded(uid).ignore();
+  }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    final auth = context.read<AuthService?>();
+    if (!identical(auth, _auth)) {
+      _auth?.removeListener(_onAuth);
+      _auth = auth;
+      auth?.addListener(_onAuth);
+      _onAuth();
+    }
+    final convoys = context.read<ConvoyService?>();
+    if (!identical(convoys, _convoys)) {
+      _convoys?.removeListener(_onConvoy);
+      _convoys = convoys;
+      convoys?.addListener(_onConvoy);
+    }
     final push = context.read<PushService?>();
     if (identical(push, _push)) return;
     _openSub?.cancel();
@@ -102,6 +175,9 @@ class _PushRouterHostState extends State<PushRouterHost> {
 
   @override
   void dispose() {
+    _auth?.removeListener(_onAuth);
+    _convoys?.removeListener(_onConvoy);
+    PushRouterHost.openPush = null;
     _bannerTimer?.cancel();
     _openSub?.cancel();
     _msgSub?.cancel();
@@ -109,6 +185,8 @@ class _PushRouterHostState extends State<PushRouterHost> {
   }
 
   Future<void> _openWhenReady(PushMessage m) async {
+    // v3.62 Notifications centre: a tapped notification is listed there too (already read).
+    NotificationInboxStore.shared.recordPush(type: m.type, payload: m.payload, title: m.title, body: m.body, opened: true).ignore();
     final route = m.route;
     if (route.destination == PushDestination.none) return;
     // Up to ~20 s for sign-in and the splash hand-over; then the push is dropped.
@@ -210,6 +288,8 @@ class _PushRouterHostState extends State<PushRouterHost> {
   /// A push while CoRoute is in front (its socket was not connected): refresh and offer "View".
   void _onForeground(PushMessage m) {
     if (!mounted) return;
+    // v3.62 Notifications centre: listed before any early return below (an SOS push is listed after the fact too).
+    NotificationInboxStore.shared.recordPush(type: m.type, payload: m.payload, title: m.title, body: m.body).ignore();
     final route = m.route;
     // v3.62: a group member's SOS came by push, so this phone's live link is down: reconnect at once (the
     // re-join brings the SOS card and alarm). The system notification is shown as well (native side).

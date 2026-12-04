@@ -272,6 +272,14 @@ class CalmAlertCopy {
   static String guardedCloseTitle(String riderName) => 'Confirm $riderName is safe';
   static String guardedCloseAskRider(String withThemName) => 'Ask $withThemName (with them)';
   static const String guardedCloseAskFallback = 'Ask nearby rider';
+  static const String guardedCloseInPerson = 'I confirmed it in person';
+  static const String guardedCloseInPersonBusy = 'Telling the group you are with them...';
+
+  /// v3.62 audit: "I confirmed it in person" could not record my presence, or the gateway still refused the close.
+  static String guardedCloseInPersonFailed(String name) {
+    final n = name.trim();
+    return 'Could not close the SOS. Ask ${n.isEmpty ? 'the rider' : n} or wait for them.';
+  }
 
   // Voice lines (§5)
   static String voiceAsk(String riderName) => '$riderName may have fallen. Is he okay?';

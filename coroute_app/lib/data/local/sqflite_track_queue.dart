@@ -21,11 +21,18 @@ class SqfliteTrackQueue implements TrackQueue {
       final dir = await getDatabasesPath();
       final db = await openDatabase(
         p.join(dir, 'coroute_tracks.db'),
-        version: 1,
+        // v3.62 climb: version 2 adds the GPS height and its vertical accuracy (both nullable: unknown).
+        version: 2,
         onCreate: (db, _) async {
           await db.execute('CREATE TABLE points (id INTEGER PRIMARY KEY AUTOINCREMENT, gid TEXT NOT NULL, ts INTEGER NOT NULL, '
-              'lat REAL NOT NULL, lng REAL NOT NULL, v REAL NOT NULL, acc REAL NOT NULL, up INTEGER NOT NULL DEFAULT 0)');
+              'lat REAL NOT NULL, lng REAL NOT NULL, v REAL NOT NULL, acc REAL NOT NULL, up INTEGER NOT NULL DEFAULT 0, alt REAL, altacc REAL)');
           await db.execute('CREATE INDEX points_pending ON points (gid, up, id)');
+        },
+        onUpgrade: (db, from, to) async {
+          if (from < 2) {
+            await db.execute('ALTER TABLE points ADD COLUMN alt REAL');
+            await db.execute('ALTER TABLE points ADD COLUMN altacc REAL');
+          }
         },
       );
       _db = db;
@@ -48,7 +55,7 @@ class SqfliteTrackQueue implements TrackQueue {
       final db = await _open();
       final batch = db.batch();
       for (final (gid, pt) in rows) {
-        batch.insert('points', {'gid': gid, 'ts': pt.ts, 'lat': pt.lat, 'lng': pt.lng, 'v': pt.speedKmh, 'acc': pt.accuracyM});
+        batch.insert('points', {'gid': gid, 'ts': pt.ts, 'lat': pt.lat, 'lng': pt.lng, 'v': pt.speedKmh, 'acc': pt.accuracyM, 'alt': pt.altM, 'altacc': pt.altAccM});
       }
       await batch.commit(noResult: true);
     } catch (e) {
@@ -72,6 +79,8 @@ class SqfliteTrackQueue implements TrackQueue {
                 lng: (r['lng'] as num).toDouble(),
                 speedKmh: (r['v'] as num).toDouble(),
                 accuracyM: (r['acc'] as num).toDouble(),
+                altM: (r['alt'] as num?)?.toDouble(),
+                altAccM: (r['altacc'] as num?)?.toDouble(),
               ),
             ))
         .toList();
@@ -121,7 +130,7 @@ class SqfliteTrackQueue implements TrackQueue {
   Future<List<TrackPoint>> points(String groupId) async {
     await flushBuffer();
     final db = await _open();
-    final rows = await db.query('points', columns: ['ts', 'lat', 'lng', 'v', 'acc'], where: 'gid = ?', whereArgs: [groupId], orderBy: 'ts ASC');
+    final rows = await db.query('points', columns: ['ts', 'lat', 'lng', 'v', 'acc', 'alt', 'altacc'], where: 'gid = ?', whereArgs: [groupId], orderBy: 'ts ASC');
     return [
       for (final r in rows)
         TrackPoint(
@@ -130,6 +139,8 @@ class SqfliteTrackQueue implements TrackQueue {
           lng: (r['lng'] as num).toDouble(),
           speedKmh: (r['v'] as num).toDouble(),
           accuracyM: (r['acc'] as num).toDouble(),
+          altM: (r['alt'] as num?)?.toDouble(),
+          altAccM: (r['altacc'] as num?)?.toDouble(),
         ),
     ];
   }

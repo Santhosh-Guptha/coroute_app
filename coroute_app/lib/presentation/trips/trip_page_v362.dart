@@ -72,6 +72,35 @@ extension _TripPageV362 on _TripPageScreenState {
         ]),
       );
 
+  /// v3.62 audit: "My trips" goes back to the My trips already open under this page instead of stacking a second
+  /// one (pushReplacement did); with none open, it opens My trips on top.
+  void _v362ToMyTrips() {
+    final nav = Navigator.of(context);
+    if (_v362MyTripsOpen(nav)) {
+      // Never pops the first route, even if the look-up were wrong.
+      nav.popUntil((r) => r.settings.name == '/my-trips' || r.isFirst);
+    } else {
+      nav.push(MaterialPageRoute<void>(builder: (_) => const MyTripsScreen(), settings: const RouteSettings(name: '/my-trips')));
+    }
+  }
+
+  /// True when a My trips page of [nav] (routes kept alive under this one) is in the stack. Navigator has no public
+  /// route list, so this looks for the screen in [nav]'s element tree; a nested navigator's copy does not count.
+  static bool _v362MyTripsOpen(NavigatorState nav) {
+    var found = false;
+    void visit(Element e) {
+      if (found) return;
+      if (e.widget is MyTripsScreen && e.findAncestorStateOfType<NavigatorState>() == nav) {
+        found = true;
+        return;
+      }
+      e.visitChildElements(visit);
+    }
+
+    nav.context.visitChildElements(visit);
+    return found;
+  }
+
   /// Trips_Cancelled: who cancelled, the chat is read only, the calendar entry is gone.
   Widget _v362Cancelled(TripSummary s, TripDetail? d) => DsCard(
         key: const Key('trip_v362_cancelled'),
@@ -90,7 +119,7 @@ extension _TripPageV362 on _TripPageScreenState {
             Expanded(
               child: OutlinedButton(
                 key: const Key('trip_v362_my_trips'),
-                onPressed: () => Navigator.of(context).pushReplacement(MaterialPageRoute<void>(builder: (_) => const MyTripsScreen(), settings: const RouteSettings(name: '/my-trips'))),
+                onPressed: _v362ToMyTrips,
                 style: OutlinedButton.styleFrom(minimumSize: const Size(48, 48)),
                 child: const Text('My trips'),
               ),

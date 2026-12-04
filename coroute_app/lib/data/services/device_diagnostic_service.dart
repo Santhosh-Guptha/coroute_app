@@ -754,7 +754,7 @@ class DeviceDiagnosticService extends ChangeNotifier {
 
       // ---- Notifications (Android 13+ and iOS ask; without them the crash alarm cannot show)
       final notifCritical = !android || safetyInfo.sdkInt >= 33 || safetyInfo.sdkInt == 0;
-      categories['notifications'] = _category('notifications', 'Alerts', 'Alerts and the crash alarm can show.', [
+      categories['notifications'] = _category('notifications', 'Notifications', 'Ride alerts and the crash alarm can show.', [
         _item(
           'notif_permission',
           'Notifications',

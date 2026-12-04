@@ -73,6 +73,31 @@ Owner-only (not for agents): device QA of Calm Alerts (section 6) and Voice Comm
 6. Keep entries short and factual: what changed, which files, which tests ran and their results.
 
 ### Log 
+### 2026-12-04 (4) · Claude · profile city/bio and "Who sees what", ride climb, audit fixes (owner: "implement everything … find out any issues … resolve them")
+
+- **Owner decisions (4 Dec):** city and bio added; everyone sees totals (km, rides, level, Road points, patch count, riding since, city), friends see what the rider switches on; Edit profile redesigned (canvas `Profile_Edit_v2.dc.html`, owner approved); climb on share cards built; privacy policy updated; old Home bell (switch off) says "Notifications"; riders who had hidden ride totals now show them publicly (owner OK).
+- **Profile:** gateway `PATCH /me` takes `city` (≤40) and `bio` (≤160; e-mails, phones, links, selling refused with 422 `BIO_*`); `PATCH /me/privacy` takes `friendsSee` / `bioPublic`; public profile always has totals + city; friend-only items per switches; rides together 403 `RIDES_HIDDEN` when hidden. Old app routes still answer (old public-stats and road-cred privacy translated). New `gateway/src/profile_share.js`, app `profile_about_v362.dart`, "Who sees what" screen, Edit profile v2 (Save/Discard freeze fixed).
+- **Climb:** GPS height + vertical accuracy stored per fix (track queue schema v2), uploaded as optional `alt` / `altAcc`; `lib/domain/ride/elevation_gain.dart` = `gateway/src/elevation.js` (server is the source of truth); trip / report `climbM`; ride summary and share cards show climb ≥ 30 m, null when unknown. Emulators and Android < 8 report no vertical accuracy, so no climb there by design.
+- **Audit fixes (16):** notification history could pass to the next rider after sign-out (fixed, load counter); SOS inbox rows first name only, CHECKING skipped; mark-all-read keeps late requests unread; Reset to defaults asks first and never turns App lock off or leaderboard on; Notifications card stays without push; switch-off labels; ride alerts row red only with an unresolved alert; "I confirmed it in person" close and one guarded-close sheet; guarded-close buttons 2 lines at x2.0; forced password change waits until after a ride; Explore "Show all" and "Use my location"; club rules reload after Accept; "My trips" no longer stacks; club invite / search retry and stale-answer guard.
+- **Privacy policy:** on-phone notification history (14 days per rider, deleted at sign-out); city, bio and who sees what.
+
+**Tests:** `flutter test` 5,128 / 5,130 in the full run; the 2 were the guarded-close screenshots, which showed the "one sheet only" flag could stick when the screen under the sheet is torn down (fixed: counted from the sheet's own State) and the screenshots updated for the wrapping buttons; all pass. `dart analyze lib test` clean, policy scan 0. Gateway 1,964 / 1,968 in the full run while Flutter was running; the 4 timing tests pass alone (41 / 41).
+
+**Not checked on a device** (host memory): all of the above. Antigravity: add profile edit / Who sees what, climb on a real hill ride, notification centre sign-out / sign-in with two riders, and the in-person SOS close to V362 device QA.
+
+### 2026-12-04 (3) · Claude · profile, settings, alerts vs notifications, share templates (owner: canvas and build in parallel)
+
+Owner asked: alerts (in the ride / cockpit) and notifications (outside, notification centre) are different; settings has too many items; settings, profile and templates do not look good; profile like an Instagram profile. Owner chose "canvases and build in parallel": the canvases below are for the owner's approval; the build follows them and is adjusted after review.
+
+- **Profile (canvas `Profile_Insta.dc.html`):** photo-grid style. Avatar with level ring; Rides · km · Friends · Clubs; name, bike, "Riding since", level pill; Edit profile / Share profile; round highlights (patches, clubs); tabs Rides (route tiles, km and date, never speed) / Patches / Garage. A slim amber "Complete your safety profile" banner stays until done. Other riders: locks for hidden items, Add friend / Message in the button row. Files `profile_insta_v362.dart`, `profile_grid_v362.dart`, `account_v362.dart`, `rider_profile_v362.dart`. Open for the owner: no city / bio field on the gateway; two overlapping "who sees my ride totals" settings; Edit profile still uses the wave 6 screen.
+- **Settings (canvases `Set_Home_v2*.dc.html`):** no hero; search, rider row, then six cards: Safety (first, never reset), Riding, Notifications, Privacy & account, Devices, App. Rarely used rows one level down (Ride defaults, Maps & offline, Help & about, Reset to defaults); Appearance + language merged; search still finds all 25 entries. Owner: Road safety kept as a fifth Safety row; Devices has only Headset PTT; "Your plan" kept.
+- **Alerts vs notifications (canvases `Notif_Center.dc.html`, `Ride_AlertList.dc.html`, `Set_Notifications` edited):** Home bell = "Notifications" centre (filters, Today / Earlier, unread, swipe, mark all read; SOS rows can't be swiped away); cockpit and ride sheet = "Ride alerts"; settings = "Notification settings". No server inbox: built from live items plus a 14-day on-phone push history per rider, deleted at sign-out (privacy policy line needed). Alert sound / priority code unchanged.
+- **Share templates (canvas `Share_Templates_v2.dc.html`):** 15 problems fixed across 26 templates (fonts, stat tiles, stamp covering text, empty photo slots, route squeezed, contrast, zero values, Instagram safe zones, a speed rule on a card), plus a new Route card. Elevation shown only when known (not wired: no altitude in the ride summary).
+
+**Tests:** `flutter test` 5,053 / 5,055 in the full run; the 2 were fixed after (profile TalkBack taps; a same-millisecond tie in the two-SOS test) and pass (167 / 167 in those files). `dart analyze lib test` clean, policy scan 0. Gateway unchanged this round.
+
+**Not checked on a device** (emulator out of memory earlier): all four areas plus the earlier cockpit / Welcome items. Antigravity: add them to the V362 device QA.
+
 ### 2026-12-04 (2) · Claude · cockpit declutter, safety audit fixes, polish (owner: "resolve all those issues", "make it look good and safe")
 
 **Safety**

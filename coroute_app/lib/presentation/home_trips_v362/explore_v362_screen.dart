@@ -9,6 +9,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/ui/ui.dart';
 import '../../data/services/api_client.dart';
 import '../../data/services/explore_service.dart';
+import '../../data/services/permissions_service.dart';
 import '../../data/services/safety_service.dart';
 import '../../domain/explore/destinations.dart';
 import '../../domain/explore/explore_config.dart';
@@ -18,6 +19,7 @@ import '../explore/explore_screen.dart' show DestinationPostcard, ExploreMapScre
 import '../explore/ride_detail_screen.dart';
 import '../finding/find_anything_screen.dart';
 import '../home/ride_start_view.dart';
+import '../onboarding/permissions_screen.dart';
 import '../widgets/feature_switch.dart';
 import 'ht_widgets_v362.dart';
 
@@ -54,6 +56,34 @@ class ExploreFeedStore {
 class ExploreV362Screen extends StatefulWidget {
   const ExploreV362Screen({super.key});
 
+  /// v3.62 audit: "Use my location" asks for location (the system dialog) and says whether it is allowed. Tests swap it.
+  @visibleForTesting
+  static Future<bool> Function() askLocation = _askLocation;
+
+  /// v3.62 audit: a fresh position (a short wait, then the last known one), or null. Tests swap it.
+  @visibleForTesting
+  static Future<(double, double)?> Function() currentFix = _currentFix;
+
+  static Future<bool> _askLocation() => PermissionsService.request('location', openSettingsWhenBlocked: false)
+      // The plugin future can stay open for good (see PermissionAskGuard); never leave the button busy.
+      .timeout(const Duration(seconds: 30), onTimeout: () => false)
+      .catchError((Object _) => false);
+
+  static Future<(double, double)?> _currentFix() async {
+    Position? p;
+    try {
+      p = await Geolocator.getCurrentPosition(locationSettings: const LocationSettings(accuracy: LocationAccuracy.medium, timeLimit: Duration(seconds: 10)));
+    } catch (_) {
+      // GPS off or no fix in time: fall back to the last known position below.
+    }
+    if (p == null) {
+      try {
+        p = await Geolocator.getLastKnownPosition();
+      } catch (_) {}
+    }
+    return p == null ? null : (p.latitude, p.longitude);
+  }
+
   @override
   State<ExploreV362Screen> createState() => _ExploreV362ScreenState();
 }
@@ -67,6 +97,7 @@ class _ExploreV362ScreenState extends State<ExploreV362Screen> {
   (double, double)? _fix;
   ExploreFeedPrefs _prefs = ExploreFeedPrefs.defaults;
   ExploreFilter _filter = ExploreFilter.none;
+  bool _locating = false;
 
   @override
   void initState() {
@@ -117,6 +148,42 @@ class _ExploreV362ScreenState extends State<ExploreV362Screen> {
     }
   }
 
+  /// v3.62 audit: "Use my location" asks for location, takes a fresh position and re-sorts the places on this phone.
+  /// It does not reload the feed. Denied or no position: a message with a way to the Permissions screen.
+  Future<void> _useMyLocation() async {
+    if (_locating) return;
+    setState(() => _locating = true);
+    String? problem;
+    try {
+      if (!await ExploreV362Screen.askLocation()) {
+        problem = 'Location is off for CoRoute. Allow it to sort places by distance from you.';
+      } else {
+        final fix = await ExploreV362Screen.currentFix();
+        if (fix == null) {
+          problem = 'Could not find where you are. Turn on location (GPS) and try again.';
+        } else if (mounted) {
+          setState(() => _fix = fix);
+        }
+      }
+    } catch (_) {
+      problem = 'Could not find where you are. Turn on location (GPS) and try again.';
+    } finally {
+      if (mounted) setState(() => _locating = false);
+    }
+    if (problem == null || !mounted) return;
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(
+      key: const Key('exp_location_problem'),
+      content: Text(problem),
+      action: SnackBarAction(
+        key: const Key('exp_location_permissions'),
+        label: 'Permissions',
+        onPressed: () {
+          if (mounted) Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const PermissionsScreen()));
+        },
+      ),
+    ));
+  }
+
   Future<void> _add() async {
     final choice = await showAppSheet<String>(
       context,
@@ -156,10 +223,12 @@ class _ExploreV362ScreenState extends State<ExploreV362Screen> {
     if (mounted) ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(htT('v362.exp.custom.saved'))));
   }
 
+  // v3.62 audit: "Show all" clears every filter, the saved range too (it used to put the saved range back, so a
+  // range that hid every place left nothing to show).
   void _clearAll() => setState(() {
         _cat = 'all';
         _search.clear();
-        _filter = ExploreFilter(rangeKm: _prefs.rangeKm);
+        _filter = ExploreFilter.none;
       });
 
   @override
@@ -172,7 +241,13 @@ class _ExploreV362ScreenState extends State<ExploreV362Screen> {
     final everyPlace = all == null ? const <RankedDestination>[] : ExploreRanking.rank(all, lat: _fix?.$1, lng: _fix?.$2);
     final byCat = all == null ? const <RankedDestination>[] : ExploreRanking.rank(all, lat: _fix?.$1, lng: _fix?.$2, categoryId: _cat, query: query);
     final ranked = _filter.apply(byCat, counts);
-    final filtering = query.isNotEmpty || _cat != 'all' || _filter.kinds.isNotEmpty || _filter.sort != ExploreSort.nearest;
+    // v3.62 audit: the saved range ("Make it yours") alone is not a filter: the rider's own sections stay, with the
+    // range applied. Only a range picked in Filters that differs from the saved one is.
+    final filtering = query.isNotEmpty ||
+        _cat != 'all' ||
+        _filter.kinds.isNotEmpty ||
+        _filter.sort != ExploreSort.nearest ||
+        (_filter.rangeKm != null && _filter.rangeKm != _prefs.rangeKm);
     final used = <ExploreCategory>[for (final c in cfg.categories) if ((all ?? const <Destination>[]).any((d) => d.fitsKey(c.id))) c];
     final chips = _prefs.chips(used);
     final api = context.read<ApiClient?>();
@@ -199,7 +274,7 @@ class _ExploreV362ScreenState extends State<ExploreV362Screen> {
       body.add(const Column(key: Key('exp_skeleton'), children: [SizedBox(height: 12), SkeletonCard(media: true, lines: 2), SizedBox(height: 12), SkeletonRows(count: 4, trailing: true)]));
     } else if (all == null && _failed) {
       body.add(ConstrainedBox(key: const Key('exp_failed'), constraints: const BoxConstraints(minHeight: 260), child: ErrorState(title: 'Could not load rides', message: 'Check your data or Wi-Fi.', onRetry: _load)));
-    } else if (filtering || _filter.rangeKm != null && ranked.length != everyPlace.length) {
+    } else if (filtering) {
       if (ranked.isEmpty) {
         body.add(Padding(
           padding: const EdgeInsets.only(top: Space.s24),
@@ -239,7 +314,13 @@ class _ExploreV362ScreenState extends State<ExploreV362Screen> {
             if (noFix) {
               body.add(Align(
                 alignment: Alignment.centerLeft,
-                child: OutlinedButton.icon(key: const Key('exp_use_location'), onPressed: _load, icon: const Icon(Icons.my_location_rounded), label: const Text('Use my location'), style: OutlinedButton.styleFrom(minimumSize: const Size(48, 48))),
+                child: OutlinedButton.icon(
+                  key: const Key('exp_use_location'),
+                  onPressed: _locating ? null : _useMyLocation,
+                  icon: const Icon(Icons.my_location_rounded),
+                  label: Text(_locating ? 'Finding you…' : 'Use my location'),
+                  style: OutlinedButton.styleFrom(minimumSize: const Size(48, 48)),
+                ),
               ));
             }
             body.addAll([for (final r in ranked.take(5)) Padding(padding: const EdgeInsets.only(bottom: Space.s12), child: RouteTicket(ranked: r, photoUrl: photo(r.destination), headers: api?.authHeaders, routeCount: counts[r.destination.id] ?? 0, onTap: () => _open(r)))]);
@@ -263,9 +344,22 @@ class _ExploreV362ScreenState extends State<ExploreV362Screen> {
         }
       }
       if (ranked.isEmpty && all != null) {
+        // v3.62 audit: places exist but the saved range hides them all: say so and offer "Show all".
+        final hidden = everyPlace.isNotEmpty;
         body.add(Padding(
           padding: const EdgeInsets.only(top: Space.s24),
-          child: EmptyState(key: const Key('exp_empty'), icon: Icons.travel_explore_rounded, title: 'No places yet', message: 'Try again later, or suggest a place riders should know.', primaryLabel: 'Suggest', onPrimary: _suggest),
+          child: hidden
+              ? EmptyState(
+                  key: const Key('exp_empty'),
+                  icon: Icons.travel_explore_rounded,
+                  title: 'No place within ${exploreRangeLabel(_filter.rangeKm)}',
+                  message: 'Show every place, or change your range in ${htT('v362.exp.custom.title')}.',
+                  primaryLabel: 'Show all',
+                  onPrimary: _clearAll,
+                  secondaryLabel: 'Suggest',
+                  onSecondary: _suggest,
+                )
+              : EmptyState(key: const Key('exp_empty'), icon: Icons.travel_explore_rounded, title: 'No places yet', message: 'Try again later, or suggest a place riders should know.', primaryLabel: 'Suggest', onPrimary: _suggest),
         ));
       }
     }

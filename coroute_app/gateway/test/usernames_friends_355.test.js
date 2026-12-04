@@ -233,7 +233,8 @@ test('friend request lifecycle, profile privacy and notifications', async () => 
   const stranger = await t.api('GET', `/users/${b.user.username}/profile`, null, a.token);
   assert.equal(stranger.status, 200);
   assert.deepEqual(Object.keys(stranger.json.profile).sort(),
-    ['actions', 'avatarUrl', 'coverUrl', 'crewsInCommon', 'displayName', 'memberSince', 'mutualFriends', 'publicStats', 'relation', 'stats', 'username']);
+    // v3.62 "Who sees what": city (public) and `visible` (which friends items this viewer gets: none for a stranger).
+    ['actions', 'avatarUrl', 'city', 'coverUrl', 'crewsInCommon', 'displayName', 'memberSince', 'mutualFriends', 'publicStats', 'relation', 'stats', 'username', 'visible']);
   assert.deepEqual(Object.keys(stranger.json.profile.stats).sort(), ['totalKm', 'trips']);
   assert.equal(stranger.json.profile.relation, 'NONE');
   assertNoSensitive(stranger.json, b.user);
@@ -271,7 +272,8 @@ test('friend request lifecycle, profile privacy and notifications', async () => 
   const friend = await t.api('GET', `/users/${b.user.username}/profile`, null, a.token);
   assert.equal(friend.json.profile.relation, 'FRIENDS');
   assert.equal(friend.json.profile.displayName, 'Kiran');
-  assert.deepEqual(Object.keys(friend.json.profile.stats).sort(), ['level', 'ridingHours', 'score', 'totalKm', 'trips']);
+  // v3.62 "Who sees what": a friend also gets longest / average ride and km per month (switches default on).
+  assert.deepEqual(Object.keys(friend.json.profile.stats).sort(), ['avgTripKm', 'level', 'longestTripKm', 'monthly', 'ridingHours', 'score', 'totalKm', 'trips']);
   assertNoSensitive(friend.json, { ...b.user, name: 'Kiran Das' });
   assert.ok(!JSON.stringify(friend.json).includes('Penicillin') && !JSON.stringify(friend.json).includes('O+'));
   const fl = await t.api('GET', '/friends', null, a.token);

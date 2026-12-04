@@ -49,6 +49,7 @@ import '../expenses/expenses_screen.dart'; // v3.63 trip planning lite
 // v3.65 ride journey (design "CoRoute Ride Journey").
 import '../../data/services/trip_storage_service.dart';
 import '../../domain/journey/journey_insights.dart';
+import '../../domain/ride/elevation_gain.dart';
 import '../journey/journey_crew_screen.dart';
 import '../journey/journey_data.dart';
 import '../journey/journey_palette.dart';
@@ -409,6 +410,8 @@ class _TripReportScreenState extends State<TripReportScreen> with SingleTickerPr
       hazards: r?.hazards,
       sos: r?.sos,
       journey: _journeyShare(myId),
+      // v3.62 climb: my report row (server track) first, then the saved trip; hidden when unknown or tiny.
+      climbM: ElevationRules.shown(me?.climbM ?? t.climbM),
     );
   }
 

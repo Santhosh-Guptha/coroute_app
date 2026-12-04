@@ -364,6 +364,14 @@
    "title": "Ride invite templates",
    "page": "share"
   },
+  "Share_Templates_v2.dc.html": {
+   "x": 0,
+   "y": 2230,
+   "w": 1600,
+   "h": 1100,
+   "title": "Ride templates v2 (audit fixes)",
+   "page": "share"
+  },
   "Perm_Welcome.dc.html": {
    "x": 0,
    "y": 0,
@@ -530,6 +538,22 @@
    "w": 390,
    "h": 844,
    "title": "My profile, dark",
+   "page": "profile"
+  },
+  "Profile_Insta.dc.html": {
+   "x": 7520,
+   "y": 0,
+   "w": 1330,
+   "h": 1000,
+   "title": "Photo grid profile (own, dark, public)",
+   "page": "profile"
+  },
+  "Profile_Edit_v2.dc.html": {
+   "x": 8930,
+   "y": 0,
+   "w": 860,
+   "h": 1000,
+   "title": "Edit profile and Who sees what",
    "page": "profile"
   },
   "Club_Page.dc.html": {
@@ -796,6 +820,14 @@
    "title": "Cockpit layout",
    "page": "ride"
   },
+  "Ride_AlertList.dc.html": {
+   "x": 9400,
+   "y": 0,
+   "w": 1330,
+   "h": 844,
+   "title": "Ride alerts list (v3.62 alerts vs notifications)",
+   "page": "ride"
+  },
   "After_Wrapup.dc.html": {
    "x": 0,
    "y": 0,
@@ -1001,7 +1033,7 @@
    "y": 0,
    "w": 390,
    "h": 844,
-   "title": "Alerts inbox",
+   "title": "Alerts inbox (old: replaced by Notif_Center)",
    "page": "community"
   },
   "Com_Dark.dc.html": {
@@ -1066,6 +1098,14 @@
    "w": 860,
    "h": 844,
    "title": "Polls",
+   "page": "community"
+  },
+  "Notif_Center.dc.html": {
+   "x": 8930,
+   "y": 0,
+   "w": 1330,
+   "h": 844,
+   "title": "Notifications centre (Home bell)",
    "page": "community"
   },
   "Safe_Centre.dc.html": {
@@ -1361,7 +1401,7 @@
    "y": 0,
    "w": 860,
    "h": 844,
-   "title": "Notifications",
+   "title": "Notification settings",
    "page": "settings"
   },
   "Set_Privacy.dc.html": {
@@ -1418,6 +1458,30 @@
    "w": 860,
    "h": 844,
    "title": "Rewards and patches",
+   "page": "settings"
+  },
+  "Set_Home_v2.dc.html": {
+   "x": 10340,
+   "y": 0,
+   "w": 390,
+   "h": 1500,
+   "title": "Settings v2 (calmer home)",
+   "page": "settings"
+  },
+  "Set_Home_v2_Dark.dc.html": {
+   "x": 10810,
+   "y": 0,
+   "w": 390,
+   "h": 1500,
+   "title": "Settings v2 dark",
+   "page": "settings"
+  },
+  "Set_Home_v2_More.dc.html": {
+   "x": 11280,
+   "y": 0,
+   "w": 860,
+   "h": 844,
+   "title": "Settings v2: one level down",
    "page": "settings"
   },
   "Rev_StopNudge.dc.html": {
@@ -1577,6 +1641,7 @@
   "Share_FunTemplates.dc.html",
   "Share_ClubTemplates.dc.html",
   "Share_InviteTemplates.dc.html",
+  "Share_Templates_v2.dc.html",
   "Perm_Welcome.dc.html",
   "Perm_Location.dc.html",
   "Perm_BackgroundLocation.dc.html",
@@ -1598,6 +1663,8 @@
   "Profile_Privacy.dc.html",
   "Profile_PublicView.dc.html",
   "Profile_Dark.dc.html",
+  "Profile_Insta.dc.html",
+  "Profile_Edit_v2.dc.html",
   "Club_Page.dc.html",
   "Club_EditClub.dc.html",
   "Club_AdjustCover.dc.html",
@@ -1631,6 +1698,7 @@
   "Ride_Alerts.dc.html",
   "Ride_EndRide.dc.html",
   "Ride_Layout.dc.html",
+  "Ride_AlertList.dc.html",
   "After_Wrapup.dc.html",
   "After_Rewards.dc.html",
   "After_Journey.dc.html",
@@ -1665,6 +1733,7 @@
   "Com_ChatMenu.dc.html",
   "Com_Channels.dc.html",
   "Com_Polls.dc.html",
+  "Notif_Center.dc.html",
   "Safe_Centre.dc.html",
   "Safe_EmergencySheet.dc.html",
   "Safe_SOSHold.dc.html",
@@ -1709,6 +1778,9 @@
   "Set_OfflineMaps.dc.html",
   "Set_Account.dc.html",
   "Set_Rewards.dc.html",
+  "Set_Home_v2.dc.html",
+  "Set_Home_v2_Dark.dc.html",
+  "Set_Home_v2_More.dc.html",
   "Rev_StopNudge.dc.html",
   "Rev_QuickReview.dc.html",
   "Rev_PendingReviews.dc.html",
@@ -1833,7 +1905,7 @@
    "y": -260,
    "text": "Profile: your rider card",
    "kind": "title1",
-   "maxW": 7440,
+   "maxW": 8850,
    "page": "profile"
   },
   "prof_n": {
@@ -1844,6 +1916,15 @@
    "fill": "orange",
    "page": "profile",
    "text": "Profile: what changes\n• Rider card (CoRoute member number, not a real licence), Road cred gauge, patches, packs as stamps, plain Safety row (Medical ID, emergency contact).\n• Road cred stays private; ride totals shown to friends only.\n• Decide: \"Show on my card\" switches in Edit overlap with \"Only me\" in Privacy; keep one.\nServer fields needed: city, bio (120), member number, stored patches (earned, date, 3 pinned), club emblem for stamps, per-field privacy, \"who can invite me\", ride type tag. \"Monsoon rider\" patch is new."
+  },
+  "prof_insta_n": {
+   "x": 7520,
+   "y": 1080,
+   "w": 700,
+   "size": "m",
+   "fill": "orange",
+   "page": "profile",
+   "text": "Photo grid profile (owner, 4 Dec 2026: \"make it an Instagram profile kind of\"). Original layout, no third-party look or assets.\n• Own: @handle + Settings; picture with the level ring; Rides · km · Friends · Clubs; name, bike, Riding since; level pill; Edit profile / Share profile (the friend-invite share card); safety banner until the checklist is done; highlights (patches, clubs, All patches); tabs Rides (route-shape tiles: km and date, never speed) / Patches / Garage. Safety, privacy, settings, Sign out and Delete stay below, unchanged.\n• Public: Rides · km · Mutual friends · Crews in common (their own friend / club counts are not sent); level and patches from the Road cred card, a lock when hidden; Add friend / Message on top, invite, block and report below; no Garage tab.\nv3.62 (4 Dec 2026): city and bio are built. “Who sees what”: rides, km, level, Road points, patch count, riding since and city for everyone; friends items (ride stats, rides, last ride, garage, patches, clubs, score) per the rider’s switches. Edit profile: Profile_Edit_v2 (owner approved, 4 Dec 2026)."
   },
   "club_t": {
    "x": 0,
@@ -2011,7 +2092,7 @@
    "y": -260,
    "text": "Settings: tune the machine",
    "kind": "title1",
-   "maxW": 10340,
+   "maxW": 12140,
    "page": "settings"
   },
   "settings_n": {
@@ -2022,6 +2103,15 @@
    "fill": "orange",
    "page": "settings",
    "text": "Settings: search-based layout (settingsSearch); warning switches, road-data consent, check-in timer, \"Safety is always on\", private places, quiet hours, App lock, sign-out and two-step delete copied word for word. Crash detection and SOS have no switch: always on.\nNew: Devices (helmet remote, watch, airbag), text size + units, offline trip maps with storage bar, per-type notification sound, private-place hide distance, \"Make it yours\" (Safety always first), Rewards and patches section.\nServer: \"Patches and rewards\" push type in push_catalogue.js; rider settings for points, patch alerts, monthly awards.\nDecisions: \"Your plan / Membership\" row and \"Plan\" notification left out (Play policy): bring back with neutral wording? Check the locked-screen SOS works with press and hold."
+  },
+  "settings_v2_n": {
+   "x": 10340,
+   "y": 1620,
+   "w": 860,
+   "size": "m",
+   "fill": "teal",
+   "page": "settings",
+   "text": "Settings v2 (owner, 4 Dec 2026: \"so many settings, the layout was not looking good\"). Same switch as the v3.62 Settings (redesignV362); off: the old layout.\n• Compact header: no hero. Search stays at the top and still finds every setting (also the ones one level down).\n• Rider row: avatar, name, View profile.\n• Six cards with icons: Safety (always first, never reset), Riding, Notifications, Privacy & account, Devices, App.\n• One level down: Ride defaults (garage, left-hand cockpit, quick actions), Maps & offline (offline maps, data saver, navigation app), Help & about (features guide, feedback, diagnostics), Reset to defaults (the four section resets).\n• Fixed: Appearance and App language both opened the same screen (now one row); the 112 dp language dropdown that cut text at large sizes is gone from the home; Plan and Help were one-row sections; Talk & voice is now Voice & intercom.\n• Nothing removed: every row keeps its key; Find anything opens the group page and highlights the row."
   },
   "reviews_t": {
    "x": 0,

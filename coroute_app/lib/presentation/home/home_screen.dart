@@ -324,7 +324,7 @@ class _HomeHeader extends StatelessWidget {
               child: DsRoundButton(
                 key: const Key('home_alerts'),
                 icon: Icons.notifications_none_rounded,
-                label: alerts > 0 ? 'Alerts, $alerts need attention' : 'Alerts',
+                label: alerts > 0 ? 'Notifications, $alerts need attention' : 'Notifications',
                 size: 48,
                 onTap: () => RiderHomeScreen.selectTab(context, HomeTab.alerts),
               ),

@@ -8,6 +8,8 @@ import '../../../core/ui/ui.dart';
 import '../../../data/models/convoy_model.dart';
 import '../../../data/models/rider_model.dart';
 import '../../../domain/ride/ride_kind.dart';
+import '../../alerts/alerts_screen.dart';
+import '../rider_home_screen.dart';
 
 /// Structured, ultra-minimal cockpit settings cards for the live ride bottom sheet.
 ///
@@ -25,6 +27,7 @@ class _CardTile extends StatelessWidget {
   final VoidCallback onTap;
 
   const _CardTile({
+    super.key,
     required this.icon,
     required this.iconColor,
     required this.title,
@@ -583,6 +586,24 @@ class SecondaryManagementGroup extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          // v3.62 alerts vs notifications (owner, 4 Dec): the ride's alerts are reached from the ride sheet; the
+          // Notifications centre (invites, chats) stays on Home.
+          _CardTile(
+            key: const Key('ride_sheet_alerts'),
+            icon: Icons.notifications_active_rounded,
+            // Red only while an SOS or crash alert of this ride is still open.
+            iconColor: convoy.activeAlerts.any((a) => !a.resolved) ? AppTheme.sos : AppTheme.accentText,
+            title: AlertsScreen.titleOf(context),
+            subtitle: 'SOS, checks and rider alerts on this ride',
+            onTap: () {
+              if (RiderHomeScreen.hasShell(context)) {
+                RiderHomeScreen.selectTab(context, HomeTab.alerts);
+              } else {
+                Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const AlertsScreen()));
+              }
+            },
+          ),
+          const Divider(height: 1),
           if (groupFeatures) ...[
             _CardTile(
               icon: Icons.group_add_rounded,

@@ -11,6 +11,12 @@
  *   t    per-point offset in ms from startTs (non-decreasing)
  *   v    per-point GPS speed, km/h (integer)
  *   acc  per-point horizontal accuracy, metres (integer)
+ *   alt    (optional, v3.62) per-point GPS height, metres (integer or null = unknown)
+ *   altAcc (optional, v3.62) per-point vertical accuracy, metres (integer or null = unknown)
+ *
+ * The height arrays are optional and tolerant: older apps never send them, and a malformed one is dropped (the
+ * positions are still stored), never a reason to reject the chunk (the app forgets rejected chunks). They feed the
+ * ride's climb (elevation.js) and are carried through loading and the long-term simplification.
  *
  * Chunks are idempotent on (groupId, userId, seq), so a phone can safely
  * resend after a lost ACK. When loading, points are merged by timestamp,
@@ -29,6 +35,7 @@
  */
 const config = require('./config');
 const { haversine, decodePolyline, encodePolyline, simplify } = require('./geo_math');
+const { elevationGain } = require('./elevation');
 
 const envInt = (name, def) => { const n = parseInt(process.env[name], 10); return Number.isFinite(n) ? n : def; };
 /** A config value, or the environment variable when config.js does not define it (yet). */
@@ -39,6 +46,27 @@ class TrackError extends Error {
 }
 
 const isInt = (n) => Number.isInteger(n);
+
+/** v3.62 climb: one height value as stored: an integer within [min, max], or null (unknown / not a usable number). */
+function heightValue(v, min, max) {
+  if (v === null || v === undefined || v === '') return null;
+  const n = Number(v);
+  return Number.isFinite(n) && n >= min && n <= max ? Math.round(n) : null;
+}
+
+/**
+ * v3.62 climb: the chunk's optional `alt` / `altAcc` arrays for `n` points, normalised, or null when absent, malformed
+ * or without a single height. Never throws (a bad height must not cost the chunk its positions).
+ */
+function heightArrays(msg, n) {
+  const { alt, altAcc } = msg || {};
+  if (!Array.isArray(alt) || alt.length !== n) return null;
+  const acc = Array.isArray(altAcc) && altAcc.length === n ? altAcc : null;
+  const a = alt.map((v) => heightValue(v, -500, 9000));
+  if (!a.some((v) => v !== null)) return null;
+  const aa = a.map((v, i) => (v === null || !acc ? null : heightValue(acc[i], 1, 1000)));
+  return { alt: a, altAcc: aa };
+}
 
 /** Validates a TRACK message and returns normalised points. Throws TrackError. */
 function validateChunk(msg, { nowMs = Date.now(), tripStartMs = 0, maxPoints = config.trackMaxPoints } = {}) {
@@ -75,7 +103,15 @@ function validateChunk(msg, { nowMs = Date.now(), tripStartMs = 0, maxPoints = c
     });
   }
   if (out[n - 1].ts > nowMs + 2 * 60000) throw new TrackError('Track is in the future.');
-  return { seq, startTs, endTs: out[n - 1].ts, points: out, raw: { enc: msg.enc, t: t.map(Number), v: out.map((p) => p.v), acc: out.map((p) => p.acc) } };
+  const raw = { enc: msg.enc, t: t.map(Number), v: out.map((p) => p.v), acc: out.map((p) => p.acc) };
+  // v3.62 climb: heights only when the chunk has any (older chunks and their stored shape are unchanged).
+  const h = heightArrays(msg, n);
+  if (h) {
+    raw.alt = h.alt;
+    raw.altAcc = h.altAcc;
+    out.forEach((p, i) => { p.alt = h.alt[i]; p.altAcc = h.altAcc[i]; });
+  }
+  return { seq, startTs, endTs: out[n - 1].ts, points: out, raw };
 }
 
 class TrackStore {
@@ -201,7 +237,7 @@ class TrackStore {
       for (let i = 0; i < pts.length; i++) {
         const ts = c.startTs + (c.t?.[i] ?? 0);
         if (ts < from || ts > to) continue;
-        list.push({ ts, lat: pts[i].lat, lng: pts[i].lng, v: c.v?.[i] ?? 0, acc: c.acc?.[i] ?? 0 });
+        list.push(withHeight({ ts, lat: pts[i].lat, lng: pts[i].lng, v: c.v?.[i] ?? 0, acc: c.acc?.[i] ?? 0 }, c, i));
       }
       byUser.set(c.userId, list);
     }
@@ -213,6 +249,16 @@ class TrackStore {
     }
     return byUser;
   }
+}
+
+/** v3.62 climb: point `p` with the stored chunk's height of point `i` (only when it has one). */
+function withHeight(p, c, i) {
+  const a = Array.isArray(c.alt) ? c.alt[i] : null;
+  if (typeof a !== 'number' || !Number.isFinite(a)) return p;
+  p.alt = a;
+  const aa = Array.isArray(c.altAcc) ? c.altAcc[i] : null;
+  p.altAcc = typeof aa === 'number' && Number.isFinite(aa) ? aa : null;
+  return p;
 }
 
 /**
@@ -236,16 +282,22 @@ function simplifyTrack(points, { toleranceM = 5, maxGapMs = 60000 } = {}) {
   return out;
 }
 
-/** Encodes time-sorted points as a stored chunk body ({ startTs, endTs, count, enc, t, v, acc }). */
+/** Encodes time-sorted points as a stored chunk body ({ startTs, endTs, count, enc, t, v, acc[, alt, altAcc] }). */
 function encodeChunkBody(points) {
   const startTs = points[0].ts;
-  return {
+  const body = {
     startTs, endTs: points[points.length - 1].ts, count: points.length,
     enc: encodePolyline(points),
     t: points.map((p) => p.ts - startTs),
     v: points.map((p) => p.v || 0),
     acc: points.map((p) => p.acc || 0),
   };
+  // v3.62 climb: keep the heights through the long-term simplification (only when any point has one).
+  if (points.some((p) => typeof p.alt === 'number')) {
+    body.alt = points.map((p) => (typeof p.alt === 'number' ? p.alt : null));
+    body.altAcc = points.map((p) => (typeof p.alt === 'number' && typeof p.altAcc === 'number' ? p.altAcc : null));
+  }
+  return body;
 }
 
 /** Decodes stored chunks into one time-sorted point list without duplicate timestamps. */
@@ -254,7 +306,7 @@ function mergeChunkPoints(chunks) {
   for (const c of chunks) {
     const pts = decodePolyline(c.enc) || [];
     for (let i = 0; i < pts.length; i++) {
-      list.push({ ts: c.startTs + (c.t?.[i] ?? 0), lat: pts[i].lat, lng: pts[i].lng, v: c.v?.[i] ?? 0, acc: c.acc?.[i] ?? 0 });
+      list.push(withHeight({ ts: c.startTs + (c.t?.[i] ?? 0), lat: pts[i].lat, lng: pts[i].lng, v: c.v?.[i] ?? 0, acc: c.acc?.[i] ?? 0 }, c, i));
     }
   }
   list.sort((a, b) => a.ts - b.ts);
@@ -398,7 +450,7 @@ function detectStops(points, { radiusM = config.stopRadiusM, exitM = config.stop
 function analyseTrack(rawPoints, { minStopMs = 120000, gapMs = config.offlineAlertMinutes * 60000 } = {}) {
   const points = filterPoints(rawPoints);
   if (points.length === 0) {
-    return { points, distanceM: 0, recordedDistanceM: 0, gapDistanceM: 0, pieces: 0, firstTs: 0, lastTs: 0, spanMs: 0, restMs: 0, gapMs: 0, movingMs: 0, maxKmh: 0, avgMovingKmh: 0, stops: [], segments: [], gaps: [] };
+    return { points, distanceM: 0, recordedDistanceM: 0, gapDistanceM: 0, pieces: 0, firstTs: 0, lastTs: 0, spanMs: 0, restMs: 0, gapMs: 0, movingMs: 0, maxKmh: 0, avgMovingKmh: 0, stops: [], segments: [], gaps: [], climbM: null, descentM: null };
   }
   const stops = detectStops(points, { minStopMs });
   const inStop = (ts) => stops.some((s) => ts > s.startTs && ts <= s.endTs);
@@ -459,6 +511,8 @@ function analyseTrack(rawPoints, { minStopMs = 120000, gapMs = config.offlineAle
     // Average while moving: the straight line across a signal gap is not riding time, so it is left out.
     maxKmh: Math.round(maxKmh), avgMovingKmh: movingMs > 0 ? +(Math.max(0, distanceM - gapDistance) / 1000 / (movingMs / 3600000)).toFixed(1) : 0,
     stops, segments, gaps,
+    // v3.62 climb (elevation.js): null when the track has too few usable heights (older apps send none).
+    ...(() => { const e = elevationGain(points); return { climbM: e ? Math.round(e.climbM) : null, descentM: e ? Math.round(e.descentM) : null }; })(),
   };
 }
 

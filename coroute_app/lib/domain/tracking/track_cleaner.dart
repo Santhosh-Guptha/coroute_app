@@ -1,3 +1,4 @@
+import '../ride/elevation_gain.dart';
 import 'geo_math.dart';
 import 'track_point.dart';
 
@@ -183,6 +184,10 @@ class TripStats {
   final int points;
   final int pieces;
 
+  /// v3.62 climb: metres climbed and descended (ElevationGain), null when the track had too few usable heights.
+  final double? climbM;
+  final double? descentM;
+
   const TripStats({
     required this.distanceM,
     required this.recordedDistanceM,
@@ -197,6 +202,8 @@ class TripStats {
     required this.lastFixAt,
     required this.points,
     required this.pieces,
+    this.climbM,
+    this.descentM,
   });
 
   static const TripStats empty = TripStats(
@@ -272,6 +279,7 @@ class TripStats {
     final rest = stops.fold<int>(0, (s, x) => s + x.durationMs);
     final moving = span - rest - gapTotal;
     final movingMs = moving > 0 ? moving : 0;
+    final elev = ElevationGain.of(pts);
     final avg = movingMs > 0 ? ((distance - gapDistance).clamp(0, double.infinity) / 1000) / (movingMs / 3600000) : 0.0;
     return TripStats(
       distanceM: distance,
@@ -287,6 +295,8 @@ class TripStats {
       lastFixAt: pts.last.ts,
       points: pts.length,
       pieces: segs.length,
+      climbM: elev?.climbM,
+      descentM: elev?.descentM,
     );
   }
 
@@ -307,5 +317,8 @@ class TripStats {
         'lastFixAt': lastFixAt,
         'points': points,
         'pieces': pieces,
+        // v3.62 climb: only when known (an older gateway drops unknown keys).
+        if (climbM != null) 'climbM': climbM!.round(),
+        if (descentM != null) 'descentM': descentM!.round(),
       };
 }

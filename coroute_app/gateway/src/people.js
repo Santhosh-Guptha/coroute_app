@@ -14,9 +14,11 @@
  *
  * Public profile (GET /api/users/:username/profile and GET /api/users/id/:userId/profile?group=|trip=|crew=):
  *  - Everyone signed in and not blocked (either way): username, first name, picture, COVER photo, member since
- *    (month), crews in common (names, at most 3) and mutual friends count, relation and allowed actions; trips and
- *    km unless the rider turned "Show my ride totals to everyone" off (`publicStats === false`).
- *  - Friends (and the rider): riding hours and rider score too.
+ *    (month), crews in common (names, at most 3) and mutual friends count, relation and allowed actions; trips,
+ *    km and city (v3.62 "Who sees what", src/profile_share.js: always public), the bio unless the rider keeps it
+ *    for friends.
+ *  - Friends (and the rider): the friends items the rider left on (ride stats, ride list, last ride, garage, clubs,
+ *    rider score).
  *  - A rider the viewer blocked: card with relation BLOCKED, no picture, no cover, no stats (to unblock).
  *  - A rider who blocked the viewer, or an unknown / suspended one: 404 (nothing leaks).
  *  - By id: userIds are readable (usr_<name>), so a lookup by id needs a shared context: friends or a request

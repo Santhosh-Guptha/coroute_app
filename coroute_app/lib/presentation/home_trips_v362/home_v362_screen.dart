@@ -16,6 +16,7 @@ import '../../data/services/crews_service.dart';
 import '../../data/services/explore_service.dart';
 import '../../data/services/friends_service.dart';
 import '../../data/services/garage_service.dart';
+import '../../data/services/notification_inbox_store.dart';
 import '../../data/services/ride_invites_service.dart';
 import '../../data/services/road_cred_service.dart';
 import '../../data/services/safety_service.dart';
@@ -38,7 +39,7 @@ import '../home/home_next_steps_card.dart';
 import '../home/ride_start_view.dart';
 import '../rider/rider_home_screen.dart';
 import '../safety/closed_during_ride_card.dart';
-import '../shell/shell_badges.dart';
+import '../notifications/notification_center_screen.dart';
 import '../social/club_widgets.dart';
 import '../social/community_widgets.dart';
 import '../social/crew_detail_screen.dart';
@@ -405,7 +406,6 @@ class _Header extends StatelessWidget {
     final first = full.isEmpty ? 'Rider' : full.split(RegExp(r'\s+')).first;
     final social = context.watch<FriendsService?>();
     final photosOn = context.featureOn(FriendsService.photosFlag);
-    final alerts = ShellBadges.alerts(context);
     final greet = switch (mode) {
       HomeMode.rideActive => htT('v362.home.greet.active'),
       HomeMode.rideToday => htT('v362.home.greet.today'),
@@ -419,16 +419,27 @@ class _Header extends StatelessWidget {
     // v3.62: no Road points on the live-ride Home. v3.62 QA fix: the chip sits under the whole header row, not in the
     // name column beside Alerts, Emergency and the avatar, where it had about 140 dp and lost its points.
     final chip = mode == HomeMode.rideActive ? null : const Align(alignment: Alignment.centerLeft, child: HtLevelChip());
-    final alertsBtn = Badge(
-      isLabelVisible: alerts > 0,
-      label: Text(alerts > 9 ? '9+' : '$alerts'),
-      child: DsRoundButton(
-        key: const Key('home_alerts'),
-        icon: Icons.notifications_none_rounded,
-        label: alerts > 0 ? 'Alerts, $alerts need attention' : 'Alerts',
-        size: 48,
-        onTap: () => RiderHomeScreen.selectTab(context, HomeTab.alerts),
-      ),
+    // v3.62 alerts vs notifications (owner, 4 Dec): the bell opens the Notifications centre (invites, chats, clubs,
+    // trips). Ride alerts that need attention still count on it and sit pinned at the top of the centre, so the
+    // bell never hides one; in the ride they are on the cockpit. Key kept for the widget tests.
+    final alertsBtn = ListenableBuilder(
+      listenable: NotificationInboxStore.shared,
+      builder: (context, _) {
+        final c = notificationBellCounts(context);
+        final n = c.unread + c.rideAlerts;
+        return Badge(
+          isLabelVisible: n > 0,
+          backgroundColor: c.rideAlerts > 0 ? AppTheme.sos : null,
+          label: Text(n > 9 ? '9+' : '$n'),
+          child: DsRoundButton(
+            key: const Key('home_alerts'),
+            icon: Icons.notifications_none_rounded,
+            label: notificationBellLabel(c.unread, c.rideAlerts),
+            size: 48,
+            onTap: () => NotificationCenterScreen.open(context),
+          ),
+        );
+      },
     );
     // Profile and Settings are reached from here only, as on the v3.59 Home.
     final avatar = Semantics(

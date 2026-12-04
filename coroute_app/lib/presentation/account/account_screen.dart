@@ -41,6 +41,23 @@ import '../onboarding_settings_v362/os_widgets_v362.dart';
 import '../onboarding_settings_v362/profile_privacy_v362_screen.dart';
 import '../onboarding_settings_v362/profile_widgets_v362.dart';
 import '../social/people_screen.dart';
+// v3.62 Profile_Insta (owner, 4 Dec 2026): the photo-grid profile, its data (clubs, share) and pure rules.
+import 'package:share_plus/share_plus.dart';
+import '../../data/services/clubs_service.dart';
+import '../../data/services/feature_flags_service.dart';
+import '../../data/services/road_cred_service.dart';
+import '../../domain/home/home_miles.dart';
+import '../../domain/profile/profile_grid_v362.dart';
+import '../../domain/road_cred/badges.dart';
+import '../../domain/social/ride_invite_rules.dart' show RideInvite;
+import '../../domain/social/username_rules.dart' show avatarInitials;
+import '../../domain/share/share_kit_models.dart';
+import '../clubs_v362/club_page_screen.dart';
+import '../onboarding_settings_v362/profile_insta_v362.dart';
+import '../road_cred/rew_hub_screen.dart';
+import '../road_cred/rew_patches_screen.dart';
+import '../road_cred/road_cred_widgets.dart';
+import '../share/share_kit_sheet.dart';
 
 part 'account_v362.dart';
 
@@ -94,6 +111,13 @@ class _AccountScreenState extends State<AccountScreen> {
   DeviceSafetyFacts _facts = DeviceSafetyFacts.last ?? const DeviceSafetyFacts(nearbyOk: false, preRideDue: true);
   bool _coverBusy = false;
 
+  // v3.62 Profile_Insta: my clubs (the Clubs stat and the highlights; null until GET /clubs answered, left out when it
+  // fails), "See all steps" under the safety banner, and the one-time Road cred refresh.
+  ClubsSnapshot? _clubs = ClubsService.cached();
+  bool _clubsAsked = false;
+  bool _stepsOpen = false;
+  bool _credAsked = false;
+
   @override
   void initState() {
     super.initState();
@@ -115,6 +139,58 @@ class _AccountScreenState extends State<AccountScreen> {
   }
 
   void _push(Widget screen) => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => screen));
+
+  /// v3.62 Profile_Insta: my clubs for the Clubs stat and the highlights (the same GET /clubs as Home). A failure
+  /// leaves the stat out; it never shows 0.
+  Future<void> _loadClubsV362() async {
+    ApiClient? api;
+    try {
+      api = context.read<ApiClient?>();
+    } catch (_) {
+      api = null;
+    }
+    if (api == null) return;
+    try {
+      final snap = await ClubsService(api).load();
+      if (mounted) setState(() => _clubs = snap);
+    } catch (_) {
+      // Offline or an old gateway: the last answer (or nothing) stays.
+    }
+  }
+
+  void _toggleStepsV362() => setState(() => _stepsOpen = !_stepsOpen);
+
+  /// v3.62 Profile_Insta "Share profile": the same invite card as People (Share Kit when `shareKit` is on, else the
+  /// plain invite text). Nothing new is sent: the invite code and link from /me/profile.
+  Future<void> _shareProfileV362() async {
+    final svc = context.read<FriendsService?>();
+    if (svc == null) return;
+    if (svc.profile?.shareText == null) await svc.refreshProfile();
+    if (!mounted) return;
+    final p = svc.profile;
+    final text = p?.shareText;
+    if (text == null) {
+      showAppToast(context, 'Could not load your invite link. Try again.', error: true);
+      return;
+    }
+    if (FeatureFlagsService.on('shareKit')) {
+      await showShareKitSheet(
+        context,
+        payload: ShareItemPayload.friendInvite(
+          hostName: p?.name.trim().isNotEmpty == true ? p!.name : (p?.username ?? ''),
+          code: p?.inviteCode ?? '',
+          link: (p?.inviteLink ?? '').trim(),
+        ),
+      );
+      return;
+    }
+    final box = context.findRenderObject() as RenderBox?;
+    await SharePlus.instance.share(ShareParams(
+      text: text,
+      subject: 'Ride with me on CoRoute',
+      sharePositionOrigin: box == null ? null : box.localToGlobal(Offset.zero) & box.size,
+    ));
+  }
 
   void _back() {
     if (widget.embedded) {

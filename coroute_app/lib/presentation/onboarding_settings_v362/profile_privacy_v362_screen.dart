@@ -4,22 +4,24 @@ import 'package:provider/provider.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/ui/ui.dart';
 import '../../data/services/friends_service.dart';
+import '../../domain/road_cred/riding_privacy.dart';
 import '../privacy/privacy_zones_screen.dart';
-import '../road_cred/rew_customise_sheet.dart';
 import '../widgets/feature_switch.dart';
 import 'os_widgets_v362.dart';
 
-/// v3.62 wave 6 Profile_Privacy ("How other riders see your card"), behind `redesignV362`. Only the choices the
-/// gateway stores are drawn:
-///  * the three profile switches of the v3.64 profile (`/me/profile`: publicLeaderboard, discoverable, publicStats),
-///    with the same labels, keys and calls as the old My profile screen;
-///  * "Who sees my riding" (`riding.privacy`, four audiences per item): the wave 1 [RidingPrivacyRows], which shows
-///    itself only with `roadCred` and `ridingPrivacy` on;
-///  * privacy zones (the same screen as before) and the blocked riders with Unblock (`DELETE /blocks/:u`).
-/// The board's per-field "On my card" audiences (home base, about you, iron horse, ride totals, stamps and patches)
-/// and "Who can invite me to a trip" have no gateway field, so they are not drawn (wave 6 gaps in PROGRESS.md).
+/// v3.62 "Who sees what" (owner, 4 Dec 2026; gateway src/profile_share.js), behind `redesignV362`. ONE privacy model
+/// for the profile, replacing "Show my ride totals to everyone" and the Road cred per-item audiences:
+///  * Everyone · always: the ride summary (total km, rides, level and Road points, patch count, riding since, city),
+///    read only;
+///  * Friends · you choose: one switch per friends item (default on) and "Show bio to everyone";
+///  * Never shown: places, home and commute, speed rankings, phone and e-mail, Medical ID;
+///  * then the finding switches (Let riders find me, public leaderboards), privacy zones and blocked riders.
+/// Reached from Profile (Privacy > Who sees what), Edit profile and Settings > Privacy & account. Each switch saves
+/// at once (PATCH /me/privacy, the whole set) and is put back when the save fails.
 class ProfilePrivacyV362Screen extends StatefulWidget {
   const ProfilePrivacyV362Screen({super.key});
+
+  static const String title = 'Who sees what';
 
   static Future<void> open(BuildContext context) =>
       Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const ProfilePrivacyV362Screen()));
@@ -45,31 +47,97 @@ class _ProfilePrivacyV362ScreenState extends State<ProfilePrivacyV362Screen> {
     _say(err ?? 'Unblocked');
   }
 
+  Future<void> _save(FriendsService svc, ProfileShare next) async {
+    final err = await svc.setShare(next);
+    if (err != null && mounted) _say(err);
+  }
+
+  static IconData _everyoneIcon(EveryoneItem i) => switch (i) {
+        EveryoneItem.totalKm => Icons.route_rounded,
+        EveryoneItem.rides => Icons.two_wheeler_rounded,
+        EveryoneItem.level => Icons.military_tech_rounded,
+        EveryoneItem.patchCount => Icons.workspace_premium_outlined,
+        EveryoneItem.ridingSince => Icons.event_rounded,
+        EveryoneItem.city => Icons.place_outlined,
+      };
+
   @override
   Widget build(BuildContext context) {
     final svc = context.watch<FriendsService?>();
     final p = svc?.profile;
     final friendsOn = context.featureOn(FriendsService.friendsFlag);
     final blocked = svc?.blocked ?? const <String>[];
+    final share = p?.share ?? ProfileShare.defaults;
     return OsPage(
       pageKey: const Key('pf_privacy_v362'),
-      title: osT('v362.pf.privacy.title'),
+      title: ProfilePrivacyV362Screen.title,
       children: [
-        OsHero(title: osT('v362.pf.privacy.hero'), sub: osT('v362.pf.privacy.heroSub'), icon: Icons.visibility_rounded),
-        if (svc != null && p != null)
-          OsSection(title: osT('v362.pf.privacy.card'), children: [
-            // v3.62: the same switches, labels and calls as the old My profile screen (only bools exist here).
-            DsSwitchRow(
-              key: const Key('profile_public_stats'),
-              label: 'Show my ride totals to everyone',
-              subtitle: 'Trips and kilometres on your profile. Friends always see them; score and hours stay with friends.',
-              value: p.publicStats,
-              divider: false,
-              onChanged: (v) async {
-                final err = await svc.setPublicStats(v);
-                if (err != null && mounted) _say(err);
-              },
+        const OsHero(
+          title: ProfilePrivacyV362Screen.title,
+          sub: 'Everyone sees your ride summary. You choose what friends see. Each switch saves at once.',
+          icon: Icons.visibility_rounded,
+        ),
+        // Everyone, always: read only (a tick, never a switch).
+        OsSection(key: const Key('wsw_everyone'), title: 'Everyone · always', children: [
+          for (final i in EveryoneItem.values)
+            Semantics(
+              key: Key('wsw_everyone_${i.wire}'),
+              container: true,
+              label: '${i.label}: everyone sees this',
+              excludeSemantics: true,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 48),
+                child: Row(children: [
+                  Icon(_everyoneIcon(i), size: 20, color: AppTheme.text2),
+                  const SizedBox(width: 12),
+                  Expanded(child: Text(i.label, style: AppText.body)),
+                  Icon(Icons.public_rounded, size: 18, color: AppTheme.text2),
+                ]),
+              ),
             ),
+        ]),
+        if (svc != null && p != null)
+          OsSection(key: const Key('wsw_friends'), title: 'Friends · you choose', children: [
+            for (final i in FriendItem.values)
+              DsSwitchRow(
+                key: Key('wsw_friends_${i.wire}'),
+                label: i.label,
+                subtitle: i.sub,
+                value: share.on(i),
+                divider: false,
+                onChanged: (v) => _save(svc, share.withItem(i, v)),
+              ),
+            DsSwitchRow(
+              key: const Key('wsw_bio_public'),
+              label: 'Show bio to everyone',
+              subtitle: share.bioPublic ? 'Everyone sees your bio.' : 'Only friends see your bio.',
+              value: share.bioPublic,
+              divider: false,
+              onChanged: (v) => _save(svc, share.withBioPublic(v)),
+            ),
+          ])
+        else if (svc != null && svc.loading)
+          const SkeletonRows(count: 3)
+        else
+          ProfileNoteV362Plain(text: 'Your choices could not be loaded. Check your connection and try again.'),
+        OsSection(key: const Key('wsw_never'), title: 'Never shown to other riders', children: [
+          for (final t in neverShownItems)
+            Semantics(
+              container: true,
+              label: '$t: never shown',
+              excludeSemantics: true,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 48),
+                child: Row(children: [
+                  Icon(Icons.lock_outline_rounded, size: 20, color: AppTheme.text2),
+                  const SizedBox(width: 12),
+                  Expanded(child: Text(t, style: AppText.body)),
+                ]),
+              ),
+            ),
+        ]),
+        if (svc != null && p != null)
+          OsSection(title: 'Finding me', children: [
             if (friendsOn)
               DsSwitchRow(
                 key: const Key('profile_discoverable'),
@@ -83,19 +151,17 @@ class _ProfilePrivacyV362ScreenState extends State<ProfilePrivacyV362Screen> {
                 },
               ),
             DsSwitchRow(
-                key: const Key('profile_public_leaderboard'),
-                label: 'Show my username on public leaderboards',
-                subtitle: 'Only your username and rounded totals are shown on the CoRoute website.',
-                value: p.publicLeaderboard,
-                divider: false,
-                onChanged: (v) async {
-                  final err = await svc.setPublicLeaderboard(v);
-                  if (err != null && mounted) _say(err);
-                },
-              ),
+              key: const Key('profile_public_leaderboard'),
+              label: 'Show my username on public leaderboards',
+              subtitle: 'Only your username and rounded totals are shown on the CoRoute website.',
+              value: p.publicLeaderboard,
+              divider: false,
+              onChanged: (v) async {
+                final err = await svc.setPublicLeaderboard(v);
+                if (err != null && mounted) _say(err);
+              },
+            ),
           ]),
-        // v3.62: Everyone / Club members / Friends / Only me for each riding item (wave 1, reused as is).
-        const RidingPrivacyRows(),
         OsSection(title: osT('v362.pf.privacy.places'), children: [
           OsRow(
             key: const Key('pf_privacy_zones'),
@@ -134,4 +200,14 @@ class _ProfilePrivacyV362ScreenState extends State<ProfilePrivacyV362Screen> {
       ],
     );
   }
+}
+
+/// A plain note line inside the page (no card).
+class ProfileNoteV362Plain extends StatelessWidget {
+  const ProfileNoteV362Plain({super.key, required this.text});
+  final String text;
+
+  @override
+  Widget build(BuildContext context) =>
+      Padding(padding: const EdgeInsets.symmetric(vertical: 12), child: Text(text, style: AppText.label.copyWith(color: AppTheme.text2)));
 }

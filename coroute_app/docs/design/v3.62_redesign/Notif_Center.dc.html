@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Notifications centre</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#2B7A8C}a:hover{color:#1F5F6E}
+</style>
+</helmet>
+<!-- v3.62 alerts vs notifications (owner, 4 Dec 2026). Notifications = everything outside the ride, opened from the
+     Home bell. Live ride alerts stay in the ride (board Ride_AlertList); while a ride has some, a red card pins at the
+     top here and the bell badge turns red, so nothing urgent hides behind the bell. Replaces Com_Alerts ("Alerts inbox"). -->
+<div style="width:1330px;height:844px;box-sizing:border-box;background:#E9E6E0;font-family:Manrope,system-ui,sans-serif;color:#1F2328;overflow:hidden;display:flex;gap:40px;padding:0 20px">
+
+<!-- 1. Light: the inbox -->
+<div style="width:390px;height:844px;flex:none;background:#F6F4F0;display:flex;flex-direction:column;position:relative;overflow:hidden">
+<div style="height:24px;display:flex;justify-content:space-between;align-items:center;font-size:12px;font-weight:700;padding:0 16px"><span>9:41</span><span>5G · 82%</span></div>
+<div style="display:flex;align-items:center;gap:4px;padding:4px 8px"><button aria-label="Back" style="width:48px;height:48px;border:0;background:transparent"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1F2328" stroke-width="2" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg></button><div style="flex:1"><b style="font-size:20px;display:block">Notifications</b><span style="font-size:12px;color:#4A5A58">4 unread</span></div><button aria-label="Notification settings" style="width:48px;height:48px;border:0;background:transparent"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1F5F6E" stroke-width="2" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"></path><circle cx="16" cy="6" r="2"></circle><circle cx="10" cy="12" r="2"></circle><circle cx="18" cy="18" r="2"></circle></svg></button></div>
+<div style="display:flex;gap:8px;padding:4px 16px 6px;overflow:hidden">
+<button style="flex:none;height:48px;padding:0 16px;border-radius:24px;border:2px solid #2B7A8C;background:#2B7A8C;color:#fff;font:700 14px Manrope">All · 4</button>
+<button style="flex:none;height:48px;padding:0 16px;border-radius:24px;border:2px solid #E4E9E8;background:#fff;font:700 14px Manrope">Rides</button>
+<button style="flex:none;height:48px;padding:0 16px;border-radius:24px;border:2px solid #E4E9E8;background:#fff;font:700 14px Manrope">Messages</button>
+<button style="flex:none;height:48px;padding:0 16px;border-radius:24px;border:2px solid #E4E9E8;background:#fff;font:700 14px Manrope">Clubs</button>
+<button style="flex:none;height:48px;padding:0 16px;border-radius:24px;border:2px solid #E4E9E8;background:#fff;font:700 14px Manrope">Safety</button>
+</div>
+<div style="display:flex;justify-content:flex-end;padding:0 10px"><button style="height:48px;border:0;background:none;color:#1F5F6E;font:700 14px Manrope">Mark all read</button></div>
+<div style="flex:1;padding:0 16px;display:flex;flex-direction:column;gap:8px">
+<div style="background:#fff;border:2px solid #B3261E;border-radius:14px;padding:10px 12px;display:flex;gap:12px;align-items:center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#B3261E" stroke-width="2" aria-hidden="true"><path d="M12 3l9 16H3zM12 10v4M12 17v.5"></path></svg><div style="flex:1"><b style="color:#B3261E;font-size:15px">1 ride alert needs attention</b><div style="font-size:12px;color:#4A5A58">Live alerts from this ride are in the ride, not here.</div></div><span style="color:#8A9593">›</span></div>
+<div style="font-size:12px;font-weight:800;letter-spacing:1px;color:#4A5A58;margin-top:4px">TODAY</div>
+<div style="background:#fff;border:2px solid #B3261E;border-radius:14px;padding:12px 14px;display:flex;gap:12px"><span style="width:44px;height:44px;border-radius:12px;background:#FBEDEC;color:#B3261E;display:grid;place-items:center;flex:none;font-weight:800;font-size:12px">SOS</span><div style="flex:1"><b style="font-size:15px">SOS from Ravi on the Ananthagiri loop</b><div style="font-size:13px;color:#4A5A58">Ravi is safe now. All clear 10:42.</div><div style="font-size:12px;color:#4A5A58;font-weight:600;margin-top:3px">20 min ago</div></div><span style="width:10px;height:10px;border-radius:5px;background:#B3261E;margin-top:6px"></span></div>
+<div style="position:relative;border-radius:14px;overflow:hidden;background:#2B7A8C">
+<div style="position:absolute;right:16px;top:0;bottom:0;display:flex;align-items:center;gap:6px;color:#fff;font-weight:700;font-size:14px">✓ Mark read</div>
+<div style="position:relative;left:-120px;background:#fff;border:1px solid #E4E9E8;border-radius:14px;padding:12px 14px;display:flex;gap:12px"><span style="width:44px;height:44px;border-radius:12px;background:#E2EFF2;color:#1F5F6E;display:grid;place-items:center;flex:none">🏍</span><div style="flex:1"><b style="font-size:15px">Meena invited you to Sunrise run</b><div style="font-size:13px;color:#4A5A58">Trip invite · Sat 5:15</div><div style="font-size:12px;color:#B0701F;font-weight:600;margin-top:3px">1 h ago · Waiting for you</div></div></div>
+</div>
+<div style="background:#fff;border:1px solid #E4E9E8;border-radius:14px;padding:12px 14px;display:flex;gap:12px"><span style="width:44px;height:44px;border-radius:12px;background:#E2EFF2;color:#1F5F6E;display:grid;place-items:center;flex:none">💬</span><div style="flex:1"><b style="font-size:15px">Ghat Road Gang</b><div style="font-size:13px;color:#4A5A58">3 new · Arjun: fuel at Shankarpally?</div><div style="font-size:12px;color:#4A5A58;font-weight:600;margin-top:3px">2 h ago</div></div><span style="width:10px;height:10px;border-radius:5px;background:#2B7A8C;margin-top:6px"></span></div>
+<div style="font-size:12px;font-weight:800;letter-spacing:1px;color:#4A5A58;margin-top:4px">EARLIER</div>
+<div style="background:#fff;border:1px solid #E4E9E8;border-radius:14px;padding:12px 14px;display:flex;gap:12px"><span style="width:44px;height:44px;border-radius:12px;background:#E2EFF2;color:#1F5F6E;display:grid;place-items:center;flex:none">👥</span><div style="flex:1"><b style="font-size:15px;font-weight:600">Vote in Ghat Road Gang</b><div style="font-size:13px;color:#4A5A58">1 poll is waiting for your vote</div></div></div>
+</div>
+<div style="position:absolute;left:0;right:0;bottom:0;padding:6px 16px 10px;font-size:11px;color:#4A5A58;background:#F6F4F0">Swipe a row to mark it read. Requests and invites stay until you answer. SOS rows do not swipe.</div>
+</div>
+
+<!-- 2. Dark: the same inbox, Safety filter -->
+<div style="width:390px;height:844px;flex:none;background:#15181C;color:#E7E3DC;display:flex;flex-direction:column;overflow:hidden">
+<div style="height:24px;display:flex;justify-content:space-between;align-items:center;font-size:12px;font-weight:700;padding:0 16px"><span>9:41</span><span>5G · 82%</span></div>
+<div style="display:flex;align-items:center;gap:4px;padding:4px 8px"><button aria-label="Back" style="width:48px;height:48px;border:0;background:transparent"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#E7E3DC" stroke-width="2" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg></button><div style="flex:1"><b style="font-size:20px;display:block">Notifications</b><span style="font-size:12px;color:#AEB4B9">1 unread</span></div><button aria-label="Notification settings" style="width:48px;height:48px;border:0;background:transparent;color:#5FB3C4;font-size:20px">⚙</button></div>
+<div style="display:flex;gap:8px;padding:4px 16px 6px;overflow:hidden">
+<button style="flex:none;height:48px;padding:0 16px;border-radius:24px;border:2px solid #2C323A;background:#1C2026;color:#E7E3DC;font:700 14px Manrope">All · 1</button>
+<button style="flex:none;height:48px;padding:0 16px;border-radius:24px;border:2px solid #2C323A;background:#1C2026;color:#E7E3DC;font:700 14px Manrope">Rides</button>
+<button style="flex:none;height:48px;padding:0 16px;border-radius:24px;border:2px solid #2C323A;background:#1C2026;color:#E7E3DC;font:700 14px Manrope">Messages</button>
+<button style="flex:none;height:48px;padding:0 16px;border-radius:24px;border:2px solid #2C323A;background:#1C2026;color:#E7E3DC;font:700 14px Manrope">Clubs</button>
+<button style="flex:none;height:48px;padding:0 16px;border-radius:24px;border:2px solid #5FB3C4;background:#5FB3C4;color:#0E2A30;font:700 14px Manrope">Safety</button>
+</div>
+<div style="flex:1;padding:8px 16px;display:flex;flex-direction:column;gap:8px">
+<div style="font-size:12px;font-weight:800;letter-spacing:1px;color:#AEB4B9">TODAY</div>
+<div style="background:#1C2026;border:2px solid #F2827A;border-radius:14px;padding:12px 14px;display:flex;gap:12px"><span style="width:44px;height:44px;border-radius:12px;background:#3A1E1C;color:#F2827A;display:grid;place-items:center;flex:none;font-weight:800;font-size:12px">SOS</span><div style="flex:1"><b style="font-size:15px">SOS from Ravi on the Ananthagiri loop</b><div style="font-size:13px;color:#AEB4B9">Ravi is safe now. All clear 10:42.</div><div style="font-size:12px;color:#AEB4B9;font-weight:600;margin-top:3px">20 min ago</div></div><span style="width:10px;height:10px;border-radius:5px;background:#F2827A;margin-top:6px"></span></div>
+<div style="font-size:12px;color:#AEB4B9">An SOS from your group rings at once, in or out of the app. It is listed here afterwards so you can look back. During your own ride, tapping it opens Ride alerts.</div>
+<div style="font-size:12px;font-weight:800;letter-spacing:1px;color:#AEB4B9;margin-top:6px">EARLIER</div>
+<div style="background:#1C2026;border:1px solid #2C323A;border-radius:14px;padding:12px 14px;display:flex;gap:12px"><span style="width:44px;height:44px;border-radius:12px;background:#3A1E1C;color:#F2827A;display:grid;place-items:center;flex:none;font-weight:800;font-size:12px">SOS</span><div style="flex:1"><b style="font-size:15px;font-weight:600">All clear: Meena is OK</b><div style="font-size:13px;color:#AEB4B9">The group check closed the alert.</div><div style="font-size:12px;color:#AEB4B9;font-weight:600;margin-top:3px">3 days ago</div></div></div>
+</div>
+</div>
+
+<!-- 3. Light: empty state after Mark all read on a filter -->
+<div style="width:390px;height:844px;flex:none;background:#F6F4F0;display:flex;flex-direction:column;position:relative;overflow:hidden">
+<div style="height:24px;display:flex;justify-content:space-between;align-items:center;font-size:12px;font-weight:700;padding:0 16px"><span>9:41</span><span>5G · 82%</span></div>
+<div style="display:flex;align-items:center;gap:4px;padding:4px 8px"><button aria-label="Back" style="width:48px;height:48px;border:0;background:transparent"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1F2328" stroke-width="2" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg></button><div style="flex:1"><b style="font-size:20px;display:block">Notifications</b><span style="font-size:12px;color:#4A5A58">All caught up</span></div><button aria-label="Notification settings" style="width:48px;height:48px;border:0;background:transparent;color:#1F5F6E;font-size:20px">⚙</button></div>
+<div style="display:flex;gap:8px;padding:4px 16px 6px;overflow:hidden">
+<button style="flex:none;height:48px;padding:0 16px;border-radius:24px;border:2px solid #E4E9E8;background:#fff;font:700 14px Manrope">All</button>
+<button style="flex:none;height:48px;padding:0 16px;border-radius:24px;border:2px solid #E4E9E8;background:#fff;font:700 14px Manrope">Rides</button>
+<button style="flex:none;height:48px;padding:0 16px;border-radius:24px;border:2px solid #2B7A8C;background:#2B7A8C;color:#fff;font:700 14px Manrope">Messages</button>
+<button style="flex:none;height:48px;padding:0 16px;border-radius:24px;border:2px solid #E4E9E8;background:#fff;font:700 14px Manrope">Clubs</button>
+</div>
+<div style="flex:1;display:grid;place-items:center;padding:0 32px;text-align:center">
+<div><div style="width:72px;height:72px;border-radius:36px;background:#E2EFF2;display:grid;place-items:center;margin:0 auto 14px"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#1F5F6E" stroke-width="2" aria-hidden="true"><path d="M6 16V11a6 6 0 0112 0v5l2 2H4zM10 21h4"></path></svg></div>
+<b style="font-size:18px">Nothing here</b>
+<div style="font-size:14px;color:#4A5A58;margin-top:6px">Invites, messages, club news and trip updates show up here. Alerts during a ride stay in the ride.</div>
+<button style="margin-top:16px;height:48px;padding:0 24px;border-radius:14px;border:0;background:#2B7A8C;color:#fff;font:700 15px Manrope">Show all</button></div>
+</div>
+<div style="padding:0 16px 20px"><div style="font-size:12px;font-weight:800;letter-spacing:1px;color:#4A5A58;margin-bottom:6px">THE HOME BELL</div>
+<div style="display:flex;gap:16px;align-items:center;background:#fff;border:1px solid #E4E9E8;border-radius:14px;padding:12px">
+<span style="position:relative;width:48px;height:48px;border-radius:24px;border:2px solid #E4E9E8;display:grid;place-items:center">🔔<span style="position:absolute;top:-4px;right:-4px;min-width:18px;height:18px;border-radius:9px;background:#2B7A8C;color:#fff;font-size:11px;font-weight:800;display:grid;place-items:center">3</span></span>
+<span style="position:relative;width:48px;height:48px;border-radius:24px;border:2px solid #E4E9E8;display:grid;place-items:center">🔔<span style="position:absolute;top:-4px;right:-4px;min-width:18px;height:18px;border-radius:9px;background:#B3261E;color:#fff;font-size:11px;font-weight:800;display:grid;place-items:center">4</span></span>
+<span style="font-size:12px;color:#4A5A58;flex:1">Teal: unread notifications. Red: a ride alert needs attention as well (TalkBack: "Notifications, 1 ride alert needs attention, 3 unread").</span></div></div>
+</div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1330,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

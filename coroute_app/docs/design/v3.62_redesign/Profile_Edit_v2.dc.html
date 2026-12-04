@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Edit profile v2</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+.f{background:#FFFFFF;border:1px solid #AEB4B9;border-radius:12px;padding:8px 12px;min-height:48px;box-sizing:border-box}
+.l{font-size:12px;color:#4A5A58}
+.row{display:flex;align-items:center;gap:12px;min-height:48px;font-size:15px;font-weight:700}
+.sub{font-size:12px;color:#4A5A58;font-weight:500}
+.sec{font-size:12px;font-weight:800;color:#4A5A58;text-transform:uppercase;letter-spacing:.04em;margin-top:6px}
+.card{background:#FFFFFF;border:1px solid #E4E9E8;border-radius:14px;padding:4px 14px}
+.sw{width:44px;height:26px;border-radius:13px;background:#2B7A8C;position:relative;flex:none}
+.sw::after{content:"";position:absolute;right:3px;top:3px;width:20px;height:20px;border-radius:50%;background:#FFFFFF}
+.sw.off{background:#AEB4B9}.sw.off::after{right:auto;left:3px}
+</style>
+</helmet>
+<!-- v3.62 Edit profile v2 and "Who sees what" (owner, 4 Dec 2026). Replaces the wave 6 teal rider-card preview
+     (Profile_EditInPlace). Original layout, theme tokens only (light shown; dark follows the app theme). Every target
+     48 dp; text grows at x1.3 / x2.0 (fields and rows wrap, nothing is cut). -->
+<div style="width: 860px; height: 1000px; box-sizing: border-box; background: #E9E6E0; font-family: Manrope, system-ui, sans-serif; color: #1F2328; overflow: hidden; display: flex; gap: 80px">
+
+<!-- 1. Edit profile -->
+<div style="width: 390px; height: 1000px; background: #F6F4F0; display: flex; flex-direction: column; gap: 10px; padding: 0 16px; box-sizing: border-box; overflow: hidden">
+<div style="display: flex; align-items: center; min-height: 56px; padding-top: 6px">
+<button style="min-width: 48px; min-height: 48px; border: 0; background: transparent; color: #1F5F6E; font: 700 15px Manrope, sans-serif">Cancel</button>
+<div role="heading" aria-level="1" style="flex: 1; text-align: center; font-weight: 800; font-size: 18px">Edit profile</div>
+<button style="min-width: 48px; min-height: 48px; border: 0; background: transparent; color: #1F5F6E; font: 800 15px Manrope, sans-serif">Save</button>
+</div>
+<div style="display: flex; flex-direction: column; align-items: center; gap: 2px">
+<div role="img" aria-label="Your profile picture. Change photo" style="width: 96px; height: 96px; border-radius: 50%; border: 2px solid #E4E9E8; padding: 4px; box-sizing: border-box"><div style="width: 100%; height: 100%; border-radius: 50%; background: linear-gradient(160deg,#5FB3C4,#1F5F6E); color: #FFFFFF; font-weight: 800; font-size: 28px; display: flex; align-items: center; justify-content: center">AR</div></div>
+<button style="min-height: 48px; border: 0; background: transparent; color: #1F5F6E; font: 700 15px Manrope, sans-serif">Change photo</button>
+</div>
+<div class="f"><div class="l">Name</div><div style="font-size: 15px">Asha Rao</div></div>
+<div class="row"><span aria-hidden="true">@</span><div style="flex: 1">@asha_rides<div class="sub">Change username (once every 30 days; read only with the date while it waits)</div></div></div>
+<div class="f" style="display: flex; gap: 8px; align-items: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1F5F6E" stroke-width="2" aria-hidden="true"><path d="M12 22s7-7.5 7-12a7 7 0 0 0-14 0c0 4.5 7 12 7 12z"></path><circle cx="12" cy="10" r="2.5"></circle></svg><div><div class="l">City</div><div style="font-size: 15px">Hyderabad</div></div></div>
+<div class="l" style="margin-top: -6px">Everyone sees it. A town name only, never your address.</div>
+<div class="f" style="min-height: 84px"><div class="l">Bio</div><div style="font-size: 15px">Sunday rides and chai stops.</div></div>
+<div style="display: flex; justify-content: space-between; margin-top: -6px"><span class="l">No phone numbers, e-mails or links.</span><span class="l" role="status" aria-label="28 of 160 characters">28/160</span></div>
+<div class="sec">Riding</div>
+<div class="card"><div class="row">Bike<span class="sub" style="margin-left: auto">Himalayan 450 ›</span></div></div>
+<div class="sec">Safety</div>
+<div class="card"><div class="row" style="color: #1F2328"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#8A4B0F" stroke-width="2" aria-hidden="true"><circle cx="9" cy="8" r="4"></circle><path d="M2 21c0-4 3-6 7-6s7 2 7 6M19 8v6M16 11h6"></path></svg><div>Emergency contact &amp; Medical ID<div class="sub" style="color: #8A4B0F">Add a contact · No Medical ID</div></div></div></div>
+<div class="sec">Account</div>
+<div class="card">
+<div class="row">Phone and vehicle number<span class="sub" style="margin-left: auto">Never shown</span></div>
+<div class="row">Change password</div>
+<div class="row">Who sees what<span class="sub" style="margin-left: auto">›</span></div>
+</div>
+<div class="l">Wrong bio (phone, e-mail, link, over 160, selling): the message shows under the field in red and Save waits. Leaving with changes asks: Keep editing / Discard changes.</div>
+</div>
+
+<!-- 2. Who sees what -->
+<div style="width: 390px; height: 1000px; background: #F6F4F0; display: flex; flex-direction: column; gap: 8px; padding: 0 16px; box-sizing: border-box; overflow: hidden">
+<div style="display: flex; align-items: center; gap: 8px; min-height: 56px; padding-top: 6px">
+<button aria-label="Back" style="width: 48px; height: 48px; border: 1px solid #E4E9E8; border-radius: 50%; background: #FFFFFF"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1F2328" stroke-width="2" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></button>
+<div role="heading" aria-level="1" style="font-weight: 800; font-size: 20px">Who sees what</div>
+</div>
+<div style="font-size: 13px; color: #4A5A58">Everyone sees your ride summary. You choose what friends see. Each switch saves at once.</div>
+<div class="sec">Everyone · always</div>
+<div class="card" style="font-size: 14px">
+<div class="row" style="font-weight: 600">Total km · Rides</div>
+<div class="row" style="font-weight: 600">Level and Road points · How many patches</div>
+<div class="row" style="font-weight: 600">Riding since · City</div>
+</div>
+<div class="sec">Friends · you choose</div>
+<div class="card">
+<div class="row"><div style="flex: 1">Ride stats<div class="sub">Hours, longest and average ride, monthly distance</div></div><span class="sw"></span></div>
+<div class="row"><div style="flex: 1">Rides on my profile<div class="sub">Ride tiles with km and date</div></div><span class="sw"></span></div>
+<div class="row"><div style="flex: 1">Garage</div><span class="sw off"></span></div>
+<div class="row"><div style="flex: 1">Patches and awards</div><span class="sw"></span></div>
+<div class="row"><div style="flex: 1">Clubs · Rider score · Last ride</div><span class="sw"></span></div>
+<div class="row"><div style="flex: 1">Show bio to everyone<div class="sub">Off: only friends see your bio</div></div><span class="sw"></span></div>
+</div>
+<div class="sec">Never shown to other riders</div>
+<div class="card" style="font-size: 13px; color: #4A5A58; padding: 10px 14px">Exact places and routes · Home and commute places · Speed rankings · Phone and e-mail · Medical ID</div>
+<div class="sec">Finding me</div>
+<div class="card"><div class="row"><div style="flex: 1">Let riders find me</div><span class="sw"></span></div><div class="row"><div style="flex: 1">Show my username on public leaderboards</div><span class="sw"></span></div></div>
+<div class="l">Then: privacy zones, the emergency note, blocked riders. Strangers never get a friends item; a friend who is shown less sees "Hidden by rider".</div>
+</div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":860,"height":1000}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

@@ -235,7 +235,9 @@ class _JourneySummaryViewState extends State<JourneySummaryView> {
         (d.distanceKm.round().toString(), 'km ridden'),
       if (dur != null) ('${dur.inHours}:${(dur.inMinutes % 60).toString().padLeft(2, '0')}', 'hours on the road'),
       if (d.avgKmh != null) (d.avgKmh!.round().toString(), 'km/h average'),
-    ];
+      // v3.62 climb: a plain fact of this ride, never ranked; left off when not known (and when the row is full).
+      if (d.climbM > 0) ('${d.climbM.round()} m', 'climbed'),
+    ].take(4).toList();
     if (cells.isEmpty) return const SizedBox.shrink();
     return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
       for (var i = 0; i < cells.length; i++) ...[

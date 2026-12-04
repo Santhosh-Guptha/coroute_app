@@ -1,9 +1,9 @@
 'use strict';
 /**
- * v3.62 "who sees my riding" (switch ridingPrivacy; road_cred.js privacy, road_cred_routes.js). Each item
- * (level, roadPoints, badges, awards, rideStats) is everyone | club | friends | me, default club. A viewer who may
- * not see an item gets { hidden: true }, never a blank and never the value. A rider who hides their points sits
- * unranked (rank null) for others and still sees their own rank.
+ * v3.62 "who sees my riding" (road_cred.js, road_cred_routes.js), since 4 Dec 2026 under "Who sees what"
+ * (src/profile_share.js): level, Road points, patch counts and ride totals are public; patches and awards on a card
+ * are a friends item. A viewer who may not see an item gets { hidden: true }, never a blank and never the value. The
+ * old per-item audiences (switch ridingPrivacy) are still validated and echoed for older v3.62 builds.
  */
 process.env.NODE_ENV = 'test';
 process.env.TIMELINE_TICK_MS = '3600000';
@@ -53,7 +53,9 @@ test('pure rules: audiences, defaults and validation', () => {
   assert.deepEqual(RC.cleanPrivacy({ level: 'everyone' }).privacy.level, 'everyone');
 });
 
-test('rider card: hidden items come back as {hidden:true}; friends, club and everyone follow the setting', async () => {
+// v3.62 "Who sees what" (owner, 4 Dec 2026; src/profile_share.js): level, Road points, the patch count and ride
+// totals are public; patches and awards on a card are a friends item ("Patches" switch, default on).
+test('rider card: level, points, patch count and totals for everyone; patches and awards for friends (their switch)', async () => {
   const owner = await rider('Card Owner');
   const friend = await rider('Card Friend');
   const clubMate = await rider('Card Clubmate');
@@ -63,36 +65,50 @@ test('rider card: hidden items come back as {hidden:true}; friends, club and eve
   await t.api('POST', `/communities/${crew.crewId}/join`, null, clubMate.token);
   await rideFor(owner.user.userId);
 
-  const put = await t.api('PUT', '/me/road-cred/privacy', { level: 'everyone', roadPoints: 'friends', badges: 'club', awards: 'me', rideStats: 'me' }, owner.token);
-  assert.equal(put.status, 200, JSON.stringify(put.json));
-  assert.equal((await t.api('PUT', '/me/road-cred/privacy', { level: 'public' }, owner.token)).status, 400);
-  assert.equal((await t.api('PUT', '/me/road-cred/privacy', { medicalId: 'me' }, owner.token)).status, 400);
-
   const card = async (viewer) => (await t.api('GET', `/riders/${owner.user.username}/card`, null, viewer.token)).json.card;
   const s = await card(stranger);
   assert.deepEqual(s.level, { n: 1, name: 'Rookie' }, 'level: everyone');
-  for (const k of ['roadPoints', 'badges', 'awards', 'rideStats']) assert.ok(isHidden(s[k]), `stranger: ${k} hidden`);
-  const f = await card(friend);
-  assert.equal(f.roadPoints, 50, 'friends see points');
-  assert.ok(isHidden(f.badges), 'friend who is not in the club does not see club items');
+  assert.equal(s.roadPoints, 50, 'Road points: everyone');
+  assert.ok(s.badgesCount >= 1, 'patch count: everyone');
+  assert.equal(s.rideStats.km, 150, 'ride totals: everyone');
+  assert.ok(isHidden(s.badges) && isHidden(s.awards), 'stranger: patches and awards are a friends item');
   const c = await card(clubMate);
-  assert.ok(isHidden(c.roadPoints));
-  assert.ok(Array.isArray(c.badges) && c.badges.some((x) => x.id === 'km100_ride'));
-  assert.ok(c.badges.every((x) => x.name), 'others only see earned patches');
+  assert.ok(isHidden(c.badges), 'a club mate who is not a friend does not see the patches');
+  const f = await card(friend);
+  assert.ok(Array.isArray(f.badges) && f.badges.some((x) => x.id === 'km100_ride'), 'friend sees patches (default on)');
+  assert.ok(f.badges.every((x) => x.name), 'others only see earned patches');
+  assert.ok(Array.isArray(f.awards));
+
+  // The rider turns "Patches" off for friends: hidden for the friend too, never for the rider.
+  const off = await t.api('PATCH', '/me/privacy', { friendsSee: { patches: false } }, owner.token);
+  assert.equal(off.status, 200, JSON.stringify(off.json));
+  assert.equal(off.json.friendsSee.patches, false);
+  assert.equal(off.json.friendsSee.rideStats, true, 'a partial body keeps the other switches');
+  const f2 = await card(friend);
+  assert.ok(isHidden(f2.badges) && isHidden(f2.awards));
+  assert.equal(f2.badgesCount, s.badgesCount, 'the count stays public');
   const self = await card(owner);
   for (const k of ['level', 'roadPoints', 'badges', 'awards', 'rideStats']) assert.ok(!isHidden(self[k]), `self sees ${k}`);
-  assert.equal(self.rideStats.km, 150);
   for (const v of [s, f, c, self]) {
     const text = JSON.stringify(v);
     assert.ok(!text.includes(owner.user.userId), 'no userId');
     assert.doesNotMatch(text, /medical|blood|phone|email|lat"|lng"/i);
   }
   assert.equal((await t.api('GET', '/riders/nobody_here_x/card', null, stranger.token)).status, 404);
-  // my own view returns the setting
-  assert.equal((await t.api('GET', '/me/road-cred', null, owner.token)).json.privacy.awards, 'me');
+
+  // An older v3.62 build still saves audiences: validated, echoed, and "me" turns the friends item off.
+  const old = await t.api('PUT', '/me/road-cred/privacy', { badges: 'club', awards: 'friends', rideStats: 'me' }, owner.token);
+  assert.equal(old.status, 200, JSON.stringify(old.json));
+  assert.equal(old.json.friendsSee.patches, true);
+  assert.equal(old.json.friendsSee.rideStats, false);
+  assert.equal((await t.api('PUT', '/me/road-cred/privacy', { level: 'public' }, owner.token)).status, 400);
+  const mine = (await t.api('GET', '/me/road-cred', null, owner.token)).json;
+  assert.equal(mine.privacy.rideStats, 'me', 'the old shape is echoed to the owner');
+  assert.equal(mine.friendsSee.rideStats, false);
+  assert.ok(Array.isArray((await card(friend)).badges));
 });
 
-test('club leaderboard: hidden points are {hidden:true} with rank null for others; the rider still sees their own rank', async () => {
+test('club leaderboard: level, points and patch counts are public; an old "me" audience no longer hides them', async () => {
   const a = await rider('Board Alpha');
   const b = await rider('Board Bravo');
   const c = await rider('Board Charlie');
@@ -105,32 +121,34 @@ test('club leaderboard: hidden points are {hidden:true} with rank null for other
 
   const asA = (await t.api('GET', `/crews/${crew.crewId}/leaderboard?period=all`, null, a.token)).json.members;
   const bRow = asA.find((x) => x.username === b.user.username);
-  assert.ok(isHidden(bRow.roadPoints));
-  assert.ok(isHidden(bRow.level));
-  assert.ok(isHidden(bRow.badgesCount));
-  assert.equal(bRow.rank, null, 'hidden points sit unranked');
+  assert.equal(bRow.roadPoints, 100);
+  assert.equal(bRow.level, 1);
+  assert.equal(typeof bRow.badgesCount, 'number');
+  assert.equal(bRow.rank, 1);
   const aRow = asA.find((x) => x.username === a.user.username);
-  assert.equal(aRow.rank, 1);
+  assert.equal(aRow.rank, 2);
   assert.equal(aRow.roadPoints, 50);
   assert.equal(asA.length, 3, 'every member is listed');
+  assert.ok(!JSON.stringify(asA).includes('hidden'));
 
   const asB = (await t.api('GET', `/crews/${crew.crewId}/leaderboard?period=month`, null, b.token)).json.members;
   const meRow = asB.find((x) => x.me);
   assert.equal(meRow.username, b.user.username);
-  assert.equal(meRow.roadPoints, 100);
   assert.equal(meRow.rank, 1, 'the rider sees their own rank');
 });
 
-test('ridingPrivacy off: the setting cannot be changed and everyone reads the default (club)', async () => {
+test('ridingPrivacy off: the old audience route is off, but a rider\'s stored choice is still enforced', async () => {
   const a = await rider('Default Owner');
-  const s = await rider('Default Stranger');
+  const fr = await rider('Default Friend');
+  await befriend(a, fr);
   await rideFor(a.user.userId);
-  await t.api('PUT', '/me/road-cred/privacy', { level: 'everyone', roadPoints: 'everyone' }, a.token);
+  assert.equal((await t.api('PATCH', '/me/privacy', { friendsSee: { patches: false } }, a.token)).status, 200);
   await t.gw.featureFlags.set('ridingPrivacy', false, { reason: 'test' });
   try {
     assert.equal((await t.api('PUT', '/me/road-cred/privacy', { level: 'me' }, a.token)).status, 404);
-    const card = (await t.api('GET', `/riders/${a.user.username}/card`, null, s.token)).json.card;
-    assert.ok(isHidden(card.level) && isHidden(card.roadPoints), 'not in a club together: club default hides');
+    const card = (await t.api('GET', `/riders/${a.user.username}/card`, null, fr.token)).json.card;
+    assert.ok(isHidden(card.badges), 'a switch never overrides the rider\'s "off"');
+    assert.equal(card.roadPoints, 50);
     assert.deepEqual((await t.api('GET', '/me/road-cred', null, a.token)).json.privacy, RC.DEFAULT_PRIVACY);
   } finally { await t.gw.featureFlags.set('ridingPrivacy', true); }
 });

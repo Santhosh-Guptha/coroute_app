@@ -120,6 +120,10 @@ class MemberReport {
   /// When the rider joined, for riders without an uploaded route.
   final int joinedAt;
 
+  /// v3.62 climb: metres this rider climbed (from the uploaded track's GPS heights, or the phone's own number), null
+  /// when not known.
+  final double? climbM;
+
   const MemberReport({
     required this.userId,
     required this.name,
@@ -151,6 +155,7 @@ class MemberReport {
     this.startPlace = '',
     this.endPlace = '',
     this.joinedAt = 0,
+    this.climbM,
   });
 
   factory MemberReport.fromJson(Map<String, dynamic> j) {
@@ -189,6 +194,7 @@ class MemberReport {
       startPlace: j['startPlace']?.toString() ?? '',
       endPlace: j['endPlace']?.toString() ?? '',
       joinedAt: i('joinedAt'),
+      climbM: j['climbM'] is num && (j['climbM'] as num) >= 0 ? (j['climbM'] as num).toDouble() : null,
     );
   }
 }

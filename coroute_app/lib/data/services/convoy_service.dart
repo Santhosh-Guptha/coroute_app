@@ -9,7 +9,7 @@ import '../../domain/net/outbox_eviction.dart';
 import '../../domain/ride/offline_ride_restore.dart';
 import '../../domain/tracking/adaptive_position_rate.dart'; // round 8 adaptive position rate
 import '../../domain/tracking/speed_estimator.dart';
-import 'solo_fix_source.dart' show speedFixOf;
+import 'solo_fix_source.dart' show altAccuracyOf, speedFixOf;
 import '../../domain/tracking/battery_performance_monitor.dart';
 import '../../domain/safety/accel_bucket.dart';
 import '../../domain/safety/cancelled_sos.dart';
@@ -435,6 +435,8 @@ class ConvoyService extends ChangeNotifier {
   GuardedClosePrompt? _guardedClosePrompt;
   String? _lastGuardedCloseAttemptAlertId;
   final Map<String, SosAlertModel> _guardedResolveStash = {};
+  // v3.62 audit: outbox items someone waits on (clientId -> true on ACK, false when the server refused it).
+  final Map<String, Completer<bool>> _ackWaiters = {};
   AskOkNotice? _askOkNotice;
   LateSosPrompt? _lateSosPrompt;
   Timer? _lateSosAutoTimer;
@@ -3404,6 +3406,8 @@ class ConvoyService extends ChangeNotifier {
       accuracyM: accuracy,
       // 3.55 high-altitude care (phone only; 0 = the phone has no altitude).
       altM: position.altitude.isFinite && position.altitude != 0 ? position.altitude : null,
+      // v3.62 climb: the vertical accuracy of that height (same fix, no extra GPS work); null when not reported.
+      altAccM: altAccuracyOf(position),
     );
     recorder?.onFix(fix);
     if (_myFixes.hasListener) _myFixes.add(fix);
@@ -4977,6 +4981,8 @@ class ConvoyService extends ChangeNotifier {
   void _onAck(String? clientId) {
     if (clientId == null || clientId.isEmpty) return;
     _sendingSince.remove(clientId);
+    final waiter = _ackWaiters.remove(clientId);
+    if (waiter != null && !waiter.isCompleted) waiter.complete(true);
     final before = _outbox.length;
     _outbox.removeWhere((i) => i.clientId == clientId);
     if (_outbox.length == before) return;
@@ -5002,6 +5008,8 @@ class ConvoyService extends ChangeNotifier {
     if (c >= 400 && c < 500 && c != 429) {
       final item = _outbox[idx];
       _outbox[idx] = item.copyWith(state: OutboxState.failed, error: message ?? 'Not sent', failedAt: _clock());
+      final waiter = _ackWaiters.remove(clientId);
+      if (waiter != null && !waiter.isCompleted) waiter.complete(false);
       if (item.type == 'ASSIST_ANSWER' && (c == 404 || c == 409)) {
         // Closed (404) or someone else is already responding (409): the request is over for me.
         final id = item.payload['incidentId']?.toString();
@@ -5488,10 +5496,14 @@ class ConvoyService extends ChangeNotifier {
   }
 
   /// Remote non-owner close attempt with Rule 7 guarded check (handles 403 CLOSE_NEEDS_PRESENCE).
-  Future<CloseSosOutcome> closeRemoteSos(String alertId, {ResolveReason reason = ResolveReason.resolved}) async {
+  ///
+  /// v3.62 audit: [promptOnRefusal] false (the "I confirmed it in person" retry) never re-opens the GuardedClose
+  /// prompt on a 403 (the sheet would open again in a loop) and never reports a close it could not see.
+  Future<CloseSosOutcome> closeRemoteSos(String alertId, {ResolveReason reason = ResolveReason.resolved, bool promptOnRefusal = true}) async {
     final gid = _activeGroupId;
     if (gid == null || alertId.isEmpty) return CloseSosOutcome.failed;
     if (!_api.hasToken) {
+      if (!promptOnRefusal) return CloseSosOutcome.failed;
       resolveSosAlert(alertId, reason: reason);
       return CloseSosOutcome.closed;
     }
@@ -5530,6 +5542,7 @@ class ConvoyService extends ChangeNotifier {
       }
       // v3.62: only the presence refusal opens GuardedClose (a 403 NOT_MEMBER is not "go closer").
       final presence = e.code == 'CLOSE_NEEDS_PRESENCE' || e.reason == 'CLOSE_NEEDS_PRESENCE' || (e.code == null && e.reason == null);
+      if (e.statusCode == 403 && presence && !promptOnRefusal) return CloseSosOutcome.guardedNeedsPresence;
       if (e.statusCode == 403 && presence && _featureOn('calmAlerts') && _featureOn('guardedClose')) {
         final c = _allConvoys[gid];
         final target = c?.activeAlerts.where((a) => a.alertId == alertId).firstOrNull;
@@ -5543,9 +5556,70 @@ class ConvoyService extends ChangeNotifier {
       }
       return CloseSosOutcome.failed;
     } catch (_) {
+      if (!promptOnRefusal) return CloseSosOutcome.failed;
       resolveSosAlert(alertId, reason: reason);
       return CloseSosOutcome.closed;
     }
+  }
+
+  /// v3.62 audit: "I confirmed it in person" on the GuardedClose sheet. It used to send the same /resolve the gateway
+  /// had just refused (403 CLOSE_NEEDS_PRESENCE), ignore the answer and close the sheet with nothing done.
+  ///
+  /// Now it first records my presence the way the gateway already accepts it: my "I'm with them" answer
+  /// (SOS_RESPOND WITH_THEM, stored server-side in the alert's responders and shown to the whole group). Only after
+  /// the gateway ACKed that answer (ACK is sent after it is stored) is the close tried again; the gateway's rule-7
+  /// guard stays the only gate and may still refuse. Never reports a close it did not see: anything but
+  /// [CloseSosOutcome.closed] / [CloseSosOutcome.vetoStarted] / [CloseSosOutcome.stillOpen] means "not closed".
+  Future<CloseSosOutcome> confirmInPersonAndClose(String alertId, {Duration ackTimeout = const Duration(seconds: 10)}) async {
+    final c = activeConvoy;
+    final uid = _myUserId;
+    if (c == null || uid == null || alertId.isEmpty) return CloseSosOutcome.failed;
+    final alert = c.activeAlerts.where((a) => a.alertId == alertId).firstOrNull;
+    if (alert == null || alert.userId == uid) return CloseSosOutcome.failed;
+    if (_guardedClosePrompt?.alertId == alertId) {
+      _guardedClosePrompt = null;
+      notifyListeners();
+    }
+    // Already "with them" on the server (not only queued here): presence is recorded, close straight away.
+    final recorded = alert.responders.any((r) => r.userId == uid && r.kind == SosResponseKind.withThem);
+    if (!recorded) {
+      // Without ACKs (old gateway) there is no way to know the answer was stored before the close goes out.
+      if (!_rt.supports(ProtocolFeatures.ack)) return CloseSosOutcome.failed;
+      OutboxItem? item;
+      for (final i in _outbox.reversed) {
+        if (i.type == 'SOS_RESPOND' && !i.isFailed && i.payload['alertId'] == alertId) {
+          if (i.payload['kind'] == SosResponseKind.withThem.wire) item = i;
+          break;
+        }
+      }
+      if (item == null) {
+        if (!respondToSos(alertId, SosResponseKind.withThem)) return CloseSosOutcome.failed;
+        for (final i in _outbox.reversed) {
+          if (i.type == 'SOS_RESPOND' && i.payload['alertId'] == alertId) {
+            item = i;
+            break;
+          }
+        }
+      }
+      final it = item;
+      // Removed already without a refusal = ACKed in the same turn.
+      if (it != null && _outbox.any((i) => i.clientId == it.clientId)) {
+        if (it.isFailed) return CloseSosOutcome.failed;
+        final waiter = _ackWaiters.putIfAbsent(it.clientId, () => Completer<bool>());
+        bool ok;
+        try {
+          ok = await waiter.future.timeout(ackTimeout);
+        } on TimeoutException {
+          ok = false;
+        } finally {
+          _ackWaiters.remove(it.clientId);
+        }
+        if (!ok) return CloseSosOutcome.failed;
+      } else if (it == null) {
+        return CloseSosOutcome.failed;
+      }
+    }
+    return closeRemoteSos(alertId, reason: ResolveReason.resolved, promptOnRefusal: false);
   }
 
   /// Rule 8: Send the queued late SOS now (if [confirmed] is true -> immediate Red, else server CHECKING).
@@ -6277,6 +6351,7 @@ class ConvoyService extends ChangeNotifier {
       rideKind: convoy.rideKind.wire,
       tripDay: convoy.tripDay,
       seats: convoy.capacity, // v3.62: tells a group ride with one rider from a solo ride in the ride log
+      climbM: s?.climbM ?? 0, // v3.62 climb: from this phone's own track (0 = not known)
     );
   }
 

@@ -11,6 +11,8 @@ import 'package:coroute_app/data/services/session_guard.dart';
 import 'package:coroute_app/domain/auth/session_policy.dart';
 import 'package:coroute_app/domain/auth/start_route_policy.dart';
 import 'package:coroute_app/presentation/auth/signed_in_entry.dart';
+import 'package:coroute_app/presentation/splash/deferred_password_change.dart';
+import 'package:coroute_app/presentation/account/change_password_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -119,6 +121,49 @@ void main() {
     test('signed out, or a forced password change outside a ride: Welcome stays', () {
       expect(StartRoutePolicy.welcomeMustYield(authenticated: false, mustChangePassword: false, rideBusy: true), isFalse);
       expect(StartRoutePolicy.welcomeMustYield(authenticated: true, mustChangePassword: true, rideBusy: false), isFalse);
+    });
+  });
+
+  // v3.62 audit: on a restart mid-ride the forced (not dismissable) change-password screen covered the cockpit and
+  // the SOS button. During a ride: Home first, the change is asked when the ride is over.
+  group('forced password change and a ride (StartRoutePolicy.forcedPasswordNow / Later)', () {
+    test('never in front of a ride, SOS or crash countdown', () {
+      expect(StartRoutePolicy.forcedPasswordNow(authenticated: true, mustChangePassword: true, rideBusy: true), isFalse);
+      expect(StartRoutePolicy.forcedPasswordLater(authenticated: true, mustChangePassword: true, rideBusy: true), isTrue);
+    });
+
+    test('outside a ride it is asked at once, as before', () {
+      expect(StartRoutePolicy.forcedPasswordNow(authenticated: true, mustChangePassword: true, rideBusy: false), isTrue);
+      expect(StartRoutePolicy.forcedPasswordLater(authenticated: true, mustChangePassword: true, rideBusy: false), isFalse);
+    });
+
+    test('nothing to ask when not needed or signed out', () {
+      for (final busy in [true, false]) {
+        expect(StartRoutePolicy.forcedPasswordNow(authenticated: true, mustChangePassword: false, rideBusy: busy), isFalse);
+        expect(StartRoutePolicy.forcedPasswordLater(authenticated: true, mustChangePassword: false, rideBusy: busy), isFalse);
+        expect(StartRoutePolicy.forcedPasswordNow(authenticated: false, mustChangePassword: true, rideBusy: busy), isFalse);
+        expect(StartRoutePolicy.forcedPasswordLater(authenticated: false, mustChangePassword: true, rideBusy: busy), isFalse);
+      }
+    });
+
+    testWidgets('DeferredPasswordChange waits for the ride to end, then shows the change', (tester) async {
+      final navKey = GlobalKey<NavigatorState>();
+      final auth = _PwAuth();
+      await tester.pumpWidget(ChangeNotifierProvider<AuthService>.value(
+        value: auth,
+        child: MaterialApp(navigatorKey: navKey, home: const Scaffold(body: Text('cockpit'))),
+      ));
+      var busy = true;
+      await DeferredPasswordChange.tick(navKey.currentState!, auth, () => busy);
+      await tester.pumpAndSettle();
+      expect(find.byType(ChangePasswordScreen), findsNothing);
+      expect(find.text('cockpit'), findsOneWidget);
+
+      busy = false;
+      DeferredPasswordChange.tick(navKey.currentState!, auth, () => busy).ignore();
+      await tester.pumpAndSettle();
+      expect(find.byType(ChangePasswordScreen), findsOneWidget);
+      DeferredPasswordChange.stop();
     });
   });
 
@@ -298,4 +343,14 @@ void main() {
       expect(auth.isAuthenticated, isFalse);
     });
   });
+}
+
+/// v3.62 audit: a signed-in rider with a temporary password (only what DeferredPasswordChange reads).
+class _PwAuth extends ChangeNotifier implements AuthService {
+  @override
+  bool get isAuthenticated => true;
+  @override
+  bool get mustChangePassword => true;
+  @override
+  dynamic noSuchMethod(Invocation invocation) => invocation.isGetter ? null : super.noSuchMethod(invocation);
 }

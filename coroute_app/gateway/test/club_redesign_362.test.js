@@ -307,7 +307,7 @@ test('join requests: "meets N of M" for the admins (counts only); members refuse
   });
 });
 
-test('club Road points total leaves out members who hide their points; values table = POINTS; off = 404', async () => {
+test('club Road points total counts every member (public under "Who sees what"); values table = POINTS; off = 404', async () => {
   const { admin, co, mem, crew } = await club('Points Pack');
   for (const [r, n] of [[admin, 1], [co, 2], [mem, 3]]) {
     for (let i = 0; i < n; i++) await t.gw.convoys.roadCred.award(r.user.userId, 'review', { ref: `pp_${crew.crewId}_${r.user.userId}_${i}` });
@@ -317,11 +317,10 @@ test('club Road points total leaves out members who hide their points; values ta
   assert.deepEqual(all.json.roadPoints, { total: 60, month: 60, countedMembers: 3, hiddenMembers: 0 });
   assert.ok(all.json.level && all.json.level.n >= 1, 'club level still there');
 
-  // mem shows points to friends only: left out for everyone (no subtraction trick).
+  // v3.62 "Who sees what": Road points are public, so an older build's "friends" audience no longer leaves a member out.
   assert.equal((await t.api('PUT', '/me/road-cred/privacy', { roadPoints: 'friends' }, mem.token)).status, 200);
   const hid = await t.api('GET', `/crews/${crew.crewId}/road-cred`, null, admin.token);
-  assert.deepEqual(hid.json.roadPoints, { total: 30, month: 30, countedMembers: 2, hiddenMembers: 1 });
-  assert.deepEqual((await t.api('GET', `/crews/${crew.crewId}/road-cred`, null, mem.token)).json.roadPoints.total, 30, 'the same for the rider who hides');
+  assert.deepEqual(hid.json.roadPoints, { total: 60, month: 60, countedMembers: 3, hiddenMembers: 0 });
 
   const v = await t.api('GET', '/road-cred/values', null, mem.token);
   assert.equal(v.status, 200);

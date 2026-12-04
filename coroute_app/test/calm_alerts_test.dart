@@ -734,6 +734,116 @@ void main() {
       convoys.dispose();
     });
 
+    // v3.62 audit: "I confirmed it in person" sent the same /resolve the gateway had just refused and closed the sheet.
+    // Now: "I'm with them" first (stored by the gateway = presence), the close only after its ACK; a refusal says so
+    // and never re-opens the GuardedClose prompt.
+    test('v3.62 audit: confirmInPersonAndClose records WITH_THEM, waits for the ACK, then closes', () async {
+      SharedPreferences.setMockInitialValues({});
+      FlutterSecureStorage.setMockInitialValues({});
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
+        const MethodChannel('dev.fluttercommunity.plus/charging'),
+        (call) async => null,
+      );
+      const now = 1700000000000;
+      const gid = 'GRP-INPERSON';
+      final convoy = ConvoyModel(
+        groupId: gid,
+        name: 'In Person Pack',
+        joinCode: '778800',
+        createdByUserId: 'usr_lead',
+        createdByUserName: 'Lead',
+        createdAtEpochMs: 1,
+        riders: {
+          'usr_me': RiderModel(userId: 'usr_me', name: 'Captain', lat: 12.9, lng: 77.5, lastSeenEpochMs: now),
+          'usr_b': RiderModel(userId: 'usr_b', name: 'Bala Rao', lat: 12.95, lng: 77.55, lastSeenEpochMs: now),
+        },
+        activeAlerts: [
+          SosAlertModel(alertId: 'SOS-P', userId: 'usr_b', userName: 'Bala Rao', lat: 12.95, lng: 77.55, timestamp: now, status: EmergencyStatus.confirmedAccident),
+        ],
+      );
+      late http.Response Function() resolveAnswer;
+      final order = <String>[];
+      final rt = _FakeRt({ProtocolFeatures.safetyNet, ProtocolFeatures.ack, ProtocolFeatures.respond, ProtocolFeatures.calmAlerts});
+      final api = ApiClient(
+        httpClient: MockClient((req) async {
+          if (req.url.path.endsWith('/convoys/active')) return http.Response(jsonEncode({'convoy': convoy.toJson()}), 200);
+          if (req.url.path.endsWith('/sos/SOS-P/resolve')) {
+            order.add('resolve');
+            return resolveAnswer();
+          }
+          return http.Response('{}', 200);
+        }),
+        storage: const FlutterSecureStorage(),
+      );
+      await api.setToken('tok');
+      final convoys = ConvoyService(api, rt, TripStorageService(api), clock: () => now);
+      await convoys.startSession(token: 'tok', userId: 'usr_me');
+      await Future<void>.delayed(const Duration(milliseconds: 40));
+      bool open() => convoys.activeConvoy!.activeAlerts.any((a) => a.alertId == 'SOS-P');
+      Map<String, dynamic>? respond() => rt.sent.where((m) => m['type'] == 'SOS_RESPOND' && m['alertId'] == 'SOS-P').lastOrNull;
+
+      // 1. ACKed WITH_THEM, then the close is accepted (veto runs on the rider's phone).
+      resolveAnswer = () => http.Response(jsonEncode({'ok': true, 'closed': false, 'pendingClose': {'by': 'usr_me', 'byName': 'Captain', 'vetoUntil': now + 10000}}), 200);
+      var done = convoys.confirmInPersonAndClose('SOS-P');
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      final r1 = respond();
+      expect(r1, isNotNull);
+      expect(r1!['kind'], SosResponseKind.withThem.wire);
+      expect(order, isEmpty, reason: 'no close before the gateway stored "with them"');
+      order.add('ack');
+      rt.emit({'type': 'ACK', 'clientId': r1['clientId']});
+      expect(await done, CloseSosOutcome.vetoStarted);
+      expect(order, ['ack', 'resolve']);
+      expect(convoys.guardedClosePrompt, isNull);
+      expect(open(), isTrue);
+
+      // 2. Presence recorded but the gateway still refuses: guardedNeedsPresence, and no new GuardedClose prompt.
+      order.clear();
+      rt.sent.clear();
+      resolveAnswer = () => http.Response(jsonEncode({'code': 'CLOSE_NEEDS_PRESENCE', 'message': 'Too far'}), 403);
+      done = convoys.confirmInPersonAndClose('SOS-P');
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      rt.emit({'type': 'ACK', 'clientId': respond()!['clientId']});
+      expect(await done, CloseSosOutcome.guardedNeedsPresence);
+      expect(convoys.guardedClosePrompt, isNull);
+      expect(open(), isTrue);
+
+      // 3. The gateway refuses the answer itself (alert full / closed): never tries the close.
+      order.clear();
+      rt.sent.clear();
+      done = convoys.confirmInPersonAndClose('SOS-P');
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      rt.emit({'type': 'ERROR', 'code': 409, 'reason': 'RESPONDERS_FULL', 'message': 'Enough riders', 'clientId': respond()!['clientId']});
+      expect(await done, CloseSosOutcome.failed);
+      expect(order, isEmpty);
+
+      // 4. No ACK in time (no signal): failed, no close sent.
+      rt.sent.clear();
+      expect(await convoys.confirmInPersonAndClose('SOS-P', ackTimeout: const Duration(milliseconds: 50)), CloseSosOutcome.failed);
+      expect(order, isEmpty);
+
+      // 5. Already "with them" on the server: straight to the close.
+      rt.emit({
+        'type': 'SNAPSHOT',
+        'convoy': convoy.copyWith(activeAlerts: [
+          SosAlertModel(
+            alertId: 'SOS-P', userId: 'usr_b', userName: 'Bala Rao', lat: 12.95, lng: 77.55, timestamp: now,
+            status: EmergencyStatus.assistanceArrived,
+            responders: const [SosResponder(userId: 'usr_me', name: 'Captain', kind: SosResponseKind.withThem, at: now)],
+          ),
+        ]).toJson(),
+      });
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      rt.sent.clear();
+      resolveAnswer = () => http.Response(jsonEncode({'ok': true, 'closed': true, 'status': 'RESOLVED'}), 200);
+      expect(await convoys.confirmInPersonAndClose('SOS-P'), CloseSosOutcome.closed);
+      expect(rt.sent.where((m) => m['type'] == 'SOS_RESPOND'), isEmpty);
+      expect(order, ['resolve']);
+
+      expect(CalmAlertCopy.guardedCloseInPersonFailed('Arjun'), 'Could not close the SOS. Ask Arjun or wait for them.');
+      convoys.dispose();
+    });
+
     testWidgets('real-crash CHECKING sends family SMS at 30 s and starts bystander siren +15 s if link drops', (tester) async {
       SharedPreferences.setMockInitialValues({});
       final settings = SettingsService();

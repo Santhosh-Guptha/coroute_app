@@ -34,16 +34,30 @@ class _ClubInviteSheetState extends State<ClubInviteSheet> {
   final Set<String> _picked = {};
   String _q = '';
   String? _error;
+
+  /// v3.62 audit: the friends list failed to load (kept apart from a send error, which keeps the list).
+  String? _loadError;
   bool _busy = false;
 
   @override
   void initState() {
     super.initState();
-    widget.service.invitable(widget.crew.crewId).then((f) {
+    _loadFriends();
+  }
+
+  Future<void> _loadFriends() async {
+    if (_friends != null || _loadError != null) {
+      setState(() {
+        _friends = null;
+        _loadError = null;
+      });
+    }
+    try {
+      final f = await widget.service.invitable(widget.crew.crewId);
       if (mounted) setState(() => _friends = f);
-    }).catchError((Object e) {
-      if (mounted) setState(() => _error = e is ApiException ? e.message : 'Could not load your friends.');
-    });
+    } catch (e) {
+      if (mounted) setState(() => _loadError = e is ApiException ? e.message : 'Check your connection and try again.');
+    }
   }
 
   Future<void> _send() async {
@@ -78,9 +92,12 @@ class _ClubInviteSheetState extends State<ClubInviteSheet> {
           onChanged: (v) => setState(() => _q = v.trim()),
         ),
         const SizedBox(height: 8),
-        if (f == null && _error == null)
+        if (f == null && _loadError != null)
+          // v3.62 audit: a failed load showed an empty list with no way to try again.
+          ErrorState(key: const Key('club_invite_load_error'), title: 'Could not load your friends', message: _loadError, onRetry: _loadFriends)
+        else if (f == null)
           const SkeletonRows(count: 4)
-        else if (f != null && f.isEmpty) ...[
+        else if (f.isEmpty) ...[
           Text('No friends yet.', style: AppText.body),
           const SizedBox(height: 8),
           DsButton(

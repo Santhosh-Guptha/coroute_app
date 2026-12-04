@@ -114,7 +114,21 @@ function deviceStats(raw) {
     maxKmh: Math.round(n('maxKmh', 300)), avgMovingKmh: +n('avgMovingKmh', 300).toFixed(1), stops: Math.round(n('stops', 1000)),
     longestStopMs: n('longestStopMs', 7 * 864e5), firstFixAt: n('firstFixAt', 1e15), lastFixAt: n('lastFixAt', 1e15), points: Math.round(n('points', 1e7)),
   };
+  // v3.62 climb: only when the phone knew it (no key = unknown, never 0 for unknown).
+  const climb = Number(raw.climbM);
+  if (Number.isFinite(climb) && climb >= 0) out.climbM = Math.round(Math.min(climb, 20000));
   return out.points >= 2 && out.lastFixAt >= out.firstFixAt ? out : null;
+}
+
+/**
+ * v3.62 climb: metres climbed for a report row / trip record. The server's own number from the uploaded track's
+ * heights first (elevation.js), else the phone's (clientStats.climbM), else null (unknown). See elevation.js for why.
+ */
+function climbOf(analysis, dev, devTripClimb) {
+  if (analysis && Number.isFinite(analysis.climbM)) return analysis.climbM;
+  if (dev && Number.isFinite(dev.climbM)) return dev.climbM;
+  const c = Number(devTripClimb);
+  return Number.isFinite(c) && c > 0 ? Math.round(Math.min(c, 20000)) : null;
 }
 
 const sumDur = (events, type, userId) => events
@@ -132,12 +146,14 @@ function overspeed(events, userId) {
 }
 
 /**
+ * `deviceClimbByUser` (optional, v3.62): the climb on each rider's device trip record (`climbM`), used like
+ * `deviceStatsByUser` when the server has no track.
  * `deviceStatsByUser` (optional): the numbers each phone computed from its own track, used for a
  * rider whose track never reached the server (older uploads failed, trip closed for uploads).
  * `only` + `previous` (optional, late uploads): only the riders in `only` are analysed again; the
  * others keep their row of the `previous` report (no analysis, no trip document).
  */
-function buildTripReport({ meta, tracksByUser, events, deviceStatsByUser = null, only = null, previous = null }) {
+function buildTripReport({ meta, tracksByUser, events, deviceStatsByUser = null, deviceClimbByUser = null, only = null, previous = null }) {
   const minStopMs = (meta.stopThresholdSeconds ?? 180) * 1000;
   const members = Object.values(meta.members || {});
   const endedAt = meta.endedAtEpochMs || Date.now();
@@ -208,6 +224,9 @@ function buildTripReport({ meta, tracksByUser, events, deviceStatsByUser = null,
       if (byTrack) { stats.reachedDestination = true; stats.reachedVia = byTrack.via; stats.reachedAt = byTrack.at; }
     }
     stats.partlyRecorded = partlyRecorded(stats);
+    // v3.62 climb: additive, only when known (a track without heights, or an older app: no key).
+    const climbM = climbOf(hasTrack ? a : null, dev, hasTrack ? null : deviceClimbByUser?.get?.(m.userId));
+    if (climbM !== null) stats.climbM = climbM;
 
     // Only this rider's own cleaned track, cut at signal gaps (the first point after one has gap: true).
     const trail = hasTrack ? segmentedTrail(a.points, { toleranceM: 20, maxPoints: 4000 }) : [];
@@ -233,6 +252,7 @@ function buildTripReport({ meta, tracksByUser, events, deviceStatsByUser = null,
       createdByUserName: meta.createdByUserName || '',
       rideKind: meta.rideKind || 'together',
       ...(Number(meta.tripDay) > 1 ? { tripDay: Number(meta.tripDay) } : {}),
+      ...(climbM !== null && climbM > 0 ? { climbM } : {}),
       breadcrumbTrail: trail.map((p) => ({ lat: +p.lat.toFixed(5), lng: +p.lng.toFixed(5), speedKmh: p.v || 0, heading: 0, timestamp: p.ts, ...(p.gap ? { gap: true } : {}) })),
       savedAt: Date.now(),
     };
@@ -314,4 +334,4 @@ function tripsNeedingMeta(trips) {
   return [...ids];
 }
 
-module.exports = { buildTripReport, deviceStats, destinationByTrack, sosRecap, sosClosedHow, partlyRecorded, pillionIntervals, splitSeatDistance, tripSeatsOf, tripWire, tripsNeedingMeta, REPORT_VERSION: 2 };
+module.exports = { buildTripReport, deviceStats, climbOf, destinationByTrack, sosRecap, sosClosedHow, partlyRecorded, pillionIntervals, splitSeatDistance, tripSeatsOf, tripWire, tripsNeedingMeta, REPORT_VERSION: 2 };

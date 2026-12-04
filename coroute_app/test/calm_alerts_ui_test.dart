@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -128,6 +129,18 @@ class _UiConvoys extends ChangeNotifier implements ConvoyService {
   bool Function()? rideMoving;
   @override
   int unreadChat(String gid) => 0;
+
+  // v3.62 audit: "I confirmed it in person".
+  CloseSosOutcome inPersonOutcome = CloseSosOutcome.guardedNeedsPresence;
+  int inPersonCalls = 0;
+  int dismissCalls = 0;
+  @override
+  void dismissGuardedClose() => dismissCalls++;
+  @override
+  Future<CloseSosOutcome> confirmInPersonAndClose(String alertId, {Duration ackTimeout = const Duration(seconds: 10)}) async {
+    inPersonCalls++;
+    return inPersonOutcome;
+  }
 
   @override
   dynamic noSuchMethod(Invocation invocation) => invocation.isGetter ? null : super.noSuchMethod(invocation);
@@ -389,5 +402,94 @@ void main() {
     // Clear widget tree cleanly before timers leak
     await tester.pumpWidget(const MaterialApp(home: SizedBox.shrink()));
     await tester.pump(const Duration(milliseconds: 100));
+  });
+
+  // v3.62 audit (items 2 + 13): the GuardedClose buttons wrap to two lines at text x2.0 on a 360 dp phone (the
+  // "Ask <name>" label was cut), and "I confirmed it in person" that the gateway still refuses says so in the sheet
+  // instead of closing it with nothing done.
+  testWidgets('GuardedCloseSheet: two-line labels at x2.0 on 360 dp, in-person refusal is shown', (tester) async {
+    tester.view.physicalSize = const Size(360, 760);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    AppTheme.use(AppPalette.light);
+    addTearDown(() => AppTheme.use(AppPalette.dark));
+    final convoys = _UiConvoys();
+    await tester.pumpWidget(ChangeNotifierProvider<ConvoyService>.value(
+      value: convoys,
+      child: MaterialApp(
+        theme: AppTheme.themeFor(AppPalette.light),
+        home: MediaQuery(
+          data: const MediaQueryData(size: Size(360, 760), textScaler: TextScaler.linear(2.0)),
+          child: Scaffold(
+            body: const GuardedCloseSheet(alertId: 'SOS-7', riderName: 'Kiranmayi Venkataraman', withThemName: 'Arjun Subramaniam'),
+          ),
+        ),
+      ),
+    ));
+    expect(tester.takeException(), isNull);
+    RenderParagraph label(String k) =>
+        tester.renderObject<RenderParagraph>(find
+            .descendant(of: find.byKey(Key(k)), matching: find.descendant(of: find.byType(Text), matching: find.byType(RichText)))
+            .first); // the label, not the icon glyph (an Icon has no Text)
+    for (final k in const ['calm_close_ask_rider', 'calm_close_in_person', 'calm_close_keep_open']) {
+      expect(tester.getSize(find.byKey(Key(k))).height, greaterThanOrEqualTo(64), reason: k);
+      // Wraps instead of being cut on one line; the button grows with it.
+      expect(label(k).size.height, greaterThan(label(k).text.style!.fontSize! * 2.0 * 1.5), reason: '$k wraps');
+      expect(tester.getSize(find.byKey(Key(k))).height, greaterThan(label(k).size.height), reason: '$k grows');
+    }
+
+    // Not cut: the test font draws every glyph 1 em wide (about twice Roboto's width), so x1.0 here is about the
+    // width of x2.0 on a phone.
+    await tester.pumpWidget(ChangeNotifierProvider<ConvoyService>.value(
+      value: convoys,
+      child: MaterialApp(
+        theme: AppTheme.themeFor(AppPalette.light),
+        home: const Scaffold(body: GuardedCloseSheet(alertId: 'SOS-7', riderName: 'Kiranmayi', withThemName: 'Arjun Subramaniam')),
+      ),
+    ));
+    for (final k in const ['calm_close_ask_rider', 'calm_close_in_person', 'calm_close_keep_open']) {
+      expect(label(k).didExceedMaxLines, isFalse, reason: '$k label is cut');
+      expect(tester.getSize(find.byKey(Key(k))).height, greaterThanOrEqualTo(64), reason: k);
+    }
+    expect(tester.takeException(), isNull);
+
+    // Refused again (presence not accepted): the sheet stays with a clear line, nothing closes silently.
+    await tester.ensureVisible(find.byKey(const Key('calm_close_in_person')));
+    await tester.tap(find.byKey(const Key('calm_close_in_person')));
+    await tester.pump();
+    await tester.pump();
+    expect(convoys.inPersonCalls, 1);
+    expect(find.byKey(const Key('calm_close_in_person_error')), findsOneWidget);
+    expect(find.text(CalmAlertCopy.guardedCloseInPersonFailed('Arjun Subramaniam')), findsOneWidget);
+    expect(find.byType(GuardedCloseSheet), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('GuardedCloseSheet.show opens at most one sheet', (tester) async {
+    final convoys = _UiConvoys();
+    late BuildContext ctx;
+    await tester.pumpWidget(ChangeNotifierProvider<ConvoyService>.value(
+      value: convoys,
+      child: MaterialApp(home: Builder(builder: (c) {
+        ctx = c;
+        return const Scaffold(body: SizedBox.shrink());
+      })),
+    ));
+    final first = GuardedCloseSheet.show(ctx, alertId: 'SOS-7', riderName: 'Kiran');
+    expect(GuardedCloseSheet.isShowing, isTrue);
+    final second = GuardedCloseSheet.show(ctx, alertId: 'SOS-7', riderName: 'Kiran');
+    await tester.pumpAndSettle();
+    await second; // the second call is a no-op and completes at once
+    expect(find.byType(GuardedCloseSheet), findsOneWidget);
+    await tester.tap(find.byKey(const Key('calm_close_keep_open')));
+    await tester.pumpAndSettle();
+    var firstDone = false;
+    first.then((_) => firstDone = true).ignore();
+    await tester.pump();
+    expect(firstDone, isTrue);
+    expect(convoys.dismissCalls, 1);
+    expect(find.byType(GuardedCloseSheet), findsNothing);
+    expect(GuardedCloseSheet.isShowing, isFalse);
   });
 }

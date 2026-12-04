@@ -8,13 +8,15 @@
  * registerCrewRoutes (the /crews switch guard runs first).
  *
  * Privacy: no userId leaves these routes (usernames only); hidden items are { hidden: true }, never a blank or the
- * value; medical data, phone, e-mail and positions are never read here.
+ * value; medical data, phone, e-mail and positions are never read here. v3.62 "Who sees what" (src/profile_share.js):
+ * level, Road points and patch counts are public; patches and awards on a card are a friends item.
  */
 const rateLimit = require('express-rate-limit');
 const U = require('./usernames');
 const F = require('./friends');
 const CR = require('./crews');
 const RC = require('./road_cred');
+const PS = require('./profile_share');
 
 const OFF = (feature) => ({ error: 'This feature is turned off for now.', code: 'FEATURE_OFF', feature });
 const NOT_FOUND = { error: 'Crew not found.', code: 'CREW_NOT_FOUND' };
@@ -47,12 +49,15 @@ function registerRoadCredRoutes({ r, repo, hub = null, wrap, flagsOf = () => nul
     noStore(res).json({ ok: true, ...(await rcOf().history(req.user.userId, { before: Number.isFinite(before) && before > 0 ? before : null })) });
   }));
 
+  // Older v3.62 builds: the audiences are still validated and echoed, and translated into "Who sees what"
+  // (src/profile_share.js: "me" turns the matching friends item off). Newer builds use PATCH /me/privacy friendsSee.
   r.put('/me/road-cred/privacy', gate('roadCred', 'ridingPrivacy'), writeLimiter, wrap(async (req, res) => {
     const user = await repo.findUserById(req.user.userId);
     const out = RC.cleanPrivacy(req.body, RC.privacyOf(user));
     if (!out.ok) return res.status(400).json({ error: out.error, code: out.code });
-    await repo.updateUser(user.key, { ridingPrivacy: out.privacy });
-    noStore(res).json({ ok: true, privacy: out.privacy });
+    const friendsSee = PS.friendsFromAudiences(req.body, PS.shareOf(user).friends);
+    await repo.updateUser(user.key, { ridingPrivacy: out.privacy, friendsSee });
+    noStore(res).json({ ok: true, privacy: out.privacy, friendsSee });
   }));
 
   r.put('/me/road-cred/pins', roadCred, writeLimiter, wrap(async (req, res) => {
@@ -137,24 +142,22 @@ function registerRoadCredRoutes({ r, repo, hub = null, wrap, flagsOf = () => nul
   }));
 
   /**
-   * v3.62 club Road points total: the sum over members who show their points to the club or everyone. A member who
-   * shows them to friends or only to themselves is left out for every viewer (a per-viewer sum would let anyone work
-   * out a hidden number by subtraction); `hiddenMembers` says how many were left out.
+   * v3.62 club Road points total: the sum over every member (Road points are public under "Who sees what");
+   * `hiddenMembers` stays in the answer for older builds and is always 0.
    */
   async function clubPoints(rc, crewId) {
     const members = await CR.membersOf(soda, crewId);
     const month = RC.monthKey(rc.now());
-    let total = 0; let monthTotal = 0; let counted = 0; let hidden = 0;
+    let total = 0; let monthTotal = 0; let counted = 0;
     for (const m of members) {
       const u = await repo.findUserById(m.userId).catch(() => null);
       if (!u || u.status === 'BLOCKED') continue;
-      if (!['club', 'everyone'].includes(rc.privacy(u).roadPoints)) { hidden++; continue; }
       const doc = await rc.riderDoc(m.userId);
       total += Number(doc.rp) || 0;
       monthTotal += Number(doc.rpMonth && doc.rpMonth[month]) || 0;
       counted++;
     }
-    return { total, month: monthTotal, countedMembers: counted, hiddenMembers: hidden };
+    return { total, month: monthTotal, countedMembers: counted, hiddenMembers: 0 };
   }
 
   // v3.62 the Road points values table (so the app shows the gateway's numbers instead of a copy).

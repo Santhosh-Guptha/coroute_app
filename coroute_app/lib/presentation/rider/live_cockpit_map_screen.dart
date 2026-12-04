@@ -2810,6 +2810,9 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
       _shownGuardedFor = guarded.alertId;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
+        // v3.62 audit: the incident sheet's "Mark as handled" may already have opened it for this prompt; never a
+        // second one on top (it closes the prompt itself, and the `guarded == null` branch below resets this).
+        if (GuardedCloseSheet.isShowing) return;
         GuardedCloseSheet.show(
           context,
           alertId: guarded.alertId,
@@ -4382,7 +4385,7 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
                       ),
                       onPressed: () => RiderHomeScreen.selectTab(context, HomeTab.alerts),
                       icon: const Icon(Icons.notifications_none_rounded, size: 16),
-                      label: Text('$_activeAlertCount in notifications', style: AppText.caption.copyWith(color: AppTheme.accentText, fontWeight: FontWeight.w600)),
+                      label: Text('$_activeAlertCount in ride alerts', style: AppText.caption.copyWith(color: AppTheme.accentText, fontWeight: FontWeight.w600)),
                     ),
                   ),
                 ),

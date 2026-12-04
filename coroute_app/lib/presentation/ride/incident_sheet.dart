@@ -15,7 +15,6 @@ import '../../data/models/network_wire.dart';
 import '../../data/models/outbox_item.dart';
 import '../../data/models/rider_model.dart';
 import '../../data/models/safety_wire.dart';
-import '../../data/models/sos_alert_model.dart';
 import '../../data/services/convoy_service.dart';
 import '../../data/services/timeline_service.dart';
 import '../../domain/notify/relation.dart';
@@ -27,7 +26,6 @@ import 'emergency_guidance.dart';
 import 'incident_banner.dart';
 import 'incident_view.dart';
 import 'navigate_to.dart';
-import '../widgets/feature_switch.dart';
 
 bool _isIncidentSheetShowing = false;
 
@@ -302,20 +300,19 @@ class IncidentSheetBody extends StatelessWidget {
             onPressed: () async {
               final outcome = await service.closeRemoteSos(id);
               if (!context.mounted) return;
-              if (outcome == CloseSosOutcome.guardedNeedsPresence &&
-                  context.featureOnNow('calmAlerts') &&
-                  context.featureOnNow('guardedClose')) {
-                final alerts = convoy?.activeAlerts ?? const <SosAlertModel>[];
+              if (outcome == CloseSosOutcome.guardedNeedsPresence) {
+                // v3.62 audit: the 403 already set ConvoyService.guardedClosePrompt. The sheet is opened from that
+                // prompt through GuardedCloseSheet.show, which opens at most one (the cockpit listener reacts to the
+                // same prompt; two sheets used to stack). Opened here too only for when no cockpit is mounted.
+                final prompt = service.guardedClosePrompt;
+                if (prompt == null || prompt.alertId != id || GuardedCloseSheet.isShowing) return;
                 await GuardedCloseSheet.show(
                   context,
-                  alertId: id,
-                  riderName: inc.who,
-                  withThemName: service.guardedClosePrompt?.withThemName ??
-                      CalmAlertPolicy.withThemRiderName(
-                        alerts.firstWhere((a) => a.alertId == id, orElse: () => SosAlertModel(alertId: id, userId: inc.subjectUserId, userName: inc.who, lat: inc.lat, lng: inc.lng, alertType: inc.alertType, timestamp: inc.startedAt)),
-                        convoy?.riders ?? const <String, RiderModel>{},
-                      ),
+                  alertId: prompt.alertId,
+                  riderName: prompt.riderName,
+                  withThemName: prompt.withThemName,
                 );
+                if (service.guardedClosePrompt?.alertId == id) service.dismissGuardedClose();
                 return;
               }
               // v3.62 QA: say what happened instead of closing the sheet silently (the SOS used to stay open
@@ -371,9 +368,14 @@ class IncidentSheetBody extends StatelessWidget {
   }
 }
 
-/// Rule 7 (GuardedClose): shown when a rider >100 m away tries to close someone else's SOS
+//// Rule 7 (GuardedClose): shown when a rider >100 m away tries to close someone else's SOS
 /// (server answered 403 CLOSE_NEEDS_PRESENCE).
-class GuardedCloseSheet extends StatelessWidget {
+///
+/// v3.62 audit: only one is ever on screen. The cockpit listener (on [ConvoyService.guardedClosePrompt]) and the
+/// incident sheet's "Mark as handled" both reach it through [show], which does nothing while one is open (two used
+/// to stack). "I confirmed it in person" records my "I'm with them" answer on the gateway, then tries the close
+/// again ([ConvoyService.confirmInPersonAndClose]); a refusal is said in the sheet, it never closes silently.
+class GuardedCloseSheet extends StatefulWidget {
   final String alertId;
   final String riderName;
   final String? withThemName;
@@ -385,13 +387,27 @@ class GuardedCloseSheet extends StatelessWidget {
     this.withThemName,
   });
 
+  // Counted from the sheet's own State (initState / dispose), not from the show() future: if the navigator under
+  // the sheet is torn down, that future never completes, and a flag cleared only there would block every later
+  // sheet. `_opening` covers the frame between the push and the sheet being built.
+  static int _mounted = 0;
+  static bool _opening = false;
+
+  /// True while a GuardedClose sheet is open (the cockpit listener checks it before opening one).
+  static bool get isShowing => _mounted > 0 || _opening;
+
+  /// Opens the sheet unless one is already open (then completes at once).
   static Future<void> show(
     BuildContext context, {
     required String alertId,
     required String riderName,
     String? withThemName,
-  }) =>
-      showModalBottomSheet<void>(
+  }) async {
+    if (isShowing) return;
+    _opening = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) => _opening = false);
+    try {
+      await showModalBottomSheet<void>(
         context: context,
         isScrollControlled: true,
         backgroundColor: AppTheme.card,
@@ -402,15 +418,85 @@ class GuardedCloseSheet extends StatelessWidget {
           withThemName: withThemName,
         ),
       );
+    } finally {
+      _opening = false;
+    }
+  }
+
+  @override
+  State<GuardedCloseSheet> createState() => _GuardedCloseSheetState();
+}
+
+class _GuardedCloseSheetState extends State<GuardedCloseSheet> {
+  bool _busy = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    GuardedCloseSheet._mounted++;
+    GuardedCloseSheet._opening = false;
+  }
+
+  @override
+  void dispose() {
+    GuardedCloseSheet._mounted--;
+    super.dispose();
+  }
+
+  String get _askName {
+    final w = widget.withThemName?.trim() ?? '';
+    return w.isNotEmpty ? w : IncidentSheetBody._first(widget.riderName);
+  }
+
+  Future<void> _inPerson() async {
+    if (_busy) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    final service = context.read<ConvoyService>();
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    final nav = Navigator.of(context);
+    final outcome = await service.confirmInPersonAndClose(widget.alertId);
+    if (!mounted) return;
+    switch (outcome) {
+      case CloseSosOutcome.closed:
+      case CloseSosOutcome.vetoStarted:
+      case CloseSosOutcome.stillOpen:
+        final note = IncidentSheetBody.handledNote(outcome, widget.riderName);
+        nav.maybePop();
+        if (note != null) {
+          messenger?.clearSnackBars();
+          messenger?.showSnackBar(SnackBar(content: Text(note)));
+        }
+      case CloseSosOutcome.guardedNeedsPresence:
+      case CloseSosOutcome.failed:
+        setState(() {
+          _busy = false;
+          _error = CalmAlertCopy.guardedCloseInPersonFailed(_askName);
+        });
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    final askLabel = (withThemName != null && withThemName!.trim().isNotEmpty)
-        ? CalmAlertCopy.guardedCloseAskRider(withThemName!.trim())
-        : CalmAlertCopy.guardedCloseAskFallback;
+    final withThem = widget.withThemName?.trim() ?? '';
+    final askLabel = withThem.isNotEmpty ? CalmAlertCopy.guardedCloseAskRider(withThem) : CalmAlertCopy.guardedCloseAskFallback;
+    final riderName = widget.riderName;
+    final err = _error;
+    // v3.62 audit: labels may wrap (up to three lines; text x2.0 on a 360 dp phone cut "Ask <name>..."); 64 dp is only
+    // the minimum height, the buttons grow with the text.
+    ButtonStyle outlined() => OutlinedButton.styleFrom(
+          foregroundColor: AppTheme.text,
+          side: BorderSide(color: AppTheme.border2, width: 1.5),
+          minimumSize: const Size.fromHeight(64),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        );
     return SafeArea(
       top: false,
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(20, 20, 20, 20),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -425,6 +511,17 @@ class GuardedCloseSheet extends StatelessWidget {
               "You're more than 100 m away from $riderName. Ask $riderName or someone with them before closing.",
               style: TextStyle(color: AppTheme.text2, fontSize: 14, height: 1.4),
             ),
+            if (err != null) ...[
+              const SizedBox(height: 12),
+              Semantics(
+                liveRegion: true,
+                child: Text(
+                  err,
+                  key: const Key('calm_close_in_person_error'),
+                  style: TextStyle(color: AppTheme.sos, fontSize: 14, fontWeight: FontWeight.w700, height: 1.4),
+                ),
+              ),
+            ],
             const SizedBox(height: 16),
             FilledButton.icon(
               key: const Key('calm_close_ask_rider'),
@@ -432,42 +529,52 @@ class GuardedCloseSheet extends StatelessWidget {
                 backgroundColor: AppTheme.primary,
                 foregroundColor: AppTheme.onPrimary,
                 minimumSize: const Size.fromHeight(64),
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
               ),
-              onPressed: () {
-                context.read<ConvoyService>().askOk(alertId);
-                Navigator.of(context).maybePop();
-              },
+              onPressed: _busy
+                  ? null
+                  : () {
+                      context.read<ConvoyService>().askOk(widget.alertId);
+                      Navigator.of(context).maybePop();
+                    },
               icon: const Icon(Icons.question_answer_rounded, size: 20),
-              label: Text(askLabel, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700)),
+              label: Text(
+                askLabel,
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700),
+              ),
             ),
             const SizedBox(height: 10),
             OutlinedButton(
-              style: OutlinedButton.styleFrom(
-                foregroundColor: AppTheme.text,
-                side: BorderSide(color: AppTheme.border2, width: 1.5),
-                minimumSize: const Size.fromHeight(64),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+              key: const Key('calm_close_in_person'),
+              style: outlined(),
+              onPressed: _busy ? null : _inPerson,
+              child: Text(
+                _busy ? CalmAlertCopy.guardedCloseInPersonBusy : CalmAlertCopy.guardedCloseInPerson,
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
               ),
-              onPressed: () {
-                context.read<ConvoyService>().closeRemoteSos(alertId, reason: ResolveReason.resolved).ignore();
-                Navigator.of(context).maybePop();
-              },
-              child: const Text('I confirmed it in person', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
             ),
             const SizedBox(height: 10),
             OutlinedButton(
-              style: OutlinedButton.styleFrom(
-                foregroundColor: AppTheme.text,
-                side: BorderSide(color: AppTheme.border2, width: 1.5),
-                minimumSize: const Size.fromHeight(64),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-              ),
+              key: const Key('calm_close_keep_open'),
+              style: outlined(),
               onPressed: () {
                 context.read<ConvoyService>().dismissGuardedClose();
                 Navigator.of(context).maybePop();
               },
-              child: const Text('Keep alert open', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+              child: const Text(
+                'Keep alert open',
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+              ),
             ),
           ],
         ),

@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../domain/media/avatar_crop.dart';
+import '../../domain/road_cred/riding_privacy.dart' show FriendItem, ProfileShare;
 import '../../domain/notify/notice_dedupe.dart';
 import '../../domain/social/friends_models.dart';
 import '../../domain/social/people_models.dart';
@@ -77,8 +78,16 @@ class MyProfile {
   /// "Let riders find me": found by username prefix and suggested to riders I rode with (default on).
   final bool discoverable;
 
-  /// v3.64: trips and km on my public profile for every rider (friends always see them).
+  /// v3.64: trips and km on my public profile for every rider (friends always see them). v3.62 "Who sees what": the
+  /// totals are always public; only older screens read this.
   final bool publicStats;
+
+  /// v3.62 profile city (a town name) and bio (160 characters at most); '' when not set.
+  final String city;
+  final String bio;
+
+  /// v3.62 "Who sees what": what friends see and whether the bio is shown to everyone.
+  final ProfileShare share;
   final bool adultConfirmed;
   final bool friendsChannelOn;
   final bool nearbyDisabled;
@@ -99,6 +108,9 @@ class MyProfile {
     this.publicLeaderboard = true,
     this.discoverable = true,
     this.publicStats = true,
+    this.city = '',
+    this.bio = '',
+    this.share = ProfileShare.defaults,
     this.adultConfirmed = false,
     this.friendsChannelOn = false,
     this.nearbyDisabled = false,
@@ -121,6 +133,9 @@ class MyProfile {
         publicLeaderboard: raw['publicLeaderboard'] != false,
         discoverable: raw['discoverable'] != false,
         publicStats: raw['publicStats'] != false,
+        city: raw['city'] is String ? raw['city'] as String : '',
+        bio: raw['bio'] is String ? raw['bio'] as String : '',
+        share: ProfileShare.fromJson(raw['friendsSee'], raw['bioPublic']),
         adultConfirmed: raw['adultConfirmed'] == true,
         friendsChannelOn: raw['friendsChannelOn'] == true,
         nearbyDisabled: raw['nearbyDisabled'] == true,
@@ -133,6 +148,58 @@ class MyProfile {
 
   /// When a new username may be chosen (null = now).
   DateTime? get nextUsernameChange => UsernameRules.nextChangeAt(usernameChangedAt);
+
+  /// v3.62: the same profile with new switches (shown at once while they save).
+  MyProfile withShare(ProfileShare next) => MyProfile(
+        username: username,
+        name: name,
+        avatarUrl: avatarUrl,
+        avatarAdjustable: avatarAdjustable,
+        avatarCrop: avatarCrop,
+        avatarOriginalTag: avatarOriginalTag,
+        coverUrl: coverUrl,
+        coverAdjustable: coverAdjustable,
+        publicLeaderboard: publicLeaderboard,
+        discoverable: discoverable,
+        publicStats: publicStats,
+        city: city,
+        bio: bio,
+        share: next,
+        adultConfirmed: adultConfirmed,
+        friendsChannelOn: friendsChannelOn,
+        nearbyDisabled: nearbyDisabled,
+        usernameChangedAt: usernameChangedAt,
+        memberSince: memberSince,
+        inviteCode: inviteCode,
+        inviteLink: inviteLink,
+        shareText: shareText,
+      );
+}
+
+/// v3.62 one ride another rider shows to friends (name, km, date: never a place, a track or a speed).
+@immutable
+class ProfileRide {
+  const ProfileRide({required this.name, required this.km, required this.endedAt});
+  final String name;
+  final double km;
+  final int endedAt;
+
+  static ProfileRide? fromJson(Object? raw) {
+    if (raw is! Map) return null;
+    return ProfileRide(
+      name: raw['name'] is String ? raw['name'] as String : '',
+      km: raw['km'] is num ? (raw['km'] as num).toDouble() : 0,
+      endedAt: raw['endedAt'] is num ? (raw['endedAt'] as num).toInt() : 0,
+    );
+  }
+}
+
+/// v3.62 km in one month ("2026-11") for the friends' ride stats chart.
+@immutable
+class MonthKm {
+  const MonthKm(this.month, this.km);
+  final String month;
+  final double km;
 }
 
 String? _url(Object? v) => avatarPathOf(v);
@@ -161,6 +228,19 @@ class RiderProfile {
   final int mutualFriends;
   final List<String> actions;
   final bool publicStats;
+
+  /// v3.62 "Who sees what": city (public), bio (null when not shown), which friends items this viewer gets (null from
+  /// an older gateway) and the friends items themselves (null when not sent).
+  final String city;
+  final String? bio;
+  final Map<String, bool>? visible;
+  final double? longestTripKm;
+  final double? avgTripKm;
+  final List<MonthKm>? monthly;
+  final List<ProfileRide>? rides;
+  final ProfileRide? lastRide;
+  final List<({String model, int cc})>? garage;
+  final List<({String crewId, String name})>? clubs;
   const RiderProfile({
     required this.username,
     this.avatarUrl,
@@ -178,9 +258,21 @@ class RiderProfile {
     this.mutualFriends = 0,
     this.actions = const [],
     this.publicStats = true,
+    this.city = '',
+    this.bio,
+    this.visible,
+    this.longestTripKm,
+    this.avgTripKm,
+    this.monthly,
+    this.rides,
+    this.lastRide,
+    this.garage,
+    this.clubs,
   });
   factory RiderProfile.fromJson(Map raw) {
     final s = raw['stats'] is Map ? raw['stats'] as Map : null;
+    final vis = raw['visible'] is Map ? raw['visible'] as Map : null;
+    double? d(Object? v) => v is num ? v.toDouble() : null;
     return RiderProfile(
       username: raw['username']?.toString() ?? '',
       avatarUrl: _url(raw['avatarUrl']),
@@ -200,8 +292,27 @@ class RiderProfile {
       mutualFriends: raw['mutualFriends'] is num ? (raw['mutualFriends'] as num).toInt() : 0,
       actions: profileActionsOf(raw['actions']),
       publicStats: raw['publicStats'] != false,
+      city: raw['city'] is String ? raw['city'] as String : '',
+      bio: raw['bio'] is String && (raw['bio'] as String).isNotEmpty ? raw['bio'] as String : null,
+      visible: vis == null ? null : {for (final e in vis.entries) '${e.key}': e.value == true},
+      longestTripKm: d(s?['longestTripKm']),
+      avgTripKm: d(s?['avgTripKm']),
+      monthly: s?['monthly'] is List
+          ? [for (final m in s!['monthly'] as List) if (m is Map && m['month'] is String) MonthKm(m['month'] as String, d(m['km']) ?? 0)]
+          : null,
+      rides: raw['rides'] is List ? [for (final r in raw['rides'] as List) ?ProfileRide.fromJson(r)] : null,
+      lastRide: ProfileRide.fromJson(raw['lastRide']),
+      garage: raw['garage'] is List
+          ? [for (final g in raw['garage'] as List) if (g is Map && g['model'] is String) (model: g['model'] as String, cc: g['cc'] is num ? (g['cc'] as num).toInt() : 0)]
+          : null,
+      clubs: raw['clubs'] is List
+          ? [for (final c in raw['clubs'] as List) if (c is Map && c['name'] is String) (crewId: '${c['crewId'] ?? ''}', name: c['name'] as String)]
+          : null,
     );
   }
+
+  /// v3.62 "Who sees what": is [item] shown to me? An older gateway sends no `visible`: the data decides.
+  bool shows(FriendItem item, {bool hasData = false}) => relation == 'SELF' || (visible == null ? hasData : visible![item.wire] == true);
   bool get hasStats => trips != null;
 
   /// Riding hours and score are friends-only (non-friends may see trips and km).
@@ -501,6 +612,28 @@ class FriendsService extends ChangeNotifier {
       return null;
     } on ApiException catch (e) {
       return e.message;
+    }
+  }
+
+  /// v3.62 "Who sees what": saves every friends switch and the bio switch (PATCH /me/privacy, the whole set each
+  /// time). Shown at once; put back when refused. Null on success, else the message.
+  Future<String?> setShare(ProfileShare next) async {
+    final before = _profile;
+    if (before != null) {
+      _profile = before.withShare(next);
+      _notify();
+    }
+    try {
+      await _api.patch('/me/privacy', next.toJson());
+      return null;
+    } on ApiException catch (e) {
+      _profile = before;
+      _notify();
+      return e.message;
+    } catch (_) {
+      _profile = before;
+      _notify();
+      return 'Could not save. Check your connection.';
     }
   }
 

@@ -8,6 +8,7 @@
  * so nobody is locked out by a rule that is newer than their account.
  */
 const config = require('./config');
+const PS = require('./profile_share');
 
 class ValidationError extends Error {
   constructor(message, fields = {}, status = 422, code = 'INVALID_INPUT') {
@@ -81,12 +82,21 @@ const RULES = {
     if (s.length > config.medicalNotesMax || CONTROL.test(s)) return [null, `Use at most ${config.medicalNotesMax} characters for medical notes, on one line.`];
     return [s];
   },
+  // v3.62 profile city and bio (rules in src/profile_share.js): other riders see them, so they are checked here.
+  city(v) {
+    const [s, error] = PS.cleanCity(v);
+    return error ? [null, error] : [s];
+  },
+  bio(v) {
+    const [s, error] = PS.cleanBio(v);
+    return error ? [null, error] : [s];
+  },
 };
 
 const BLOOD_GROUPS = new Set(['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-']);
 
 /** Fields that may be empty when written (everything else must pass its rule). */
-const MAY_BE_EMPTY = new Set(['vehicleType', 'vehicleNo', 'bloodGroup', 'allergies', 'medicalNotes']);
+const MAY_BE_EMPTY = new Set(['vehicleType', 'vehicleNo', 'bloodGroup', 'allergies', 'medicalNotes', 'city', 'bio']);
 /** On/off fields: must be a real boolean. 3.15: the nearby-rider assistance switches. */
 const SWITCHES = ['smsOptOut', 'assistHelp', 'assistAsk', 'responderMedical'];
 
@@ -179,7 +189,8 @@ const TRIP_ID = /^[A-Za-z0-9_-]{4,80}$/;
 const TRIP_TEXT = { groupId: 40, tripName: 120, startLocationName: 120, destinationName: 120, createdByUserName: 40, rideKind: 20 };
 const TRIP_NUM = ['startTimeEpochMs', 'endTimeEpochMs', 'totalDistanceKm', 'topSpeedKmh', 'avgSpeedKmh', 'riderCount', 'stopCount', 'movingMs', 'restMs', 'tripDay'];
 
-const CLIENT_STATS = ['v', 'distanceM', 'recordedDistanceM', 'gapDistanceM', 'movingMs', 'restMs', 'gapMs', 'maxKmh', 'avgMovingKmh', 'stops', 'longestStopMs', 'firstFixAt', 'lastFixAt', 'points', 'pieces'];
+// v3.62 climb: climbM / descentM (metres, from the phone's GPS heights; absent = unknown).
+const CLIENT_STATS = ['v', 'distanceM', 'recordedDistanceM', 'gapDistanceM', 'movingMs', 'restMs', 'gapMs', 'maxKmh', 'avgMovingKmh', 'stops', 'longestStopMs', 'firstFixAt', 'lastFixAt', 'points', 'pieces', 'climbM', 'descentM'];
 
 function finite(v) { const n = Number(v); return Number.isFinite(n) ? n : 0; }
 
@@ -216,6 +227,9 @@ function tripRecord(t, { maxPoints = config.tripMaxTrailPoints } = {}) {
   const seats = Math.floor(finite(t.seats));
   if (seats > 0) out.seats = Math.min(1000, seats);
   if (typeof t.group === 'boolean') out.group = t.group;
+  // v3.62 climb: metres climbed (share cards, ride summary), only when the phone knew it; never a ranking.
+  const climb = Number(t.climbM);
+  if (Number.isFinite(climb) && climb > 0) out.climbM = Math.round(Math.min(climb, 20000));
   const trail = Array.isArray(t.breadcrumbTrail) ? t.breadcrumbTrail : [];
   out.breadcrumbTrail = downsample(
     trail.filter((p) => p && typeof p === 'object' && Number.isFinite(Number(p.lat)) && Number.isFinite(Number(p.lng))),

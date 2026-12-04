@@ -41,6 +41,7 @@ class StudioInput {
         rideMinutes: d.ridingMs == null ? 0 : (d.ridingMs! / 60000).round(),
         stops: d.stops,
         riders: d.riders,
+        climbM: d.climbM, // v3.62 climb: 0 = not known, the cards leave it off
         nightRide: d.date.hour >= 19 || d.date.hour < 5,
       ),
       payload: ShareItemPayload.rideReport(data: d, link: link),

@@ -7,6 +7,8 @@
 //  * "Before you ride" keeps every text word for word, with no points and no patch line;
 //  * with `roadCred` off nothing asks for /me/road-cred;
 //  * the one-page planner sends the same review (and so the same create call) as the old planner.
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -38,6 +40,7 @@ import 'package:coroute_app/domain/home/home_layout_v362.dart';
 import 'package:coroute_app/domain/trips/trip_plan.dart';
 import 'package:coroute_app/domain/trips/trips_v362.dart';
 import 'package:coroute_app/presentation/commute/commute_screen.dart';
+import 'package:coroute_app/presentation/onboarding/permissions_screen.dart';
 import 'package:coroute_app/presentation/home_trips_v362/explore_v362_screen.dart';
 import 'package:coroute_app/presentation/home_trips_v362/home_v362_screen.dart';
 import 'package:coroute_app/presentation/home_trips_v362/ht_widgets_v362.dart' show HtLevelChip;
@@ -233,7 +236,12 @@ void main() {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(const MethodChannel('flutter.baseflow.com/geolocator'), (_) async => null);
   });
 
+  final askLocation = ExploreV362Screen.askLocation;
+  final currentFix = ExploreV362Screen.currentFix;
+
   tearDown(() {
+    ExploreV362Screen.askLocation = askLocation;
+    ExploreV362Screen.currentFix = currentFix;
     FeatureFlagsService.instance = null;
     AppTheme.use(AppPalette.dark);
     SwrCache.shared.clear();
@@ -280,6 +288,37 @@ void main() {
     await _pump(tester, () => const TripPageScreen(tripId: _trip), trip: _tripJson(status: 'CANCELLED'), scale: 1.3, size: const Size(360, 1600));
     expect(tester.takeException(), isNull);
     expect(find.byKey(const Key('trip_v362_cancelled')), findsOneWidget);
+  });
+
+  // v3.62 audit: "My trips" on a cancelled trip went through pushReplacement and stacked a second My trips.
+  testWidgets('Trips_Cancelled "My trips" goes back to the My trips under it, not a second one', (tester) async {
+    await _pump(
+      tester,
+      () => _launcher((ctx) async {
+        MyTripsScreen.open(ctx);
+        Navigator.of(ctx).push(MaterialPageRoute<void>(builder: (_) => const TripPageScreen(tripId: _trip)));
+      }),
+      trip: _tripJson(status: 'CANCELLED'),
+      size: const Size(360, 1600),
+    );
+    await _go(tester);
+    await tester.ensureVisible(find.byKey(const Key('trip_v362_my_trips')));
+    await tester.tap(find.byKey(const Key('trip_v362_my_trips')));
+    await _settle(tester);
+    expect(tester.takeException(), isNull);
+    expect(find.byType(MyTripsScreen, skipOffstage: false), findsOneWidget);
+    expect(find.byType(TripPageScreen, skipOffstage: false), findsNothing);
+    expect(find.byKey(const Key('go'), skipOffstage: false), findsOneWidget);
+  });
+
+  testWidgets('Trips_Cancelled "My trips" opens My trips on top when none is open', (tester) async {
+    await _pump(tester, () => const TripPageScreen(tripId: _trip), trip: _tripJson(status: 'CANCELLED'), size: const Size(360, 1600));
+    await tester.ensureVisible(find.byKey(const Key('trip_v362_my_trips')));
+    await tester.tap(find.byKey(const Key('trip_v362_my_trips')));
+    await _settle(tester);
+    expect(tester.takeException(), isNull);
+    expect(find.byType(MyTripsScreen), findsOneWidget);
+    expect(find.byType(TripPageScreen, skipOffstage: false), findsOneWidget);
   });
 
   testWidgets('Trips_RSVP sheet offers the three choices and saves the mapped answer', (tester) async {
@@ -575,6 +614,55 @@ void main() {
       await tester.tap(find.text('Show all'));
       await _settle(tester);
       expect(find.byKey(const Key('exp_empty')), findsNothing);
+    });
+
+    // v3.62 audit: a saved range that hides every place kept the rider's sections away, and "Show all" put the same
+    // range back. Now the sections stay, the empty state says why, and "Show all" clears the range.
+    testWidgets('a saved range that hides every place: sections stay, Show all clears the range', (tester) async {
+      ExploreV362Screen.askLocation = () async => true;
+      ExploreV362Screen.currentFix = () async => (28.6139, 77.209); // far from every test place
+      final env = await _pump(tester, () {
+        SharedPreferences.setMockInitialValues({ExploreFeedPrefs.prefsKey: jsonEncode(ExploreFeedPrefs.defaults.copyWith(rangeKm: 50).toJson())});
+        return const ExploreV362Screen();
+      }, size: const Size(360, 2400));
+      expect(find.byKey(const Key('exp_sec_near')), findsOneWidget);
+      final exploreGets = env.api.calls.where((c) => c.contains('explore')).length;
+      await tester.tap(find.byKey(const Key('exp_use_location')));
+      await _settle(tester);
+      // The fix re-sorts on the phone; the feed is not fetched again.
+      expect(env.api.calls.where((c) => c.contains('explore')).length, exploreGets);
+      expect(find.byKey(const Key('exp_use_location')), findsNothing);
+      expect(find.byKey(const Key('exp_results')), findsNothing);
+      expect(find.byKey(const Key('exp_empty')), findsOneWidget);
+      expect(find.text('No place within ~50 km'), findsOneWidget);
+      await tester.tap(find.text('Show all'));
+      await _settle(tester);
+      expect(find.byKey(const Key('exp_empty')), findsNothing);
+      expect(find.byKey(const Key('exp_results')), findsNothing);
+      expect(find.byKey(const Key('exp_sec_near')), findsOneWidget);
+      expect(find.text('Nandi Hills'), findsWidgets);
+    });
+
+    testWidgets('Use my location denied: a message with a way to the Permissions screen', (tester) async {
+      var asked = 0;
+      ExploreV362Screen.askLocation = () async {
+        asked++;
+        return false;
+      };
+      ExploreV362Screen.currentFix = () async => fail('no position without permission');
+      await _pump(tester, () => const ExploreV362Screen(), size: const Size(360, 2400));
+      await tester.tap(find.byKey(const Key('exp_use_location')));
+      await _settle(tester);
+      expect(asked, 1);
+      expect(find.byKey(const Key('exp_location_problem')), findsOneWidget);
+      expect(find.byKey(const Key('exp_use_location')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('exp_location_permissions')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.byType(PermissionsScreen), findsOneWidget);
+      // The Permissions screen waits on the platform with timers; let them run out before the test ends.
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 30));
     });
 
     testWidgets('nothing cached and the server fails: Could not load rides with Try again', (tester) async {

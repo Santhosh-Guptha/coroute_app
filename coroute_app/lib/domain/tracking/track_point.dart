@@ -7,8 +7,11 @@ class TrackPoint {
   final double accuracyM;
 
   /// 3.55 high-altitude care: GPS altitude in metres when the fix had one (null = unknown).
-  /// Used on the phone only; not part of the stored or uploaded track.
+  /// v3.62 climb: also stored in the track queue and uploaded (chunk `alt`), with [altAccM].
   final double? altM;
+
+  /// v3.62 climb: vertical accuracy of [altM] in metres (null = the phone did not report one).
+  final double? altAccM;
 
   const TrackPoint({
     required this.ts,
@@ -17,9 +20,10 @@ class TrackPoint {
     this.speedKmh = 0,
     this.accuracyM = 0,
     this.altM,
+    this.altAccM,
   });
 
-  Map<String, dynamic> toJson() => {'ts': ts, 'lat': lat, 'lng': lng, 'v': speedKmh, 'acc': accuracyM};
+  Map<String, dynamic> toJson() => {'ts': ts, 'lat': lat, 'lng': lng, 'v': speedKmh, 'acc': accuracyM, 'alt': ?altM, 'altAcc': ?altAccM};
 
   factory TrackPoint.fromJson(Map<String, dynamic> j) => TrackPoint(
         ts: (j['ts'] as num).toInt(),
@@ -27,5 +31,7 @@ class TrackPoint {
         lng: (j['lng'] as num).toDouble(),
         speedKmh: (j['v'] as num?)?.toDouble() ?? 0,
         accuracyM: (j['acc'] as num?)?.toDouble() ?? 0,
+        altM: (j['alt'] as num?)?.toDouble(),
+        altAccM: (j['altAcc'] as num?)?.toDouble(),
       );
 }

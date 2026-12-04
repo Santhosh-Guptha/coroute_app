@@ -3,6 +3,11 @@
  * v3.62 Road cred (docs/design/v3.62_redesign/CONTRACT_v3.62.md): rider and club levels, road points (RP ledger),
  * patches (badges), monthly awards, challenges, unlocks and the per-item "who sees my riding" privacy.
  *
+ * v3.62 "Who sees what" (owner, 4 Dec 2026; src/profile_share.js) replaces the per-item audiences for other riders:
+ * level, Road points, the patch count and the ride totals on a card are public; the patches themselves and awards
+ * are a friends item (the rider's "Patches" switch). The stored audiences (`ridingPrivacy`) are only echoed back to
+ * the owner for older v3.62 builds and feed the lazy migration.
+ *
  * Hard rules (pinned by test/road_cred_362.test.js and test/riding_privacy_362.test.js):
  *  - Bragging rights only: never money, prices or prizes.
  *  - Speed is never an input. Ride facts are built from an allowlist (distance, time of day, group size, roles,
@@ -435,8 +440,11 @@ class RoadCred {
 
   isOn(id = 'roadCred') { const f = this.flagsOf(); return !!f && f.isOn(id); }
 
-  /** The rider's per-item privacy; while ridingPrivacy is off everyone gets the default (club) for every item. */
+  /** The rider's stored per-item audiences (older v3.62 builds only; other riders see by src/profile_share.js). */
   privacy(user) { return this.isOn('ridingPrivacy') ? privacyOf(user) : { ...DEFAULT_PRIVACY }; }
+
+  /** v3.62 "Who sees what": may this viewer see the rider's patches and awards (a friends item)? Enforced always. */
+  patchesVisible(user, rel) { return require('./profile_share').visibleTo(user, rel).patches; }
 
   init() {
     if (!this._ready) {
@@ -856,9 +864,9 @@ class RoadCred {
       if (!users.has(a.userId)) users.set(a.userId, await this.repo.findUserById(a.userId).catch(() => null));
       const u = users.get(a.userId);
       if (!u) continue;
-      const rel = viewerId ? await this.relation(viewerId, a.userId) : { self: false, club: true, friend: false };
-      const visible = canSee(this.privacy(u).awards, rel);
-      card.push({ id: a.id, name: a.name, month: a.month, settled: a.settled, rider: visible ? { username: u.username || '', line: a.line } : HIDDEN });
+      // v3.62 "Who sees what": the club's own awards (who won the club's month) are shown to its members; a rider's
+      // awards on their profile card are a friends item (cardFor).
+      card.push({ id: a.id, name: a.name, month: a.month, settled: a.settled, rider: { username: u.username || '', line: a.line } });
     }
     const { allHomeRides, allHomeCounted, ...shown } = counters; // eslint-disable-line no-unused-vars
     return { level, counters: shown, challenges, awards: card };
@@ -889,28 +897,33 @@ class RoadCred {
       unlocks: unlockList(level.n, doc.badges),
       equipped: { ...DEFAULT_EQUIP, ...(doc.equipped || {}) },
       privacy: this.privacy(user),
+      friendsSee: require('./profile_share').shareOf(user).friends, // v3.62 "Who sees what"
     };
   }
 
-  /** A rider card as `viewerId` may see it: hidden items are {hidden:true}. Earned badges only (never a mystery). */
+  /**
+   * A rider card as `viewerId` may see it (v3.62 "Who sees what"): level, Road points, the patch count and the ride
+   * totals for everyone; the patches and awards only for friends while the rider's "Patches" switch is on (else
+   * {hidden:true}, never a blank). Earned badges only (never a mystery).
+   */
   async cardFor(viewerId, target) {
     const rel = await this.relation(viewerId, target.userId);
-    const p = this.privacy(target);
     const doc = await this.riderDoc(target.userId);
     const level = riderLevel(doc.counters, doc.levelHigh);
     const earned = BADGES.filter((x) => doc.badges && doc.badges[x.id]).map((x) => ({ id: x.id, tier: x.tier, name: x.name, detail: x.detail, earnedAt: doc.badges[x.id].earnedAt, pinned: (doc.pins || []).includes(x.id) }));
-    const show = (k, v) => (canSee(p[k], rel) ? v : HIDDEN);
+    const patches = this.patchesVisible(target, rel);
     return {
       username: target.username || '',
-      level: show('level', { n: level.n, name: level.name }),
-      roadPoints: show('roadPoints', num(doc.rp)),
-      badges: show('badges', earned),
-      awards: show('awards', (doc.awards || []).slice().reverse().map((a) => ({ id: a.id, name: a.name, crewName: a.crewName, month: a.month, line: a.line }))),
-      rideStats: show('rideStats', { km: doc.counters.km, rides: doc.counters.rides, groupRides: doc.counters.groupRides, ledOrSwept: doc.counters.ledOrSwept }),
+      level: { n: level.n, name: level.name },
+      roadPoints: num(doc.rp),
+      badgesCount: earned.length,
+      badges: patches ? earned : HIDDEN,
+      awards: patches ? (doc.awards || []).slice().reverse().map((a) => ({ id: a.id, name: a.name, crewName: a.crewName, month: a.month, line: a.line })) : HIDDEN,
+      rideStats: { km: doc.counters.km, rides: doc.counters.rides, groupRides: doc.counters.groupRides, ledOrSwept: doc.counters.ledOrSwept },
     };
   }
 
-  /** Every member with { username, level, roadPoints, badgesCount, rank }; hidden points sit unranked for others. */
+  /** Every member with { username, level, roadPoints, badgesCount, rank } (v3.62: all public, "Who sees what"). */
   async crewLeaderboard(crewId, viewerId, period = 'all') {
     const CR = require('./crews');
     const members = await CR.membersOf(this.soda, crewId);
@@ -921,17 +934,15 @@ class RoadCred {
       const u = await this.repo.findUserById(m.userId).catch(() => null);
       if (!u || u.status === 'BLOCKED') continue;
       const doc = await this.riderDoc(m.userId);
-      const rel = await this.relation(viewerId, m.userId);
-      const p = this.privacy(u);
       const pts = period === 'week' ? num(doc.rpWeek && doc.rpWeek[wk]) : period === 'month' ? num(doc.rpMonth && doc.rpMonth[mo]) : num(doc.rp);
       const lv = riderLevel(doc.counters, doc.levelHigh);
       rows.push({
-        self: m.userId === viewerId, pts, pointsVisible: canSee(p.roadPoints, rel),
+        self: m.userId === viewerId, pts, pointsVisible: true,
         out: {
           username: u.username || '',
-          level: canSee(p.level, rel) ? lv.n : HIDDEN,
-          roadPoints: canSee(p.roadPoints, rel) ? pts : HIDDEN,
-          badgesCount: canSee(p.badges, rel) ? Object.keys(doc.badges || {}).length : HIDDEN,
+          level: lv.n,
+          roadPoints: pts,
+          badgesCount: Object.keys(doc.badges || {}).length,
         },
       });
     }

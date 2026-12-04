@@ -21,6 +21,9 @@ class NotificationSettingsScreen extends StatefulWidget {
 
   static const String title = 'Notifications';
 
+  /// v3.62 alerts vs notifications: the screen's own header says what it is (the inbox is "Notifications").
+  static const String headerTitle = 'Notification settings';
+
   static Future<void> open(BuildContext context) =>
       Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const NotificationSettingsScreen()));
 

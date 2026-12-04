@@ -232,7 +232,7 @@ void main() {
           if (mySos)
             SosAlertModel(alertId: 'A9', userId: 'rider_me', userName: 'Test Rider', lat: 17.4330, lng: 78.3782, timestamp: DateTime.now().millisecondsSinceEpoch),
           if (secondSos)
-            SosAlertModel(alertId: 'A2', userId: 'r_lead', userName: 'Kiran Varma', lat: 17.4390, lng: 78.3820, timestamp: DateTime.now().millisecondsSinceEpoch),
+            SosAlertModel(alertId: 'A2', userId: 'r_lead', userName: 'Kiran Varma', lat: 17.4390, lng: 78.3820, timestamp: DateTime.now().millisecondsSinceEpoch - 60000), // older, so QA's banner leads (no same-ms tie)
         ],
       );
   late _FakeConvoyService lastConvoys;

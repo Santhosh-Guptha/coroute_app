@@ -58,5 +58,11 @@ TrackPoint soloFixFrom(Position p, {int? nowMs, SpeedEstimator? estimator}) {
     accuracyM: p.accuracy.isFinite ? p.accuracy : 0,
     // 3.55 high-altitude care: 0 is what phones report without an altitude.
     altM: p.altitude.isFinite && p.altitude != 0 ? p.altitude : null,
+    altAccM: altAccuracyOf(p),
   );
 }
+
+/// v3.62 climb: the vertical accuracy of a fix's height in metres, or null when the phone did not report one
+/// (Android before 8 and most emulators: the climb is then not known, see ElevationRules).
+double? altAccuracyOf(Position p) =>
+    p.hasAltitudeAccuracy && p.altitudeAccuracy.isFinite && p.altitudeAccuracy > 0 ? p.altitudeAccuracy : null;

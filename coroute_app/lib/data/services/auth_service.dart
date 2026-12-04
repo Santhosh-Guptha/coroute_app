@@ -130,6 +130,10 @@ class AuthService extends ChangeNotifier {
   // 3.55 public username (src/usernames.js on the gateway): shown on the profile and to friends.
   String _username = '';
 
+  // v3.62 profile city and bio (memory only, from /me; other riders see them under "Who sees what").
+  String _city = '';
+  String _bio = '';
+
   // Medical info and the emergency text opt-out: memory only, from /me (never in SharedPreferences).
   String _bloodGroup = '';
   String _allergies = '';
@@ -157,6 +161,10 @@ class AuthService extends ChangeNotifier {
 
   /// 3.55 public username (empty until a 3.55 gateway answered).
   String get username => _username;
+
+  /// v3.62 profile city and bio ('' when not set or not loaded).
+  String get city => _city;
+  String get bio => _bio;
 
   /// Optional medical info: always on the lock screen Medical ID and shared with responders
   /// (group, guardians, riders who accept to help) only while my SOS or crash alert is open.
@@ -352,6 +360,8 @@ class AuthService extends ChangeNotifier {
     _mustChangePassword = u['mustChangePassword'] == true;
     _provider = u['provider']?.toString() ?? _provider;
     if (u.containsKey('username')) _username = u['username']?.toString() ?? '';
+    if (u.containsKey('city')) _city = u['city']?.toString() ?? '';
+    if (u.containsKey('bio')) _bio = u['bio']?.toString() ?? '';
     // Older gateways do not send these: keep what is known instead of clearing it.
     if (u.containsKey('bloodGroup')) {
       _bloodGroup = u['bloodGroup']?.toString() ?? '';
@@ -413,6 +423,8 @@ class AuthService extends ChangeNotifier {
       'mustChangePassword': _mustChangePassword,
       'provider': _provider,
       'username': _username,
+      'city': _city,
+      'bio': _bio,
     };
     await _applyUser({...now, ...payload});
   }
@@ -747,6 +759,41 @@ class AuthService extends ChangeNotifier {
     }
   }
 
+  /// v3.62 Edit profile: saves the name, city and bio (only the ones given) through PATCH /me. The gateway checks
+  /// them again (src/profile_share.js); a refusal comes back as the rider's message and, per field, in [fields].
+  Future<ProfileSaveResult> updateAbout({String? name, String? city, String? bio}) async {
+    final payload = <String, dynamic>{
+      if (name != null) 'name': name.trim(),
+      'city': ?city,
+      'bio': ?bio,
+    };
+    if (payload.isEmpty) return const ProfileSaveResult.ok();
+    try {
+      final res = await _api.patch('/me', payload);
+      if (OfflinePolicy.isQueued(res)) {
+        await _applyQueued(payload);
+        return const ProfileSaveResult.ok(queued: true);
+      }
+      if (res is Map && res['userId'] != null) {
+        await _applyUser(Map<String, dynamic>.from(res));
+      } else {
+        // A reply without the profile (older or proxied answer): keep what was sent.
+        if (city != null) _city = city;
+        if (bio != null) _bio = bio;
+        if (name != null && name.trim().isNotEmpty) _name = name.trim();
+        notifyListeners();
+      }
+      return const ProfileSaveResult.ok();
+    } on ApiException catch (e) {
+      final f = e.body?['fields'];
+      final fields = <String, String>{if (f is Map) for (final x in f.entries) '${x.key}': '${x.value}'};
+      final mine = e.statusCode >= 400 && e.statusCode < 500 && !e.isUnauthorized;
+      return ProfileSaveResult(ok: false, message: mine ? e.message : 'Could not save. Check your connection and try again.', fields: fields);
+    } catch (_) {
+      return const ProfileSaveResult(ok: false, message: 'Could not save. Check your connection and try again.');
+    }
+  }
+
   /// Saves only the nearby riders switches (and the consent) without the rest
   /// of the profile. Shown at once; put back when the server refuses or
   /// cannot be reached. True when saved.
@@ -982,6 +1029,8 @@ class AuthService extends ChangeNotifier {
     _emergencyContactName = null;
     _vehicleNo = null;
     _username = '';
+    _city = '';
+    _bio = '';
     _mustChangePassword = false;
     _bikeOnServer = null;
     _bloodGroup = '';
@@ -1014,4 +1063,21 @@ class AuthService extends ChangeNotifier {
     _clearing = false;
     notifyListeners();
   }
+}
+
+/// v3.62 Edit profile: the outcome of [AuthService.updateAbout].
+class ProfileSaveResult {
+  const ProfileSaveResult({required this.ok, this.message, this.fields = const {}, this.queued = false});
+  const ProfileSaveResult.ok({this.queued = false})
+      : ok = true,
+        message = null,
+        fields = const {};
+  final bool ok;
+  final String? message;
+
+  /// Per-field messages from the gateway ("bio", "city", "name").
+  final Map<String, String> fields;
+
+  /// Saved on the phone, sent when the internet is back.
+  final bool queued;
 }

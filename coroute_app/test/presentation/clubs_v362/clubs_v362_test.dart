@@ -3,6 +3,7 @@
 // checklist shows what is met and what is missing; the condition editor offers the allowed keys only (no Epic or
 // Legendary patch, nothing about safety, speed or medical data, and the saved body carries only the allowed keys);
 // hidden board rows show a lock; and with the switches off the old screens open, unchanged.
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -30,6 +31,7 @@ import 'package:coroute_app/presentation/clubs_v362/club_widgets_v362.dart';
 import 'package:coroute_app/presentation/clubs_v362/com_create_crew_screen.dart';
 import 'package:coroute_app/presentation/clubs_v362/com_find_screen.dart';
 import 'package:coroute_app/presentation/clubs_v362/com_hub_screen.dart';
+import 'package:coroute_app/presentation/road_cred/road_cred_widgets.dart' show RcLoading;
 import 'package:coroute_app/presentation/social/community_widgets.dart';
 import 'package:coroute_app/presentation/social/crew_create_flow.dart';
 import 'package:coroute_app/presentation/social/crew_detail_screen.dart';
@@ -564,6 +566,31 @@ void main() {
       expect(find.textContaining('You accepted these on '), findsOneWidget);
     });
 
+    // v3.62 audit: the club page did not wait for the rules page, so "Accept" showed again on the next visit.
+    testWidgets('about and rules: after Accept, the club page reloads and the rules show as accepted', (tester) async {
+      final api = FakeClubApi(extra: {...v362Answers(), 'GET /crews/$kClub': crewDetailV362(accepted: false)});
+      await _pump(tester, (_) => const ClubPageScreen(crewId: kClub), api: api, size: const Size(360, 2400));
+      Future<void> openRules() async {
+        await tester.ensureVisible(find.byKey(const Key('club_about_more')));
+        await tester.tap(find.byKey(const Key('club_about_more')));
+        await _settle(tester);
+      }
+
+      await openRules();
+      expect(find.byKey(const Key('club_rules_accept')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('club_rules_accept')));
+      await _settle(tester);
+      expect(api.calls, contains('POST /crews/$kClub/rules/accept {}'));
+      api.answers['GET /crews/$kClub'] = crewDetailV362(accepted: true);
+      final gets = api.calls.where((c) => c == 'GET /crews/$kClub').length;
+      tester.state<NavigatorState>(find.byType(Navigator).first).pop();
+      await _settle(tester);
+      expect(api.calls.where((c) => c == 'GET /crews/$kClub').length, greaterThan(gets));
+      await openRules();
+      expect(find.byKey(const Key('club_rules_accept')), findsNothing);
+      expect(find.byKey(const Key('club_rules_accepted_on')), findsOneWidget);
+    });
+
     testWidgets('chat tab: the pinned card on top; admins unpin and pin from the latest messages', (tester) async {
       final env = await _pump(tester, (_) => const ClubPageScreen(crewId: kClub, initialTab: ClubTab.chat), api: v2(), chat: true, size: const Size(360, 2400));
       expect(find.text('Sunday ride: meet at Gachibowli flyover 5:30 am sharp. Full tank please.'), findsOneWidget);
@@ -598,6 +625,40 @@ void main() {
       await _pump(tester, (_) => const ClubPageScreen(crewId: kClub, initialTab: ClubTab.members), api: v2(), flags: {..._allOn, FeatureFlagsService.clubJoinRulesFlag: false}, size: const Size(360, 2400));
       expect(find.textContaining('Meets '), findsNothing);
       expect(find.text('Accepted the house rules'), findsOneWidget);
+    });
+
+    // v3.62 audit: an older search answer that arrives late must not overwrite the newer results.
+    testWidgets('find: a late answer to an older search is dropped', (tester) async {
+      final api = _SlowFindApi();
+      await _pump(tester, (_) => const ComFindScreen(), api: api, size: const Size(360, 1600));
+      String count() => tester.widget<Text>(find.byKey(const Key('com_find_count'))).data!;
+      final all = count();
+      expect(all, isNot('0 communities'));
+      api.hold = Completer<Object?>();
+      await tester.enterText(find.byKey(const Key('com_find_search')), 'old');
+      await _settle(tester); // the debounce fires; the "old" search waits
+      final held = api.hold!;
+      api.hold = null;
+      await tester.enterText(find.byKey(const Key('com_find_search')), 'deccan');
+      await _settle(tester); // the newer search answers at once
+      expect(count(), all);
+      held.complete({'ok': true, 'communities': []});
+      await _settle(tester);
+      expect(count(), all);
+    });
+
+    testWidgets('find: no API client shows an offline message with Try again, not a spinner for good', (tester) async {
+      AppTheme.use(AppPalette.light);
+      final ff = FeatureFlagsService(ApiClient(), autoStart: false)..applyPayload({'flags': {...newScreensOff, ..._allOn}, 'updatedAt': 1}, persist: false);
+      await tester.pumpWidget(ChangeNotifierProvider<FeatureFlagsService>.value(
+        value: ff,
+        child: MaterialApp(theme: AppTheme.themeFor(AppPalette.light), home: const ComFindScreen()),
+      ));
+      await _settle(tester);
+      expect(tester.takeException(), isNull);
+      expect(find.byType(RcLoading), findsNothing);
+      expect(find.byKey(const Key('rc_error')), findsOneWidget);
+      expect(find.text('You are offline. Connect and try again.'), findsOneWidget);
     });
 
     testWidgets('find: sort and city chips go to the gateway; rows show city, friends and rides', (tester) async {
@@ -697,4 +758,20 @@ void main() {
       expect(stampRingText('Deccan Riders Club · Hyderabad'), 'DECCAN RIDERS CLUB · HYDERAB');
     });
   });
+}
+
+/// v3.62 audit: a discover call can be held open (an older search that answers late).
+class _SlowFindApi extends FakeClubApi {
+  _SlowFindApi() : super(extra: v362Answers());
+  Completer<Object?>? hold;
+
+  @override
+  Future<dynamic> get(String path, {Duration timeout = const Duration(seconds: 10)}) {
+    final h = hold;
+    if (h != null && path.startsWith('/communities/discover')) {
+      calls.add('GET $path');
+      return h.future;
+    }
+    return super.get(path, timeout: timeout);
+  }
 }

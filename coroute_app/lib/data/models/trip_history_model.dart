@@ -114,6 +114,10 @@ class TripHistoryModel {
   /// rider in it, because it looked only at [riderCount]. A Community solo ride (one seat) stays solo.
   bool get isGroupRide => group || riderCount > 1 || seats >= 2;
 
+  /// v3.62 climb: metres climbed on the ride (GPS height, smoothed: ElevationGain), 0 when not known. From the
+  /// server's copy (computed from the uploaded track), else this phone's own (`clientStats.climbM`).
+  final double climbM;
+
   bool get hasReport => groupId.isNotEmpty;
 
   /// A convoy trip whose exact report has not reached this phone yet.
@@ -144,6 +148,7 @@ class TripHistoryModel {
     this.tripDay = 1,
     this.seats = 0,
     this.group = false,
+    this.climbM = 0,
   }) : trailPoints = trailPoints ?? breadcrumbTrail.length;
 
   int get durationMinutes {
@@ -176,6 +181,7 @@ class TripHistoryModel {
       if (tripDay > 1) 'tripDay': tripDay,
       if (seats > 0) 'seats': seats,
       if (group) 'group': true,
+      if (climbM > 0) 'climbM': climbM.round(),
       if (clientStats != null) 'clientStats': clientStats,
     };
   }
@@ -184,7 +190,7 @@ class TripHistoryModel {
   Map<String, dynamic> toStorageJson() => {...toJson(), 'breadcrumbTrail': const <Map<String, dynamic>>[]};
 
   /// The same trip with its trail (loaded from the server or kept from memory), and [seats] / [group] when given.
-  TripHistoryModel withTrail(List<TripBreadcrumbPoint> trail, {int? seats, bool? group}) => TripHistoryModel(
+  TripHistoryModel withTrail(List<TripBreadcrumbPoint> trail, {int? seats, bool? group, double? climbM}) => TripHistoryModel(
         tripId: tripId,
         tripName: tripName,
         startLocationName: startLocationName,
@@ -209,6 +215,7 @@ class TripHistoryModel {
         tripDay: tripDay,
         seats: seats ?? this.seats,
         group: group ?? this.group,
+        climbM: climbM ?? this.climbM,
       );
 
   /// The same trip with the convoy's [seats] (kept from the phone's own record when the server's copy has none).
@@ -217,7 +224,14 @@ class TripHistoryModel {
   /// v3.62: the same trip with the [group] flag (kept from the phone's own record when the server's copy has none).
   TripHistoryModel withGroup(bool group) => withTrail(breadcrumbTrail, group: group);
 
+  /// v3.62 climb: the same trip with [climbM] (kept from the phone's own record when the server's copy has none).
+  TripHistoryModel withClimb(double climbM) => withTrail(breadcrumbTrail, climbM: climbM);
+
   factory TripHistoryModel.fromJson(Map<String, dynamic> json) {
+    // v3.62 climb: the trip's own number, else the phone's clientStats (records saved before the field existed).
+    final cs = json['clientStats'];
+    final rawClimb = json['climbM'] is num ? json['climbM'] as num : (cs is Map && cs['climbM'] is num ? cs['climbM'] as num : 0);
+    final climb = rawClimb.isFinite && rawClimb > 0 ? rawClimb.toDouble().clamp(0.0, 20000.0) : 0.0;
     final rawPoints = json['breadcrumbTrail'] as List<dynamic>? ?? [];
     final points = rawPoints
         .whereType<Map<String, dynamic>>()
@@ -248,6 +262,7 @@ class TripHistoryModel {
       tripDay: ((json['tripDay'] as num?)?.toInt() ?? 1) > 0 ? ((json['tripDay'] as num?)?.toInt() ?? 1) : 1,
       seats: ((json['seats'] as num?)?.toInt() ?? 0).clamp(0, 1000),
       group: json['group'] == true,
+      climbM: climb,
       clientStats: json['clientStats'] is Map
           ? {
               for (final e in (json['clientStats'] as Map).entries)

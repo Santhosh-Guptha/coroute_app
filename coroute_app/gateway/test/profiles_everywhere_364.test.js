@@ -49,7 +49,7 @@ test('person card: first name only, picture, unavailable for blocked/deleted, ne
   assert.equal(P.monthOf(Date.UTC(2025, 10, 3)), 'Nov 2025');
 });
 
-test('other riders see picture, cover, member since and trips/km; friends also hours/score; totals can be hidden', async () => {
+test('other riders see picture, cover, member since and trips/km; friends also hours/score; totals are always public (v3.62)', async () => {
   const a = await reg('Asha'); const b = await reg('Bala');
   const v = await profile(a, b.username);
   assert.equal(v.status, 200);
@@ -62,14 +62,15 @@ test('other riders see picture, cover, member since and trips/km; friends also h
   assert.deepEqual(Object.keys(p.stats).sort(), ['totalKm', 'trips']);
   assert.ok(p.actions.includes('add_friend') && p.actions.includes('report') && !p.actions.includes('message'));
   noPii(v.json, b);
-  // "Show my ride totals to everyone" off: no totals for non-friends; friends still see them.
+  // v3.62 "Who sees what" (owner): trips and km are always public. Older apps may still save "Show my ride totals to
+  // everyone" (validated, 200), but it no longer hides the totals.
   assert.equal((await t.api('PATCH', '/me/privacy/public-stats', { publicStats: 'no' }, b.token)).status, 400);
   assert.equal((await t.api('PATCH', '/me/privacy/public-stats', { publicStats: false }, b.token)).status, 200);
-  assert.equal((await profile(a, b.username)).json.profile.stats, undefined);
+  assert.deepEqual(Object.keys((await profile(a, b.username)).json.profile.stats).sort(), ['totalKm', 'trips']);
   await F.sendRequest(t.gw.soda, a.userId, b.userId); await F.sendRequest(t.gw.soda, b.userId, a.userId);
   const fp = (await profile(a, b.username)).json.profile;
   assert.equal(fp.relation, 'FRIENDS');
-  assert.deepEqual(Object.keys(fp.stats).sort(), ['level', 'ridingHours', 'score', 'totalKm', 'trips']);
+  assert.deepEqual(Object.keys(fp.stats).sort(), ['avgTripKm', 'level', 'longestTripKm', 'monthly', 'ridingHours', 'score', 'totalKm', 'trips']);
   assert.ok(fp.actions.includes('message'));
 });
 
