@@ -74,6 +74,38 @@ class FeatureFlagsService extends ChangeNotifier {
   /// v3.62: the new screens and the riding voice (old screens stay when off).
   static const String redesignV362Flag = 'redesignV362';
 
+  /// v3.62 Home v3 (owner, 5 Dec 2026: "B2 · Bold hero", stories row, Bold / Calm layout). Needs `redesignV362` too;
+  /// off: the v3.62 Home stays.
+  static const String homeStoriesV3Flag = 'homeStoriesV3';
+
+  /// v3.62 club-hosted rides (owner, 5 Dec 2026): seats, ask-then-approve, waitlist, road-cost estimate, conditions,
+  /// safety plan, public rides in Explore after a check. Needs `communityRides` too.
+  static const String clubRidesV2Flag = 'clubRidesV2';
+
+  /// v3.62 community feed (owner, 6 Dec 2026): follow public communities, admins' posts, Upcoming trips (list + calendar),
+  /// Interested, early join and community notice limits. Safety alerts are never affected.
+  static const String communityFeedFlag = 'communityFeed';
+
+  /// v3.62 rider feed (owner, 6 Dec 2026: "Instagram feed but for riding and riders"): ride posts with the route (ends
+  /// hidden), photos, route questions, likes, comments, saved routes and rider follows.
+  static const String riderFeedFlag = 'riderFeed';
+
+  /// v3.62 operator trips (owner, 6 Dec 2026): business page, trips with dates, seat requests, Operator mode and the
+  /// trip lead view. Needs `operators` too. Nothing is collected in CoRoute.
+  static const String operatorsV2Flag = 'operatorsV2';
+
+  /// v3.62 trip planner (owner, 6 Dec 2026): multi-day trips with stops, stays, Plan B and a carry list. Same id as
+  /// TripPlannerService.flag.
+  static const String tripPlannerFlag = 'tripPlanner';
+
+  /// v3.62 community-hosted rides (owner, 6 Dec 2026): any crew hosts club-layer rides. Needs `communityRides` and
+  /// `clubRidesV2` too. Same id as PillionSeatsService.communityFlag.
+  static const String communityRidesV2Flag = 'communityRidesV2';
+
+  /// v3.62 pillion seats before the ride (owner, 6 Dec 2026). Same id as PillionSeatsService.pillionFlag. The crash
+  /// check part (`pillionPeerCheck`) is gateway-only.
+  static const String pillionSeatsV2Flag = 'pillionSeatsV2';
+
   /// The live instance, for code without a BuildContext (services). Null in tests without it.
   static FeatureFlagsService? instance;
 

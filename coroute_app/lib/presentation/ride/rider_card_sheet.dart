@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../domain/notify/status_text.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../core/theme/app_theme.dart';
@@ -86,7 +87,7 @@ class RiderCard extends StatelessWidget {
 
   /// 3.55: confirms, then asks [r] for the swap (the answer comes back as a cockpit card).
   static Future<void> _askSwap(BuildContext context, ConvoyService service, RiderModel r, SwapKind kind) async {
-    final first = r.name.split(' ').first;
+    final first = StatusText.safetyNameOr(r.name, 'the rider');
     final ok = await confirmAction(
       context,
       title: kind == SwapKind.bikes ? 'Swap bikes with $first?' : 'Change places with $first?',
@@ -334,15 +335,16 @@ class RiderCard extends StatelessWidget {
           const SizedBox(height: 12),
           RideAlert(
             tier: AlertTier.critical,
-            title: isMe ? 'Your SOS is on' : 'SOS: ${r.name} needs help',
+            title: isMe ? 'Your SOS is on' : 'SOS: ${StatusText.safetyNameOr(r.name, 'A rider')} needs help',
             message: TimelineText.reason(openSos.last.alertType),
           ),
           if (!isMe)
             action(Icons.task_alt_rounded, 'Mark SOS as handled', () async {
               final ok = await confirmAction(
                 context,
-                title: "Mark ${r.name}'s SOS as handled?",
-                message: 'The SOS alert closes for the whole group. Do this only when ${r.name} is safe or help is with them.',
+                // v3.62 QA6: the short safety name, never the full name / surname.
+                title: "Mark ${StatusText.safetyNameOr(r.name, 'this rider')}'s SOS as handled?",
+                message: 'The SOS alert closes for the whole group. Do this only when ${StatusText.safetyNameOr(r.name, 'the rider')} is safe or help is with them.',
                 confirmLabel: 'Mark as handled',
                 destructive: true,
               );
@@ -355,7 +357,7 @@ class RiderCard extends StatelessWidget {
             Navigator.pop(context);
             onShowOnMap(r);
           }, primary: true),
-        if (!isMe && r.phone.isNotEmpty) action(Icons.call_rounded, 'Call ${r.name.split(' ').first}', () => _call(context, r.phone)),
+        if (!isMe && r.phone.isNotEmpty) action(Icons.call_rounded, 'Call ${StatusText.safetyNameOr(r.name, 'the rider')}', () => _call(context, r.phone)),
         if (!isMe && r.emergencyContact.isNotEmpty && openSos.isNotEmpty)
           action(Icons.emergency_rounded, 'Call their emergency contact', () => _call(context, r.emergencyContact)),
         if (!isMe && ic != null)
@@ -412,7 +414,7 @@ class RiderCard extends StatelessWidget {
               if (becomePillion)
                 action(
                   Icons.airline_seat_recline_normal_rounded,
-                  'Ride pillion with ${r.name.split(' ').first}',
+                  'Ride pillion with ${StatusText.safetyNameOr(r.name, 'the rider')}',
                   () => openAsk(SeatChangeKind.becomePillion),
                 ),
             ];
@@ -450,7 +452,7 @@ class RiderCard extends StatelessWidget {
                 content: Text(ok
                     ? (isMe
                         ? 'You are now ${RideRole.label(v)}: ride at the ${RideRole.place(v)} when it is safe.'
-                        : '${r.name.split(' ').first} is now ${RideRole.label(v)} and will be told to move to the ${RideRole.place(v)}.')
+                        : '${StatusText.safetyNameOr(r.name, 'The rider')} is now ${RideRole.label(v)} and will be told to move to the ${RideRole.place(v)}.')
                     : 'Could not change this now. Try again with signal.'),
               ));
             },
@@ -466,7 +468,7 @@ class RiderCard extends StatelessWidget {
               final ok = service.swapRiderRoles(myId, r.userId);
               ScaffoldMessenger.of(context).showSnackBar(SnackBar(
                 content: Text(ok
-                    ? 'Swapping roles with ${r.name.split(' ').first}. You will both be told where to ride.'
+                    ? 'Swapping roles with ${StatusText.safetyNameOr(r.name, 'the rider')}. You will both be told where to ride.'
                     : 'Could not change this now. Try again with signal.'),
               ));
             }),

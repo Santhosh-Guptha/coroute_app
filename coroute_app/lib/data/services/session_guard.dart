@@ -40,8 +40,12 @@ class SessionGuard extends ChangeNotifier {
   bool get pending => _pending;
   SignOutCause? get pendingCause => _pending ? _cause : null;
 
+  /// v3.62 (part B #19): the gateway's reason for the session end that waits (RIDE_HANDOVER), for the notice's words.
+  String? endReason;
+
   /// The notice to show while a sign-out waits ('' when none waits).
-  String get pendingMessage => _pending ? SignOutPolicy.deferredMessage(state, _cause ?? SignOutCause.sessionEnded) : '';
+  String get pendingMessage =>
+      _pending ? SignOutPolicy.deferredMessage(state, _cause ?? SignOutCause.sessionEnded, endReason: endReason) : '';
 
   /// Runs [action] now when nothing safety related runs; otherwise keeps it until the ride is over.
   /// Returns true when it ran now. A later request replaces an earlier waiting one ("everywhere" wins).
@@ -78,6 +82,7 @@ class SessionGuard extends ChangeNotifier {
   }
 
   void _clear() {
+    endReason = null;
     _pending = false;
     _cause = null;
     _action = null;

@@ -41,11 +41,26 @@ const sha256 = (s) => crypto.createHash('sha256').update(String(s)).digest('hex'
 const safeEq = (a, b) => typeof a === 'string' && typeof b === 'string' && a.length === b.length && crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));
 
 class SessionError extends Error {
-  constructor(message, code = 'SESSION_INVALID', status = 401) { super(message); this.name = 'SessionError'; this.code = code; this.status = status; }
+  constructor(message, code = 'SESSION_INVALID', status = 401, reason = undefined) {
+    super(message); this.name = 'SessionError'; this.code = code; this.status = status;
+    // v3.62 (part B #19): why a revoked session ended, when the app should say so (e.g. RIDE_HANDOVER).
+    if (reason) this.reason = reason;
+  }
 }
 
 const MSG_SIGNED_OUT = 'You were signed out. Please sign in again.';
 const MSG_EXPIRED = 'Your session expired. Please sign in again.';
+// v3.62 (part B #19): the old phone after "Sign in here" moved the ride (src/ride_lock.js handOver). Code stays
+// SESSION_INVALID so every app build signs out; the words say why.
+const MSG_HANDOVER = 'You signed in on another phone during your ride, so the ride moved there and this phone was signed out.';
+
+/** The error for a revoked session: the words (and reason) depend on why it was revoked. */
+function revokedSessionError(s) {
+  const why = s && s.revokeReason;
+  if (why === 'IDLE' || why === 'EXPIRED') return new SessionError(MSG_EXPIRED);
+  if (why === 'RIDE_HANDOVER') return new SessionError(MSG_HANDOVER, 'SESSION_INVALID', 401, 'RIDE_HANDOVER');
+  return new SessionError(MSG_SIGNED_OUT);
+}
 
 /**
  * Lifetimes of one kind of session (ms). touchMs: how stale lastSeenAt may get before it is written again.
@@ -255,7 +270,7 @@ class SessionStore {
   async validate(sessionId, userId, { touch = true, maxAgeMs, swr = false } = {}) {
     const s = await this._read(sessionId, { ...(maxAgeMs ? { maxAgeMs } : {}), swr });
     if (!s || s.userId !== userId) throw new SessionError(MSG_SIGNED_OUT);
-    if (s.revokedAt) throw new SessionError(s.revokeReason === 'IDLE' || s.revokeReason === 'EXPIRED' ? MSG_EXPIRED : MSG_SIGNED_OUT);
+    if (s.revokedAt) throw revokedSessionError(s);
     const pol = policyOf(s.kind, config, s);
     const t = this.clock();
     if (pol.idleMs && t - (Number(s.lastSeenAt) || 0) > pol.idleMs) {
@@ -288,7 +303,7 @@ class SessionStore {
     const s = await this._read(sessionId, { fresh: true });
     if (!s || !s.v2) throw new SessionError(MSG_SIGNED_OUT);
     if (kindHint && s.kind !== kindHint && !(kindHint === 'app' && s.kind === 'app')) throw new SessionError(MSG_SIGNED_OUT);
-    if (s.revokedAt) throw new SessionError(MSG_SIGNED_OUT);
+    if (s.revokedAt) throw revokedSessionError(s);
     const t = this.clock();
     const h = sha256(rawToken);
     const pol = policyOf(s.kind, config, s);
@@ -562,4 +577,4 @@ class SessionStore {
   }
 }
 
-module.exports = { SessionStore, SessionError, policyOf, isPhoneKind, PREV_LATE_MAX, uaSummary, COLLECTION, SID_RE, RT_RE, MSG_SIGNED_OUT, MSG_EXPIRED, sha256 };
+module.exports = { SessionStore, SessionError, policyOf, isPhoneKind, PREV_LATE_MAX, uaSummary, COLLECTION, SID_RE, RT_RE, MSG_SIGNED_OUT, MSG_EXPIRED, MSG_HANDOVER, sha256 };

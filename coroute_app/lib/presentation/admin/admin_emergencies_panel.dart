@@ -134,6 +134,9 @@ class AdminEmergency {
   /// False alarms of this rider in the last 30 days (3.15), 0 when unknown.
   final int falseAlarms30d;
 
+  /// v3.62 part D (item 30): own SOS this rider cancelled in the 24 h before this one (3 or more; else 0). A note only.
+  final int frequentFalseAlarms;
+
   const AdminEmergency({
     required this.groupId,
     this.convoyName = '',
@@ -155,6 +158,7 @@ class AdminEmergency {
     this.status = '',
     this.network,
     this.falseAlarms30d = 0,
+    this.frequentFalseAlarms = 0,
   });
 
   factory AdminEmergency.fromJson(Map<String, dynamic> j) {
@@ -183,6 +187,7 @@ class AdminEmergency {
       status: j['status']?.toString() ?? '',
       network: AdminNetSummary.fromJson(j['network']),
       falseAlarms30d: i(j['falseAlarms30d']),
+      frequentFalseAlarms: i(j['frequentFalseAlarms']),
     );
   }
 
@@ -246,6 +251,7 @@ class AdminEmergency {
         status: (status == null || status.isEmpty) ? this.status : status,
         network: network ?? this.network,
         falseAlarms30d: falseAlarms30d,
+        frequentFalseAlarms: frequentFalseAlarms,
       );
 
   bool get isCrash => alertType.toUpperCase() == SosTypes.crash;
@@ -630,6 +636,7 @@ class _EmergencyCard extends StatelessWidget {
       'Helping: $who',
       adminStatusWords(e.status),
       e.network?.text ?? '',
+      if (e.frequentFalseAlarms > 0) 'Frequent false alarms: ${e.frequentFalseAlarms} cancelled in 24 hours',
       if (e.falseAlarms30d > 0) 'False alarms in 30 days: ${e.falseAlarms30d}',
     ].where((l) => l.isNotEmpty).toList();
 

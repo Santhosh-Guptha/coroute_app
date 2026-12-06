@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../domain/notify/status_text.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../../../core/ui/ui.dart';
@@ -49,7 +50,7 @@ class MinimalCockpitStatsRow extends StatelessWidget {
         }
       }
       if (nearest != null && nearest.fromMeM != null) {
-        final name = nearest.rider.name.split(' ').first;
+        final name = StatusText.safetyNameOr(nearest.rider.name, 'Rider');
         final d = formatDistanceRounded(nearest.fromMeM!.abs());
         final isAhead = nearest.ahead ?? (nearest.fromMeM! >= 0);
         relativeText = isAhead ? '$name $d ahead' : '$name $d behind';

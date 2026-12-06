@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Ready to ride</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#2B7A8C}a:hover{color:#1F5F6E}
+</style>
+</helmet>
+<!-- v3.62 fix C: one "Ready to ride" screen replaces up to five gates before a ride (compatibility sheet, Complete your bike,
+     Riders helping riders, checklist, Permissions + Safety health). Shown only when something is pending; all fine = no screen. -->
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #F6F4F0; font-family: Manrope, system-ui, sans-serif; color: #1F2328; overflow: hidden; display: flex; flex-direction: column; padding: 0 16px 16px">
+<div style="height: 32px; display: flex; align-items: center; justify-content: space-between; font-size: 13px; font-weight: 700; color: #4A5A58"><span>9:41</span><span>5G</span></div>
+<div style="display: flex; align-items: center; gap: 8px; margin-top: 4px">
+<button type="button" aria-label="Back" style="width: 48px; height: 48px; border: 0; border-radius: 24px; background: #FFFFFF; font: 700 20px Manrope, sans-serif">&#8592;</button>
+<div><h1 style="font-size: 24px; line-height: 30px; font-weight: 800; margin: 0">Ready to ride</h1>
+<p style="font-size: 14px; line-height: 20px; color: #4A5A58; margin: 0">Safety first, then anything optional.</p></div>
+</div>
+<div style="font-size: 12px; font-weight: 800; color: #4A5A58; letter-spacing: 0.4px; margin: 16px 0 6px">SAFETY</div>
+<div style="display: flex; flex-direction: column; gap: 8px">
+<div style="background: #FFFFFF; border: 1px solid #C0392B; border-radius: 16px; padding: 10px 12px; display: flex; gap: 10px">
+<svg aria-hidden="true" width="22" height="22" viewBox="0 0 22 22"><path d="M11 1l9 4v6c0 5-4 9-9 10-5-1-9-5-9-10V5z" fill="#C0392B"></path><path d="M11 6v6M11 15v1" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round"></path></svg>
+<div style="flex: 1"><div style="font-size: 15px; font-weight: 700">Allow location and alerts</div><div style="font-size: 12px; color: #4A5A58">SOS and your group need them during the ride.</div><div style="color: #2B7A8C; font-size: 14px; font-weight: 700; margin-top: 6px">Allow</div></div></div>
+<div style="background: #FFFFFF; border: 1px solid #E8C59A; border-radius: 16px; padding: 10px 12px; display: flex; gap: 10px">
+<svg aria-hidden="true" width="22" height="22" viewBox="0 0 22 22"><circle cx="11" cy="11" r="9" fill="none" stroke="#2B7A8C" stroke-width="3" stroke-dasharray="40 20"></circle></svg>
+<div style="flex: 1"><div style="font-size: 15px; font-weight: 700">Checking your phone</div><div style="font-size: 12px; color: #4A5A58">First ride on this phone: GPS, sensors, alerts and SOS. About 10 seconds.</div></div></div>
+<div style="background: #FFFFFF; border: 1px solid #E8C59A; border-radius: 16px; padding: 10px 12px; display: flex; gap: 10px">
+<svg aria-hidden="true" width="22" height="22" viewBox="0 0 22 22"><path d="M11 2l10 18H1z" fill="#B76E1E"></path><path d="M11 8v6M11 16.5v.5" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round"></path></svg>
+<div style="flex: 1"><div style="font-size: 15px; font-weight: 700">Crash detection is off</div><div style="font-size: 12px; color: #4A5A58">If you crash, nobody is alerted.</div><div style="color: #2B7A8C; font-size: 14px; font-weight: 700; margin-top: 6px">Turn on</div></div></div>
+</div>
+<div style="font-size: 12px; font-weight: 800; color: #4A5A58; letter-spacing: 0.4px; margin: 14px 0 2px">OPTIONAL</div>
+<div style="font-size: 12px; color: #4A5A58; margin-bottom: 6px">Optional. Skip any of these.</div>
+<div style="display: flex; flex-direction: column; gap: 8px">
+<div style="background: #FFFFFF; border: 1px solid #E4E9E8; border-radius: 16px; padding: 10px 12px; display: flex; gap: 10px">
+<svg aria-hidden="true" width="22" height="22" viewBox="0 0 22 22"><circle cx="11" cy="11" r="9" fill="none" stroke="#2B7A8C" stroke-width="2"></circle></svg>
+<div style="flex: 1"><div style="font-size: 15px; font-weight: 700">Complete your bike</div><div style="font-size: 12px; color: #4A5A58">Your group sees its shape and colour on the map.</div><div style="color: #2B7A8C; font-size: 14px; font-weight: 700; margin-top: 6px">Add</div></div></div>
+<div style="background: #FFFFFF; border: 1px solid #E4E9E8; border-radius: 16px; padding: 10px 12px; display: flex; gap: 10px">
+<svg aria-hidden="true" width="22" height="22" viewBox="0 0 22 22"><circle cx="11" cy="11" r="9" fill="none" stroke="#2B7A8C" stroke-width="2"></circle></svg>
+<div style="flex: 1"><div style="font-size: 15px; font-weight: 700">Riders helping riders</div><div style="font-size: 12px; color: #4A5A58">How nearby riders can help after a crash.</div><div style="color: #2B7A8C; font-size: 14px; font-weight: 700; margin-top: 6px">Read</div></div></div>
+<div style="background: #FFFFFF; border: 1px solid #E4E9E8; border-radius: 16px; padding: 10px 12px; display: flex; gap: 10px">
+<svg aria-hidden="true" width="22" height="22" viewBox="0 0 22 22"><circle cx="11" cy="11" r="9" fill="none" stroke="#2B7A8C" stroke-width="2"></circle></svg>
+<div style="flex: 1"><div style="font-size: 15px; font-weight: 700">Pre-ride checklist</div><div style="font-size: 12px; color: #4A5A58">Fuel, helmet, documents.</div><div style="color: #2B7A8C; font-size: 14px; font-weight: 700; margin-top: 6px">Open</div></div></div>
+</div>
+<div style="flex: 1"></div>
+<div style="font-size: 13px; font-weight: 700; color: #C0392B; text-align: center; margin-bottom: 8px">Fix the red items to start.</div>
+<button type="button" disabled style="height: 52px; border: 0; border-radius: 14px; background: #A9C7CE; color: #FFFFFF; font: 700 16px Manrope, sans-serif">Start ride</button>
+<div style="font-size: 12px; line-height: 17px; color: #4A5A58; text-align: center; margin-top: 8px">Red = needed before any ride. Amber = Start asks once: "Ride without these?". Optional lines are skipped by Start.</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

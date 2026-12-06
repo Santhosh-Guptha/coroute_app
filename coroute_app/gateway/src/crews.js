@@ -134,21 +134,22 @@ function cleanText(raw) {
 }
 const charLen = (s) => [...s].length;
 const PROFANITY = (() => { try { return require('./usernames').PROFANITY; } catch { return []; } })();
+// v3.62 (negative-scenario fix 31): abusive words (English / Hindi / Telugu, leetspeak) -> 422 TEXT_NOT_ALLOWED.
+const TG = require('./text_guard');
+const TEXT_NOT_ALLOWED = 'TEXT_NOT_ALLOWED';
 /** Phone numbers, e-mail addresses and links (no contact details in crew text). */
 function looksLikeContact(s) {
   const digits = s.replace(/[\s().-]/g, '');
   return /\d{7,}/.test(digits) || /[^\s@]+@[^\s@]+\.[a-z]{2,}/i.test(s) || /(https?:\/\/|www\.)/i.test(s);
 }
-/** Never innocent inside a longer word: refused anywhere. */
-const STRONG = Object.freeze(['fuck', 'shit', 'bitch', 'cunt', 'whore', 'slut', 'asshole', 'nigg', 'porn',
-  'chutiya', 'chutia', 'bhenchod', 'behenchod', 'madarchod', 'bsdk', 'gandu']);
 /**
- * Profanity check for crew names, descriptions and polls: STRONG words anywhere, the rest of the
- * username list as whole words (so "Sussex", "Cockpit" or "Kuttanad" are fine).
+ * Profanity check for crew names, descriptions and polls: the username list as whole words (so "Sussex", "Cockpit"
+ * or "Kuttanad" are fine). v3.62: abusive words, also inside a word, are text_guard's job (TEXT_NOT_ALLOWED); the
+ * old "anywhere" list is gone because it refused "Scunthorpe" and "Kshitij".
  */
 function hasProfanity(s) {
-  const k = s.toLowerCase().replace(/[^a-z0-9]/g, '');
-  if (STRONG.some((w) => k.includes(w))) return true;
+  if (TG.hasAbuse(s)) return true;
+  if (s.toLowerCase().replace(/[^a-z]/g, '').includes('porn')) return true;
   const words = s.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
   return words.some((w) => PROFANITY.some((p) => w === p || w === `${p}s`));
 }
@@ -160,6 +161,7 @@ function validateCrewName(raw) {
   if (n < LIMITS.NAME_MIN || n > LIMITS.NAME_MAX || !/[\p{L}\p{N}]/u.test(v)) {
     return { ok: false, code: 'CREW_NAME_FORMAT', message: `A crew name has ${LIMITS.NAME_MIN} to ${LIMITS.NAME_MAX} characters.` };
   }
+  if (TG.hasAbuse(v)) return { ok: false, code: TEXT_NOT_ALLOWED, message: 'Please choose a different name: some words are not allowed on CoRoute.' };
   if (hasProfanity(v)) return { ok: false, code: 'CREW_NAME_NOT_ALLOWED', message: 'Please choose a different name.' };
   if (looksLikeContact(v)) return { ok: false, code: 'CREW_TEXT_CONTACT', message: 'Crew names cannot have phone numbers, e-mail addresses or links.' };
   return { ok: true, value: v };
@@ -170,6 +172,7 @@ function validateDescription(raw) {
   if (typeof raw !== 'string') return { ok: false, code: 'CREW_DESC_FORMAT', message: 'The description must be text.' };
   const v = cleanText(raw);
   if (charLen(v) > LIMITS.DESC_MAX) return { ok: false, code: 'CREW_DESC_FORMAT', message: `The description has up to ${LIMITS.DESC_MAX} characters.` };
+  if (v && TG.hasAbuse(v)) return { ok: false, code: TEXT_NOT_ALLOWED, message: 'Please change the wording of the description: some words are not allowed on CoRoute.' };
   if (v && hasProfanity(v)) return { ok: false, code: 'CREW_DESC_NOT_ALLOWED', message: 'Please change the description.' };
   if (v && looksLikeContact(v)) return { ok: false, code: 'CREW_TEXT_CONTACT', message: 'The description cannot have phone numbers, e-mail addresses or links.' };
   return { ok: true, value: v };
@@ -644,7 +647,9 @@ async function forgetCrewUser(soda, userId) {
   await soda.removeWhere(C.requests, { userId });
   await soda.removeWhere(C.rsvps, { userId });
   const hosted = (await soda.query(C.rides, { hostId: userId }, { limit: 500 })).map(withKey);
-  for (const r of hosted) { await soda.removeWhere(C.rsvps, { rideId: r.rideId }); await soda.remove(C.rides, r.key); }
+  for (const r of hosted) { await soda.removeWhere(C.rsvps, { rideId: r.rideId }); await require('./club_rides').forgetRide(soda, r.rideId); await soda.remove(C.rides, r.key); }
+  // v3.62 club-hosted rides: the rider's ride requests and reports go too.
+  await require('./club_rides').forgetUser(soda, userId);
 }
 
 // ------------------------------------------------------------------ v3.60 communities
@@ -758,7 +763,11 @@ async function ridesOf(soda, crewId, now = Date.now()) {
   const rows = (await soda.query(C.rides, { crewId }, { limit: 500 })).map(withKey);
   const keep = [];
   for (const r of rows) {
-    if (r.startAt < now - LIMITS.RIDE_KEEP_PAST_MS) { await soda.removeWhere(C.rsvps, { rideId: r.rideId }); await soda.remove(C.rides, r.key); } else keep.push(r);
+    if (r.startAt < now - LIMITS.RIDE_KEEP_PAST_MS) {
+      await soda.removeWhere(C.rsvps, { rideId: r.rideId });
+      if (r.club) await require('./club_rides').forgetRide(soda, r.rideId); // v3.62 club ride requests and reports
+      await soda.remove(C.rides, r.key);
+    } else keep.push(r);
   }
   return keep.sort((a, b) => a.startAt - b.startAt);
 }
@@ -883,12 +892,19 @@ const ACCENTS = Object.freeze(['sunrise', 'monsoon', 'night']);
 const CLUB_LIMITS = Object.freeze({ RING_TEXT_MAX: 28, CITY_MAX: 40, HOUSE_RULES_MAX: 10, HOUSE_RULE_MAX: 140, COVER_ZOOM_MAX: 8 });
 const CLUB_FIELDS = Object.freeze(['look', 'city', 'houseRules', 'requireRulesAccept']);
 
-/** public_ride.cleanText with a CrewError (400) carrying `reason` (TOO_LONG | LINK | NUMBER | LANGUAGE | TEXT). */
+/**
+ * public_ride.cleanText with a CrewError (400) carrying `reason` (TOO_LONG | LINK | NUMBER | LANGUAGE | TEXT).
+ * v3.62 (fix 31): bad words (text_guard, or public_ride's own list) are 422 TEXT_NOT_ALLOWED, reason LANGUAGE.
+ */
 function publicText(raw, max, code, label) {
   const { cleanText: clean } = require('./public_ride');
   if (raw !== undefined && raw !== null && typeof raw !== 'string') throw Object.assign(new CrewError(`${label} must be text.`, code, 400), { reason: 'TEXT' });
-  const c = clean(raw === null || raw === undefined ? '' : String(raw).normalize('NFC'), max);
+  const str = raw === null || raw === undefined ? '' : String(raw).normalize('NFC');
+  const notAllowed = () => Object.assign(new CrewError(`${label}: please change the wording. Some words are not allowed on CoRoute.`, TEXT_NOT_ALLOWED, 422), { reason: 'LANGUAGE' });
+  if (TG.hasAbuse(str)) throw notAllowed();
+  const c = clean(str, max);
   if (c.ok) return c.text;
+  if (c.reason === 'LANGUAGE') throw notAllowed();
   const why = { TOO_LONG: `${label} has up to ${max} characters.`, LINK: `${label} cannot have links, e-mail addresses or @handles.`, NUMBER: `${label} cannot have phone numbers.`, LANGUAGE: 'Please change the wording.' }[c.reason] || `${label} is not valid.`;
   throw Object.assign(new CrewError(why, code, 400), { reason: c.reason });
 }
@@ -911,7 +927,8 @@ function validateLook(patch, current = null) {
     if (patch.ringText !== null && typeof patch.ringText === 'string' && charLen(patch.ringText.trim()) > CLUB_LIMITS.RING_TEXT_MAX) {
       throw Object.assign(new CrewError(`Ring text has up to ${CLUB_LIMITS.RING_TEXT_MAX} characters.`, 'RING_TEXT', 400), { key: 'ringText', reason: 'TOO_LONG' });
     }
-    const v = patch.ringText === null ? '' : publicText(patch.ringText, CLUB_LIMITS.RING_TEXT_MAX, 'RING_TEXT', 'Ring text');
+    let v;
+    try { v = patch.ringText === null ? '' : publicText(patch.ringText, CLUB_LIMITS.RING_TEXT_MAX, 'RING_TEXT', 'Ring text'); } catch (e) { throw Object.assign(e, { key: 'ringText' }); }
     out.ringText = v || null;
   }
   return out;
@@ -919,7 +936,10 @@ function validateLook(patch, current = null) {
 
 function validateCity(raw) {
   if (raw === null) return null;
-  return publicText(raw, CLUB_LIMITS.CITY_MAX, 'BAD_CITY', 'The city') || null;
+  const v = publicText(raw, CLUB_LIMITS.CITY_MAX, 'BAD_CITY', 'The city') || null;
+  // v3.62 (fix 13): a town or city, never an address (pin code, "2nd Cross", "Sector 17").
+  if (v && TG.cityTooExact(v)) throw new CrewError('Town or city only, please: no house numbers, pin codes or street names.', 'CITY_TOO_EXACT', 422);
+  return v;
 }
 
 /** Ordered house rules: 0..10 non-empty texts of up to 140 characters each (public text rules). */

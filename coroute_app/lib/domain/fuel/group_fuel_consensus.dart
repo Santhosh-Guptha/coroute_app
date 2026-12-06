@@ -1,4 +1,5 @@
 import '../../data/models/convoy_model.dart';
+import '../notify/status_text.dart';
 import '../../data/models/route_essential.dart';
 
 /// Group fuel consensus engine: calculates the convoy's bottleneck motorcycle
@@ -70,7 +71,7 @@ class GroupFuelConsensus {
       needsStop = false;
     }
 
-    final who = bottleneckName?.split(' ').first ?? 'Rider';
+    final who = StatusText.safetyNameOr(bottleneckName, 'Rider');
     final summary = needsStop
         ? (nearest != null && distToFirstKm != null
             ? '$who has ${minRange.round()} km left. Stop at ${nearest.name} in ${distToFirstKm.toStringAsFixed(1)} km.'

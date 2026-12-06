@@ -1,3 +1,5 @@
+import '../notify/status_text.dart';
+
 /// One rider of the group as the 3.55 group safety checks see it (pure, no Flutter).
 ///
 /// Built from the rider records the phone already has (positions the gateway relays); only
@@ -37,7 +39,8 @@ class GroupSafetyRider {
   bool isFresh(int nowMs) => hasPosition && lastSeenMs > 0 && nowMs - lastSeenMs <= freshMs;
 
   String get firstName {
-    final f = name.trim().split(RegExp(r'\s+')).first;
+    // v3.62 QA6: the short safety name ("QA R.", "K. Srinivas" -> "Srinivas", never a surname).
+    final f = StatusText.safetyName(name);
     return f.isEmpty ? 'your buddy' : f;
   }
 }

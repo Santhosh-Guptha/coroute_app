@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../../domain/notify/status_text.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
@@ -1021,7 +1022,7 @@ class VoiceCommandService extends ChangeNotifier {
           _showDone('No messages', spoken: 'No messages yet.');
         } else {
           final last = msgs.last;
-          final first = last.senderName.split(' ').first;
+          final first = StatusText.safetyNameOr(last.senderName, 'A rider');
           _showAnswer(
             AssistantAnswerView(title: _cap4Words(first), detail: last.text),
             spoken: '$first said: ${last.text}.',
@@ -1134,7 +1135,7 @@ class VoiceCommandService extends ChangeNotifier {
       _showDone('Not allowed', spoken: 'Emergency and favourites only.');
       return;
     }
-    final first = match.name.split(' ').first;
+    final first = StatusText.safetyNameOr(match.name, 'the rider');
     _showDone('Calling $first', spoken: 'Calling $first.');
     await (phoneDialer?.call(match.phone) ?? Future.value(false));
   }
@@ -1280,7 +1281,7 @@ class VoiceCommandService extends ChangeNotifier {
         }
         final dM = GeoMath.haversine(me.lat, me.lng, target.lat, target.lng);
         final dist = dM < 1000 ? '${dM.round()} m' : '${(dM / 1000).toStringAsFixed(1)} km';
-        final first = target.name.split(' ').first;
+        final first = StatusText.safetyNameOr(target.name, 'A rider');
         _showAnswer(
           AssistantAnswerView(
             title: '$first · $dist',

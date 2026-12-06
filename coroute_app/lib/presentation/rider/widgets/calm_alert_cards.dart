@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/ui/design_kit.dart';
+import '../../../domain/notify/status_text.dart';
 import '../../../domain/safety/calm_alert_policy.dart';
 
 /// Slim 1-line top amber banner shown to the pack while 1-2 nearest riders check (PackCalm).
@@ -483,7 +484,7 @@ class PackRedCard extends StatelessWidget {
                 onPressed: onNavigate,
                 icon: const Icon(Icons.navigation_rounded, size: 22),
                 label: Text(
-                  'Navigate to $riderName',
+                  'Navigate to ${StatusText.safetyNameOr(riderName, 'the rider')}', // v3.62 QA6: short safety name
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),

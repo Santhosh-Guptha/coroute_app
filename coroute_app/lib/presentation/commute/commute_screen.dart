@@ -18,6 +18,7 @@ import '../garage/complete_bike_sheet.dart';
 import '../home/ride_start_view.dart' show RideStartView;
 import '../home_trips_v362/ht_widgets_v362.dart';
 import '../map_picker/map_picker_screen.dart';
+import '../ride_ready/ride_ready_screen.dart'; // v3.62 fix C
 
 part 'commute_v362.dart';
 
@@ -63,10 +64,13 @@ class _CommuteScreenState extends State<CommuteScreen> {
 
   Future<void> _start(SavedPlace p) async {
     if (_starting) return;
-    if (!await PreRideCompatGate.ensure(context)) return;
-    if (!mounted) return;
     final auth = context.read<AuthService>();
-    final gate = await BikeGate.ensureReady(context, pillionAccount: auth.isPillion, allowPillion: false);
+    // v3.62 fix C: one "Ready to ride" screen with redesignV362 on; off, the old two gates unchanged.
+    final gate = await RideReadyGate.run(context, legacy: () async {
+      if (!await PreRideCompatGate.ensure(context)) return BikeGateResult.cancelled;
+      if (!mounted) return BikeGateResult.cancelled;
+      return BikeGate.ensureReady(context, pillionAccount: auth.isPillion, allowPillion: false);
+    });
     if (gate == BikeGateResult.cancelled || !mounted) return;
     setState(() => _starting = true);
     final convoys = context.read<ConvoyService>();

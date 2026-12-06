@@ -7,6 +7,7 @@ import 'data/services/trip_calendar_sync.dart'; // v3.57.7 trips in the phone ca
 import 'data/services/offline_sync.dart'; // v3.57.8 offline sync
 import 'presentation/widgets/offline_status.dart';
 import 'data/services/saved_places_store.dart'; // v3.57.7 daily commute
+import 'data/services/home_v3_prefs.dart'; // v3.62 Home v3: AppLayoutStore, StoriesSeenStore
 import 'data/services/notification_prefs_service.dart'; // v3.64 notification categories and quiet hours
 import 'data/services/ride_essentials_coordinator.dart';
 import 'data/services/route_essentials_service.dart';
@@ -126,9 +127,11 @@ import 'data/services/rescue_finder_service.dart';
 import 'presentation/rescue/rescue_beacon_host.dart';
 import 'presentation/splash/splash_screen.dart';
 import 'presentation/widgets/push_router_host.dart'; // 3.55 push notifications
+import 'presentation/operators/operator_openers.dart'; // v3.62 operator trips in Events
 import 'presentation/widgets/startup_warmup.dart'; // round 7 idle precache
 import 'presentation/settings/intel_prompt_host.dart';
 import 'data/services/private_places_store.dart';
+import 'data/services/text_size_store.dart';
 import 'package:coroute_app/core/ui/coroute_logo.dart';
 
 /// Lets services navigate (sign-out on session expiry, deep links) without a BuildContext.
@@ -138,6 +141,7 @@ final GlobalKey<NavigatorState> appNavigatorKey = GlobalKey<NavigatorState>();
 /// (docs/features_355/diagnostics_logs.md). The binding is initialised inside the same zone.
 void main() {
   registerNativeLicenses(); // round 8: RNNoise attribution in the licences page
+  registerOperatorOpeners(); // v3.62 Events "Operator trips" cards open the operator trip page
   runZonedGuarded<Future<void>>(_main, (error, stack) {
     DiagLog.caught(DiagCat.errors, 'uncaught_zone', error, stack);
     // Still printed to the console / logcat as before the guarded zone.
@@ -230,6 +234,8 @@ Future<void> _main() async {
   // Install time for the store-rating prompt (never in the first days after install).
   ReviewPromptStore.markFirstSeen().ignore();
   SystemChrome.setSystemUIOverlayStyle(AppTheme.overlayStyle);
+  // v3.62 QA: the rider's in-app text size, read before the first frame so screens don't jump.
+  await TextSizeStore.shared.load().timeout(const Duration(milliseconds: 400), onTimeout: () {});
   runApp(CoRouteApp(theme: theme, settings: settings));
   WidgetsBinding.instance.waitUntilFirstFrameRasterized.then((_) {
     PerfStats.instance.add('cold_start', coldStart.elapsedMilliseconds);
@@ -476,7 +482,13 @@ class CoRouteApp extends StatelessWidget {
           final store = SavedPlacesStore();
           final auth = ctx.read<AuthService>();
           void follow() {
-            if (!auth.isLoading) store.useRider(auth.currentUserId).ignore();
+            if (!auth.isLoading) {
+              store.useRider(auth.currentUserId).ignore();
+              // v3.62 Home v3: the rider's app-wide layout (Bold / Calm) and opened stories follow the signed-in rider
+              // from start-up, so every tab reads the right layout without Home opening first; signed out = Bold.
+              AppLayoutStore.shared.useRider(auth.currentUserId).ignore();
+              StoriesSeenStore.shared.useRider(auth.currentUserId).ignore();
+            }
           }
 
           auth.addListener(follow);
@@ -1170,9 +1182,12 @@ class _App extends StatelessWidget {
       home: const SplashScreen(),
       builder: (context, child) {
         // Large text is honoured up to 1.3x (every screen is laid out for it); beyond that it is capped.
+        // v3.62 QA: the rider can also pick a text size inside the app (Settings → Appearance & language → Text size).
         final mq = MediaQuery.of(context);
-        return MediaQuery(
-          data: mq.copyWith(textScaler: TextScaler.linear(mq.textScaler.scale(1.0).clamp(0.85, 1.3).toDouble())),
+        return ListenableBuilder(
+          listenable: TextSizeStore.shared,
+          builder: (context, _) => MediaQuery(
+          data: mq.copyWith(textScaler: TextScaler.linear(TextSizeStore.shared.choice.scaleFor(mq.textScaler.scale(1.0)))),
           // Round 10 rescue beacon: the victim's beacon screen over the lock screen + the screen flash.
           child: RescueBeaconHost(
             navigatorKey: appNavigatorKey,
@@ -1212,6 +1227,7 @@ class _App extends StatelessWidget {
             ),
           ),
           ), // Round 10 RescueBeaconHost
+          ),
         );
       },
     );
@@ -1451,6 +1467,9 @@ class _SessionBinderState extends State<_SessionBinder> with WidgetsBindingObser
         pendingEmergencyTexts: safety?.emergencyTextsPending ?? false,
       );
     };
+    // v3.62 (part B #21): a deleted / blocked account's data purge that waited for a ride or SOS when the app was
+    // killed runs now, once nothing safety related runs.
+    auth.resumePendingAccountPurge(busy: () => SessionGuard.instance.busy).ignore();
     // Round 4 app lock: armed only while signed in; the cold-start check runs once the saved session is read.
     final lock = context.read<AppLockService>();
     lock.signedIn = () => auth.isAuthenticated;

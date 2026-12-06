@@ -2,6 +2,7 @@ import '../../data/models/network_wire.dart';
 import '../../data/models/rider_model.dart';
 import '../../data/models/safety_wire.dart';
 import '../../data/models/sos_alert_model.dart';
+import '../notify/status_text.dart';
 import '../tracking/geo_math.dart';
 
 /// Alert visibility/severity levels for Calm Alerts (v3.58.2).
@@ -216,6 +217,18 @@ class CalmAlertPolicy {
 class CalmAlertCopy {
   CalmAlertCopy._();
 
+  // v3.62 QA6: these texts showed the full name ("QA Rookie") or a bare "QA". They use the short safety name
+  // (StatusText.safetyName: "QA R.", "K. Srinivas" -> "Srinivas", never a surname); [_s] starts a sentence.
+  static String _s(String name) {
+    final n = StatusText.safetyName(name);
+    return n.isEmpty ? 'A rider' : n;
+  }
+
+  static String _m(String name) {
+    final n = StatusText.safetyName(name);
+    return n.isEmpty ? 'the rider' : n;
+  }
+
   // Countdown card (Main)
   static const String mainTitle = 'Possible fall. Are you OK?';
   static const String mainBody = "Your phone felt a hard jolt. If you don't answer, we ask for help when the timer ends.";
@@ -224,7 +237,7 @@ class CalmAlertCopy {
   static String checkingOnYou(String checkerName) => '$checkerName is checking on you';
 
   // Nearby peer ask card (NearbyAsk)
-  static String nearbyAskTitle(String riderName) => '$riderName may have fallen. Close to you';
+  static String nearbyAskTitle(String riderName) => '${_s(riderName)} may have fallen. Close to you';
   static const String nearbyAskBody = 'You are the closest rider. Confirm only if you can see them.';
   static const String askOkButton = 'OK, riding';
   static const String askHelpButton = 'Needs help';
@@ -241,18 +254,18 @@ class CalmAlertCopy {
   static String packCalmBanner(String riderName, String? checkerName) {
     final c = (checkerName ?? '').trim();
     return c.isEmpty
-        ? 'Checking on $riderName. Hold steady.'
-        : 'Checking on $riderName. $c is closest. Hold steady.';
+        ? 'Checking on ${_m(riderName)}. Hold steady.'
+        : 'Checking on ${_m(riderName)}. $c is closest. Hold steady.';
   }
 
   static String packGreenBanner(String riderName, {String? checkerName}) {
     final c = (checkerName ?? '').trim();
-    return c.isEmpty ? '$riderName is safe. Keep riding.' : '$riderName is safe, confirmed by $c. Keep riding.';
+    return c.isEmpty ? '${_s(riderName)} is safe. Keep riding.' : '${_s(riderName)} is safe, confirmed by $c. Keep riding.';
   }
 
   // Pack Red & NearestGo
   static String packRedTitle(String riderName, String distanceText) =>
-      distanceText.isEmpty ? '$riderName needs help' : '$riderName needs help. $distanceText';
+      distanceText.isEmpty ? '${_s(riderName)} needs help' : '${_s(riderName)} needs help. $distanceText';
   static const String packRedFollowHint = 'Tap to navigate. Stay safe on the road.';
   static const String nearestGoFollowHint = 'You are nearest. Follow the green route.';
 
@@ -269,22 +282,21 @@ class CalmAlertCopy {
   static const String lateSosSafeButton = "I'm safe";
 
   // Guarded close sheet (GuardedClose)
-  static String guardedCloseTitle(String riderName) => 'Confirm $riderName is safe';
-  static String guardedCloseAskRider(String withThemName) => 'Ask $withThemName (with them)';
+  static String guardedCloseTitle(String riderName) => 'Confirm ${_m(riderName)} is safe';
+  static String guardedCloseAskRider(String withThemName) => 'Ask ${_m(withThemName)} (with them)';
   static const String guardedCloseAskFallback = 'Ask nearby rider';
   static const String guardedCloseInPerson = 'I confirmed it in person';
   static const String guardedCloseInPersonBusy = 'Telling the group you are with them...';
 
   /// v3.62 audit: "I confirmed it in person" could not record my presence, or the gateway still refused the close.
   static String guardedCloseInPersonFailed(String name) {
-    final n = name.trim();
-    return 'Could not close the SOS. Ask ${n.isEmpty ? 'the rider' : n} or wait for them.';
+    return 'Could not close the SOS. Ask ${_m(name)} or wait for them.';
   }
 
   // Voice lines (§5)
-  static String voiceAsk(String riderName) => '$riderName may have fallen. Is he okay?';
+  static String voiceAsk(String riderName) => '${_s(riderName)} may have fallen. Is he okay?';
   static const String voiceVeto = 'Closing your alert. Hold to keep open.';
-  static String voiceClear(String riderName) => '$riderName is safe. Keep riding.';
+  static String voiceClear(String riderName) => '${_s(riderName)} is safe. Keep riding.';
 
   // All-clear SMS (§5)
   static String allClearSms({required String name, String? checkerName, required DateTime at}) {

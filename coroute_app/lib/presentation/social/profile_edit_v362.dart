@@ -297,7 +297,7 @@ class _ProfileEditV362State extends State<ProfileEditV362> {
                   style: AppText.body,
                   decoration: InputDecoration(
                     labelText: 'City',
-                    hintText: 'Your town or city',
+                    hintText: ProfileAbout.cityHint,
                     helperText: 'Everyone sees it. A town name only, never your address.',
                     helperMaxLines: 3,
                     errorText: _cityError,

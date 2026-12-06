@@ -119,17 +119,15 @@ class _TripsFilterSheetState extends State<TripsFilterSheet> {
               onChanged: (p) => setState(() => _f = _f.copyWith(part: p)),
             ),
             const SizedBox(height: 16),
-            Row(children: [
-              Expanded(
-                child: OutlinedButton(
-                  key: const Key('trips_filter_clear'),
-                  onPressed: () => setState(() => _f = TripsFilter.none),
-                  style: OutlinedButton.styleFrom(minimumSize: const Size(48, 48)),
-                  child: const Text('Clear'),
-                ),
+            // v3.62 QA: side by side only when both labels fit on one line; stacked full width with big text.
+            FitRow(gap: 8, runGap: 8, children: [
+              OutlinedButton(
+                key: const Key('trips_filter_clear'),
+                onPressed: () => setState(() => _f = TripsFilter.none),
+                style: OutlinedButton.styleFrom(minimumSize: const Size(48, 48)),
+                child: const Text('Clear'),
               ),
-              const SizedBox(width: 8),
-              Expanded(child: DsButton(key: const Key('trips_filter_show'), label: n == 1 ? 'Show 1 trip' : 'Show $n trips', onPressed: () => Navigator.pop(context, _f))),
+              DsButton(key: const Key('trips_filter_show'), label: n == 1 ? 'Show 1 trip' : 'Show $n trips', onPressed: () => Navigator.pop(context, _f)),
             ]),
           ]),
         ),

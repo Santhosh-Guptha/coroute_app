@@ -44,6 +44,11 @@ import '../onboarding_settings_v362/os_widgets_v362.dart';
 import '../onboarding_settings_v362/profile_privacy_v362_screen.dart';
 import '../onboarding_settings_v362/settings_v362_screens.dart';
 import '../social/user_avatar.dart'; // v3.62 polish
+import '../../data/services/home_v3_prefs.dart'; // v3.62 Home v3 layout
+import '../../domain/home/home_v3_stories.dart' show AppLayout;
+import '../home_v3/home_v3_parts.dart' show V3Hero;
+import '../layouts_v3/settings_profile/layout_picker_page.dart';
+import '../layouts_v3/settings_profile/layouts_v3.dart';
 
 class _SettingEntry {
   final String id;
@@ -79,8 +84,12 @@ class _SettingEntry {
     this.trailingWidget,
     this.searchOnly = false,
     this.badge,
+    this.badgeTone = OsChipTone.ok,
     this.opensDialog = false,
   });
+
+  /// v3.62 layouts: the colour of [badge] ("New" is amber).
+  final OsChipTone badgeTone;
 
   /// v3.62 QA: the row opens a dialog (no chevron, which promises a page).
   final bool opensDialog;
@@ -99,6 +108,7 @@ class _SettingEntry {
         trailingWidget: trailingWidget,
         searchOnly: searchOnly,
         badge: badge,
+        badgeTone: badgeTone,
         opensDialog: opensDialog,
       );
 
@@ -215,7 +225,7 @@ class SettingsSearchBody extends StatefulWidget {
     SettingsV2Card('notifications', 'Notifications', Icons.notifications_active_rounded, ['notifications']),
     SettingsV2Card('privacy_account', 'Privacy & account', Icons.privacy_tip_rounded, ['who_sees_what', 'public_leaderboard', 'rewards', 'privacy_terms', 'your_plan', 'sign_out']),
     SettingsV2Card('devices', 'Devices', Icons.headset_mic_rounded, ['ptt']),
-    SettingsV2Card('app', 'App', Icons.widgets_rounded, ['appearance', 'language', 'app_lock', 'app_lock_delay', 'group:$v2HelpAbout', 'group:$v2Reset']),
+    SettingsV2Card('app', 'App', Icons.widgets_rounded, ['appearance', 'layout', 'language', 'app_lock', 'app_lock_delay', 'group:$v2HelpAbout', 'group:$v2Reset']),
   ];
 
   static SettingsV2Group? v2Group(String id) {
@@ -245,6 +255,9 @@ class SettingsSearchBody extends StatefulWidget {
   static const String v2ResetNote = 'Safety settings are never reset.';
   static const String v2ResetSub = 'Safety settings are never reset';
   static const String v2AlwaysOnBadge = 'Always on';
+
+  /// v3.62 layouts: the chip on the new Layout row.
+  static const String v2NewBadge = 'New';
 
   /// The Notifications row on a phone without push (no Play services): kept, with this line.
   static const String notificationsUnavailable = 'Notifications unavailable on this phone';
@@ -306,6 +319,8 @@ mixin _SettingsIndex<T extends StatefulWidget> on State<T> {
 
     final voiceCustomized = s != null && (!s.voiceCommandsEnabled || s.wakePhraseEnabled || !s.hearRoadReports || !s.hearVoiceNotes || s.voiceLanguageCode != 'en-IN');
     final offlineCustomized = s != null && (!s.mapAroundMe || s.mapAroundMeMobile);
+    // v3.62 Bold / Calm layouts (owner, 5 Dec 2026): the Layout row and its reset, only with the new layouts on.
+    final layoutsOn = v362Index && layoutsV3On(context);
 
     return [
       // 1. Safety (never reset)
@@ -549,6 +564,8 @@ mixin _SettingsIndex<T extends StatefulWidget> on State<T> {
         onReset: () async {
           await s?.setLanguage(AppLanguage.system);
           await theme?.setPreference(ThemePreference.system);
+          // v3.62 layouts (owner, 5 Dec 2026): "Reset to defaults" puts the layout back to Bold too.
+          if (layoutsOn) await AppLayoutStore.shared.resetToDefault();
         },
         entries: [
           if (appLock != null)
@@ -588,8 +605,28 @@ mixin _SettingsIndex<T extends StatefulWidget> on State<T> {
               title: 'Appearance',
               valueLine: AppearanceSheet.summary(theme),
               changedByYou: theme.preference != ThemePreference.system,
-              keywords: const ['dark mode', 'light mode', 'theme', 'night'],
+              keywords: const ['dark mode', 'light mode', 'theme', 'night', 'text size', 'font size', 'bigger text', 'smaller text'], // v3.62 QA: Text size lives on this page
               onTap: () => v362Index ? SetLanguageV362Screen.open(context) : AppearanceSheet.show(context),
+            ),
+          // v3.62 Bold / Calm layouts (owner, 5 Dec 2026; canvas Layout_Picker): Settings → App → Layout opens the Layout
+          // page (Bold default, Calm). Replaces the interim sheet row of the Home v3 build (one Layout row only).
+          if (layoutsOn)
+            _SettingEntry(
+              id: 'layout',
+              rowKey: 'settings_layout',
+              icon: Icons.view_quilt_outlined,
+              title: LayoutPickerPage.title,
+              valueLine: AppLayoutStore.shared.layout.label,
+              changedByYou: AppLayoutStore.shared.layout != AppLayout.bold,
+              keywords: const ['layout', 'bold', 'calm', 'style', 'look', 'home', 'profile', 'ride style'],
+              badge: SettingsSearchBody.v2NewBadge,
+              badgeTone: OsChipTone.needed,
+              onTap: () async {
+                await AppLayoutStore.shared.useRider(auth?.currentUserId);
+                if (!mounted) return;
+                await LayoutPickerPage.open(context);
+                if (mounted) setState(() {});
+              },
             ),
           if (s != null)
             _SettingEntry(
@@ -774,9 +811,17 @@ class _SettingsSearchBodyState extends State<SettingsSearchBody> with _SettingsI
   /// v3.62 Settings v2: the entries of the last build, by id (to find where a highlighted row lives).
   Map<String, _SettingEntry> _lastById = const {};
 
+  /// v3.62 layouts: Bold / Calm per card (jump strip targets).
+  final Map<String, GlobalKey> _cardKeys = {};
+
+  void _onLayout() {
+    if (mounted) setState(() {});
+  }
+
   @override
   void initState() {
     super.initState();
+    AppLayoutStore.shared.addListener(_onLayout);
     _activeHighlightKey = widget.initialHighlightKey;
     if (_activeHighlightKey != null) {
       // v3.62 Settings v2: the app language row is part of "Appearance & language" on the home.
@@ -806,6 +851,7 @@ class _SettingsSearchBodyState extends State<SettingsSearchBody> with _SettingsI
 
   @override
   void dispose() {
+    AppLayoutStore.shared.removeListener(_onLayout);
     _search.dispose();
     super.dispose();
   }
@@ -860,6 +906,10 @@ class _SettingsSearchBodyState extends State<SettingsSearchBody> with _SettingsI
     }
 
     final textScale = MediaQuery.textScalerOf(context).scale(1);
+    // v3.62 Bold / Calm layouts (owner, 5 Dec 2026): null = today's Settings v2 (switches off).
+    final layout = widget.v362 && layoutsV3On(context) ? AppLayoutStore.shared.layout : null;
+    final bold = layout == AppLayout.bold;
+    final onHero = bold ? V3Hero.onHero : null;
 
     return Scaffold(
       backgroundColor: AppTheme.bg,
@@ -870,11 +920,17 @@ class _SettingsSearchBodyState extends State<SettingsSearchBody> with _SettingsI
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Padding(
+              Container(
+                // v3.62 Bold: the top of the hero stays pinned (back, title, search: search is still first) while the
+                // rest of the hero scrolls away under it.
+                decoration: bold ? BoxDecoration(gradient: LayoutHeroV3.headGradient()) : null,
                 padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    if (bold)
+                      HeroTopBarV3(key: const Key('settings_bold_top'), title: SettingsScreen.title, onBack: () => Navigator.maybePop(context))
+                    else
                     DsScreenHeader(
                       title: SettingsScreen.title,
                       onBack: () => Navigator.maybePop(context),
@@ -893,19 +949,21 @@ class _SettingsSearchBodyState extends State<SettingsSearchBody> with _SettingsI
                     const SizedBox(height: Space.s12),
                     Container(
                       decoration: BoxDecoration(
-                        color: AppTheme.card,
+                        color: bold ? V3Hero.glass() : AppTheme.card,
                         borderRadius: Radii.mdAll,
-                        border: Border.all(color: AppTheme.border),
+                        border: Border.all(color: bold ? V3Hero.glassBorder() : AppTheme.border),
                       ),
                       child: TextField(
                         key: const ValueKey('settings_search_input'),
                         controller: _search,
                         onChanged: (v) => setState(() => _query = v),
-                        style: AppText.body,
+                        style: AppText.body.copyWith(color: onHero),
+                        cursorColor: onHero,
                         decoration: InputDecoration(
                           hintText: 'Search settings (e.g. blood, offline, helmet)',
-                          hintStyle: AppText.body.copyWith(color: AppTheme.textFaint),
-                          prefixIcon: Icon(Icons.search_rounded, color: AppTheme.accentText),
+                          hintStyle: AppText.body.copyWith(color: bold ? V3Hero.onHeroSoft() : AppTheme.textFaint),
+                          prefixIcon: Icon(Icons.search_rounded, color: onHero ?? AppTheme.accentText),
+                          suffixIconColor: onHero,
                           suffixIcon: _query.isEmpty
                               ? null
                               : IconButton(
@@ -929,14 +987,20 @@ class _SettingsSearchBodyState extends State<SettingsSearchBody> with _SettingsI
                 child: CustomScrollView(
                   keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
                   slivers: [
-                    if (v2Home) ...[
+                    if (v2Home && bold) ...[
+                      SliverToBoxAdapter(child: _boldHero(auth, profile?.name, context.featureOn(FriendsService.photosFlag) ? profile?.avatarUrl : null, _lastById)),
+                      SliverPadding(
+                        padding: const EdgeInsets.fromLTRB(20, 0, 20, 0),
+                        sliver: SliverToBoxAdapter(child: _v2Home(_lastById, layout: layout, skipSafety: true)),
+                      ),
+                    ] else if (v2Home) ...[
                       SliverPadding(
                         padding: const EdgeInsets.fromLTRB(20, 0, 20, 4),
                         sliver: SliverToBoxAdapter(child: _v2Top(auth, profile?.name, context.featureOn(FriendsService.photosFlag) ? profile?.avatarUrl : null)),
                       ),
                       SliverPadding(
                         padding: const EdgeInsets.fromLTRB(20, 0, 20, 0),
-                        sliver: SliverToBoxAdapter(child: _v2Home(_lastById)),
+                        sliver: SliverToBoxAdapter(child: _v2Home(_lastById, layout: layout)),
                       ),
                     ],
                     // v3.62 Set_Search: under an empty search, the line that SOS and crash detection have no switch.
@@ -1027,12 +1091,15 @@ class _SettingsSearchBodyState extends State<SettingsSearchBody> with _SettingsI
 
   /// v3.62 Settings v2 top (board Set_Home_v2): no hero any more, only who is signed in: the same avatar as Home and
   /// Profile (photo or initials), the name and "View profile"; the row opens My profile.
-  Widget _v2Top(AuthService? auth, String? profileName, [String? avatarUrl]) {
+  Widget _v2Top(AuthService? auth, String? profileName, [String? avatarUrl, bool onHero = false]) {
     final name = (profileName ?? '').trim().isNotEmpty ? profileName!.trim() : (auth?.currentUserName ?? '').trim();
     return Column(key: const Key('settings_v362_top'), crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       if (name.isNotEmpty)
         DsCard(
           key: const Key('settings_v362_rider'),
+          // v3.62 Bold: the rider row is glass on the hero.
+          color: onHero ? V3Hero.glass() : null,
+          borderColor: onHero ? V3Hero.glassBorder() : null,
           padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
           semanticsLabel: 'My profile, $name. ${SettingsSearchBody.v2ViewProfile}',
           onTap: () => RiderHomeScreen.hasShell(context) ? RiderHomeScreen.selectTab(context, HomeTab.profile) : _push(const AccountScreen()),
@@ -1043,16 +1110,16 @@ class _SettingsSearchBodyState extends State<SettingsSearchBody> with _SettingsI
               const SizedBox(width: 12),
               Expanded(
                 child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.title),
+                  Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.title.copyWith(color: onHero ? V3Hero.onHero : null)),
                   Text(
                     SettingsSearchBody.v2ViewProfile,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: AppText.caption.copyWith(color: AppTheme.accentText, fontWeight: FontWeight.w700),
+                    style: AppText.caption.copyWith(color: onHero ? V3Hero.onHero : AppTheme.accentText, fontWeight: FontWeight.w700),
                   ),
                 ]),
               ),
-              Icon(Icons.chevron_right_rounded, color: AppTheme.muted),
+              Icon(Icons.chevron_right_rounded, color: onHero ? V3Hero.onHero : AppTheme.muted),
             ]),
           ),
         ),
@@ -1112,8 +1179,130 @@ class _SettingsSearchBodyState extends State<SettingsSearchBody> with _SettingsI
     return rows;
   }
 
+  static const List<String> _numberWords = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine'];
+
+  /// v3.62 Settings · Bold (canvas Settings_Bold): the hero under the pinned top (the rider row, "Tune the machine")
+  /// with the Safety card on its edge.
+  Widget _boldHero(AuthService? auth, String? profileName, String? avatarUrl, Map<String, _SettingEntry> byId) {
+    const overlap = 48.0;
+    final safety = SettingsSearchBody.v2Cards.first;
+    final safetyRows = _v2Rows(safety, byId);
+    final n = SettingsSearchBody.v2Cards.where((c) => _v2Rows(c, byId).isNotEmpty).length;
+    final count = n < _numberWords.length ? _numberWords[n] : '$n';
+    return Column(key: const Key('settings_bold_hero'), crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      LayoutHeroV3(
+        tail: true,
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+        bottomInset: safetyRows.isEmpty ? 0 : overlap,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          _v2Top(auth, profileName, avatarUrl, true),
+          const SizedBox(height: 16),
+          Semantics(
+            header: true,
+            child: Text('Tune the machine', style: AppText.headline.copyWith(fontSize: 32, height: 1.1, color: V3Hero.onHero)),
+          ),
+          const SizedBox(height: 4),
+          Text('$count cards. Safety comes first.', style: AppText.label.copyWith(color: V3Hero.onHeroSoft())),
+        ]),
+      ),
+      if (safetyRows.isNotEmpty)
+        Transform.translate(
+          offset: const Offset(0, -overlap),
+          child: Padding(padding: const EdgeInsets.symmetric(horizontal: 20), child: _layoutCard(safety, safetyRows, AppLayout.bold)),
+        ),
+    ]);
+  }
+
+  GlobalKey _cardKeyFor(String id) => _cardKeys.putIfAbsent(id, () => GlobalKey());
+
+  /// One card of the Bold / Calm home (same rows, keys and actions as today's card).
+  Widget _layoutCard(SettingsV2Card card, List<_SettingEntry> rows, AppLayout layout) {
+    final bold = layout == AppLayout.bold;
+    final always = card.id == 'safety' ? rows.where((r) => r.id == 'always_on').firstOrNull : null;
+    final rest = [for (final r in rows) if (r != always) r];
+    Widget alwaysOn(_SettingEntry e) => KeyedSubtree(
+          key: _keyFor(e.rowKey),
+          child: HighlightPulse(
+            active: _activeHighlightKey == e.rowKey,
+            borderRadius: Radii.lgAll,
+            child: AlwaysOnCardV3(
+              bold: bold,
+              title: e.title,
+              value: e.valueLine,
+              badge: e.badge ?? SettingsSearchBody.v2AlwaysOnBadge,
+              onTap: e.onTap,
+              tapKey: ValueKey(e.rowKey),
+            ),
+          ),
+        );
+    final list = Column(children: [
+      for (var i = 0; i < rest.length; i++) ...[
+        if (i > 0) Divider(height: 1, color: AppTheme.border),
+        _SettingsSearchTile(
+          key: _keyFor(rest[i].rowKey),
+          entry: rest[i],
+          highlighted: _activeHighlightKey == rest[i].rowKey,
+          v2: true,
+          plainIcon: !bold,
+        ),
+      ],
+    ]);
+    final Widget body;
+    if (bold) {
+      body = DsCard(
+        padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
+        radius: 22,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          if (card.id == 'safety')
+            LayoutBandV3(card.title, color: AppTheme.success)
+          else
+            BoldCardHeaderV3(icon: card.icon, title: card.title),
+          if (always != null) ...[alwaysOn(always), const SizedBox(height: 4)],
+          list,
+        ]),
+      );
+    } else {
+      body = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        LayoutBandV3(card.title),
+        if (always != null) ...[alwaysOn(always), const SizedBox(height: Space.s8)],
+        if (rest.isNotEmpty) DsCard(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2), child: list),
+      ]);
+    }
+    return KeyedSubtree(key: _cardKeyFor(card.id), child: KeyedSubtree(key: Key('settings_v2_card_${card.id}'), child: body));
+  }
+
+  void _jumpTo(String cardId) {
+    final c = _cardKeys[cardId]?.currentContext;
+    if (c != null) Scrollable.ensureVisible(c, duration: const Duration(milliseconds: 250), alignment: 0.05);
+  }
+
   /// The calmer home: at most six cards, Safety first, each with an icon header and no Reset link.
-  Widget _v2Home(Map<String, _SettingEntry> byId) {
+  /// v3.62 layouts: [layout] Bold (icon tiles, jump strip; Safety drawn on the hero when [skipSafety]) or Calm (bands,
+  /// the teal Always-on card); null = today's v2 home.
+  Widget _v2Home(Map<String, _SettingEntry> byId, {AppLayout? layout, bool skipSafety = false}) {
+    if (layout != null) {
+      final cards = [
+        for (final c in SettingsSearchBody.v2Cards)
+          if (_v2Rows(c, byId) case final rows when rows.isNotEmpty) (c, rows),
+      ];
+      final note = Text(osT('v362.set.search.noSwitch'), key: const Key('settings_v2_safety_note'), style: AppText.caption);
+      final bold = layout == AppLayout.bold;
+      final others = [for (final c in cards) if (c.$1.id != 'safety') c.$1];
+      return Column(key: Key('settings_v2_home_${layout.name}'), crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        for (final (card, rows) in cards) ...[
+          if (card.id == 'safety' && skipSafety)
+            note
+          else ...[
+            Padding(padding: EdgeInsets.only(top: bold ? Space.s12 : Space.s16), child: _layoutCard(card, rows, layout)),
+            if (card.id == 'safety') ...[const SizedBox(height: Space.s8), note],
+          ],
+          if (card.id == 'safety' && bold) ...[
+            const SizedBox(height: Space.s12),
+            JumpStripV3(items: [for (final c in others) (c.id, c.title, c.icon)], onJump: _jumpTo),
+          ],
+        ],
+      ]);
+    }
     return Column(key: const Key('settings_v2_home'), crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       for (final card in SettingsSearchBody.v2Cards)
         if (_v2Rows(card, byId) case final rows when rows.isNotEmpty)
@@ -1195,6 +1384,12 @@ class _SettingsGroupPageState extends State<_SettingsGroupPage> with _SettingsIn
     'account_privacy': 'Language, look (app lock and leaderboard stay as they are)',
   };
 
+  /// v3.62 layouts (owner, 5 Dec 2026): with the new layouts on, the Account & privacy reset puts the layout back to
+  /// Bold too, and says so.
+  String? _resetWhatOf(String id) => id == 'account_privacy' && layoutsV3On(context)
+      ? 'Language, look and layout (back to Bold; app lock and leaderboard stay as they are)'
+      : _resetWhat[id];
+
   /// Asks before a section reset, naming what changes. True = reset.
   Future<bool> _confirmReset(String title, String what) async {
     final ok = await showDialog<bool>(
@@ -1220,10 +1415,10 @@ class _SettingsGroupPageState extends State<_SettingsGroupPage> with _SettingsIn
               rowKey: 'settings_reset_${sec.id}',
               icon: Icons.restart_alt_rounded,
               title: 'Reset ${sec.title.toLowerCase()}',
-              valueLine: _resetWhat[sec.id] ?? sec.title,
+              valueLine: _resetWhatOf(sec.id) ?? sec.title,
               opensDialog: true,
               onTap: () async {
-                if (!await _confirmReset(sec.title, _resetWhat[sec.id] ?? sec.title)) return;
+                if (!await _confirmReset(sec.title, _resetWhatOf(sec.id) ?? sec.title)) return;
                 await sec.onReset!();
                 // v3.62 QA: the confirmation on this page (the Settings screen's own messenger sat under it).
                 if (mounted) {
@@ -1278,7 +1473,11 @@ class _SettingsSearchTile extends StatelessWidget {
     required this.entry,
     required this.highlighted,
     this.v2 = false,
+    this.plainIcon = false,
   });
+
+  /// v3.62 Calm layout: the plain icon (no soft tile) with the v2 row.
+  final bool plainIcon;
 
   @override
   Widget build(BuildContext context) {
@@ -1298,7 +1497,7 @@ class _SettingsSearchTile extends StatelessWidget {
           padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
           child: Row(
             children: [
-              if (v2)
+              if (v2 && !plainIcon)
                 Container(
                   width: 36,
                   height: 36,
@@ -1361,7 +1560,7 @@ class _SettingsSearchTile extends StatelessWidget {
               else ...[
                 if (v2 && badge != null) ...[
                   const SizedBox(width: Space.s8),
-                  Flexible(child: OsChip(badge, tone: OsChipTone.ok)),
+                  Flexible(child: OsChip(badge, tone: entry.badgeTone)),
                 ],
                 if (!entry.opensDialog) Icon(Icons.chevron_right_rounded, color: AppTheme.muted),
               ],

@@ -63,7 +63,8 @@ test('a sign-in on another device during an active ride answers 423 with the dev
   const b = await login(u.email, DEV_B);
   assert.equal(b.status, 423, JSON.stringify(b.json));
   assert.equal(b.json.code, 'RIDE_ACTIVE_ELSEWHERE');
-  assert.equal(b.json.error, "You're on a ride on Pixel 7. End the ride on that phone to sign in here.");
+  // v3.62 (part B #19): a phone is told it can move the ride here (signin_account_state_362.test.js).
+  assert.equal(b.json.error, "You're in a ride on another phone. End the ride there, or sign in here to move the ride to this phone.");
   assert.equal(b.json.device, 'Pixel 7');
   assert.ok(b.json.lockToken, 'override token');
   const body = JSON.stringify(b.json);

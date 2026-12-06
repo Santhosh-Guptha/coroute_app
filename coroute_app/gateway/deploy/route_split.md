@@ -144,6 +144,7 @@ Path syntax: `:param` = one segment, trailing `/*` = the path itself and everyth
 | WEB | * | /api/me/mfa/* | security_routes.js | 2-step verification set-up (database) |
 | WEB | GET | /api/me/profile | social_routes.js | own profile card (database) |
 | WEB | GET | /api/me/stats | social_routes.js | own ride totals (database) |
+| WEB | GET | /api/me/friends/rides/feed | social_routes.js | v3.62 Home "Pack stories": friends' rides of the last 7 days, town only (database, 60 s cache per caller) |
 | WEB | PATCH | /api/me/username | social_routes.js | database (unique index) |
 | WEB | PATCH | /api/me/privacy | social_routes.js | database (v3.62: also "Who sees what" friendsSee / bioPublic) |
 | WEB | * | /api/me/avatar/* | social_routes.js, avatars.js | profile picture: upload, original, crop, delete (database / object storage) |
@@ -200,6 +201,79 @@ Path syntax: `:param` = one segment, trailing `/*` = the path itself and everyth
 | WEB | PUT | /api/crews/:crewId/cover/crop | community_routes.js | v3.62 club cover framing (database) |
 | WEB | * | /api/crews/:crewId/rides/* | community_routes.js | v3.60 hosted community rides and interest answers (database) |
 | WEB | GET,POST | /api/crews/:crewId/rides | community_routes.js | database |
+| WEB | GET | /api/crews/:crewId/rides/:rideId | club_ride_routes.js | v3.62 club ride page for this viewer: meet point only for the host, managers and riders let in (database; switch clubRidesV2) |
+| WEB | POST | /api/crews/:crewId/rides/:rideId/ask | club_ride_routes.js | v3.62 ask to join / join / waitlist: conditions checked from verified riding (database; pushes CLUB_RIDE_REQUEST) |
+| WEB | POST | /api/crews/:crewId/rides/:rideId/take | club_ride_routes.js | v3.62 take the seat held for me from the waitlist (database) |
+| WEB | POST | /api/crews/:crewId/rides/:rideId/leave | club_ride_routes.js | v3.62 leave the ride / waitlist / request; frees a seat for the next one waiting (database) |
+| WEB | GET | /api/crews/:crewId/rides/:rideId/requests | club_ride_routes.js | v3.62 host inbox: requests, waitlist, roster with checklist readiness (database) |
+| WEB | POST | /api/crews/:crewId/rides/:rideId/decide | club_ride_routes.js | v3.62 host lets a rider in / says not this time (database; linked trip plan) |
+| WEB | POST | /api/crews/:crewId/rides/:rideId/waitlist/promote | club_ride_routes.js | v3.62 host gives a waiting rider a seat (database) |
+| WEB | POST | /api/crews/:crewId/rides/:rideId/roster/role | club_ride_routes.js | v3.62 host sets Lead / Sweeper / Middle of the safety plan (database) |
+| WEB | POST | /api/crews/:crewId/rides/:rideId/roster/remove | club_ride_routes.js | v3.62 host removes a rider (database) |
+| WEB | POST | /api/crews/:crewId/rides/:rideId/message | club_ride_routes.js | v3.62 host message to riders: push + trip chat announcement (database) |
+| WEB | POST | /api/crews/:crewId/rides/:rideId/cancel | club_ride_routes.js | v3.62 cancel with a notice; the linked trip plan is cancelled (database) |
+| WEB | POST | /api/crews/:crewId/rides/:rideId/report | club_ride_routes.js | v3.62 report a ride; 3 reports hide a public ride until review (database) |
+| WEB | GET | /api/explore/club-rides | club_ride_routes.js | v3.62 Explore "Club rides near you": public rides that passed review, area only, no rider names (database) |
+| WEB | GET | /api/admin/club-rides/review | club_ride_routes.js | v3.62 web admin queue: a club's first public ride and reported rides (database) |
+| WEB | POST | /api/admin/club-rides/:rideId/review | club_ride_routes.js | v3.62 web admin approves / rejects a public club ride (database, audit log) |
+| WEB | GET | /api/crews/:crewId/ride-settings | crew_ride_hosting.js | v3.62 community rides: who can host, pillion seats, may I host / pick Public (database; switch communityRidesV2) |
+| WEB | PUT | /api/crews/:crewId/ride-settings | crew_ride_hosting.js | v3.62 crew admins set who can host and pillion seats (database, audit log) |
+| WEB | POST | /api/crews/:crewId/rides/:rideId/crew-check | crew_ride_hosting.js | v3.62 crew admin publishes a member's ride or asks for a change (database; pushes) |
+| WEB | GET | /api/crews/:crewId/rides/:rideId/seats | crew_ride_pillions.js | v3.62 pillion seats: counts, free seats I may ask for, my seat and pairs, riders looking, ride buddies (database; switch pillionSeatsV2) |
+| WEB | PUT | /api/crews/:crewId/rides/:rideId/seats/mine | crew_ride_pillions.js | v3.62 how I come (solo / offer / own pillion / pillion) and my seat offer (database) |
+| WEB | POST | /api/crews/:crewId/rides/:rideId/seats/:riderId/ask | crew_ride_pillions.js | v3.62 ask a rider for their free pillion seat, 18+ and safety ticks (database; push PILLION_ASK) |
+| WEB | POST | /api/crews/:crewId/rides/:rideId/seats/decide | crew_ride_pillions.js | v3.62 the bike's rider (or the pillion for an offer) says yes / no (database; push PILLION_ANSWER) |
+| WEB | POST | /api/crews/:crewId/rides/:rideId/seats/looking | crew_ride_pillions.js | v3.62 looking for a seat on / off (database; push PILLION_LOOKING) |
+| WEB | POST | /api/crews/:crewId/rides/:rideId/seats/offer/:pillionId | crew_ride_pillions.js | v3.62 a rider offers their seat to someone looking (database; push PILLION_ASK) |
+| WEB | POST | /api/crews/:crewId/rides/:rideId/seats/cancel | crew_ride_pillions.js | v3.62 either side cancels a seat; the pillion is told at once with other seats (database; push PILLION_CANCELLED) |
+| WEB | POST | /api/crews/:crewId/rides/:rideId/seats/late | crew_ride_pillions.js | v3.62 pillion running late / can't come quick lines (database; pushes) |
+| WEB | POST | /api/crews/:crewId/rides/:rideId/seats/no-show | crew_ride_pillions.js | v3.62 the rider marks a no-show at the pickup on ride day (database; pushes) |
+| WEB | GET | /api/crews/:crewId/rides/:rideId/pillions | crew_ride_pillions.js | v3.62 host Pillions tab: every pair, riders looking, check-in, ride buddies (database) |
+| WEB | POST | /api/crews/:crewId/rides/:rideId/seats/remove | crew_ride_pillions.js | v3.62 host removes a pair (database; push PILLION_CANCELLED) |
+| WEB | POST | /api/crews/:crewId/rides/:rideId/checkin | crew_ride_pillions.js | v3.62 ride-day check-in at the meet, riders and pillions separately (database) |
+| WEB | POST | /api/crews/:crewId/rides/:rideId/kudos | crew_ride_pillions.js | v3.62 thank-you kudos with fixed tags after the ride, max 3 a day, no stars (database; Road points) |
+| WEB | GET | /api/me/ride-buddy | crew_ride_pillions.js | v3.62 my ride buddy opt-in (Road captain and up) (database) |
+| WEB | PUT | /api/me/ride-buddy | crew_ride_pillions.js | v3.62 opt in / out of helping new riders as a ride buddy (database) |
+| WEB | POST | /api/crews/:crewId/rides/:rideId/buddy/ask | crew_ride_pillions.js | v3.62 a beginner asks for a ride buddy (database; push RIDE_BUDDY) |
+| WEB | POST | /api/crews/:crewId/rides/:rideId/buddy/decide | crew_ride_pillions.js | v3.62 the ride buddy says yes / no (database; push RIDE_BUDDY) |
+| WEB | GET | /api/feed/communities | feed_routes.js | v3.62 community feed: posts of followed and joined communities, folded (database; switch communityFeed) |
+| WEB | GET | /api/crews/:crewId/posts | feed_routes.js | v3.62 one community's posts (members; anyone for a public community) (database) |
+| WEB | POST | /api/crews/:crewId/posts | feed_routes.js | v3.62 admins / co-admins post an update or photos; 3 notified posts a day, duplicates folded (database; push COMMUNITY_POST) |
+| WEB | DELETE | /api/crews/:crewId/posts/:postId | feed_routes.js | v3.62 admins remove a community post (database) |
+| WEB | GET | /api/crews/:crewId/follow | feed_routes.js | v3.62 follow state, level and follower count of a public community (database) |
+| WEB | PUT | /api/crews/:crewId/follow | feed_routes.js | v3.62 follow / change level (Trips and posts, Trips only, Mute 30 days) (database) |
+| WEB | DELETE | /api/crews/:crewId/follow | feed_routes.js | v3.62 unfollow a community (database) |
+| WEB | POST | /api/crews/:crewId/report | feed_routes.js | v3.62 report a community (paid tour, money ask, spam...) (database) |
+| WEB | GET | /api/me/follows/communities | feed_routes.js | v3.62 my community follows with notice levels (database) |
+| WEB | GET | /api/me/community-notices | feed_routes.js | v3.62 community notices a day (database) |
+| WEB | PUT | /api/me/community-notices | feed_routes.js | v3.62 rider lowers the daily community notice cap (database) |
+| WEB | GET | /api/feed/riders | feed_routes.js | v3.62 rider feed: riders I follow, friends and me (database; switch riderFeed) |
+| WEB | POST | /api/feed/rider-posts | feed_routes.js | v3.62 post a finished ride + route (ends hidden), photos or a route question (database) |
+| WEB | DELETE | /api/feed/rider-posts/:postId | feed_routes.js | v3.62 delete my post (database) |
+| WEB | GET | /api/riders/id/:userId/posts | feed_routes.js | v3.62 posts of one rider this viewer may see (database) |
+| WEB | GET | /api/riders/id/:userId/follow | feed_routes.js | v3.62 rider follow state and follower count (database) |
+| WEB | PUT | /api/riders/id/:userId/follow | feed_routes.js | v3.62 follow a rider (not a friend request, no positions) (database) |
+| WEB | DELETE | /api/riders/id/:userId/follow | feed_routes.js | v3.62 unfollow a rider (database) |
+| WEB | GET | /api/feed/posts/:postId | feed_routes.js | v3.62 one feed post (push taps) (database) |
+| WEB | POST | /api/feed/posts/:postId/like | feed_routes.js | v3.62 like / thanks on a post (database) |
+| WEB | GET | /api/feed/posts/:postId/comments | feed_routes.js | v3.62 comments / answers on a rider post (database) |
+| WEB | POST | /api/feed/posts/:postId/comments | feed_routes.js | v3.62 comment or answer; phone numbers and links refused (database; push FEED_COMMENT) |
+| WEB | DELETE | /api/feed/posts/:postId/comments/:commentId | feed_routes.js | v3.62 delete a comment (writer or the post's rider) (database) |
+| WEB | POST | /api/feed/posts/:postId/comments/:commentId/report | feed_routes.js | v3.62 report a comment; 3 reports hide it (database) |
+| WEB | POST | /api/feed/posts/:postId/report | feed_routes.js | v3.62 report a post; a minor hides it at once, 3 reports hide it (database) |
+| WEB | GET | /api/feed/posts/:postId/route | feed_routes.js | v3.62 route of a ride post for Ride this route (database) |
+| WEB | POST | /api/feed/posts/:postId/save | feed_routes.js | v3.62 save a ride post's route (database) |
+| WEB | DELETE | /api/feed/posts/:postId/save | feed_routes.js | v3.62 remove a saved route (database) |
+| WEB | GET | /api/me/saved-routes | feed_routes.js | v3.62 my saved routes (database) |
+| WEB | POST | /api/feed/photos | feed_routes.js | v3.62 feed photo upload: EXIF / GPS stripped, 2 MB (database or object storage) |
+| WEB | GET | /api/feed/photos/:photoId | feed_routes.js | v3.62 feed photo, only to riders who may see the post (database or object storage) |
+| WEB | GET | /api/events | feed_routes.js | v3.62 Upcoming trips: community rides + operator trips as EventCards (database) |
+| WEB | POST | /api/events/:crewId/:rideId/interest | feed_routes.js | v3.62 Interested on a future trip (database) |
+| WEB | GET | /api/crews/:crewId/rides/:rideId/early-join | feed_routes.js | v3.62 early join settings for the host (database) |
+| WEB | PUT | /api/crews/:crewId/rides/:rideId/early-join | feed_routes.js | v3.62 host sets / turns off early join (48 h, 60 % of seats) (database) |
+| WEB | GET | /api/admin/feed/reports | feed_routes.js | v3.62 web admin: hidden posts and reported communities (database) |
+| WEB | POST | /api/admin/feed/posts/:postId/review | feed_routes.js | v3.62 web admin restores or removes a hidden post (database) |
+| WEB | POST | /api/admin/feed/comments/:commentId/review | feed_routes.js | v3.62 web admin restores or removes a comment hidden after 3 reports (database) |
 | WEB | * | /api/communities/* | community_routes.js | v3.60 find / view / join communities (database) |
 | WEB | * | /api/chats/* | chat.js | v3.60 friend and community chat, v3.64 trip chat and message reports; text only, 90 days (database; CHAT_MESSAGE relayed by the mirror) |
 | WEB | GET | /api/chats | chat.js | database |
@@ -208,6 +282,9 @@ Path syntax: `:param` = one segment, trailing `/*` = the path itself and everyth
 | WEB | POST | /api/operators/apply | operator_routes.js | database, mailer |
 | WEB | * | /api/clubs/* | operator_routes.js | club membership and broadcasts (database) |
 | WEB | * | /api/rides/:slug/* | operator_routes.js | public ride sign-up (database; the join code comes from the stored ride meta) |
+| WEB | GET | /api/operator-trips | operator_trip_routes.js | v3.62 Events "Operator trips" tab: public trips of verified operators, next departure each (database; switch operatorsV2) |
+| WEB | * | /api/operator-trips/* | operator_trip_routes.js | v3.62 operator trip page, seat requests, pillion yes / no (friends only), waitlist, moves, weather move, interest, feedback, reports (database; the join code comes from the stored ride meta) |
+| WEB | * | /api/operator-pages/* | operator_trip_routes.js | v3.62 verified business page, follow, report (database) |
 | WEB | POST | /api/sms/receipts/:provider/:token | sos_sms.js | SMS delivery receipts: updates the stored send log only |
 | WEB | * | /api/intel/* | intel/routes.js | road & safety intelligence: consent, event upload (queued to the database), layers read from stored cells (per-node read cache) |
 | WEB | POST | /api/geo/link | routes.js | map link resolver (outbound HTTP, allow-listed hosts) |
@@ -243,6 +320,16 @@ Path syntax: `:param` = one segment, trailing `/*` = the path itself and everyth
 | WEB | * | /api/admin/cluster/* | cluster/routes.js | v3.57.9 cluster placement: admin page (database) |
 | WEB | PUT | /api/trips/:tripId/checklist | trip_plan_routes.js | v3.57.7 pre-ride checklist: the host's items (database) |
 | WEB | PUT | /api/trips/:tripId/checks | trip_plan_routes.js | v3.57.7 pre-ride checklist: a rider's ticks (database) |
+| WEB | GET | /api/trip-templates | trip_planner_routes.js | v3.62 trip planner: built-in templates (static data) |
+| WEB | GET | /api/planner/mine | trip_planner_routes.js | v3.62 trip planner: my hosted itineraries for Duplicate (database) |
+| WEB | GET,PUT | /api/planner/:kind/:ownerId/:rideId | trip_planner_routes.js | v3.62 trip planner: the itinerary view / the host saves days, carry list, luggage (database; switch tripPlanner) |
+| WEB | POST | /api/planner/:kind/:ownerId/:rideId/publish | trip_planner_routes.js | v3.62 trip planner: publish + one change notice push (database, push) |
+| WEB | POST | /api/planner/:kind/:ownerId/:rideId/planb | trip_planner_routes.js | v3.62 trip planner: host / trip lead switches a day's Plan B (database, push) |
+| WEB | POST | /api/planner/:kind/:ownerId/:rideId/duplicate | trip_planner_routes.js | v3.62 trip planner: copy a past trip's days, carry list, luggage (database) |
+| WEB | POST | /api/planner/:kind/:ownerId/:rideId/nudge | trip_planner_routes.js | v3.62 trip planner: remind one rider of the carry list (database, push) |
+| WEB | PUT | /api/planner/:kind/:ownerId/:rideId/checks | trip_planner_routes.js | v3.62 trip planner: a rider's carry-list ticks (database) |
+| WEB | PUT | /api/planner/:kind/:ownerId/:rideId/days | trip_planner_routes.js | v3.62 trip planner: join for some days (database) |
+| WEB | POST | /api/planner/:kind/:ownerId/:rideId/seen | trip_planner_routes.js | v3.62 trip planner: the rider read the change notice (database) |
 | WEB | POST | /api/trips/:tripId/nudge | trip_plan_routes.js | v3.57.7 pre-ride checklist: the host reminds one rider (database; push) |
 | WEB | GET | /api/convoys/:groupId/timeline | routes.js | `repo.listEvents` (rooms persist every RIDER_PERSIST_INTERVAL_MS) |
 | WEB | GET | /api/convoys/:groupId/tracks | routes.js | `tracks.load` (database) |

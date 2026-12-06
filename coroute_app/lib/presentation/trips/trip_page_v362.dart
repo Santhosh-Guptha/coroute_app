@@ -115,17 +115,15 @@ extension _TripPageV362 on _TripPageScreenState {
           const SizedBox(height: 8),
           if (s.status == TripStatus.cancelled) Text('Your calendar entry was removed.', style: AppText.label),
           const SizedBox(height: 12),
-          Row(children: [
-            Expanded(
-              child: OutlinedButton(
-                key: const Key('trip_v362_my_trips'),
-                onPressed: _v362ToMyTrips,
-                style: OutlinedButton.styleFrom(minimumSize: const Size(48, 48)),
-                child: const Text('My trips'),
-              ),
+          // v3.62 QA: side by side only when both labels fit on one line; stacked full width with big text.
+          FitRow(gap: 8, runGap: 8, children: [
+            OutlinedButton(
+              key: const Key('trip_v362_my_trips'),
+              onPressed: _v362ToMyTrips,
+              style: OutlinedButton.styleFrom(minimumSize: const Size(48, 48)),
+              child: const Text('My trips'),
             ),
-            const SizedBox(width: 8),
-            Expanded(child: DsButton(key: const Key('trip_v362_plan'), label: 'Plan a trip', height: 48, onPressed: () => RideKindPickerScreen.open(context))),
+            DsButton(key: const Key('trip_v362_plan'), label: 'Plan a trip', height: 48, onPressed: () => RideKindPickerScreen.open(context)),
           ]),
         ]),
       );
@@ -224,24 +222,19 @@ extension _TripPageV362 on _TripPageScreenState {
                   ],
                   if (acts.contains(TripAction.rsvp)) ...[
                     const SizedBox(height: 12),
-                    Row(children: [
-                      Expanded(
-                        child: OutlinedButton(
-                          key: const Key('trip_v362_cant_go'),
-                          onPressed: _busy ? null : () => _run((x) => x.rsvp(s.tripId, TripRsvp.declined)),
-                          style: OutlinedButton.styleFrom(minimumSize: const Size(48, 48)),
-                          child: const Text("Can't go"),
-                        ),
+                    // v3.62 QA: side by side only when both labels fit on one line; stacked full width with big text.
+                    FitRow(gap: 8, runGap: 8, children: [
+                      OutlinedButton(
+                        key: const Key('trip_v362_cant_go'),
+                        onPressed: _busy ? null : () => _run((x) => x.rsvp(s.tripId, TripRsvp.declined)),
+                        style: OutlinedButton.styleFrom(minimumSize: const Size(48, 48)),
+                        child: const Text("Can't go"),
                       ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        flex: 2,
-                        child: DsButton(
-                          key: const Key('trip_v362_rsvp'),
-                          label: switch (RsvpChoice.of(s.myRsvp)) { null => 'Are you in?', final c => c.label },
-                          height: 48,
-                          onPressed: _busy ? null : () => _v362Rsvp(s, d),
-                        ),
+                      DsButton(
+                        key: const Key('trip_v362_rsvp'),
+                        label: switch (RsvpChoice.of(s.myRsvp)) { null => 'Are you in?', final c => c.label },
+                        height: 48,
+                        onPressed: _busy ? null : () => _v362Rsvp(s, d),
                       ),
                     ]),
                   ],
@@ -268,17 +261,16 @@ extension _TripPageV362 on _TripPageScreenState {
                   if (!host && d != null && acts.contains(TripAction.reminders)) ...[const SizedBox(height: 12), _remindersCard(d)],
                   if (!host && (acts.contains(TripAction.late) || acts.contains(TripAction.leave))) ...[
                     const SizedBox(height: 12),
-                    Row(children: [
+                    // v3.62 QA: side by side only when both labels fit on one line; stacked full width with big text.
+                    // Size(0, 48) instead of a full-width minimum so FitRow can measure the label (FitRow sets the width).
+                    FitRow(gap: 8, runGap: 8, children: [
                       if (acts.contains(TripAction.late))
-                        Expanded(child: OutlinedButton(onPressed: _busy ? null : () => _late(s), style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)), child: const Text('Running late'))),
-                      if (acts.contains(TripAction.late) && acts.contains(TripAction.leave)) const SizedBox(width: 8),
+                        OutlinedButton(onPressed: _busy ? null : () => _late(s), style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48)), child: const Text('Running late')),
                       if (acts.contains(TripAction.leave))
-                        Expanded(
-                          child: OutlinedButton(
-                            onPressed: _busy ? null : () => _leave(s),
-                            style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48), foregroundColor: StatusColors.critical),
-                            child: const Text('Leave trip'),
-                          ),
+                        OutlinedButton(
+                          onPressed: _busy ? null : () => _leave(s),
+                          style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48), foregroundColor: StatusColors.critical),
+                          child: const Text('Leave trip'),
                         ),
                     ]),
                   ],

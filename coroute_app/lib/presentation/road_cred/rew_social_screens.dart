@@ -338,7 +338,7 @@ class _BoardRow extends StatelessWidget {
     final pts = r.roadPoints.fold(shown: (p) => '${fmtThousands(p)} RP', hidden: () => hiddenByRider);
     return Semantics(
       button: true,
-      label: '${r.rank == null ? 'Unranked' : 'Rank ${r.rank}'}, ${r.isMe ? 'you, ' : ''}${r.username}, $lvl, $patches, $pts',
+      label: '${r.rank == null ? 'Unranked' : 'Rank ${r.rank}'}, ${r.isMe ? 'you, ' : ''}${r.label}, $lvl, $patches, $pts',
       excludeSemantics: true,
       onTap: onTap,
       child: InkWell(
@@ -352,7 +352,7 @@ class _BoardRow extends StatelessWidget {
               SizedBox(width: 40, child: Text(r.rankLabel, style: AppText.body.copyWith(fontWeight: FontWeight.w800, color: r.rank != null && r.rank! <= 3 ? AppTheme.accentStrong : AppTheme.text))),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(r.isMe ? 'You · ${r.username}' : r.username, style: AppText.body.copyWith(fontWeight: FontWeight.w700)),
+                  Text(r.isMe ? 'You · ${r.label}' : r.label, style: AppText.body.copyWith(fontWeight: FontWeight.w700)),
                   Text('$lvl · $patches', style: AppText.label),
                 ]),
               ),

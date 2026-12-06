@@ -4,13 +4,17 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../../domain/chat/chat_names.dart';
 import '../../domain/chat/chat_rules.dart';
+import '../../domain/home/home_v3_stories.dart' show AppLayout;
 import '../../domain/social/person_ref.dart';
 import '../widgets/person.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/ui/ui.dart';
 import '../../data/services/api_client.dart';
 import '../../data/services/chat_service.dart';
+import '../clubs_v362/club_widgets_v362.dart' show ClubStamp;
+import '../layouts_v3/community_chat/cc_layout.dart';
 import '../social/user_avatar.dart';
 
 /// v3.60 one chat (a friend or a community): text only, newest at the bottom, kept 90 days.
@@ -25,7 +29,9 @@ class ChatThreadScreen extends StatefulWidget {
       Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => ChatThreadScreen(chatId: chatId, title: title, avatarUrl: avatarUrl)));
 
   /// Opens the chat with a friend (creates it on first use).
-  static Future<void> openWithFriend(BuildContext context, {required String username, String? avatarUrl}) async {
+  /// v3.62 privacy fix: the title is the friend's short display name ([displayName]), never the username; without
+  /// one the app bar waits for the chat's own display name.
+  static Future<void> openWithFriend(BuildContext context, {required String username, String? displayName, String? avatarUrl}) async {
     final svc = context.read<ChatService?>();
     if (svc == null) return;
     final (id, err) = await svc.openWith(username);
@@ -34,7 +40,7 @@ class ChatThreadScreen extends StatefulWidget {
       showAppToast(context, err ?? 'Could not open the chat.', error: true);
       return;
     }
-    await open(context, chatId: id, title: username, avatarUrl: avatarUrl);
+    await open(context, chatId: id, title: displayName == null ? '' : ChatNames.person(displayName, fallback: ''), avatarUrl: avatarUrl);
   }
 
   @override
@@ -212,8 +218,99 @@ class _ChatThreadScreenState extends State<ChatThreadScreen> {
     showAppToast(context, err ?? 'Thanks. Our team will look at it.', error: err != null);
   }
 
+  /// v3.62 privacy fix (owner, 5 Dec 2026): a direct chat's title is the friend's short display name (gateway
+  /// `displayName`), never the username the older `title` carries. Every layout, switches on or off.
+  String _titleText(ChatMeta? meta) {
+    if (meta != null && meta.kind == 'dm') {
+      if (meta.displayName.trim().isNotEmpty) return ChatNames.person(meta.displayName, fallback: 'Rider');
+      return widget.title.isNotEmpty ? widget.title : 'Chat';
+    }
+    if (meta != null && meta.title.isNotEmpty) return meta.title;
+    return widget.title.isNotEmpty ? widget.title : 'Chat';
+  }
+
+  /// v3.62 layouts: "Crew chat · 12 riders" / "Trip chat · 5 riders" under the title (direct chats: none).
+  static String? _subLine(ChatMeta? meta) {
+    if (meta == null || meta.kind == 'dm') return null;
+    final kind = meta.kind == 'trip' ? 'Trip chat' : 'Crew chat';
+    final n = meta.memberCount;
+    return n == null || n <= 0 ? kind : '$kind · $n ${n == 1 ? 'rider' : 'riders'}';
+  }
+
+  Widget _titleAvatar(ChatMeta? meta, String title, {AppLayout? layout}) {
+    // v3.64: in a direct chat the friend's picture opens their profile.
+    if (meta?.kind == 'dm' && (meta?.username ?? '').isNotEmpty) {
+      return PersonAvatar(person: PersonRef(username: meta!.username!, displayName: title, avatarUrl: widget.avatarUrl), size: 36);
+    }
+    // v3.62 layouts: a crew chat shows the club stamp.
+    if (layout != null && meta?.kind == 'crew') return ClubStamp(name: title, photoUrl: widget.avatarUrl, size: 40, tilt: 0);
+    return UserAvatar(label: title, avatarUrl: widget.avatarUrl, size: 36);
+  }
+
+  /// Today's app bar (switches off).
+  PreferredSizeWidget _legacyBar(ChatMeta? meta) {
+    final title = _titleText(meta);
+    return AppBar(
+      titleSpacing: 0,
+      title: Row(children: [
+        _titleAvatar(meta, title),
+        const SizedBox(width: 10),
+        Expanded(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis)),
+      ]),
+    );
+  }
+
+  /// v3.62 Chat layouts: Bold = a gradient app bar (lane marks, stamp, sub line); Calm = a plain white bar. Only the
+  /// bar differs: the messages and the composer are the same in both.
+  PreferredSizeWidget _v3Bar(ChatMeta? meta, AppLayout layout) {
+    final bold = layout == AppLayout.bold;
+    final title = _titleText(meta);
+    final sub = _subLine(meta);
+    final fg = bold ? CcHeroColors.on : AppTheme.text;
+    final scale = MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 2.0);
+    return AppBar(
+      key: Key('chat_bar_${layout.name}'),
+      toolbarHeight: sub == null ? kToolbarHeight : 56 + 12 * scale,
+      titleSpacing: 0,
+      foregroundColor: fg,
+      iconTheme: IconThemeData(color: fg),
+      backgroundColor: bold ? Colors.transparent : AppTheme.card,
+      // Bold: light status-bar icons on the gradient.
+      systemOverlayStyle: bold ? SystemUiOverlayStyle.light : null,
+      surfaceTintColor: Colors.transparent,
+      elevation: 0,
+      scrolledUnderElevation: 0,
+      shape: bold ? null : Border(bottom: BorderSide(color: AppTheme.border)),
+      flexibleSpace: bold
+          ? DecoratedBox(
+              key: const Key('chat_bar_gradient'),
+              decoration: BoxDecoration(gradient: CcHeroColors.gradient()),
+              child: const CcLaneMarks(),
+            )
+          : null,
+      title: Row(children: [
+        _titleAvatar(meta, title, layout: layout),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Semantics(
+            container: true,
+            header: true,
+            label: sub == null ? title : '$title. $sub',
+            excludeSemantics: true,
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+              Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.title.copyWith(color: fg, fontWeight: FontWeight.w800)),
+              if (sub != null) Text(sub, key: const Key('chat_bar_sub'), maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.caption.copyWith(color: bold ? CcHeroColors.soft() : AppTheme.text2)),
+            ]),
+          ),
+        ),
+      ]),
+    );
+  }
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => CcLayoutScope(builder: (context, layout) => _page(context, layout));
+
+  Widget _page(BuildContext context, AppLayout? layout) {
     final meta = _meta;
     // Group chats (communities and v3.64 trips) show the writer's name and picture.
     final community = ChatRules.isGroup(meta?.kind ?? '');
@@ -221,18 +318,7 @@ class _ChatThreadScreenState extends State<ChatThreadScreen> {
     final reversed = _messages.reversed.toList();
     return Scaffold(
       backgroundColor: AppTheme.bg,
-      appBar: AppBar(
-        titleSpacing: 0,
-        title: Row(children: [
-          // v3.64: in a direct chat the friend's picture opens their profile.
-          if (meta?.kind == 'dm' && (meta?.username ?? '').isNotEmpty)
-            PersonAvatar(person: PersonRef(username: meta!.username!, displayName: widget.title, avatarUrl: widget.avatarUrl), size: 36)
-          else
-            UserAvatar(label: widget.title, avatarUrl: widget.avatarUrl, size: 36),
-          const SizedBox(width: 10),
-          Expanded(child: Text(meta?.title.isNotEmpty == true ? meta!.title : widget.title, maxLines: 1, overflow: TextOverflow.ellipsis)),
-        ]),
-      ),
+      appBar: layout == null ? _legacyBar(meta) : _v3Bar(meta, layout),
       body: SafeArea(
         child: Column(
           children: [
@@ -257,7 +343,7 @@ class _ChatThreadScreenState extends State<ChatThreadScreen> {
                                 final m = reversed[i];
                                 final older = i + 1 < reversed.length ? reversed[i + 1] : null;
                                 final showName = community && !m.mine && (older == null || older.fromUsername != m.fromUsername);
-                                final bubble = _Bubble(message: m, showName: showName, onLongPress: () => _onLongPress(m), onRetry: m.failed ? () => _send(m) : null);
+                                final bubble = _Bubble(message: m, showName: showName, onLongPress: () => _onLongPress(m), onRetry: m.failed ? () => _send(m) : null, outlineFailed: layout != null);
                                 if (!community || m.mine) return bubble;
                                 // v3.64 profiles everywhere: the writer's picture beside the first bubble of a run; a tap
                                 // opens their profile (crew members share the crew).
@@ -354,7 +440,10 @@ class _Bubble extends StatelessWidget {
   final bool showName;
   final VoidCallback onLongPress;
   final VoidCallback? onRetry;
-  const _Bubble({required this.message, required this.showName, required this.onLongPress, this.onRetry});
+
+  /// v3.62 layouts (Chat_Bold / _Calm, both): a message that was not sent gets a red outline, not only its line.
+  final bool outlineFailed;
+  const _Bubble({required this.message, required this.showName, required this.onLongPress, this.onRetry, this.outlineFailed = false});
 
   static String _time(int ms) {
     final d = DateTime.fromMillisecondsSinceEpoch(ms);
@@ -375,6 +464,17 @@ class _Bubble extends StatelessWidget {
         constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.78),
         child: Container(
           margin: const EdgeInsets.symmetric(vertical: 3),
+          foregroundDecoration: outlineFailed && m.failed
+              ? BoxDecoration(
+                  border: Border.all(color: AppTheme.sos, width: 1.5),
+                  borderRadius: BorderRadius.only(
+                    topLeft: const Radius.circular(16),
+                    topRight: const Radius.circular(16),
+                    bottomLeft: Radius.circular(mine ? 16 : 4),
+                    bottomRight: Radius.circular(mine ? 4 : 16),
+                  ),
+                )
+              : null,
           decoration: BoxDecoration(
             borderRadius: BorderRadius.only(
               topLeft: const Radius.circular(16),
@@ -407,11 +507,13 @@ class _Bubble extends StatelessWidget {
                     child: Row(mainAxisSize: MainAxisSize.min, children: [
                       Icon(Icons.campaign_rounded, size: 14, color: mine ? Colors.white70 : AppTheme.accentText),
                       const SizedBox(width: 4),
-                      Text('Announcement', style: AppText.caption.copyWith(color: mine ? Colors.white70 : AppTheme.accentText, fontWeight: FontWeight.w700)),
+                      // v3.62 layouts QA: wraps at text x2.0 on a 360 dp phone instead of overflowing.
+                      Flexible(child: Text('Announcement', style: AppText.caption.copyWith(color: mine ? Colors.white70 : AppTheme.accentText, fontWeight: FontWeight.w700))),
                     ]),
                   ),
                 if (showName)
-                  Text(m.fromUsername.isNotEmpty ? m.fromUsername : m.fromName, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.caption.copyWith(color: AppTheme.accentText, fontWeight: FontWeight.w700)),
+                  // v3.62 privacy fix (owner, 5 Dec 2026): the writer's short display name, never the username.
+                  Text(m.senderLabel, key: Key('chat_sender_${m.messageId}'), maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.caption.copyWith(color: AppTheme.accentText, fontWeight: FontWeight.w700)),
                 Text(m.text, style: AppText.body.copyWith(color: fg)),
                 const SizedBox(height: 2),
                 Align(

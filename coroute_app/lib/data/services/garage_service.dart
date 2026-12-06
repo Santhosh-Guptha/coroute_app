@@ -22,6 +22,10 @@ class GarageService {
   // unscoped garage, moved once to the rider signed in when it is first read).
   static String _scoped(String key, String? riderId) => riderId == null || riderId.isEmpty ? key : '$key@$riderId';
 
+  /// v3.62 (part B #21): this rider's stored keys, removed when the account was deleted / blocked / held
+  /// (AccountDataPurge). A normal sign-out keeps them (the garage comes back at the next sign-in).
+  static List<String> riderKeys(String riderId) => [_scoped(_keyBikes, riderId), _scoped(_keyActiveBike, riderId)];
+
   static String? _signedInRider(SharedPreferences sp) {
     final id = sp.getString(AppConstants.keyUserId);
     return id == null || id.isEmpty ? null : id;

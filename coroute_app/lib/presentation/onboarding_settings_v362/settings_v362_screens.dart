@@ -1,3 +1,5 @@
+import '../../data/services/text_size_store.dart';
+import '../../domain/ui/text_size.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -154,7 +156,7 @@ class SetAppLockV362Screen extends StatelessWidget {
 }
 
 /// Set_LanguageUnits ("Appearance & language"): the look ([ThemeController]) and the app language
-/// ([SettingsService.setLanguage]). Text size and units are not built: the app has no such settings yet.
+/// ([SettingsService.setLanguage]) and, v3.62 QA, the text size inside the app ([TextSizeStore]). Units are not built.
 class SetLanguageV362Screen extends StatelessWidget {
   const SetLanguageV362Screen({super.key});
 
@@ -179,6 +181,9 @@ class SetLanguageV362Screen extends StatelessWidget {
           Semantics(header: true, child: DsSectionHeader(osT('v362.set.lang.appearance'))),
           const SizedBox(height: Space.s8),
           const OsAppearancePicker(),
+          // v3.62 QA (owner, 6 Dec 2026: "text looks tight; set it in the app itself"): text size inside CoRoute.
+          const SizedBox(height: Space.s16),
+          const TextSizePicker(),
           if (s != null) ...[
             const SizedBox(height: Space.s16),
             Semantics(header: true, child: DsSectionHeader(SafetyTexts.languageTitle)),
@@ -255,6 +260,38 @@ class SetOfflineMapsV362Screen extends StatelessWidget {
           OsRow(icon: Icons.map_outlined, title: osT('v362.set.offline.trips'), sub: osT('v362.set.offline.tripsNote')),
         ]),
       ],
+    );
+  }
+}
+
+/// v3.62 QA: "Text size" on Appearance & language. Changes at once everywhere ([TextSizeStore] is read by the app builder).
+class TextSizePicker extends StatelessWidget {
+  const TextSizePicker({super.key});
+
+  static const String title = 'Text size';
+  static const String sub = 'How big words are in CoRoute. Changes right away.';
+
+  @override
+  Widget build(BuildContext context) {
+    final store = TextSizeStore.shared;
+    return ListenableBuilder(
+      listenable: store,
+      builder: (context, _) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Semantics(header: true, child: DsSectionHeader(title)),
+        const SizedBox(height: Space.s4),
+        Text(sub, style: AppText.caption),
+        const SizedBox(height: Space.s8),
+        for (final c in TextSizeChoice.values) ...[
+          OsChoiceTile(
+            key: ValueKey('text_size_${c.id}'),
+            title: c.label,
+            sub: c.sub,
+            selected: store.choice == c,
+            onTap: () => store.set(c),
+          ),
+          const SizedBox(height: Space.s8),
+        ],
+      ]),
     );
   }
 }

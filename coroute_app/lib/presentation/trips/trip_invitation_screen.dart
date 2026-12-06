@@ -125,10 +125,11 @@ class _TripInvitationScreenState extends State<TripInvitationScreen> {
               else ...[
                 DsButton(key: const Key('trip_invitation_going'), label: "I'm going", loading: _busy, onPressed: _busy ? null : () => _answer(TripRsvp.going)),
                 const SizedBox(height: 10),
-                Row(children: [
-                  Expanded(child: OutlinedButton(onPressed: _busy ? null : () => _answer(TripRsvp.maybe), style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)), child: const Text('Maybe'))),
-                  const SizedBox(width: 10),
-                  Expanded(child: OutlinedButton(onPressed: _busy ? null : () => _answer(TripRsvp.declined), style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)), child: const Text("Can't go"))),
+                // v3.62 QA: side by side only when both labels fit on one line; stacked full width with big text.
+                // Size(0, 48) instead of a full-width minimum so FitRow can measure the label (FitRow sets the width).
+                FitRow(gap: 10, runGap: 8, children: [
+                  OutlinedButton(onPressed: _busy ? null : () => _answer(TripRsvp.maybe), style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48)), child: const Text('Maybe')),
+                  OutlinedButton(onPressed: _busy ? null : () => _answer(TripRsvp.declined), style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48)), child: const Text("Can't go")),
                 ]),
               ],
             ],

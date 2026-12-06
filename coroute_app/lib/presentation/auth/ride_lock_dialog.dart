@@ -14,6 +14,11 @@ import '../security/secure_screen.dart';
 /// RIDE_ACTIVE_ELSEWHERE). Explains it, offers "Send code to my e-mail", the 6-digit code entry with a resend timer,
 /// and keeps "Call 112" visible. The right code signs this phone in (the other phone's ride is handed over to the group
 /// as "(rider) switched phones"; an open SOS stays open). FLAG_SECURE while shown.
+///
+/// v3.62 (part B #19, QA: sign-in refused "with a confusing message for ~10 min"): plain words ("You're in a ride on
+/// another phone"), a "Sign in here" button with a confirm that says what moving the ride does (the ride carries on
+/// here, the group is told, an open SOS stays open, the other phone is signed out), then the e-mail code (kept, so a
+/// password alone never takes a ride over), and the exact wait when the other phone went silent.
 class RideLockDialog extends StatefulWidget {
   const RideLockDialog({super.key, required this.challenge, required this.sendCode, required this.verifyCode});
 
@@ -44,13 +49,29 @@ class _RideLockDialogState extends State<RideLockDialog> {
   final _code = TextEditingController();
   final ResendTimer _timer = ResendTimer();
   Timer? _tick;
+  Timer? _waitTick;
+  final DateTime _receivedAt = DateTime.now();
   bool _sent = false;
   bool _busy = false;
   String? _error;
   String? _sentTo;
 
   @override
+  void initState() {
+    super.initState();
+    // v3.62: the wait counts down while the dialog is open (only when the other phone went silent).
+    if (widget.challenge.waitLeft(_receivedAt, DateTime.now()) != null) {
+      _waitTick = Timer.periodic(const Duration(seconds: 15), (_) {
+        if (!mounted) return;
+        setState(() {});
+        if ((widget.challenge.waitLeft(_receivedAt, DateTime.now()) ?? 0) <= 0) _waitTick?.cancel();
+      });
+    }
+  }
+
+  @override
   void dispose() {
+    _waitTick?.cancel();
     _tick?.cancel();
     _code.dispose();
     super.dispose();
@@ -81,6 +102,27 @@ class _RideLockDialogState extends State<RideLockDialog> {
     });
   }
 
+  /// v3.62: "Sign in here": says what moving the ride does, then sends the code.
+  Future<void> _confirmMove() async {
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        key: const Key('ride_lock_move_confirm'),
+        title: const Text('Move the ride to this phone?'),
+        content: Text(
+          'Your ride carries on here and your group sees that you switched phones. An open SOS stays open. '
+          'Your other phone is signed out. To be sure it is you, we e-mail you a 6-digit code.',
+          style: AppText.body,
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Cancel')),
+          FilledButton(key: const Key('ride_lock_send'), onPressed: () => Navigator.of(ctx).pop(true), child: const Text('Send code')),
+        ],
+      ),
+    );
+    if (yes == true && mounted) await _send();
+  }
+
   Future<void> _verify() async {
     if (!isValidEmailCode(_code.text)) {
       setState(() => _error = 'Enter the 6-digit code from the e-mail.');
@@ -105,6 +147,8 @@ class _RideLockDialogState extends State<RideLockDialog> {
   @override
   Widget build(BuildContext context) {
     final now = DateTime.now();
+    final c = widget.challenge;
+    final wait = RideLockChallenge.waitText(c.waitLeft(_receivedAt, now));
     return SecureScreen(
       child: AlertDialog(
         title: Text(widget.challenge.title),
@@ -113,10 +157,18 @@ class _RideLockDialogState extends State<RideLockDialog> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(widget.challenge.message, style: AppText.body),
+              Text(c.detail, key: const Key('ride_lock_detail'), style: AppText.body),
               const SizedBox(height: Space.s8),
-              Text("Phone lost, broken or out of battery? We can e-mail you a code. Using it signs the other phone out; your group sees that you switched phones and any SOS stays open.",
-                  style: AppText.label.copyWith(color: AppTheme.textSecondary)),
+              Text(c.deviceLine, key: const Key('ride_lock_device'), style: AppText.label.copyWith(color: AppTheme.textSecondary)),
+              if (wait != null) ...[
+                const SizedBox(height: Space.s8),
+                Text(wait, key: const Key('ride_lock_wait'), style: AppText.label.copyWith(color: AppTheme.textSecondary)),
+              ],
+              if (!_sent && c.canMove) ...[
+                const SizedBox(height: Space.s8),
+                Text('Phone lost, broken or out of battery? Tap Sign in here.',
+                    style: AppText.label.copyWith(color: AppTheme.textSecondary)),
+              ],
               if (_sent) ...[
                 const SizedBox(height: Space.s16),
                 Text(_sentTo == null ? 'We sent a 6-digit code to your e-mail.' : 'We sent a 6-digit code to $_sentTo.', style: AppText.body),
@@ -156,9 +208,9 @@ class _RideLockDialogState extends State<RideLockDialog> {
         ),
         actions: [
           TextButton(onPressed: _busy ? null : () => Navigator.of(context).pop(false), child: const Text('Close')),
-          if (!_sent)
-            FilledButton(key: const Key('ride_lock_send'), onPressed: _busy ? null : _send, child: Text(_busy ? 'Sending…' : 'Send code to my e-mail'))
-          else
+          if (!_sent && c.canMove)
+            FilledButton(key: const Key('ride_lock_move'), onPressed: _busy ? null : _confirmMove, child: Text(_busy ? 'Sending…' : 'Sign in here'))
+          else if (_sent)
             FilledButton(key: const Key('ride_lock_verify'), onPressed: _busy ? null : _verify, child: Text(_busy ? 'Checking…' : 'Sign in')),
         ],
       ),

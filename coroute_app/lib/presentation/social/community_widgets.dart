@@ -88,7 +88,10 @@ Future<String?> pickCommunityPhoto(BuildContext context, String crewId) async {
 class CommunityRidesSection extends StatefulWidget {
   final String crewId;
   final bool member;
-  const CommunityRidesSection({super.key, required this.crewId, this.member = true});
+  const CommunityRidesSection({super.key, required this.crewId, this.member = true, this.hideClubRides = false});
+
+  /// v3.62 club-hosted rides: set by the club page when ClubRidesSection lists the club rides above this list.
+  final bool hideClubRides;
 
   @override
   State<CommunityRidesSection> createState() => _CommunityRidesSectionState();
@@ -161,7 +164,9 @@ class _CommunityRidesSectionState extends State<CommunityRidesSection> {
 
   @override
   Widget build(BuildContext context) {
-    final rides = _rides;
+    // v3.62 club-hosted rides: where ClubRidesSection lists the club rides (asking for a seat, not Interested / Not
+    // interested), they are left out here; other pages keep them.
+    final rides = widget.hideClubRides ? _rides?.where((r) => !r.clubRide).toList() : _rides;
     final upcoming = (rides ?? const <CommunityRide>[]).where((r) => !r.past).toList();
     final past = (rides ?? const <CommunityRide>[]).where((r) => r.past).toList();
     return Column(

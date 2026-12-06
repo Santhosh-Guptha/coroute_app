@@ -30,6 +30,12 @@ class RideKeySheet extends StatelessWidget {
       builder: (ctx) => const SingleChildScrollView(child: RideKeySheet()),
     );
     if (action == null || !context.mounted) return;
+    await runAction(context, action);
+  }
+
+  /// v3.62 Ride hub (owner, 5 Dec 2026): the flow behind each row, shared with the Ride hub page so both run the
+  /// same flows and gates. [action]: emergency, kick, join, plan, trips, suggest.
+  static Future<void> runAction(BuildContext context, String action) async {
     switch (action) {
       case 'emergency':
         final f = context.read<SafetyService?>()?.lastFix;
@@ -37,14 +43,7 @@ class RideKeySheet extends StatelessWidget {
       case 'kick':
         final how = await showAppSheet<String>(context, title: htT('v362.home.kick'), builder: (_) => const _KickStartOptions());
         if (how == null || !context.mounted) return;
-        switch (how) {
-          case 'alone':
-            await RideStartView.startRide(context, loneWolfNow: true);
-          case 'pack':
-            await RideStartView.startRide(context);
-          case 'offline':
-            await RideStartView.startOfflineSolo(context);
-        }
+        await runKickStart(context, how);
       case 'join':
         await showJoinRideSheet(context);
       case 'plan':
@@ -53,6 +52,18 @@ class RideKeySheet extends StatelessWidget {
         await MyTripsScreen.open(context);
       case 'suggest':
         await RateAndFeedback.openFeedback(context, category: FeedbackCategory.other);
+    }
+  }
+
+  /// The Kick-start choices ([how]: alone, pack, offline), as the Kick-start options sheet runs them.
+  static Future<void> runKickStart(BuildContext context, String how) async {
+    switch (how) {
+      case 'alone':
+        await RideStartView.startRide(context, loneWolfNow: true);
+      case 'pack':
+        await RideStartView.startRide(context);
+      case 'offline':
+        await RideStartView.startOfflineSolo(context);
     }
   }
 

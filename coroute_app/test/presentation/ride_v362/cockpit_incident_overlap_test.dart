@@ -57,6 +57,8 @@ import 'package:coroute_app/domain/safety/calm_alert_policy.dart';
 import 'package:coroute_app/domain/tracking/track_point.dart';
 import 'package:coroute_app/presentation/ride/incident_banner.dart';
 import 'package:coroute_app/presentation/ride/messages_sheet.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:coroute_app/presentation/ride/ride_sheet.dart';
 import 'package:coroute_app/presentation/rider/hud/hud_controls.dart';
 import 'package:coroute_app/presentation/rider/live_cockpit_map_screen.dart';
@@ -768,7 +770,8 @@ void main() {
       await tester.pump(const Duration(seconds: 61));
       expect(find.byKey(const Key('cockpit_permission_compact')), findsOneWidget, reason: 'after a minute: the pill');
       expect(find.text('RECHECK'), findsNothing);
-      expect(find.textContaining('Some features off'), findsOneWidget);
+      // v3.62 QA6: a short line that fits ("Remote & airbag off"), not the long feature name.
+      expect(find.text(PermissionRevocationSafetyService.pillLabel(TripPermission.bluetooth)), findsOneWidget);
       final fix = find.byKey(const Key('cockpit_permission_settings_button'));
       expect(fix.hitTestable(), findsOneWidget, reason: 'Fix it on the pill');
       expect(tester.getSize(fix).height, greaterThanOrEqualTo(48));
@@ -968,4 +971,62 @@ void main() {
     await unmount(tester);
     expect(LiveCockpitMapScreen.handleBack(), isFalse, reason: 'no cockpit, no handler');
   });
+  // ---------------------------------------------------------------------------------------------------------------
+  // v3.62 QA6 SAFETY (r77_sos2_closed.png): one tap on the map during an SOS hid everything but the SOS button, the
+  // red emergency banner included, until the next tap. The banner never hides; only non-critical chrome does.
+
+  Future<void> tapMap(WidgetTester tester) async {
+    final map = tester.widget<FlutterMap>(find.byType(FlutterMap));
+    map.options.onTap!(const TapPosition(Offset(200, 300), Offset(200, 300)), const LatLng(17.43, 78.37));
+    await settle(tester);
+  }
+
+  Offset sheetSlide(WidgetTester tester) =>
+      tester.widget<AnimatedSlide>(find.ancestor(of: find.byType(RideSheet), matching: find.byType(AnimatedSlide)).first).offset;
+
+  double hudOpacity(WidgetTester tester) =>
+      tester.widget<AnimatedOpacity>(find.descendant(of: find.byKey(const Key('cockpit_hud_column')), matching: find.byType(AnimatedOpacity)).first).opacity;
+
+  test('QA6 SAFETY: the top column hides on a map tap only without a critical alert', () {
+    expect(LiveCockpitMapScreen.hudHidden(chromeHidden: true, criticalTop: false), isTrue);
+    expect(LiveCockpitMapScreen.hudHidden(chromeHidden: true, criticalTop: true), isFalse);
+    expect(LiveCockpitMapScreen.hudHidden(chromeHidden: false, criticalTop: true), isFalse);
+    expect(LiveCockpitMapScreen.hudHidden(chromeHidden: false, criticalTop: false), isFalse);
+  });
+
+  for (final on in [false, true]) {
+    final sw = on ? 'on' : 'off';
+    for (final mine in [false, true]) {
+      final who = mine ? 'my SOS' : "another rider's SOS";
+      testWidgets('QA6 SAFETY: a map tap during $who hides the sheet, never the emergency banner; a second tap restores, switch $sw', (tester) async {
+        await pumpCockpit(tester, on: on, scale: 1.0, permissionCard: false, otherSos: false, mySos: mine);
+        if (!mine) await setAlerts(tester, [qaSos('SOS-T')]);
+        final banner = mine ? find.byKey(const Key('cockpit_hud_column')) : find.byType(IncidentBanner);
+        expect(banner, findsOneWidget);
+        expect(sheetSlide(tester), Offset.zero);
+        await tapMap(tester);
+        expect(sheetSlide(tester), isNot(Offset.zero), reason: 'the tap landed: the ride sheet slid away');
+        expect(hudOpacity(tester), 1.0, reason: 'the emergency banner stays on screen');
+        if (!mine) {
+          expect(find.byType(IncidentBanner).hitTestable(), findsOneWidget, reason: 'and its buttons still answer');
+          expect(find.text('Navigate to QA R.').hitTestable(), findsOneWidget);
+        }
+        expectSosClear(tester, 'map-only view during $who');
+        await tapMap(tester);
+        expect(sheetSlide(tester), Offset.zero, reason: 'a second tap brings the sheet back');
+        expect(hudOpacity(tester), 1.0);
+        await unmount(tester);
+      });
+    }
+
+    testWidgets('QA6 control: without an emergency a map tap still hides the top column (map-only view), switch $sw', (tester) async {
+      await pumpCockpit(tester, on: on, scale: 1.0, permissionCard: false, otherSos: false);
+      expect(find.byType(IncidentBanner), findsNothing);
+      await tapMap(tester);
+      expect(hudOpacity(tester), 0.0);
+      await tapMap(tester);
+      expect(hudOpacity(tester), 1.0);
+      await unmount(tester);
+    });
+  }
 }

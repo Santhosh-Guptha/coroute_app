@@ -82,7 +82,7 @@ class OfflineSync extends ChangeNotifier with WidgetsBindingObserver {
   /// Waiting writes whose path starts with [prefix] (a screen shows them as "waiting to sync").
   List<PendingWrite> pendingFor(String prefix) => [for (final w in waiting) if (w.path.startsWith(prefix)) w];
 
-  String get statusLine => OfflinePolicy.statusLine(online: _online, waiting: waiting.length, failed: failed.length);
+  String get statusLine => OfflinePolicy.statusLine(online: _online, waiting: waiting.length, failed: failed.length, showingSaved: _servedFromCache);
 
   // ------------------------------------------------------------------ storage
   Future<void> _load() async {
@@ -174,7 +174,10 @@ class OfflineSync extends ChangeNotifier with WidgetsBindingObserver {
       if (rows.isEmpty) return null;
       final at = rows.first['at'] as int? ?? 0;
       if (_clock() - at > OfflinePolicy.cacheMaxAge.inMilliseconds) return null;
-      _servedFromCache = true;
+      if (!_servedFromCache) {
+        _servedFromCache = true;
+        notifyListeners(); // v3.62 E-17: the pill now says "showing saved data"
+      }
       return jsonDecode(rows.first['body'] as String);
     } catch (e) {
       debugPrint('offline cache read note: $e');

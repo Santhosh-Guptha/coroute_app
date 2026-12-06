@@ -335,6 +335,11 @@ async function createApp({ soda = createSoda(), intelSoda = null, logger = conso
   const tripPlans = new (require('./trip_plans').TripPlans)({ repo, convoys, pushOf: () => convoys.push || push, logger });
   tripPlans.flagsOf = () => featureFlags; // v3.64 profiles everywhere: pictures follow the profilePhotos switch
   convoys.tripPlans = tripPlans;
+  // v3.62 trip planner (src/trip_planner.js): one itinerary schema for trips, club rides and operator trips; each
+  // ride day of a multi-day plan becomes its own live ride (trip_plans.start reads it through plannerOf).
+  const tripPlanner = new (require('./trip_planner').TripPlanner)({ repo, tripPlansOf: () => convoys.tripPlans || null, pushOf: () => convoys.push || push, flagsOf: () => featureFlags, logger, defaultTz: config.tripPlansDefaultTz });
+  convoys.tripPlanner = tripPlanner;
+  tripPlans.plannerOf = () => convoys.tripPlanner || null;
   if (!repo.__tripPlansCascade) {
     repo.__tripPlansCascade = true;
     const cascadePlans = repo.deleteUserCascade.bind(repo);
@@ -811,6 +816,15 @@ async function createApp({ soda = createSoda(), intelSoda = null, logger = conso
     lease.run('idempotency-sweep', 60 * min, () => idem.sweep(), { firstDelayMs: 7 * min });
     // v3.64 planned trips: reminders, host prompts, NOT_STARTED, RSVP digests and pushes held by quiet hours (database only).
     lease.run('trip-plans', min, () => tripPlans.tick(), { firstDelayMs: 2 * min });
+    // v3.62 club-hosted rides: linked trip plans for rides entering the 60-day window, expired waitlist seat holds
+    // (database only; off with clubRidesV2).
+    lease.run('club-rides', 5 * min, () => (convoys.clubRides ? convoys.clubRides.tick() : null), { firstDelayMs: 4 * min });
+    // v3.62 community feed: TRIP posts for newly listed public rides, early join / seats-low notices, past riders, draft photos.
+    lease.run('feed', 5 * min, () => (convoys.feed ? convoys.feed.tick() : null), { firstDelayMs: 5 * min });
+    // v3.62 operator trips: OPERATOR_EARLY_JOIN once per departure when its early-join window opens (database only).
+    lease.run('operator-early-join', 15 * min, () => (convoys.operatorTrips && convoys.operatorTrips.earlyJoinTick ? convoys.operatorTrips.earlyJoinTick() : null), { firstDelayMs: 8 * min });
+    // v3.62 pillion seats: the night-before reminder for a pillion with 2 no-shows in 90 days (database only; off with pillionSeatsV2).
+    lease.run('crew-ride-pillions', 15 * min, () => (convoys.crewRidePillions ? convoys.crewRidePillions.tick() : null), { firstDelayMs: 6 * min });
     // v3.64 e-mail confirmation reminders (push_events.js; database only, once per rider and step).
     lease.run('push-reminders', 60 * min, () => pushEvents.tick(), { firstDelayMs: 5 * min });
     // v3.64 push log rows older than 14 days (src/push_log.js); one node, small batches.

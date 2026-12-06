@@ -288,6 +288,33 @@ function attachSecurityRoutes({ app, auth, gate, sessions, rideLock = null, mail
     return { token: parseCookies(req)[COOKIE_NAMES[kind]] || '', kind, cookie: true };
   }
 
+  /**
+   * v3.62 (part B #21): the account refusal behind a refused refresh, or null. The account is found from the
+   * session record (kept while revoked) or, once deleted with the account, from the request's signed Bearer token
+   * (an expired one still names its rider). Only the account codes count; anything else stays SESSION_INVALID.
+   */
+  async function accountRefusal(req, refreshToken) {
+    let userId = null;
+    const m = RT_RE.exec(String(refreshToken || ''));
+    if (m) {
+      const s = await sessions.get(m[1]).catch(() => null);
+      if (s && s.userId) userId = s.userId;
+    }
+    if (!userId) {
+      const h = req.headers.authorization || '';
+      const v = h.startsWith('Bearer ') ? verifyTokenDetailed(h.slice(7), { allowExpired: true }) : null;
+      // The Bearer token must name this refresh token's session (a mismatch says nothing about any account).
+      if (v && v.claims && v.claims.sub && m && v.claims.sid === m[1]) userId = String(v.claims.sub);
+    }
+    if (!userId) return null;
+    try {
+      await gate._checkUser({ sub: userId, iat: Math.floor(Date.now() / 1000) });
+    } catch (e) {
+      if (e instanceof AuthError && /^ACCOUNT_(GONE|ON_HOLD|BLOCKED)$/.test(String(e.code))) return e;
+    }
+    return null;
+  }
+
   r.post('/auth/refresh', refreshLimiter, wrap(async (req, res) => {
     const rt = refreshOf(req);
     if (rt.cookie) {
@@ -301,7 +328,15 @@ function attachSecurityRoutes({ app, auth, gate, sessions, rideLock = null, mail
       out = await sessions.refresh(rt.token, { kindHint: rt.kind });
     } catch (e) {
       if (rt.cookie) clearRefreshCookie(res, rt.kind);
-      if (e && e.name === 'SessionError') return res.status(401).json({ error: e.message, code: 'SESSION_INVALID' });
+      if (e && e.name === 'SessionError') {
+        // v3.62 (part B #21): a session revoked because the account was deleted, held or blocked answers the
+        // account's own code (ACCOUNT_GONE / ACCOUNT_ON_HOLD / ACCOUNT_BLOCKED, as GET /me does), so the app can say
+        // why. Short access tokens expire first, so the refresh is usually the call that learns it.
+        const gone = await accountRefusal(req, rt.token).catch(() => null);
+        // A deleted account answers 401 here (404 elsewhere): web pages drop their token on 401 / 403 only.
+        if (gone) return res.status(gone.code === 'ACCOUNT_GONE' ? 401 : gone.status).json({ error: gone.message, code: gone.code });
+        return res.status(401).json({ error: e.message, code: 'SESSION_INVALID', ...(e.reason ? { reason: e.reason } : {}) });
+      }
       throw e;
     }
     let user;

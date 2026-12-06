@@ -123,6 +123,9 @@ class CommunityRide {
   final List<RiderCard> interested;
   final String? myAnswer;
   final bool canEdit;
+
+  /// v3.62 club-hosted rides (`clubRidesV2`): a club ride, shown by the club ride cards instead of this list.
+  final bool clubRide;
   const CommunityRide({
     required this.rideId,
     required this.title,
@@ -139,6 +142,7 @@ class CommunityRide {
     this.interested = const [],
     this.myAnswer,
     this.canEdit = false,
+    this.clubRide = false,
   });
   bool get cancelled => status == 'CANCELLED';
   factory CommunityRide.fromJson(Map m) => CommunityRide(
@@ -157,6 +161,7 @@ class CommunityRide {
         interested: m['interested'] is List ? (m['interested'] as List).whereType<Map>().map(RiderCard.fromJson).toList() : const [],
         myAnswer: m['myAnswer']?.toString(),
         canEdit: m['canEdit'] == true,
+        clubRide: m['clubRide'] == true,
       );
 }
 

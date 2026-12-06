@@ -8,7 +8,12 @@ class ChecklistItem {
 
   /// Items CoRoute can check itself: 'contact' (an emergency contact is set), 'medical' (Medical ID filled), ''.
   final String auto;
-  const ChecklistItem({required this.id, required this.text, this.required = false, this.auto = ''});
+
+  /// v3.62 trip planner carry list: gear | docs | medical | tools | rain | pillion | other ('' on older lists).
+  final String category;
+  const ChecklistItem({required this.id, required this.text, this.required = false, this.auto = '', this.category = ''});
+
+  static const Set<String> categories = {'gear', 'docs', 'medical', 'tools', 'rain', 'pillion', 'other'};
 
   static ChecklistItem? fromJson(Object? raw) {
     if (raw is! Map) return null;
@@ -16,17 +21,26 @@ class ChecklistItem {
     final text = '${raw['text'] ?? ''}'.trim();
     if (!RegExp(r'^[a-z0-9]{1,12}$').hasMatch(id) || text.length < 2) return null;
     final auto = '${raw['auto'] ?? ''}';
-    return ChecklistItem(id: id, text: text.length > TripChecklist.maxText ? text.substring(0, TripChecklist.maxText) : text, required: raw['required'] == true, auto: auto == 'contact' || auto == 'medical' ? auto : '');
+    final cat = '${raw['category'] ?? ''}';
+    return ChecklistItem(
+      id: id,
+      text: text.length > TripChecklist.maxText ? text.substring(0, TripChecklist.maxText) : text,
+      required: raw['required'] == true,
+      auto: auto == 'contact' || auto == 'medical' ? auto : '',
+      category: categories.contains(cat) ? cat : '',
+    );
   }
 
-  Map<String, Object?> toJson() => {'id': id, 'text': text, 'required': required, if (auto.isNotEmpty) 'auto': auto};
+  Map<String, Object?> toJson() => {'id': id, 'text': text, 'required': required, if (auto.isNotEmpty) 'auto': auto, if (category.isNotEmpty) 'category': category};
 
-  ChecklistItem copyWith({String? text, bool? required}) => ChecklistItem(id: id, text: text ?? this.text, required: required ?? this.required, auto: auto);
+  ChecklistItem copyWith({String? text, bool? required, String? category}) =>
+      ChecklistItem(id: id, text: text ?? this.text, required: required ?? this.required, auto: auto, category: category ?? this.category);
 
   @override
-  bool operator ==(Object other) => other is ChecklistItem && other.id == id && other.text == text && other.required == required && other.auto == auto;
+  bool operator ==(Object other) =>
+      other is ChecklistItem && other.id == id && other.text == text && other.required == required && other.auto == auto && other.category == category;
   @override
-  int get hashCode => Object.hash(id, text, required, auto);
+  int get hashCode => Object.hash(id, text, required, auto, category);
 }
 
 /// One rider's progress: done of total, and the required items still open.
@@ -40,7 +54,7 @@ class ChecklistReadiness {
     if (raw is! Map) return null;
     int n(Object? v) => v is num ? v.toInt() : 0;
     final open = raw['requiredOpen'];
-    return ChecklistReadiness(done: n(raw['done']), total: n(raw['total']), requiredOpen: open is List ? [for (final o in open.take(20)) '$o'] : const []);
+    return ChecklistReadiness(done: n(raw['done']), total: n(raw['total']), requiredOpen: open is List ? [for (final o in open.take(TripChecklist.maxItems)) '$o'] : const []);
   }
 
   bool get ready => total > 0 && done >= total;
@@ -63,7 +77,8 @@ class ChecklistTemplate {
 class TripChecklist {
   TripChecklist._();
 
-  static const int maxItems = 20;
+  /// v3.62 trip planner: up to 40 items (carry list with categories; owner, 6 Dec 2026). The gateway's cap matches.
+  static const int maxItems = 40;
   static const int maxText = 60;
 
   static const ChecklistItem _gear = ChecklistItem(id: 'gear', text: 'Helmet and riding gear', required: true);

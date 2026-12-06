@@ -7,6 +7,7 @@ import '../../data/services/api_client.dart';
 import '../../data/services/auth_service.dart';
 import '../../domain/diagnostics/device_compatibility.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/ui/fit_row.dart';
 import '../../core/ui/skeleton.dart';
 import 'admin_ui.dart';
 
@@ -1302,11 +1303,13 @@ class _DeviceCompatRulesSheetState extends State<_DeviceCompatRulesSheet> {
                     ],
                   ),
                   const SizedBox(height: 8),
-                  Row(
+                  // v3.62 QA: side by side only when both labels fit on one line; stacked full width with big text.
+                  FitRow(
+                    gap: 8,
+                    runGap: 8,
                     children: [
-                      Expanded(child: OutlinedButton(onPressed: _saving ? null : _testRule, child: const Text('Validate model'))),
-                      const SizedBox(width: 8),
-                      Expanded(child: ElevatedButton(onPressed: _saving ? null : _saveRule, child: const Text('Save rule'))),
+                      OutlinedButton(onPressed: _saving ? null : _testRule, child: const Text('Validate model')),
+                      ElevatedButton(onPressed: _saving ? null : _saveRule, child: const Text('Save rule')),
                     ],
                   ),
                   if (_testResult != null) ...[

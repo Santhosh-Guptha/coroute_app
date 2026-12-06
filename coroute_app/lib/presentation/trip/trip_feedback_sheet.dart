@@ -690,7 +690,8 @@ class _TripFeedbackSheetState extends State<TripFeedbackSheet> {
           value: _consentPublish && _consentTripDetails,
           onChanged: _submitting || !_consentPublish ? null : (v) => setState(() => _consentTripDetails = v ?? false),
           controlAffinity: ListTileControlAffinity.leading,
-          contentPadding: const EdgeInsets.only(left: Space.s24),
+          // v3.62 QA6: the same indent as "Feature my review" (it sat 24 dp further in, out of line with the box above).
+          contentPadding: EdgeInsets.zero,
           activeColor: AppTheme.brand,
           title: Text('Show my trip details', style: AppText.body.copyWith(fontSize: 14, fontWeight: FontWeight.w700)),
           subtitle: Text('Trip name, distance, days and the start and end place names. Never your GPS track.', style: AppText.caption),
@@ -956,6 +957,25 @@ class PendingTripReviewCheck extends StatefulWidget {
   /// Lets the cockpit's own prompt (1.5 s after the end) go first.
   static const Duration startDelay = Duration(seconds: 4);
 
+  /// v3.62 QA6: the trip to offer, or null. Only the ride that ended on this phone ([endedHere], from
+  /// TripStorageService.takeEndedHere) and only within [PendingTripReviewCheck.window]: never a ride synced from the
+  /// server after a sign-in or a fresh install (that one is offered in its trip report).
+  @visibleForTesting
+  static TripHistoryModel? offerFor(List<TripHistoryModel> trips, ({String tripId, String groupId, int at})? endedHere, {int? nowMs}) {
+    if (endedHere == null) return null;
+    final now = nowMs ?? DateTime.now().millisecondsSinceEpoch;
+    if (endedHere.at > 0 && now - endedHere.at > PendingTripReviewCheck.window.inMilliseconds) return null;
+    TripHistoryModel? best;
+    for (final t in trips) {
+      final same = (endedHere.tripId.isNotEmpty && t.tripId == endedHere.tripId) || (endedHere.groupId.isNotEmpty && t.groupId == endedHere.groupId);
+      if (!same) continue;
+      final end = t.endTimeEpochMs;
+      if (end <= 0 || now - end > PendingTripReviewCheck.window.inMilliseconds) continue;
+      if (best == null || end > best.endTimeEpochMs) best = t;
+    }
+    return best;
+  }
+
   @override
   State<PendingTripReviewCheck> createState() => _PendingTripReviewCheckState();
 }
@@ -978,18 +998,6 @@ class _PendingTripReviewCheckState extends State<PendingTripReviewCheck> {
     super.dispose();
   }
 
-  static TripHistoryModel? _newestRecent(List<TripHistoryModel> trips) {
-    final now = DateTime.now().millisecondsSinceEpoch;
-    TripHistoryModel? best;
-    for (final t in trips) {
-      final end = t.endTimeEpochMs;
-      if (end <= 0 || now - end > PendingTripReviewCheck.window.inMilliseconds) continue;
-      if (t.tripId.isEmpty && t.groupId.isEmpty) continue;
-      if (best == null || end > best.endTimeEpochMs) best = t;
-    }
-    return best;
-  }
-
   Future<void> _check() async {
     if (_running || !mounted) return;
     _running = true;
@@ -1004,7 +1012,8 @@ class _PendingTripReviewCheckState extends State<PendingTripReviewCheck> {
         storage = null;
       }
       if (api == null || storage == null || !api.hasToken) return;
-      final trip = _newestRecent(storage.trips);
+      // v3.62 QA6: once, and only for a ride that ended on this phone (taken here, so the next Home open never asks).
+      final trip = PendingTripReviewCheck.offerFor(storage.trips, await TripStorageService.takeEndedHere());
       if (trip == null) return;
       final keys = <String>{
         if (trip.tripId.isNotEmpty) 'review_prompted_${trip.tripId}',

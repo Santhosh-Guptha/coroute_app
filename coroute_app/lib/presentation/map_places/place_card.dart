@@ -89,27 +89,22 @@ class PlaceCard extends StatelessWidget {
           _line(Icons.schedule_rounded, hours ?? 'Opening hours not known'),
           if (phone != null) _line(Icons.call_rounded, phone),
           const SizedBox(height: Space.s16),
-          Row(children: [
-            if (phone != null) ...[
-              Expanded(
-                child: OutlinedButton.icon(
-                  key: const ValueKey('placeCall'),
-                  onPressed: () => launchUrl(Uri(scheme: 'tel', path: phone)),
-                  icon: const Icon(Icons.call_rounded),
-                  label: const Text('Call'),
-                  style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48)),
-                ),
+          // v3.62 QA: side by side only when both labels fit on one line; stacked full width with big text.
+          FitRow(gap: Space.s12, runGap: 8, children: [
+            if (phone != null)
+              OutlinedButton.icon(
+                key: const ValueKey('placeCall'),
+                onPressed: () => launchUrl(Uri(scheme: 'tel', path: phone)),
+                icon: const Icon(Icons.call_rounded),
+                label: const Text('Call'),
+                style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48)),
               ),
-              const SizedBox(width: Space.s12),
-            ],
-            Expanded(
-              child: FilledButton.icon(
-                key: const ValueKey('placeNavigate'),
-                onPressed: () => navigateTo(poi.lat, poi.lng, label: poi.displayName),
-                icon: const Icon(Icons.navigation_rounded),
-                label: const Text('Navigate'),
-                style: FilledButton.styleFrom(minimumSize: const Size(0, 48), backgroundColor: AppTheme.brand),
-              ),
+            FilledButton.icon(
+              key: const ValueKey('placeNavigate'),
+              onPressed: () => navigateTo(poi.lat, poi.lng, label: poi.displayName),
+              icon: const Icon(Icons.navigation_rounded),
+              label: const Text('Navigate'),
+              style: FilledButton.styleFrom(minimumSize: const Size(0, 48), backgroundColor: AppTheme.brand),
             ),
           ]),
           // 3.55: CoRoute rider ratings, reviews and approved photos, and "Rate this place".

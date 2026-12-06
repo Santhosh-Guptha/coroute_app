@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io' as io show Platform;
+import 'dart:io' as io show Platform, TlsException;
 import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -46,6 +46,24 @@ class ApiException implements Exception {
   static const String serverBusyMessage = 'Server busy. Try again in a few minutes.';
 
   bool get isServerBusy => code == serverBusyCode;
+
+  /// v3.62 negative scenarios E-17: what the rider reads when the gateway could not be reached at all (no signal, DNS,
+  /// connection refused). Plain words, never an exception class name.
+  static const String noInternetMessage = 'No internet connection. Check your connection and try again.';
+
+  /// v3.62 E-17: a TLS handshake that failed (most often a wrong date / time on the phone, or a Wi-Fi login page).
+  static const String secureConnectionMessage = 'Secure connection failed. Check the date and time on your phone.';
+
+  /// v3.62 E-17: the plain message for a failure below HTTP (SocketException, ClientException, HandshakeException...).
+  /// The type stays in the diagnostics log only.
+  static String networkMessage(Object error) {
+    final t = '${error.runtimeType} $error';
+    // HandshakeException is a TlsException; inside http's ClientException only the text names it.
+    if (error is io.TlsException || t.contains('HandshakeException') || t.contains('CERTIFICATE_VERIFY_FAILED') || t.contains('TlsException')) {
+      return secureConnectionMessage;
+    }
+    return noInternetMessage;
+  }
 
   /// Gateway codes that end the session on this phone.
   static const sessionEndingCodes = {'SESSION_INVALID', 'ACCOUNT_GONE', 'ACCOUNT_ON_HOLD', 'ACCOUNT_BLOCKED'};
@@ -104,6 +122,13 @@ class ApiClient extends ChangeNotifier implements OfflineTransport {
   /// The gateway's message when it last ended the session (for example "Your account has
   /// been blocked by the administrator."), so the sign-in screen can say why.
   String? lastSessionEndMessage;
+
+  /// v3.62 (part B #21): the gateway's code when it last ended the session (ACCOUNT_GONE / ACCOUNT_ON_HOLD /
+  /// ACCOUNT_BLOCKED / SESSION_INVALID), so the app can tell an account that is gone or held from a plain sign-out.
+  String? lastSessionEndCode;
+
+  /// v3.62 (part B #19): the gateway's `reason` with it (RIDE_HANDOVER: the ride moved to another phone).
+  String? lastSessionEndReason;
 
   /// Called whenever the gateway itself answered (any status): the network is back, so the
   /// realtime socket can stop waiting out its backoff (see RealtimeService.retryNow).
@@ -269,7 +294,9 @@ class ApiClient extends ChangeNotifier implements OfflineTransport {
     http.Response res;
     try {
       res = await _http
-          .post(Uri.parse('${AppConfig.apiUrl}/auth/refresh'), headers: _headers(auth: false), body: jsonEncode({'refreshToken': rt}))
+          // v3.62 (part B #21): the (expired) access token goes along: once an account is deleted its session
+          // records are gone, and the gateway can then still say ACCOUNT_GONE instead of a plain sign-out.
+          .post(Uri.parse('${AppConfig.apiUrl}/auth/refresh'), headers: _headers(), body: jsonEncode({'refreshToken': rt}))
           .timeout(const Duration(seconds: 12));
     } catch (e) {
       DiagLog.warn(DiagCat.network, 'refresh_offline', {'type': e.runtimeType.toString()});
@@ -287,6 +314,8 @@ class ApiClient extends ChangeNotifier implements OfflineTransport {
     final code = body?['code']?.toString();
     if (body != null && SessionPolicy.actionFor(res.statusCode, code, canRefresh: false) == SessionAction.end && hasToken) {
       lastSessionEndMessage = body['error']?.toString() ?? 'You were signed out. Please sign in again.';
+      lastSessionEndCode = code;
+      lastSessionEndReason = body['reason']?.toString();
       await recordSignOut('refresh_refused', code: code ?? '', path: '/auth/refresh');
       await setToken(null);
     }
@@ -430,7 +459,7 @@ class ApiClient extends ChangeNotifier implements OfflineTransport {
     } on TimeoutException {
       throw const ApiException(0, 'The server did not respond. Check your connection.');
     } catch (e) {
-      throw ApiException(0, 'Network error: ${e.runtimeType}');
+      throw ApiException(0, ApiException.networkMessage(e)); // v3.62 E-17: plain words, no type names
     }
     if (res.statusCode >= 200 && res.statusCode < 300) return res.body;
     String? message;
@@ -450,6 +479,8 @@ class ApiClient extends ChangeNotifier implements OfflineTransport {
       if (code == 'SESSION_INVALID' && hasRefreshToken && await refreshSession()) throw error; // still signed in
       if (hasToken) {
         lastSessionEndMessage = error.message;
+        lastSessionEndCode = code;
+        lastSessionEndReason = reason;
         await recordSignOut('server_ended', code: code ?? '', path: path);
         await setToken(null);
       }
@@ -467,7 +498,7 @@ class ApiClient extends ChangeNotifier implements OfflineTransport {
     } on TimeoutException {
       throw const ApiException(0, 'The server did not respond. Check your connection.');
     } catch (e) {
-      throw ApiException(0, 'Network error: ${e.runtimeType}');
+      throw ApiException(0, ApiException.networkMessage(e)); // v3.62 E-17: plain words, no type names
     }
     if (res.statusCode >= 200 && res.statusCode < 300) return res.bodyBytes;
     String? message;
@@ -599,7 +630,7 @@ class ApiClient extends ChangeNotifier implements OfflineTransport {
         await Future<void>.delayed(again);
         return _send(call, timeout, retried: retried, refreshed: refreshed, mfaRetried: mfaRetried, method: method, path: path, attempt: attempt + 1);
       }
-      throw ApiException(0, 'Network error: ${e.runtimeType}');
+      throw ApiException(0, ApiException.networkMessage(e)); // v3.62 E-17: plain words, no type names
     }
     // v3.64: the proxy's "no upstreams available" (502/503/504) or a short rate limit on a read: one more try.
     // Only an answer that is NOT the gateway's own JSON (a proxy page): the gateway's deliberate 503 SERVER_BUSY
@@ -676,6 +707,8 @@ class ApiClient extends ChangeNotifier implements OfflineTransport {
       }
       if (hasToken) {
         lastSessionEndMessage = message;
+        lastSessionEndCode = code;
+        lastSessionEndReason = reason;
         await recordSignOut('server_ended', code: code ?? '', path: path);
         await setToken(null);
       }

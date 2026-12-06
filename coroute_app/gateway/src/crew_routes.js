@@ -243,7 +243,8 @@ function registerCrewRoutes({ r, repo, hub = null, wrap, requireAdmin, flagsOf =
       invites: invites.filter((i) => inviteCrews.get(i.crewId) && users.get(i.invitedBy)).map((i) => ({
         inviteId: i.inviteId, crewId: i.crewId, crewName: inviteCrews.get(i.crewId).name,
         description: inviteCrews.get(i.crewId).description || '', memberCount: inviteCrews.get(i.crewId).memberCount || 0,
-        invitedBy: cardOf(users.get(i.invitedBy)), createdAt: i.createdAt, expiresAt: i.expiresAt,
+        // v3.62 QA6: the inviter's short name too (the card showed "qa_captain invites you").
+        invitedBy: { ...cardOf(users.get(i.invitedBy)), displayName: firstNameOf(users.get(i.invitedBy).name) }, createdAt: i.createdAt, expiresAt: i.expiresAt,
       })).sort((a, b) => b.createdAt - a.createdAt),
       limits: { maxOwned: CR.LIMITS.MAX_OWNED, maxJoined: CR.LIMITS.MAX_JOINED, maxMembers: CR.LIMITS.MAX_MEMBERS, maxCoAdmins: CR.LIMITS.MAX_CO_ADMINS },
     });

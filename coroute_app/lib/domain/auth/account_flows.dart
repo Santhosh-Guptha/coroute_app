@@ -5,7 +5,14 @@ library;
 
 /// A sign-in refused because another phone of this account is on a ride.
 class RideLockChallenge {
-  const RideLockChallenge({required this.device, required this.lockToken, required this.message});
+  const RideLockChallenge({
+    required this.device,
+    required this.lockToken,
+    required this.message,
+    this.canMove = true,
+    this.unlocksInSec,
+    this.otherPhoneSilent = false,
+  });
 
   static const String code = 'RIDE_ACTIVE_ELSEWHERE';
 
@@ -18,8 +25,47 @@ class RideLockChallenge {
   /// The gateway's sentence, shown as is.
   final String message;
 
-  /// The dialog title / first line.
-  String get title => "You're on a ride on $device";
+  /// v3.62 (part B #19): "Sign in here" moves the ride to this phone (the e-mail code handover). False only when
+  /// the gateway says this client cannot carry a ride; older gateways do not say, and always allowed the code.
+  final bool canMove;
+
+  /// v3.62 (part B #19): seconds until the lock ends by itself if the riding phone stays silent (null: not known).
+  final int? unlocksInSec;
+
+  /// v3.62 (part B #19): the riding phone has not been heard from for a while (off, no signal, app closed), so the
+  /// wait in [unlocksInSec] is real. While that phone is heard, the lock lasts until the ride ends there.
+  final bool otherPhoneSilent;
+
+  /// The dialog title / first line. v3.62 (QA: "a confusing message"): what happened, in plain words.
+  String get title => "You're in a ride on another phone";
+
+  /// The message under the title, without repeating it ("End the ride there, or sign in here to move the ride to
+  /// this phone."); an older gateway's sentence is shown whole.
+  String get detail {
+    final lead = '$title. ';
+    return message.startsWith(lead) ? message.substring(lead.length) : message;
+  }
+
+  /// Which phone holds the ride ("The ride is on Pixel 7.").
+  String get deviceLine => device == 'another phone' ? 'The ride is on your other phone.' : 'The ride is on $device.';
+
+  /// Seconds still to wait at [now] when the challenge arrived at [receivedAt]; null when there is no real wait
+  /// (the other phone is still heard, or the gateway did not say).
+  int? waitLeft(DateTime receivedAt, DateTime now) {
+    final w = unlocksInSec;
+    if (!otherPhoneSilent || w == null) return null;
+    final left = w - now.difference(receivedAt).inSeconds;
+    return left > 0 ? left : 0;
+  }
+
+  /// The wait in words: "If that phone stays off, you can sign in here in about 6 min." (0: "now"). Null: no wait.
+  static String? waitText(int? secondsLeft) {
+    if (secondsLeft == null) return null;
+    if (secondsLeft <= 0) return 'Your other phone has gone quiet. Try signing in again now.';
+    if (secondsLeft < 60) return 'If your other phone stays off, you can sign in here in less than a minute.';
+    final min = (secondsLeft / 60).ceil();
+    return 'If your other phone stays off, you can sign in here in about $min min.';
+  }
 
   /// From a failed sign-in result map (AuthService: success false, code, statusCode, body) or null.
   static RideLockChallenge? fromResult(Map<String, dynamic> res) {
@@ -29,8 +75,17 @@ class RideLockChallenge {
     if (token.isEmpty) return null;
     final device = (body['device'] ?? res['device'])?.toString().trim() ?? '';
     final dev = device.isEmpty ? 'another phone' : device;
-    final msg = res['error']?.toString() ?? "You're on a ride on $dev. End the ride on that phone to sign in here.";
-    return RideLockChallenge(device: dev, lockToken: token, message: msg);
+    final msg = res['error']?.toString() ??
+        "You're in a ride on another phone. End the ride there, or sign in here to move the ride to this phone.";
+    final wait = body['unlocksInSec'];
+    return RideLockChallenge(
+      device: dev,
+      lockToken: token,
+      message: msg,
+      canMove: body['canMove'] != false,
+      unlocksInSec: wait is num ? wait.toInt() : null,
+      otherPhoneSilent: body['otherPhoneSilent'] == true,
+    );
   }
 }
 

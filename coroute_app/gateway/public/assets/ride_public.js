@@ -32,7 +32,9 @@
     S.$('rp-card').removeAttribute('aria-busy');
     var dl = S.clear(S.$('rp-facts'));
     fact(dl, 'Starts', S.dateTime(ride.startsAt) + ' IST');
-    fact(dl, 'Meet at', ride.meetName);
+    // v3.62: the exact meeting place only for confirmed riders; everyone else sees the area.
+    if (ride.meetName) fact(dl, 'Meet at', ride.meetName);
+    else if (ride.meetArea) fact(dl, 'Meet area', ride.meetArea + (ride.meetNameHidden ? ' (exact place shown once you are confirmed)' : ''));
     fact(dl, 'Ride to', ride.destinationName);
     fact(dl, 'Run by', ride.operator.name + ' · ' + ride.operator.typeLabel + ', ' + ride.operator.city);
     S.$('rp-notes').textContent = ride.notes || '';

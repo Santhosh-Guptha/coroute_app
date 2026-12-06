@@ -300,6 +300,12 @@ test('public sign-up page: capacity and approval; join code only for approved ri
   const pub = await t.api('GET', `/public/rides/${ride2.slug}`, null, null);
   assert.equal(pub.json.ride.seatsLeft, 2);
   assert.ok(!/userId|phone|email/.test(JSON.stringify(pub.json)));
+  // v3.62 privacy: the exact meeting place stays hidden until the organiser confirms the rider; the area shows.
+  assert.ok(!html.includes('Vizag beach road'));
+  assert.ok(!JSON.stringify(pub.json).includes('Vizag beach road'));
+  assert.equal(pub.json.ride.meetName, null);
+  assert.equal(pub.json.ride.meetNameHidden, true);
+  assert.ok(pub.json.ride.meetArea);
   e = await rider('Esha Signup');
   assert.equal((await t.api('POST', `/rides/${ride2.slug}/signup`, null, null)).status, 401);
   assert.equal((await t.api('POST', `/rides/${ride2.slug}/signup`, null, c.token)).json.status, 'PENDING');
@@ -319,6 +325,14 @@ test('public sign-up page: capacity and approval; join code only for approved ri
   assert.ok((await auditOf('operator.signup_decision')).some((x) => x.target === opId));
   // Before the ride: no join code.
   assert.equal((await t.api('GET', `/rides/${ride2.slug}/me`, null, c.token)).json.join, null);
+  assert.equal((await t.api('GET', `/rides/${ride2.slug}/me`, null, c.token)).json.ride.meetName, 'Vizag beach road');
+  assert.equal((await t.api('GET', `/rides/${ride2.slug}/me`, null, e.token)).json.ride.meetName, null);
+  // The roster announcement of a scheduled ride carries the area only, never the meeting place.
+  pushes.length = 0;
+  assert.equal((await t.api('POST', `/operator/${opId}/rides/${ride2.rideId}/publish`, {}, owner.token)).status, 200);
+  const ann = pushes.find((x) => x.opts.type === 'NEWS');
+  assert.ok(ann, 'announcement sent');
+  assert.ok(!JSON.stringify(ann.opts).includes('Vizag beach road'));
   const st = await t.api('POST', `/operator/${opId}/rides/${ride2.rideId}/start`, null, owner.token);
   assert.equal(st.status, 200, JSON.stringify(st.json));
   const meC = await t.api('GET', `/rides/${ride2.slug}/me`, null, c.token);
@@ -373,6 +387,9 @@ test('expired: read only; reject flow with reason and re-apply', async () => {
   assert.equal((await t.api('GET', `/operator/${opId}`, null, owner.token)).json.operator.status, 'APPROVED');
 
   const club = await rider('Kiran Club');
+  // v3.62: with operatorsV2 on, riding clubs apply as communities instead; off = the 3.56 behaviour tested here.
+  const v2off = await t.api('PUT', '/admin/features/operatorsV2', { enabled: false, reason: 'test 3.56 types' }, admin.token);
+  assert.equal(v2off.status, 200, JSON.stringify(v2off.json));
   const ap = await t.api('POST', '/operators/apply', { ...APP, type: 'RIDING_CLUB', name: 'Kakatiya Riders', website: '' }, club.token);
   assert.equal(ap.status, 201, JSON.stringify(ap.json));
   const id2 = ap.json.application.operatorId;
@@ -389,6 +406,7 @@ test('expired: read only; reject flow with reason and re-apply', async () => {
   const appr = await t.api('POST', `/admin/operators/${id2}/approve`, {}, admin.token);
   assert.equal(appr.json.operator.limits.maxMembers, 75);
   assert.equal(appr.json.operator.features.exportReports, false);
+  assert.equal((await t.api('PUT', '/admin/features/operatorsV2', { enabled: true, reason: 'test' }, admin.token)).status, 200);
 });
 
 test('feature switch off: applications, console and pages closed; admin review still works', async () => {

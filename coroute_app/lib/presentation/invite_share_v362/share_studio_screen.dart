@@ -11,6 +11,7 @@ import '../../data/local/share_styles_store.dart';
 import '../../data/services/share_kit_service.dart';
 import '../../domain/share/share_v362.dart';
 import '../clubs_v362/club_widgets_v362.dart';
+import '../privacy/hide_ride_ends_sheet.dart';
 import '../share/share_card_renderers.dart';
 import 'inv_widgets_v362.dart';
 import 'share_cards_v362.dart';
@@ -71,6 +72,9 @@ class ShareStudioScreenState extends State<ShareStudioScreen> {
   int _shuffle = 0;
 
   StudioFacts get _f => widget.input.facts;
+
+  /// v3.62 part D (item 16): drawn again (trimmed against the new zone) after "Hide start and end".
+  late StudioInput _input = widget.input;
   StudioConfig get config => _c;
 
   @override
@@ -178,6 +182,15 @@ class ShareStudioScreenState extends State<ShareStudioScreen> {
     }
     setState(() => _busy = true);
     try {
+      // v3.62 part D (item 16): no privacy zone yet -> asked once whether to hide where the ride starts; a new zone is
+      // applied to this card before it is captured.
+      final start = widget.input.source == StudioSource.rideRecap ? _input.rawStart : null; // the rider's own ride only
+      if (start != null && await maybeAskHideRideEnds(context, start: start)) {
+        if (!mounted) return;
+        setState(() => _input = _input.retrimmed());
+        await WidgetsBinding.instance.endOfFrame;
+      }
+      if (!mounted) return;
       final svc = context.read<ShareKitService?>() ?? ShareKitService();
       final bytes = await svc.captureBoundaryPng(_boundary, targetWidthPx: _c.size.widthPx);
       if (!mounted) return;
@@ -223,7 +236,7 @@ class ShareStudioScreenState extends State<ShareStudioScreen> {
                   borderRadius: BorderRadius.circular(16),
                   child: RepaintBoundary(
                     key: _boundary,
-                    child: StudioCard(key: const Key('studio_card'), facts: _f, config: _c, trail: widget.input.trail, trailBreaks: widget.input.breaks, look: widget.input.look, clubPhotoUrl: widget.input.clubPhotoUrl, now: widget.now),
+                    child: StudioCard(key: const Key('studio_card'), facts: _f, config: _c, trail: _input.trail, trailBreaks: _input.breaks, look: widget.input.look, clubPhotoUrl: widget.input.clubPhotoUrl, now: widget.now),
                   ),
                 ),
               ),
@@ -239,17 +252,16 @@ class ShareStudioScreenState extends State<ShareStudioScreen> {
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-            child: Row(children: [
-              Expanded(
-                child: OutlinedButton(
-                  key: const Key('studio_save_style'),
-                  onPressed: _saveStyle,
-                  style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(52)),
-                  child: const Text('Save as my style', textAlign: TextAlign.center),
-                ),
+            // v3.62 QA: side by side only when both labels fit on one line; stacked full width with big text. Size(0, 52)
+            // instead of a full-width minimum so FitRow can measure the label (FitRow sets the width itself).
+            child: FitRow(gap: 10, runGap: 8, children: [
+              OutlinedButton(
+                key: const Key('studio_save_style'),
+                onPressed: _saveStyle,
+                style: OutlinedButton.styleFrom(minimumSize: const Size(0, 52)),
+                child: const Text('Save as my style', textAlign: TextAlign.center),
               ),
-              const SizedBox(width: 10),
-              Expanded(child: DsButton(key: const Key('studio_share'), label: 'Share to…', loading: _busy, height: 52, onPressed: _busy ? null : _export)),
+              DsButton(key: const Key('studio_share'), label: 'Share to…', loading: _busy, height: 52, onPressed: _busy ? null : _export),
             ]),
           ),
         ]),
@@ -360,7 +372,7 @@ class ShareStudioScreenState extends State<ShareStudioScreen> {
                     aspectRatio: _c.size.aspect,
                     child: off && need != null
                         ? Container(color: AppTheme.tint, alignment: Alignment.center, child: Icon(Icons.image_not_supported_outlined, color: AppTheme.text2))
-                        : StudioCard(facts: _f, config: _c.copyWith(template: t), trail: widget.input.trail, trailBreaks: widget.input.breaks, look: widget.input.look, now: widget.now),
+                        : StudioCard(facts: _f, config: _c.copyWith(template: t), trail: _input.trail, trailBreaks: _input.breaks, look: widget.input.look, now: widget.now),
                   ),
                 ),
               ),
@@ -705,10 +717,11 @@ class _StudioExportSheetState extends State<StudioExportSheet> {
         Text("Opens your phone's share list: WhatsApp, WhatsApp status, Instagram story and more.", style: AppText.caption),
         if (link.isNotEmpty) ...[
           const SizedBox(height: 8),
-          Row(children: [
-            Expanded(child: OutlinedButton(key: const Key('studio_copy_link'), onPressed: _copyLink, style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)), child: const Text('Copy link'))),
-            const SizedBox(width: 8),
-            Expanded(child: OutlinedButton(key: const Key('studio_show_qr'), onPressed: _qr, style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)), child: const Text('Show QR'))),
+          // v3.62 QA: side by side only when both labels fit on one line; stacked full width with big text. Size(0, 48)
+          // instead of a full-width minimum so FitRow can measure the label (FitRow sets the width itself).
+          FitRow(gap: 8, runGap: 8, children: [
+            OutlinedButton(key: const Key('studio_copy_link'), onPressed: _copyLink, style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48)), child: const Text('Copy link')),
+            OutlinedButton(key: const Key('studio_show_qr'), onPressed: _qr, style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48)), child: const Text('Show QR')),
           ]),
         ],
         const InvNote('Story picks Story size. Choosing Story or WhatsApp status makes a 9:16 card with safe margins, so app bars do not cover the title.'),

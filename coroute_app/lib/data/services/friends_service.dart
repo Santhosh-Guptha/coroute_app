@@ -318,7 +318,9 @@ class RiderProfile {
   bool get hasStats => trips != null;
 
   /// Riding hours and score are friends-only (non-friends may see trips and km).
-  bool get hasFriendStats => ridingHours != null;
+  /// v3.62 QA6: the gateway leaves out hours / longest ride when its stored trips are only part of the rider's rides,
+  /// so the average alone also counts.
+  bool get hasFriendStats => ridingHours != null || avgTripKm != null || longestTripKm != null;
 }
 
 /// 3.55 profile, usernames, friends and profile pictures (docs/features_355/usernames_friends_profiles.md).
@@ -643,8 +645,12 @@ class FriendsService extends ChangeNotifier {
       _notify();
     }
     // Nothing in flight: send now (no hop through an old future's zone); else after the save before it.
+    // v3.62 negative scenarios E-11 (privacy): the save belongs to the rider who tapped it. Take the sign-in epoch now
+    // (every sign-out bumps it in _clear, so another rider always means another epoch); a queued save that runs
+    // after a sign-out sends nothing. (Not the username: a rider may rename themself while a save waits.)
+    final epoch = _shareEpoch;
     final prev = _shareTail;
-    final run = prev == null ? _sendShare(next) : prev.then((_) => _sendShare(next));
+    final run = prev == null ? _sendShare(next, epoch) : prev.then((_) => _sendShare(next, epoch));
     final tail = run.then<void>((_) {}, onError: (Object _) {});
     _shareTail = tail;
     tail.whenComplete(() {
@@ -664,11 +670,13 @@ class FriendsService extends ChangeNotifier {
   /// not have reached the server, so the next save is always sent).
   ProfileShare? _lastSentShare;
 
-  Future<String?> _sendShare(ProfileShare fallback) async {
+  Future<String?> _sendShare(ProfileShare fallback, int epoch) async {
+    // v3.62 E-11: tapped by a rider who has signed out since: never write those switches with the token on the phone
+    // now (it may be another rider's).
+    if (epoch != _shareEpoch) return null;
     final body = _profile?.share ?? fallback;
     // Same as the last body handed over: nothing to send (an offline-queued body is merged, not acknowledged yet).
     if (body == _lastSentShare) return null;
-    final epoch = _shareEpoch;
     try {
       final res = await _api.patch('/me/privacy', body.toJson());
       if (epoch != _shareEpoch) return null; // signed out meanwhile

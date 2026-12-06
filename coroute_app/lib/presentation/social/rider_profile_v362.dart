@@ -33,33 +33,44 @@ extension _RiderProfileV362 on _RiderProfileScreenState {
         if (mounted) _loadCardV362(name);
       });
     }
-    final list = ListView(
-      key: const Key('rider_profile_v362'),
-      padding: widget.asSheet ? const EdgeInsets.fromLTRB(16, 0, 16, 24) : const EdgeInsets.fromLTRB(16, 8, 16, 28),
-      children: [
-        if (!widget.asSheet || p != null)
-          ProfileTopBarV362(
-            key: const Key('pf_public_top_bar'),
-            title: p == null ? osT('v362.pf.public.title') : '@${p.username}',
-            onBack: widget.asSheet ? null : () => Navigator.maybePop(context),
-          ),
-        const SizedBox(height: Space.s8),
-        if (_loading)
-          const SkeletonProfile(cards: 1)
-        else if (p == null)
-          DsCard(child: Text("This rider's profile isn't available.", style: AppText.body))
-        else
-          ..._publicBodyV362(context, p, svc, credOn),
-      ],
-    );
-    if (widget.asSheet) return Material(color: AppTheme.bg, child: list);
-    return Scaffold(
-      backgroundColor: AppTheme.bg,
-      body: SafeArea(child: ContentWidth(maxWidth: 640, child: list)),
-    );
+    // v3.62 Bold / Calm layouts (owner, 5 Dec 2026; canvas Profile_Bold / Profile_Calm, friend view): Bold draws the
+    // head as the teal hero (full screen only, not the sheet); both add the "Everyone sees ..." line over the tabs.
+    return AppLayoutBuilder(builder: (context, layout) {
+      final bold = layout == AppLayout.bold && !widget.asSheet && !_loading && p != null;
+      final list = ListView(
+        key: const Key('rider_profile_v362'),
+        padding: bold
+            ? const EdgeInsets.only(bottom: 28)
+            : (widget.asSheet ? const EdgeInsets.fromLTRB(16, 0, 16, 24) : const EdgeInsets.fromLTRB(16, 8, 16, 28)),
+        children: [
+          if (bold)
+            ..._publicBodyV362(context, p, svc, credOn, layoutsOn: true, bold: true)
+          else ...[
+            if (!widget.asSheet || p != null)
+              ProfileTopBarV362(
+                key: const Key('pf_public_top_bar'),
+                title: p == null ? osT('v362.pf.public.title') : '@${p.username}',
+                onBack: widget.asSheet ? null : () => Navigator.maybePop(context),
+              ),
+            const SizedBox(height: Space.s8),
+            if (_loading)
+              const SkeletonProfile(cards: 1)
+            else if (p == null)
+              DsCard(child: Text("This rider's profile isn't available.", style: AppText.body))
+            else
+              ..._publicBodyV362(context, p, svc, credOn, layoutsOn: layout != null),
+          ],
+        ],
+      );
+      if (widget.asSheet) return Material(color: AppTheme.bg, child: list);
+      return Scaffold(
+        backgroundColor: AppTheme.bg,
+        body: SafeArea(child: ContentWidth(maxWidth: 640, child: list)),
+      );
+    });
   }
 
-  List<Widget> _publicBodyV362(BuildContext context, RiderProfile p, FriendsService svc, bool credOn) {
+  List<Widget> _publicBodyV362(BuildContext context, RiderProfile p, FriendsService svc, bool credOn, {bool layoutsOn = false, bool bold = false}) {
     final display = (p.displayName ?? '').isNotEmpty ? p.displayName! : p.username;
     final card = credOn && p.relation != 'BLOCKED' ? _card : null;
     final level = card?.level;
@@ -76,7 +87,48 @@ extension _RiderProfileV362 on _RiderProfileScreenState {
     final shownBadges = badges?.valueOrNull ?? const <RiderBadge>[];
     void openCard() => RewRiderCardScreen.open(context, p.username);
 
-    return [
+    final relationPill = ProfilePillV362(key: const Key('pf_public_relation'), text: relationLabel(p.relation), icon: friend ? Icons.how_to_reg_rounded : Icons.person_outline_rounded);
+    final credPill = credOn && p.relation != 'BLOCKED'
+        ? ProfilePillV362(
+            key: const Key('pf_public_cred'),
+            text: level == null ? osT('v362.pf.public.cred') : (shownLevel?.title ?? 'Level · $hiddenByRider'),
+            icon: Icons.military_tech_rounded,
+            locked: level?.isHidden ?? false,
+            semanticLabel: level == null
+                ? '${osT('v362.pf.public.cred')}. Open'
+                : (shownLevel == null ? 'Level: hidden by rider. Open Road cred' : '${shownLevel.title}. Open Road cred'),
+            onTap: openCard,
+          )
+        : null;
+    final stats = ProfileStats.public(
+      trips: p.hasStats ? (p.trips ?? 0) : null,
+      km: p.hasStats ? (p.totalKm ?? 0) : null,
+      mutualFriends: p.mutualFriends,
+      crewsInCommon: p.crewsInCommonCount,
+    );
+    final avatarLabel = "$display's profile picture${shownLevel == null ? '' : ', ${shownLevel.title}'}";
+
+    final head = bold
+        ? <Widget>[
+            // v3.62 Profile · Bold, friend view: only what today's view shows (rider since, bio, city; never the bike,
+            // the garage is a friends item).
+            ProfileBoldHeroV3(
+              key: const Key('pf_public_header'),
+              topBar: HeroTopBarV3(key: const Key('pf_public_top_bar'), title: '@${p.username}', onBack: () => Navigator.maybePop(context)),
+              avatar: ProfileAvatarRingV362(key: const Key('pf_public_avatar'), label: display, avatarUrl: p.avatarUrl, level: shownLevel, size: 120, semanticLabel: avatarLabel),
+              name: Semantics(
+                header: true,
+                child: Text(display, key: const Key('pf_public_card'), maxLines: 2, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: ProfileBoldText.name),
+              ),
+              lines: [
+                if (p.memberSince.isNotEmpty) Text('Rider since ${p.memberSince}', textAlign: TextAlign.center, style: ProfileBoldText.line),
+                ProfileAboutV362(key: const Key('pf_public_about'), bio: p.bio, city: p.city, bioKey: const Key('pf_public_bio'), cityKey: const Key('pf_public_city'), onHero: V3Hero.onHero),
+              ],
+              pills: [relationPill, ?credPill],
+              stats: stats,
+            ),
+          ]
+        : <Widget>[
       ProfileHeaderV362(
         key: const Key('pf_public_header'),
         avatar: ProfileAvatarRingV362(
@@ -84,14 +136,9 @@ extension _RiderProfileV362 on _RiderProfileScreenState {
           label: display,
           avatarUrl: p.avatarUrl,
           level: shownLevel,
-          semanticLabel: "$display's profile picture${shownLevel == null ? '' : ', ${shownLevel.title}'}",
+          semanticLabel: avatarLabel,
         ),
-        stats: ProfileStats.public(
-          trips: p.hasStats ? (p.trips ?? 0) : null,
-          km: p.hasStats ? (p.totalKm ?? 0) : null,
-          mutualFriends: p.mutualFriends,
-          crewsInCommon: p.crewsInCommonCount,
-        ),
+        stats: stats,
       ),
       const SizedBox(height: Space.s12),
       Semantics(
@@ -101,22 +148,11 @@ extension _RiderProfileV362 on _RiderProfileScreenState {
       if (p.memberSince.isNotEmpty) Text('Rider since ${p.memberSince}', style: AppText.label.copyWith(color: AppTheme.text2)),
       ProfileAboutV362(key: const Key('pf_public_about'), bio: p.bio, city: p.city, bioKey: const Key('pf_public_bio'), cityKey: const Key('pf_public_city')),
       const SizedBox(height: Space.s8),
-      Wrap(spacing: 8, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
-        ProfilePillV362(key: const Key('pf_public_relation'), text: relationLabel(p.relation), icon: friend ? Icons.how_to_reg_rounded : Icons.person_outline_rounded),
-        if (credOn && p.relation != 'BLOCKED')
-          ProfilePillV362(
-            key: const Key('pf_public_cred'),
-            text: level == null ? osT('v362.pf.public.cred') : (shownLevel?.title ?? 'Level · $hiddenByRider'),
-            icon: Icons.military_tech_rounded,
-            locked: level?.isHidden ?? false,
-            semanticLabel: level == null
-                ? '${osT('v362.pf.public.cred')}. Open'
-                : (shownLevel == null ? 'Level: hidden by rider. Open Road cred' : '${shownLevel.title}. Open Road cred'),
-            onTap: openCard,
-          ),
-      ]),
+      Wrap(spacing: 8, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [relationPill, ?credPill]),
+          ];
+    final rest = <Widget>[
       if (promoted.isNotEmpty) ...[
-        const SizedBox(height: Space.s12),
+        if (!bold) const SizedBox(height: Space.s12),
         FitRow(children: [
           if (promoted.contains('add_friend'))
             DsButton(
@@ -140,17 +176,18 @@ extension _RiderProfileV362 on _RiderProfileScreenState {
               key: const Key('profile_message'),
               label: 'Message',
               icon: Icons.chat_bubble_outline_rounded,
-              tone: DsButtonTone.outline,
+              // v3.62 Profile · Bold: Message is the filled button on top.
+              tone: bold ? DsButtonTone.brand : DsButtonTone.outline,
               height: 48,
               fontSize: 15,
-              onPressed: () => ChatThreadScreen.openWithFriend(context, username: p.username, avatarUrl: p.avatarUrl),
+              onPressed: () => ChatThreadScreen.openWithFriend(context, username: p.username, displayName: p.displayName, avatarUrl: p.avatarUrl),
             ),
         ]),
       ],
       if (!p.hasStats && p.relation != 'SELF' && p.relation != 'BLOCKED') ...[
         const SizedBox(height: Space.s8),
         Text(
-          p.publicStats ? 'Ride totals are shown to friends only.' : '${p.username} keeps ride totals for friends.',
+          p.publicStats ? 'Ride totals are shown to friends only.' : '${_totalsName(p.displayName)} keeps ride totals for friends.',
           key: const Key('pf_public_totals_hidden'),
           style: AppText.caption.copyWith(color: AppTheme.text2),
         ),
@@ -173,7 +210,12 @@ extension _RiderProfileV362 on _RiderProfileScreenState {
             ProfileHighlightV362(key: Key('pf_public_club_${c.crewId}'), label: c.name, semanticLabel: '${c.name} club', initials: avatarInitials(c.name)),
       ]),
       const SizedBox(height: Space.s12),
-      ProfileTabsV362(key: const Key('pf_public_tabs'), tabs: [
+      ProfileTabsV362(
+          key: const Key('pf_public_tabs'),
+          segmented: bold,
+          // v3.62 layouts: "Everyone sees ride totals, level and city. Friends see what <name> allows." (new text).
+          header: layoutsOn ? WhoSeesLineV3(name: display) : null,
+          tabs: [
         ProfileTabSpec(id: 'rides', label: 'Rides', icon: Icons.route_rounded, build: (context) => _publicRidesV362(context, p)),
         if (card != null)
           ProfileTabSpec(
@@ -191,6 +233,8 @@ extension _RiderProfileV362 on _RiderProfileScreenState {
       const SizedBox(height: Space.s24),
       ..._actionButtons(p, svc, skip: promoted),
     ];
+    if (!bold) return [...head, ...rest];
+    return [...head, for (final w in rest) Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: w)];
   }
 
   /// The note for a friends item this viewer does not get: "Friends only" for a non-friend, "Hidden by rider" for a
@@ -221,7 +265,8 @@ extension _RiderProfileV362 on _RiderProfileScreenState {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       if (statsOn || scoreOn) ...[
         ProfileMilesV362(key: const Key('pf_public_ride_stats'), cells: [
-          if (statsOn) ('${(p.ridingHours ?? 0).round()} h', 'in the saddle'),
+          // v3.62 QA6: no "0 h in the saddle" when the gateway left the hours out (stats from part of the rides only).
+          if (statsOn && p.ridingHours != null) ('${p.ridingHours!.round()} h', 'in the saddle'),
           if (statsOn && p.longestTripKm != null) (km(p.longestTripKm), 'longest ride'),
           if (statsOn && p.avgTripKm != null) (km(p.avgTripKm), 'average ride'),
           if (scoreOn) (p.score == null ? '-' : '${p.score}', 'rider score'),

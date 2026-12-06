@@ -296,3 +296,27 @@ test('club awards: a rider who hides patches is not named to other members; disp
   const own = (await t.api('GET', `/crews/${crew.crewId}/road-cred`, null, b.token)).json.awards.find((x) => x.id === 'sweeper_of_month');
   assert.equal(own.rider.displayName, 'QA P.', 'the rider still sees their own award');
 });
+
+// v3.62: a rider with no display name was shown by username on the club board and as Sweeper of the month
+// (firstNameOf(u.name || u.username)). The shared short-name rule now falls back to "Rider", never the username.
+test('club board and Sweeper of the month: no display name shows "Rider", never the username', async () => {
+  const a = await rider('QA Boardlead');
+  const b = await rider('Nameless Sweeper');
+  const crew = (await t.api('POST', '/crews', { name: 'No Name Board Riders', visibility: 'public' }, a.token)).json.crew;
+  assert.equal((await t.api('POST', `/communities/${crew.crewId}/join`, null, b.token)).json.status, 'MEMBER');
+  const r = ride({ riders: [a.user.userId, b.user.userId], lead: a.user.userId, sweep: b.user.userId, startedAt: Date.now() - 5 * 3600e3 });
+  r.meta.crewId = crew.crewId;
+  await rc().onTripFinished(r);
+  const doc = await t.gw.repo.findUserById(b.user.userId);
+  await t.gw.repo.updateUser(doc.key, { name: '' });
+  const uname = doc.username;
+  assert.ok(uname, 'the rider has a username');
+  const award = (await t.api('GET', `/crews/${crew.crewId}/road-cred`, null, a.token)).json.awards.find((x) => x.id === 'sweeper_of_month');
+  assert.equal(award.rider.displayName, 'Rider');
+  assert.notEqual(award.rider.displayName, uname);
+  const lb = await t.api('GET', `/crews/${crew.crewId}/leaderboard?period=month`, null, a.token);
+  assert.equal(lb.status, 200, JSON.stringify(lb.json));
+  const row = lb.json.members.find((m) => m.username === uname);
+  assert.equal(row.displayName, 'Rider');
+  assert.equal(lb.json.members.find((m) => m.username !== uname).displayName, 'QA B.', 'a named rider keeps the short name');
+});

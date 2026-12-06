@@ -115,11 +115,19 @@ class SignOutPolicy {
   /// (the button explains and offers it after the ride), a revoke from another device, an expired session.
   static bool mustDefer(RideSafetyState state) => state.busy;
 
-  /// The text the app shows while a sign-out waits.
-  static String deferredMessage(RideSafetyState state, SignOutCause cause) {
+  /// v3.62 (part B #19): the gateway's `reason` when this phone's ride moved to another phone ("Sign in here").
+  static const String rideMovedReason = 'RIDE_HANDOVER';
+
+  /// v3.62 (part B #19): what the phone the ride moved away from says while it keeps safety-only mode.
+  static const String rideMovedMessage =
+      'You signed in on another phone, so your ride moved there and this phone is signed out. Safety features keep working here until the ride ends.';
+
+  /// The text the app shows while a sign-out waits. [endReason]: the gateway's reason for a session end, if any.
+  static String deferredMessage(RideSafetyState state, SignOutCause cause, {String? endReason}) {
     final why = state.reason.isEmpty ? 'you are on a ride' : state.reason;
     switch (cause) {
       case SignOutCause.sessionEnded:
+        if (endReason == rideMovedReason) return rideMovedMessage;
         return 'Your session ended, but $why. Safety features keep working; you will be signed out when the ride is over.';
       case SignOutCause.user:
       case SignOutCause.userEverywhere:

@@ -1,0 +1,51 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>
+@font-face{font-family:M;src:url("../../../assets/fonts/Manrope-Variable.ttf");font-weight:200 800}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1080px;height:1920px;overflow:hidden}
+body{font-family:M,sans-serif;color:#fff;position:relative;
+ background:radial-gradient(1200px 900px at 80% 10%,#2f8f98 0%,rgba(47,143,152,0) 60%),linear-gradient(170deg,#0f4f57 0%,#123c44 45%,#0b2a30 100%)}
+.lane{position:absolute;left:50%;top:0;bottom:0;width:10px;margin-left:-5px;
+ background:repeating-linear-gradient(#f0a640 0 70px,transparent 70px 140px);opacity:.10}
+.top{position:absolute;top:110px;left:0;right:0;text-align:center}
+.brand{display:inline-flex;align-items:center;gap:22px}
+.brand img{width:104px;height:104px;border-radius:26px;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+.brand span{font-size:66px;font-weight:800;letter-spacing:-1px}
+.pill{display:inline-block;margin-top:44px;background:#f0a640;color:#2a1a00;font-weight:800;font-size:34px;
+ padding:14px 34px;border-radius:999px;letter-spacing:.5px}
+h1{margin-top:34px;font-size:104px;line-height:1.02;font-weight:800;letter-spacing:-2px}
+h1 em{font-style:normal;color:#f6c06a}
+.sub{margin-top:26px;font-size:36px;font-weight:500;opacity:.9;line-height:1.35}
+.phones{position:absolute;top:750px;left:0;right:0;height:760px}
+.ph{position:absolute;width:330px;border-radius:44px;border:10px solid #0a1d21;overflow:hidden;
+ box-shadow:0 30px 60px rgba(0,0,0,.45);background:#000}
+.ph img{display:block;width:100%}
+.ph.l{left:70px;top:90px;transform:rotate(-8deg)}
+.ph.r{right:70px;top:90px;transform:rotate(8deg)}
+.ph.c{left:50%;margin-left:-180px;width:360px;top:0;z-index:2}
+.chips{position:absolute;top:1545px;left:30px;right:30px;display:flex;flex-wrap:wrap;gap:14px;justify-content:center}
+.chip{background:rgba(255,255,255,.12);border:2px solid rgba(255,255,255,.22);border-radius:999px;
+ padding:12px 22px;font-size:27px;font-weight:700}
+.cta{position:absolute;bottom:70px;left:0;right:0;text-align:center}
+.cta b{display:inline-block;background:#fff;color:#0f4f57;font-size:40px;font-weight:800;padding:22px 48px;border-radius:24px}
+.cta p{margin-top:18px;font-size:30px;opacity:.85}
+</style></head><body>
+<div class="lane"></div>
+<div class="top">
+ <div class="brand"><img src="../../../assets/branding/coroute_icon.png"><span>CoRoute</span></div><br>
+ <div class="pill">NOW ON GOOGLE PLAY</div>
+ <h1>Ride together.<br><em>Ride safe.</em></h1>
+ <p class="sub">Group rides, live pack map and one-hold SOS<br>for every rider in India.</p>
+</div>
+<div class="phones">
+ <div class="ph l"><img src="../../website_preview_v362/assets/screens/sos-480.png"></div>
+ <div class="ph r"><img src="../../website_preview_v362/assets/screens/explore-480.png"></div>
+ <div class="ph c"><img src="../../website_preview_v362/assets/screens/home-480.png"></div>
+</div>
+<div class="chips">
+ <span class="chip">🏍️ Live group map</span><span class="chip">🆘 SOS works without data</span>
+ <span class="chip">💥 Crash detection</span><span class="chip">🎙️ Ride intercom</span>
+</div>
+<div class="cta"><b>Search “CoRoute” on Play Store</b><p>Free to download · Link in my message</p></div>
+</body></html>

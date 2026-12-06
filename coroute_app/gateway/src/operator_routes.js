@@ -249,7 +249,7 @@ function attachOperators({ app, repo, gate, convoys, hub = null, tracks = null, 
     sitePageHeaders(res, { index: true });
     res.type('html').send(site.render('ride_public.html', {
       ...pageVars(req), __SLUG__: esc(slug), __RIDE_TITLE__: esc(ride.title), __OPERATOR_NAME__: esc(op.name),
-      __RIDE_DESC__: esc(`${ride.title} by ${op.name}${ride.meetName ? `, from ${ride.meetName}` : ''}${ride.destinationName ? ` to ${ride.destinationName}` : ''}. Sign up on CoRoute.`),
+      __RIDE_DESC__: esc(`${ride.title} by ${op.name}${meetAreaOf(ride, op) ? `, from ${meetAreaOf(ride, op)}` : ''}${ride.destinationName ? ` to ${ride.destinationName}` : ''}. Sign up on CoRoute.`),
     }));
   }));
 
@@ -284,11 +284,16 @@ function attachOperators({ app, repo, gate, convoys, hub = null, tracks = null, 
   r.use(['/operators', '/operator', '/admin/operators', '/clubs', '/public/rides', '/public/clubs', '/rides'], (req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
 
   // ---- public (no sign-in) ----
-  const publicRideView = async (ride, op) => {
+  // v3.62 privacy: the exact meeting place of an older console ride (`meetName`) shows only to riders the organiser
+  // confirmed (APPROVED); everyone else sees the area. Departures of v2 trips already store the area in meetName.
+  const meetAreaOf = (ride, op) => (ride.v2 ? ride.meetName || '' : (op && op.city) || '');
+  const publicRideView = async (ride, op, myStatus = null) => {
     const counts = OP.signupCounts(ride);
     const seatsLeft = Math.max(0, ride.maxRiders - 1 - counts.approved - (ride.requireApproval ? 0 : counts.pending));
     return {
-      slug: ride.slug, title: ride.title, startsAt: ride.startsAt, meetName: ride.meetName, destinationName: ride.destinationName, notes: ride.notes,
+      slug: ride.slug, title: ride.title, startsAt: ride.startsAt, destinationName: ride.destinationName, notes: ride.notes,
+      meetArea: meetAreaOf(ride, op), meetName: myStatus === 'APPROVED' && !ride.v2 ? ride.meetName || '' : null,
+      meetNameHidden: myStatus !== 'APPROVED' && !ride.v2 && !!ride.meetName,
       maxRiders: ride.maxRiders, seatsLeft, requireApproval: !!ride.requireApproval, status: ride.status,
       signupOpen: [OP.RIDE_STATUS.SCHEDULED, OP.RIDE_STATUS.LIVE].includes(ride.status) && seatsLeft > 0 && OP.effectiveStatus(op) === OP.STATUS.APPROVED,
       operator: { name: op.name, type: op.type, typeLabel: OP.TYPES[op.type], city: op.city, website: op.website || '' },
@@ -325,11 +330,14 @@ function attachOperators({ app, repo, gate, convoys, hub = null, tracks = null, 
   r.get('/operators/application', authed, feature, readLimiter, wrap(async (req, res) => {
     const op = await OP.operatorOfOwner(soda, req.user.userId);
     const co = (await OP.operatorsFor(soda, req.user.userId)).filter((o) => o.ownerId !== req.user.userId);
-    res.json({ application: applicationView(op), types: OP.TYPES, coOrganiserOf: co.map((o) => ({ operatorId: o.operatorId, name: o.name })) });
+    const applyTypes = !featureFlags || featureFlags.isOn('operatorsV2') ? Object.fromEntries(OP.V2_APPLY_TYPES.map((k) => [k, OP.TYPES[k]])) : OP.TYPES;
+    res.json({ application: applicationView(op), types: applyTypes, coOrganiserOf: co.map((o) => ({ operatorId: o.operatorId, name: o.name })) });
   }));
   r.post('/operators/apply', authed, feature, applyLimiter, wrap(async (req, res) => {
     let op;
-    try { op = await OP.apply(soda, req.user.userId, req.body || {}); } catch (e) { return fail(res, e); }
+    // v3.62 operatorsV2: new applications are businesses only (tour operators, rental tours, riding schools).
+    const v2 = !featureFlags || featureFlags.isOn('operatorsV2');
+    try { op = await OP.apply(soda, req.user.userId, req.body || {}, Date.now(), v2 ? { types: OP.V2_APPLY_TYPES } : {}); } catch (e) { return fail(res, e); }
     await audit(req, 'operator.applied', op.operatorId, { type: op.type, name: op.name, city: op.city });
     const owner = await userById(req.user.userId);
     mail(reviewEmail(), `New operator application: ${op.name}`,
@@ -705,7 +713,8 @@ function attachOperators({ app, repo, gate, convoys, hub = null, tracks = null, 
       const ids = targets.map((u) => u.userId).filter((id) => id !== req.user.userId);
       const when = new Date(ride.startsAt + IST).toISOString().slice(0, 16).replace('T', ' ');
       const title = OP.clean(`${op.name}: new ride`, 60);
-      const body = OP.clean(`${ride.title} on ${when} IST${ride.meetName ? ` from ${ride.meetName}` : ''}.`, 240);
+      // v3.62 privacy: the area only (the exact meeting place shows to confirmed riders on /rides/<slug>).
+      const body = OP.clean(`${ride.title} on ${when} IST${meetAreaOf(ride, op) ? ` from ${meetAreaOf(ride, op)}` : ''}.`, 240);
       const term = forbiddenTermIn(`${title}\n${body}`);
       if (term) return res.status(422).json({ error: policyRefusal(term, 'This announcement'), code: 'PLAY_POLICY' });
       for (const id of ids) socket(id, { type: 'CLUB_BROADCAST', operatorId: op.operatorId, crewId: op.crewId, title, body, rideId: ride.rideId });
@@ -818,7 +827,8 @@ function attachOperators({ app, repo, gate, convoys, hub = null, tracks = null, 
     const now = Date.now();
     const riders = [...room.riders.values()].map((x) => ({
       ...card(users.get(x.userId) || { name: x.name }), role: x.role || 'PACK',
-      lat: Number(x.lat) || 0, lng: Number(x.lng) || 0, speedKmh: Math.round(Number(x.speedKmh) || 0), heading: Number(x.heading) || 0,
+      // v3.62 (owner, 6 Dec 2026): no speed on the operator live board, ever.
+      lat: Number(x.lat) || 0, lng: Number(x.lng) || 0, heading: Number(x.heading) || 0,
       batteryLevel: x.batteryLevel ?? null, presence: x.presence || '', lastSeenAt: x.lastSeenEpochMs || 0,
       stale: !x.lastSeenEpochMs || now - x.lastSeenEpochMs > 5 * 60000, statusReason: x.statusReason || '',
     }));
@@ -999,7 +1009,8 @@ function attachOperators({ app, repo, gate, convoys, hub = null, tracks = null, 
       if (!op) continue;
       const latest = (await OP.broadcastsOf(soda, op.operatorId, 3)).map((b) => ({ title: b.title, body: b.body, at: b.at }));
       const upcoming = (await OP.ridesOf(soda, op.operatorId)).filter((x) => x.status === OP.RIDE_STATUS.SCHEDULED && x.startsAt > Date.now() - 6 * HOUR)
-        .sort((a, b) => a.startsAt - b.startsAt).slice(0, 3).map((x) => ({ title: x.title, startsAt: x.startsAt, meetName: x.meetName, publicUrl: x.publicSignup ? `/rides/${x.slug}` : null }));
+        .sort((a, b) => a.startsAt - b.startsAt).slice(0, 3).map((x) => ({ title: x.title, startsAt: x.startsAt,
+          meetName: x.v2 || (x.signups || []).some((sg) => sg.userId === uid && sg.status === 'APPROVED') ? x.meetName : op.city || '', publicUrl: x.publicSignup ? `/rides/${x.slug}` : null }));
       clubs.push({
         operatorId: op.operatorId, crewId: crew.crewId, name: op.name, type: op.type, typeLabel: OP.TYPES[op.type], city: op.city, members: crew.memberCount || 0,
         role: op.ownerId === uid ? 'OWNER' : (op.coOrganisers || []).includes(uid) ? 'CO_ORGANISER' : 'MEMBER', joinedAt: m.joinedAt,
@@ -1072,7 +1083,7 @@ function attachOperators({ app, repo, gate, convoys, hub = null, tracks = null, 
     if (!out.already) {
       for (const id of [found.op.ownerId, ...(found.op.coOrganisers || [])]) socket(id, { type: 'OPERATOR_SIGNUP', operatorId: found.op.operatorId, rideId: found.ride.rideId, status: out.signup.status });
     }
-    res.status(out.already ? 200 : 201).json({ status: out.signup.status, ride: await publicRideView(out.ride, found.op) });
+    res.status(out.already ? 200 : 201).json({ status: out.signup.status, ride: await publicRideView(out.ride, found.op, out.signup.status) });
   }));
   r.delete('/rides/:slug/signup', authed, feature, writeLimiter, wrap(async (req, res) => {
     const found = await publicRide(String(req.params.slug || ''));
@@ -1091,8 +1102,14 @@ function attachOperators({ app, repo, gate, convoys, hub = null, tracks = null, 
       const meta = await metaOf(found.ride.groupId);
       if (meta && ACTIVE.includes(meta.tripStatus)) join = { code: meta.joinCode, url: `${originOf(req)}/join/${meta.joinCode}` };
     }
-    res.json({ status, join, ride: await publicRideView(found.ride, found.op) });
+    res.json({ status, join, ride: await publicRideView(found.ride, found.op, status) });
   }));
+
+  // v3.62 operatorsV2 (src/operator_trip_routes.js): trips, departures, seat requests, staff, live ops, trip leads.
+  require('./operator_trip_routes').attachOperatorTrips({
+    r, repo, convoys, featureFlags, hub, authed, wrap, logger, limiters: { readLimiter, writeLimiter },
+    helpers: { audit, socket, pushOf, metaOf, syncRide, originOf },
+  });
 
   app.use('/api', r);
   return { router: r, attendanceOf };

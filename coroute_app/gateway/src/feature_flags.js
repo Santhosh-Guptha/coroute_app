@@ -50,6 +50,9 @@ const CATALOG = Object.freeze([
   // Off always falls back to the older behaviour, never to nothing; a crash countdown is never red early either way.
   f('calmAlerts', 'Safety', 'Calm Alerts', 'Possible falls are checked quietly by the nearest riders before the group gets a red alert.'),
   f('peerCheck', 'Safety', 'Peer check', 'Asks the nearest 1-2 riders "Can you see them?" during a possible fall.'),
+  // v3.62 pillion seats (owner, 6 Dec 2026; NEEDS SAFETY REVIEW before release): a crash detected on a rider's phone asks
+  // the pillion seated on that bike first in the Calm Alerts peer check; never adds time (no extra wait for the pillion).
+  f('pillionPeerCheck', 'Safety', 'Pillion first in the crash check', 'When a crash is detected on the phone of a rider, their pillion is asked first whether the rider is OK. The rider keeps the 10 s veto; no extra waiting time. An SOS of the pillion is always its own alert.'),
   f('lateSosPrompt', 'Safety', 'Late SOS check', 'An SOS saved in a dead zone asks the rider "Still need help?" before it goes out.'),
   f('guardedClose', 'Safety', 'Guarded SOS close', 'Only someone with the rider, nearby, the Lead or an admin can close another rider\'s SOS.'),
   f('allClearText', 'Safety', 'All-clear text', 'Contacts who got an SOS text get an "ALL CLEAR" text after a false alarm.'),
@@ -140,6 +143,21 @@ const CATALOG = Object.freeze([
   f('crewRides', 'Community', 'Start a ride with this crew', 'The host of a ride invites chosen crew members; they accept or decline. Off: no crew ride invites.'),
   // v3.60 communities and chat (docs/features_355/communities_chat_v360.md)
   f('communityRides', 'Community', 'Community rides', 'Community admins plan rides; members answer Interested or Not interested. Off: rides hidden.'),
+  // v3.62 club-hosted rides (owner, 5 Dec 2026; src/club_ride_routes.js): ON by default like the other v3.62 switches.
+  // Needs communityRides too. Off: the club ride page, requests, Explore list and the new fields answer 404.
+  f('clubRidesV2', 'Community', 'Club-hosted rides (v3.62)', 'Clubs host rides with seats, ask-then-approve, a waitlist, a road-cost estimate, conditions from verified riding and a safety plan; public rides show in Explore after a check. Nothing is collected in CoRoute.'),
+  // v3.62 community rides + pillion seats (owner, 6 Dec 2026; src/crew_ride_hosting.js, src/crew_ride_pillions.js): ON by
+  // default like the other v3.62 switches; both need communityRides + clubRidesV2. Off = today's behaviour.
+  f('communityRidesV2', 'Community', 'Community-hosted rides (v3.62)', 'Any crew or community hosts rides like clubs; the crew picks who can host (admins, members with an admin check, or members). Only admins pick Public. Shared-cost estimates only, nothing is collected in CoRoute.'),
+  f('pillionSeatsV2', 'Community', 'Pillion seats before the ride (v3.62)', 'Riders offer a free pillion seat on a community ride; pillions ask and the rider of the bike says yes; the host sees every pair; the pair is seated at Start. Kudos, ride buddies, check-in. No ID upload (18+ self-confirmation).'),
+  // v3.62 community feed + rider feed (owner, 6 Dec 2026; src/feed_routes.js, canvases CommunityFeed_* / RiderFeed_*): ON by
+  // default like the other v3.62 switches. Off: today's behaviour (no follow, posts, feed, Upcoming trips, interest from
+  // outside the club, early join gate or community notices).
+  f('communityFeed', 'Community', 'Community feed and Upcoming trips (v3.62)', 'Riders follow public communities; admins post trips and updates; Upcoming trips list and calendar, Interested, early join and community notice limits. Safety alerts are never affected.'),
+  f('riderFeed', 'Community', 'Rider feed (v3.62)', 'Riders post finished rides with the route (start and end hidden), photos and route questions; likes, comments, saved routes and rider follows.'),
+  // v3.62 trip planner (owner, 6 Dec 2026; src/trip_planner.js): ON by default like the other v3.62 switches. Off: the
+  // planner routes answer 404, Start ignores published days (one live ride as before) and the app keeps the day plan text.
+  f('tripPlanner', 'Community', 'Trip planner (v3.62)', 'Hosts plan trips of up to 14 days: stops, stays, a weather Plan B, a carry list and luggage limits; each ride day is its own live ride. Nothing is collected in CoRoute.'),
   f('friendChat', 'Community', 'Friend chat', 'One-to-one text chat between friends (no photos or videos; messages kept 90 days).'),
   f('communityChat', 'Community', 'Community chat', 'Text chat inside a community of up to the plan limit (default 50 members; kept 90 days).'),
   // 3.55 rider score (docs/features_355/rider_score.md)
@@ -153,6 +171,9 @@ const CATALOG = Object.freeze([
   f('clubJoinRules', 'Community', 'Club join conditions', 'Club admins can ask for a level, verified km, finished rides or a patch to join. Safety, medical details and speed are never conditions.'),
   f('reviewsV2', 'Places', 'Place reviews, new features', 'Rider chips, helpful votes, delete with undo, my reviews, a reason when reporting, and route filters for stops.'),
   f('redesignV362', 'Platform', 'New app screens (v3.62)', 'The redesigned app screens and riding voice. Off: the current screens stay.'),
+  // v3.62 Home v3 (owner, 5 Dec 2026): app-only switch, the gateway enforces nothing for it (GET /me/friends/rides/feed
+  // follows the friends switch). Off: the v3.62 Home stays.
+  f('homeStoriesV3', 'Platform', 'Home with stories (v3.62)', 'The bold Home with Pack stories, the level dial and the rider\'s Bold / Calm layout choice. Off: the current v3.62 Home stays.'),
   f('leaderboard', 'Community', 'Public leaderboard', 'Top riders by score, distance, hours and rides, by username only. Off: the lists are empty.'),
   // ---- Platform ----
   f('offlineMesh', 'Platform', 'No-internet link', 'Phone-to-phone link for positions when there is no network.'),
@@ -167,6 +188,8 @@ const CATALOG = Object.freeze([
   // 3.56 operator / club console (docs/features_355/operators.md): off = applications, the operator console,
   // club pages and public ride sign-ups answer 403 FEATURE_OFF (live rides and admin review keep working).
   f('operators', 'Platform', 'Operator & club console', 'Tour operators, clubs and fleets apply, and once approved run rosters and rides from the web console.'),
+  // v3.62 operators v2 (owner, 6 Dec 2026): needs operators too. Off: today's 3.56 console only (the new trip, staff, requests, live ops and operator mode routes answer FEATURE_OFF).
+  f('operatorsV2', 'Platform', 'Operator trips, staff and operator mode (v3.62)', 'Verified business pages, operator trips with departures and seat requests, staff roles and trip leads, the live ops board without speed, and in-app Operator mode. Nothing is collected in CoRoute.'),
   // v3.58.4 Share Kit (all default off; SOS, emergency pages and safe-now texts are never gated).
   f('shareKit', 'Platform', 'Share Kit messages & images', 'Branded WhatsApp/SMS share messages and shareable images across rides, trips, clubs and badges.'),
   f('dynamicOgImages', 'Platform', 'Dynamic link-preview images', 'Render per-item OG preview PNGs on web nodes (off: static images; Guardian links stay generic).'),

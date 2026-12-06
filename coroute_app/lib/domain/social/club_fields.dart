@@ -313,7 +313,7 @@ class ClubFieldError {
   final String? reason;
   final String? key;
 
-  /// For BAD_RULE: which rule (0-based).
+  /// For BAD_RULE and TEXT_NOT_ALLOWED on a house rule: which rule (0-based).
   final int? index;
   final int status;
 
@@ -340,6 +340,11 @@ class ClubFieldError {
       'BAD_RULE' => index == null ? 'A house rule is not valid.' : _textWhy(reason, 'Rule ${index + 1}', ClubHouseRules.maxLength),
       'TOO_MANY_RULES' => 'A club can have up to ${ClubHouseRules.maxRules} house rules.',
       'BAD_CITY' => _textWhy(reason, 'The city', 40),
+      // v3.62 negative-scenario fixes 13 / 31: a city that is an address; abusive words (the word is never named).
+      'CITY_TOO_EXACT' => 'Town or city only, please: no house numbers, pin codes or street names.',
+      'TEXT_NOT_ALLOWED' when index != null => _textWhy('LANGUAGE', 'Rule ${index + 1}', ClubHouseRules.maxLength),
+      'TEXT_NOT_ALLOWED' when key == 'ringText' => _textWhy('LANGUAGE', 'Ring text', ClubLook.ringTextMax),
+      'TEXT_NOT_ALLOWED' => fallback.trim().isNotEmpty ? fallback : 'Please change the wording: some words are not allowed on CoRoute.',
       'BAD_CROP' => "That framing didn't work. Reset it and try again.",
       'NO_COVER' => 'Add a cover photo first.',
       'PHOTO_TOO_LARGE' => 'This picture is too large (up to 2 MB). Pick a smaller one.',

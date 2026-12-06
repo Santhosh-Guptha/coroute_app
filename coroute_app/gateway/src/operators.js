@@ -33,9 +33,22 @@ const IST = 330 * 60000;
 const TYPES = Object.freeze({
   TOUR_OPERATOR: 'Tour operator',
   RIDING_CLUB: 'Riding club',
-  RENTAL_FLEET: 'Rental fleet',
+  // v3.62 operatorsV2 (owner, 6 Dec 2026): the id stays (stored rows keep reading); the business is "Rental tours".
+  RENTAL_FLEET: 'Rental tours',
   CORPORATE_FLEET: 'Corporate fleet',
+  RIDING_SCHOOL: 'Riding school',
 });
+/**
+ * v3.62 operatorsV2 (DECISIONS_community_operator_6dec.md): operators are B2B businesses only. New applications:
+ * tour operators, rental tours, riding schools. Riding clubs move to the community side and corporate fleets stay
+ * private: their existing rows keep working (console, roster, rides) but they never post public trips. No data is
+ * rewritten (docs/operators_v2_migration.md).
+ */
+const V2_APPLY_TYPES = Object.freeze(['TOUR_OPERATOR', 'RENTAL_FLEET', 'RIDING_SCHOOL']);
+const PUBLIC_TYPES = Object.freeze(['TOUR_OPERATOR', 'RENTAL_FLEET', 'RIDING_SCHOOL']);
+/** v3.62 staff roles (replace co-organisers; legacy co-organisers read as MANAGER). Owner included in the 10 seats. */
+const STAFF_ROLES = Object.freeze({ OWNER: 'Owner', MANAGER: 'Manager', TRIP_LEAD: 'Trip lead', SUPPORT: 'Sweeper / support', MECHANIC: 'Mechanic' });
+const MAX_STAFF = 10;
 const STATUS = Object.freeze({ PENDING: 'PENDING', APPROVED: 'APPROVED', REJECTED: 'REJECTED', SUSPENDED: 'SUSPENDED' });
 const RIDE_STATUS = Object.freeze({ SCHEDULED: 'SCHEDULED', LIVE: 'LIVE', ENDED: 'ENDED', CANCELLED: 'CANCELLED' });
 
@@ -71,6 +84,7 @@ const DEFAULT_TEMPLATES = Object.freeze({
   RIDING_CLUB: T(150, 2, 12, 40, 3, { ...ALL, exportReports: false }),
   RENTAL_FLEET: T(100, 5, 60, 12, 2, { ...ALL, rideCalendar: false }),
   CORPORATE_FLEET: T(300, 5, 40, 25, 5, { ...ALL, rideCalendar: false }),
+  RIDING_SCHOOL: T(150, 3, 40, 20, 3, { ...ALL }),
 });
 
 class OperatorError extends Error {
@@ -130,10 +144,13 @@ function cleanLink(raw) {
 }
 
 /** The application body -> clean fields, or throws OperatorError with `fields`. */
-function validateApplication(b = {}) {
+function validateApplication(b = {}, { types = null } = {}) {
   const fields = {};
   const type = String(b.type || '').trim().toUpperCase();
-  if (!TYPES[type]) fields.type = 'Pick tour operator, riding club, rental fleet or corporate fleet.';
+  // v3.62 operatorsV2: `types` limits new applications to the business types (riding clubs use communities).
+  if (!TYPES[type] || (types && !types.includes(type))) {
+    fields.type = types ? 'Pick tour operator, rental tours or riding school. Riding clubs host rides as a community.' : 'Pick tour operator, riding club, rental fleet or corporate fleet.';
+  }
   const name = clean(b.name, 80);
   if (name.length < 3 || !/[\p{L}\p{N}]/u.test(name)) fields.name = 'Organisation name: 3 to 80 characters.';
   const city = clean(b.city, 60);
@@ -242,9 +259,9 @@ function effectiveStatus(op, now = Date.now()) {
 }
 
 /** A rider applies (or re-applies after a rejection). */
-async function apply(soda, userId, body, now = Date.now()) {
+async function apply(soda, userId, body, now = Date.now(), opts = {}) {
   await ensureStore(soda);
-  const v = validateApplication(body);
+  const v = validateApplication(body, opts);
   const existing = await operatorOfOwner(soda, userId);
   if (existing && existing.status !== STATUS.REJECTED) {
     bad(existing.status === STATUS.PENDING ? 'Your application is waiting for review.' : 'You already run an operator account.', 'ALREADY_APPLIED', 409);
@@ -369,7 +386,39 @@ function roleIn(op, userId) {
   if (!op || !userId) return null;
   if (op.ownerId === userId) return 'OWNER';
   if (Array.isArray(op.coOrganisers) && op.coOrganisers.includes(userId)) return 'CO_ORGANISER';
+  // v3.62: a v2 Manager opens the console like a co-organiser (trip leads, support and mechanics do not).
+  if (Array.isArray(op.staff) && op.staff.some((s) => s && s.userId === userId && s.role === 'MANAGER' && !s.removedAt)) return 'CO_ORGANISER';
   return null;
+}
+
+/**
+ * v3.62 staff list: the owner, legacy co-organisers (as MANAGER) and `staff` entries, one per user.
+ * Entry: { userId, role, since, canConfirm, hideName, removeAfterRide }.
+ */
+function staffOf(op) {
+  if (!op) return [];
+  const out = [{ userId: op.ownerId, role: 'OWNER', since: op.validFrom || op.createdAt || 0, canConfirm: true, hideName: !!op.ownerHideName }];
+  const seen = new Set([op.ownerId]);
+  for (const s of Array.isArray(op.staff) ? op.staff : []) {
+    if (!s || !s.userId || seen.has(s.userId) || s.removedAt || !STAFF_ROLES[s.role] || s.role === 'OWNER') continue;
+    seen.add(s.userId);
+    out.push({ userId: s.userId, role: s.role, since: s.since || 0, canConfirm: s.role === 'MANAGER' || !!s.canConfirm, hideName: !!s.hideName, removeAfterRide: !!s.removeAfterRide });
+  }
+  for (const uid of Array.isArray(op.coOrganisers) ? op.coOrganisers : []) {
+    if (!uid || seen.has(uid)) continue;
+    seen.add(uid);
+    out.push({ userId: uid, role: 'MANAGER', since: 0, canConfirm: true, hideName: false, legacy: true });
+  }
+  return out;
+}
+function staffRoleOf(op, userId) {
+  const s = staffOf(op).find((x) => x.userId === userId);
+  return s ? s.role : null;
+}
+/** Staff seats of an operator (owner included), never above MAX_STAFF. */
+function maxStaffOf(op) {
+  const n = Math.floor(Number(op && op.limits && op.limits.maxStaff));
+  return Number.isFinite(n) && n >= 1 ? Math.min(MAX_STAFF, n) : MAX_STAFF;
 }
 /** Operators a user can open in the console (any status except PENDING / REJECTED). */
 async function operatorsFor(soda, userId) {
@@ -633,8 +682,10 @@ async function forgetOperatorUser(soda, userId) {
   }
   for (const row of await soda.query(C.operators, {}, { limit: 5000 })) {
     const op = withKey(row);
-    if (!Array.isArray(op.coOrganisers) || !op.coOrganisers.includes(userId)) continue;
-    await saveOperator(soda, { ...op, coOrganisers: op.coOrganisers.filter((x) => x !== userId) });
+    const inCo = Array.isArray(op.coOrganisers) && op.coOrganisers.includes(userId);
+    const inStaff = Array.isArray(op.staff) && op.staff.some((s) => s && s.userId === userId);
+    if (!inCo && !inStaff) continue;
+    await saveOperator(soda, { ...op, coOrganisers: (op.coOrganisers || []).filter((x) => x !== userId), staff: (op.staff || []).filter((s) => s && s.userId !== userId) });
   }
   for (const row of await soda.query(C.rides, {}, { limit: 20000 })) {
     const r = withKey(row);
@@ -648,6 +699,7 @@ async function forgetOperatorUser(soda, userId) {
 }
 
 module.exports = {
+  V2_APPLY_TYPES, PUBLIC_TYPES, STAFF_ROLES, MAX_STAFF, staffOf, staffRoleOf, maxStaffOf,
   C, COLLECTIONS: C, TYPES, STATUS, RIDE_STATUS, FEATURES, DEFAULT_TEMPLATES, BROADCAST_LIMITS, OperatorError,
   ensureStore, clean, cleanLink, validateApplication, limitBounds, cleanLimits, cleanFeatures, cleanTemplate,
   getTemplates, saveTemplates, getOperator, operatorOfOwner, operatorByInviteCode, operatorOfCrew, saveOperator,

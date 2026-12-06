@@ -68,6 +68,9 @@ const CATALOGUE = Object.freeze({
   TRIP_RUNNING_LATE: t('rides', 'normal', HOUR, { ownQuiet: true }),
   TRIP_MESSAGE: t('rides', 'normal', DAY, { ownQuiet: true }),
   TRIP_CHECKLIST: t('rides', 'normal', 6 * HOUR, { ownQuiet: true }), // v3.57.7 the host's checklist nudge
+  // v3.62 trip planner (src/trip_planner.js): ids only in the data (ownerKind, ownerId, rideId, tripId?, crewId?).
+  TRIP_PLAN_CHANGED: t('rides', 'normal', 3 * DAY), // one change notice per publish to joined + interested riders
+  TRIP_PLAN_B: t('rides', 'high', 12 * HOUR), // the host or trip lead switched a day's Plan B; every rider of that day
   RIDE_ARRIVAL_NUDGE: t('rides', 'normal', 15 * MIN, { ownQuiet: true }), // v3.58 live arrival board nudge
   GATHERING_DELAY: t('rides', 'normal', 10 * MIN, { ownQuiet: true }), // v3.58 meet-up delayed by host
 
@@ -92,6 +95,42 @@ const CATALOGUE = Object.freeze({
   CREW_RIDE_NEW: t('community', 'normal', 3 * DAY),
   CREW_RIDE_ANSWER: t('community', 'normal', DAY, { digestMs: 30 * MIN }),
   CREW_RIDE_CANCELLED: t('community', 'normal', 3 * DAY),
+  // v3.62 club-hosted rides (src/club_ride_routes.js): ids and names only, never the meet point.
+  CLUB_RIDE_REQUEST: t('community', 'normal', DAY, { digestMs: 30 * MIN }), // the host: someone asked / joined / left
+  CLUB_RIDE_DECIDED: t('community', 'normal', 3 * DAY), // the rider: let in, or "Not this time" (never who decided)
+  CLUB_RIDE_WAITLIST_SEAT: t('community', 'high', 2 * HOUR, { quietExempt: true }), // a seat is held for 2 hours
+  CLUB_RIDE_CHANGED: t('community', 'normal', 3 * DAY), // new date / meet point; review result to the host
+  CLUB_RIDE_CANCELLED: t('community', 'normal', 3 * DAY, { lockOn: true }),
+  CLUB_RIDE_MESSAGE: t('community', 'normal', DAY),
+  // v3.62 operator trips (src/operator_trip_routes.js): ids and names only, never the meet point or a rider's details.
+  OPERATOR_NEW_TRIP: t('community', 'normal', 3 * DAY), // followers: a verified operator posted a trip
+  OPERATOR_EARLY_JOIN: t('community', 'normal', 2 * DAY), // followers / past riders: early join opened
+  OPERATOR_SEAT_REQUEST: t('community', 'normal', DAY, { digestMs: 30 * MIN }), // staff: someone asked / asked to move
+  OPERATOR_SEAT_DECIDED: t('rides', 'normal', 3 * DAY), // the rider: confirmed, or "Not this time"
+  OPERATOR_SEAT_OFFERED: t('rides', 'high', 2 * HOUR, { quietExempt: true }), // a seat is held (2 h; 24 h after a weather cancel)
+  OPERATOR_MOVE_DECIDED: t('rides', 'normal', 3 * DAY),
+  OPERATOR_TRIP_CHANGED: t('rides', 'normal', 3 * DAY), // plan / lead change, trips paused, a message from the trip
+  OPERATOR_TRIP_CANCELLED: t('rides', 'normal', 3 * DAY, { lockOn: true }),
+  OPERATOR_LEAD_HANDOVER: t('rides', 'high', HOUR, { lockOn: true }), // riders in the live ride: who leads now
+  // Additive to the SOS paths (the rider's own contacts and 112 first): the trip lead, backup lead and operator ops.
+  OPERATOR_OPS_ALERT: t('rides', 'high', 30 * MIN, { quietExempt: true, lockOn: true }),
+  // v3.62 community rides (src/crew_ride_hosting.js): a member's ride waits for a crew admin.
+  CREW_RIDE_TO_CHECK: t('community', 'normal', 3 * DAY),
+  // v3.62 pillion seats (src/crew_ride_pillions.js): ids and short names only, never a pickup spot or phone number.
+  PILLION_ASK: t('community', 'normal', 2 * DAY), // someone asks for my seat / a rider offers me one
+  PILLION_ANSWER: t('community', 'normal', 2 * DAY), // yes / no thanks / running late
+  PILLION_CANCELLED: t('community', 'high', DAY, { quietExempt: true }), // told at once, with other free seats
+  PILLION_LOOKING: t('community', 'normal', DAY, { digestMs: 30 * MIN }), // a rider on my ride looks for a seat
+  PILLION_REMINDER: t('community', 'normal', DAY), // night-before confirm (2 no-shows in 90 days; never a ban)
+  RIDE_BUDDY: t('community', 'normal', 2 * DAY), // a beginner asks for a ride buddy / the answer
+  // v3.62 community feed / rider feed / Upcoming trips (src/feed_routes.js). Follow level, per-community mutes and the
+  // daily cap (default 3 a day per community) are applied by the sender before this; quiet hours = silent (prefs).
+  COMMUNITY_POST: t('community', 'normal', DAY), // a followed community posted (followers on "Trips and posts")
+  COMMUNITY_TRIP: t('community', 'normal', 2 * DAY), // a followed community published a public trip
+  COMMUNITY_TRIP_EARLY: t('community', 'normal', DAY), // early join opened for you (follower / interested / past rider)
+  COMMUNITY_TRIP_SEATS: t('community', 'normal', DAY), // a trip you are interested in has few seats left (once)
+  COMMUNITY_TRIP_CHANGED: t('community', 'normal', 3 * DAY), // postponed / route or meet area changed (joined + interested; never capped)
+  FEED_COMMENT: t('community', 'normal', DAY, { digestMs: 30 * MIN }), // a comment or an answer on my post
 
   // ---- reviews and points
   REVIEW_MODERATED: t('reviews', 'normal', 3 * DAY),

@@ -27,6 +27,9 @@ class PrivatePlacesStore extends ChangeNotifier {
 
   static String _keyFor(String rider) => '$prefKey@$rider';
 
+  /// v3.62 (part B #21): this rider's stored keys, removed when the account was deleted / blocked / held.
+  static List<String> riderKeys(String riderId) => [_keyFor(riderId)];
+
   /// The rider whose zones are in use (null: nobody signed in, or not known yet).
   String? get riderId => _rider;
 

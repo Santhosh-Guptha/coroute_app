@@ -93,8 +93,37 @@ class TripStorageService extends ChangeNotifier {
     return added;
   }
 
-  /// Saves locally at once and uploads; retries later if offline.
-  Future<void> saveTrip(TripHistoryModel trip, {String? userId}) async {
+  /// v3.62 QA6: the ride that just ended ON THIS PHONE ({tripId, groupId, at}). "How was your ride?" popped up on Home
+  /// after a fresh sign-in for a ride that had ended 40 min earlier elsewhere: Home now offers the review only for the
+  /// ride named here, once (the next Home check takes it), never after a sign-in or a fresh install.
+  static const String endedHereKey = 'review_offer_ended_here_v1';
+
+  /// Takes (reads and removes) the ride that ended on this phone, or null. Never throws.
+  static Future<({String tripId, String groupId, int at})?> takeEndedHere() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(endedHereKey);
+      if (raw == null) return null;
+      await prefs.remove(endedHereKey);
+      final m = jsonDecode(raw);
+      if (m is! Map) return null;
+      final at = m['at'];
+      return (tripId: m['tripId']?.toString() ?? '', groupId: m['groupId']?.toString() ?? '', at: at is num ? at.toInt() : 0);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static Future<void> _clearEndedHere() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove(endedHereKey);
+    } catch (_) {}
+  }
+
+  /// Saves locally at once and uploads; retries later if offline. [endedHere]: the ride was live in this app and ended
+  /// here (ConvoyService's end / leave / offline end), so it is noted for the one Home review offer ([takeEndedHere]).
+  Future<void> saveTrip(TripHistoryModel trip, {String? userId, bool endedHere = false}) async {
     final index = _trips.indexWhere((t) => t.tripId == trip.tripId);
     if (index >= 0) {
       _trips[index] = trip;
@@ -103,6 +132,12 @@ class TripStorageService extends ChangeNotifier {
     }
     notifyListeners();
     await _persist();
+    if (endedHere) {
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setString(endedHereKey, jsonEncode({'tripId': trip.tripId, 'groupId': trip.groupId, 'at': DateTime.now().millisecondsSinceEpoch}));
+      } catch (_) {}
+    }
 
     try {
       await _api.post('/trips', trip.toJson());
@@ -181,6 +216,7 @@ class TripStorageService extends ChangeNotifier {
   }
 
   Future<void> clearLocal() async {
+    await _clearEndedHere(); // v3.62 QA6: a sign-out / switch never carries the review offer to the next rider
     _fullCache.clear();
     _trips = [];
     _pendingUpload.clear();

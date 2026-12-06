@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../domain/notify/status_text.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
@@ -101,7 +102,7 @@ class _MinimalHoldToTalkBarState extends State<MinimalHoldToTalkBar>
       // v3.60.0 review (D-3): sentence case for what a rider reads while riding.
       final who = ic.activeRxChannel != TalkChannel.ride
           ? (ic.activeSpeakerName ?? 'Rider')
-          : (ic.activeSpeakerName?.split(' ').first ?? 'Rider');
+          : StatusText.safetyNameOr(ic.activeSpeakerName, 'Rider');
       label = ic.activeRxChannel != TalkChannel.ride ? who : '$who speaking';
       icon = Icons.volume_up_rounded;
     } else if (micOn) {

@@ -2,6 +2,7 @@ import 'package:latlong2/latlong.dart';
 
 import '../../data/services/crews_service.dart';
 import '../../data/services/private_places_store.dart';
+import '../../domain/privacy/hide_ride_ends.dart';
 import '../../domain/share/share_kit_models.dart';
 import '../../domain/share/share_v362.dart';
 import '../../domain/social/club_fields.dart';
@@ -12,7 +13,7 @@ import '../report/ride_share_card.dart' show RideShareData;
 /// v3.62 wave 4: what a share card is drawn from, built from the data each entry point already has. Positions never
 /// reach a card untrimmed: every route goes through TripCardPrivacy.sanitizeTrail (500 m at both ends, private places).
 class StudioInput {
-  const StudioInput({required this.source, required this.facts, required this.payload, this.trail = const [], this.breaks = const {}, this.look, this.clubPhotoUrl});
+  const StudioInput({required this.source, required this.facts, required this.payload, this.trail = const [], this.breaks = const {}, this.look, this.clubPhotoUrl, this.rawTrail = const [], this.rawBreaks = const {}});
 
   final StudioSource source;
   final StudioFacts facts;
@@ -23,6 +24,21 @@ class StudioInput {
   final Set<int> breaks;
   final ClubLook? look;
   final String? clubPhotoUrl;
+
+  /// v3.62 part D (item 16): the rider's OWN untrimmed route (ride recaps only), kept on this phone (never drawn): its first point is where the
+  /// "Hide where your ride starts and ends?" zone goes, and [retrimmed] draws the card again after a zone was added.
+  final List<LatLng> rawTrail;
+  final Set<int> rawBreaks;
+
+  /// The ride's real start (first usable raw point), or null when the card has no route.
+  (double, double)? get rawStart => HideRideEnds.startOf([for (final p in rawTrail) (p.latitude, p.longitude)]);
+
+  /// The same input with the route trimmed again against the zones in use now (after "Hide start and end").
+  StudioInput retrimmed() {
+    if (rawTrail.isEmpty) return this;
+    final t = _trim(rawTrail, rawBreaks);
+    return StudioInput(source: source, facts: facts, payload: payload, trail: t.points, breaks: t.breaks, look: look, clubPhotoUrl: clubPhotoUrl, rawTrail: rawTrail, rawBreaks: rawBreaks);
+  }
 
   static ({List<LatLng> points, Set<int> breaks}) _trim(List<LatLng> raw, Set<int> breaks) =>
       TripCardPrivacy.sanitizeTrail(raw, breaks: breaks, zones: PrivatePlacesStore.shared.places, trimM: TripCardPrivacy.defaultTrimM);
@@ -47,6 +63,8 @@ class StudioInput {
       payload: ShareItemPayload.rideReport(data: d, link: link),
       trail: t.points,
       breaks: t.breaks,
+      rawTrail: d.sketch,
+      rawBreaks: d.sketchBreaks,
     );
   }
 
@@ -81,6 +99,8 @@ class StudioInput {
       ),
       trail: t.points,
       breaks: t.breaks,
+      // v3.62 part D: no rawTrail: a planned line starts where the host planned (often a meet-up), never the rider's
+      // own start, so an invite never offers "Hide start and end" (a zone there would hide them from their group).
       look: look,
     );
   }

@@ -3,6 +3,7 @@ import 'dart:math';
 
 import 'package:flutter/widgets.dart';
 
+import '../../domain/chat/chat_names.dart';
 import '../../domain/chat/chat_rules.dart';
 import '../../domain/notify/notice_dedupe.dart';
 import 'api_client.dart';
@@ -34,11 +35,15 @@ class ChatSummary {
 
   /// v3.64 the planned trip of a trip chat (kind 'trip').
   final String? tripId;
+
+  /// v3.62 a direct chat's short display name (gateway `displayName`; '' from older gateways).
+  final String displayName;
   const ChatSummary({
     required this.chatId,
     required this.kind,
     required this.title,
     this.subtitle = '',
+    this.displayName = '',
     this.avatarUrl,
     this.lastAt = 0,
     this.lastPreview = '',
@@ -49,11 +54,16 @@ class ChatSummary {
   });
   bool get isCommunity => kind == 'crew';
   bool get isTrip => kind == 'trip';
+
+  /// v3.62 privacy fix: the row's main label. Direct chats show the friend's short display name, never the
+  /// username in [title]; crew and trip chats their name.
+  String get label => kind == 'dm' ? ChatNames.dm(displayName: displayName, subtitle: subtitle) : title;
   factory ChatSummary.fromJson(Map m) => ChatSummary(
         chatId: m['chatId']?.toString() ?? '',
         kind: m['kind']?.toString() ?? 'dm',
         title: m['title']?.toString() ?? '',
         subtitle: m['subtitle']?.toString() ?? '',
+        displayName: m['displayName']?.toString() ?? '',
         avatarUrl: _avatar(m['avatarUrl']),
         lastAt: _i(m['lastAt']),
         lastPreview: m['lastPreview']?.toString() ?? '',
@@ -124,6 +134,9 @@ class ChatMessage {
         failed: failed ?? this.failed,
         announcement: announcement,
       );
+
+  /// v3.62 privacy fix: the writer line in group chats, the short display name, never [fromUsername].
+  String get senderLabel => ChatNames.person(fromName);
 }
 
 /// The header facts of an open chat (GET /chats/:id/messages `chat`).
@@ -141,8 +154,13 @@ class ChatMeta {
   /// v3.64 trip chat: the planned trip, and whether I am its host / co-host (may delete any message).
   final String? tripId;
   final bool canModerate;
+
+  /// v3.62 a direct chat's short display name (gateway `displayName`), and the riders of a crew / trip chat
+  /// (gateway `memberCount`; null when not sent) for the "Crew chat · N riders" line.
+  final String displayName;
+  final int? memberCount;
   const ChatMeta({required this.chatId, required this.kind, required this.title, this.canSend = true, this.closedReason, this.chatMembersMax, this.crewId, this.username,
-      this.tripId, this.canModerate = false});
+      this.tripId, this.canModerate = false, this.displayName = '', this.memberCount});
   factory ChatMeta.fromJson(Map m) => ChatMeta(
         chatId: m['chatId']?.toString() ?? '',
         kind: m['kind']?.toString() ?? 'dm',
@@ -154,6 +172,8 @@ class ChatMeta {
         username: m['username']?.toString(),
         tripId: m['tripId']?.toString(),
         canModerate: m['canModerate'] == true,
+        displayName: m['displayName']?.toString() ?? '',
+        memberCount: m['memberCount'] is num ? (m['memberCount'] as num).toInt() : null,
       );
 
   /// Why I cannot write here, in plain words (null when I can).
@@ -270,7 +290,8 @@ class ChatService extends ChangeNotifier {
     }
     // Riding: count it, never announce it.
     if (fresh && !(isRiding?.call() ?? false)) {
-      final who = e['username']?.toString() ?? 'A rider';
+      // v3.62 privacy fix (owner, 5 Dec 2026): the writer's short display name, never the username.
+      final who = msg.senderLabel;
       final crew = e['crewName']?.toString();
       _lastNotice = crew == null ? '$who: ${e['preview'] ?? ''}' : '$who in $crew: ${e['preview'] ?? ''}';
     }

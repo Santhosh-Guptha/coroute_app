@@ -65,7 +65,7 @@ List<InboxItem> liveInboxItems(BuildContext context) {
   final crews = Provider.of<CrewsService?>(context);
   if (crews != null && context.featureOn(CrewsService.crewsFlag)) {
     for (final i in crews.invites) {
-      final by = i.invitedBy.trim();
+      final by = i.inviterLabel; // v3.62 QA6: the display name, not the username
       out.add(InboxItem(
         id: 'club_inv:${i.inviteId}',
         kind: InboxKind.clubs,

@@ -215,7 +215,7 @@ class _CockpitActionStackState extends State<CockpitActionStack> {
         final isDivertingFuel = rider.statusReason == 'FUELING' ||
             (rider.fuelUsableKm != null && rider.fuelUsableKm!.isFinite && rider.fuelUsableKm! >= 0 && rider.fuelUsableKm! <= 30.0);
         if (isDivertingFuel) {
-          final who = rider.name.split(' ').first;
+          final who = StatusText.safetyNameOr(rider.name, 'A rider');
           final rangeNote = rider.fuelUsableKm != null ? ' (${rider.fuelUsableKm!.round()} km left)' : '';
           items.add(
             _ActionPill(
@@ -271,7 +271,7 @@ class _CockpitActionStackState extends State<CockpitActionStack> {
       );
 
       if (consensus != null && (consensus.alertLead || consensus.lowestRangeKm <= 30.0) && consensus.bottleneckUserId != widget.me.userId) {
-        final who = consensus.bottleneckRiderName.split(' ').first;
+        final who = StatusText.safetyNameOr(consensus.bottleneckRiderName, 'A rider');
         final st = consensus.recommendedStation;
         final distStr = consensus.distanceToStationKm != null ? ' in ${consensus.distanceToStationKm!.toStringAsFixed(1)} km' : '';
         items.add(
@@ -328,7 +328,7 @@ class _CockpitActionStackState extends State<CockpitActionStack> {
             break;
         }
 
-        final who = stop.suggestedByName.split(' ').first;
+        final who = StatusText.safetyNameOr(stop.suggestedByName, 'A rider');
         final distM = (widget.me.lat != 0 && widget.me.lng != 0)
             ? GeoMath.haversine(widget.me.lat, widget.me.lng, stop.lat, stop.lng)
             : null;
@@ -386,7 +386,7 @@ class _CockpitActionStackState extends State<CockpitActionStack> {
         if (rider.userId == widget.me.userId || !RideFacts.hasPosition(rider)) continue;
         final isStopped = (nowMs - rider.lastSeenEpochMs < 300000) && rider.speedKmh < 5.0 && rider.statusReason.isNotEmpty;
         if (isStopped) {
-          final who = rider.name.split(' ').first;
+          final who = StatusText.safetyNameOr(rider.name, 'A rider');
           final reason = rider.statusReason;
           final distM = (widget.me.lat != 0 && widget.me.lng != 0)
               ? GeoMath.haversine(widget.me.lat, widget.me.lng, rider.lat, rider.lng)

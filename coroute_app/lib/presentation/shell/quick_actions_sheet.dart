@@ -10,6 +10,8 @@ import '../engagement/rate_and_feedback.dart';
 import '../home_trips_v362/ht_widgets_v362.dart' show htV362OnNow;
 import '../home_trips_v362/ride_key_sheet.dart';
 import '../home/ride_start_view.dart';
+import '../layouts_v3/ride_hub_screen.dart';
+import '../rider/rider_home_screen.dart' show HomeTab, RiderHomeScreen;
 import '../trips/my_trips_screen.dart';
 import '../widgets/emergency_sos_sheet.dart';
 
@@ -38,6 +40,15 @@ class QuickActionsSheet extends StatelessWidget {
       : olderPlan ? 'An older plan is waiting: start or cancel it' : 'Planned rides and invitations';
 
   static Future<void> show(BuildContext context, {required VoidCallback onExplore}) async {
+    // v3.62 Ride hub (owner, 5 Dec 2026): with `redesignV362` and `homeStoriesV3` on, the key opens the Ride hub page;
+    // during a live ride it opens the cockpit (unchanged) instead. Off: the sheets below, unchanged.
+    if (rideHubOnNow(context)) {
+      if (context.read<ConvoyService?>()?.activeGroupId != null) {
+        RiderHomeScreen.selectTab(context, HomeTab.ride);
+        return;
+      }
+      return RideHubScreen.open(context);
+    }
     // v3.62 wave 3 Home_QuickActions: the Ride key sheet with `redesignV362` on; off, this sheet unchanged.
     if (htV362OnNow(context)) return RideKeySheet.show(context);
     final action = await showAppSheet<String>(

@@ -310,7 +310,7 @@ class UserGate {
       try {
         session = await this.sessions.validate(String(claims.sid), user.userId, { touch, maxAgeMs, swr });
       } catch (e) {
-        if (e && e.name === 'SessionError') throw revokedError(e.message);
+        if (e && e.name === 'SessionError') throw revokedError(e.message, e.reason);
         throw e;
       }
     } else if (!claims.sid) {
@@ -348,9 +348,11 @@ class UserGate {
  * 3.57: a session that was signed out / revoked (not an account that is gone, held or blocked). The socket hub uses
  * `revoked` to keep a rider's live ride connection until the ride ends (never cut SOS relay mid-ride).
  */
-function revokedError(message) {
+function revokedError(message, reason = undefined) {
   const e = new AuthError(message, 401, 'SESSION_INVALID');
   e.revoked = true;
+  // v3.62 (part B #19): e.g. RIDE_HANDOVER, sent as `reason` so the app can say why (the code stays SESSION_INVALID).
+  if (reason) e.extra = { reason };
   return e;
 }
 
@@ -1428,7 +1430,7 @@ function requireAuth(gate) {
       }
       next();
     }, (e) => {
-      if (e instanceof AuthError) return res.status(e.status).json({ error: e.message, code: e.code });
+      if (e instanceof AuthError) return res.status(e.status).json({ error: e.message, code: e.code, ...(e.revoked && e.extra ? e.extra : {}) });
       next(e);
     });
   };

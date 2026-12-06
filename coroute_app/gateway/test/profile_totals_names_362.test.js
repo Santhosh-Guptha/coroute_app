@@ -29,7 +29,7 @@ const reg = async (name) => {
 test('withRoadCredTotals: the larger of each total, never the sum; no counters = unchanged', () => {
   const base = { trips: 3, totalKm: 3.2, ridingHours: 1, longestTripKm: 2, largestGroup: 2 };
   assert.deepEqual(S.withRoadCredTotals(base, null), base);
-  assert.deepEqual(S.withRoadCredTotals(base, { rides: 60, km: 6313.44 }), { ...base, trips: 60, totalKm: 6313.4 });
+  assert.deepEqual(S.withRoadCredTotals(base, { rides: 60, km: 6313.44 }), { ...base, trips: 60, totalKm: 6313.4, partial: true });
   assert.deepEqual(S.withRoadCredTotals({ ...base, trips: 9, totalKm: 900 }, { rides: 4, km: 100 }), { ...base, trips: 9, totalKm: 900 });
   assert.deepEqual(S.withRoadCredTotals(base, { rides: 'x', km: -5 }), base);
 });

@@ -17,6 +17,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_compass/flutter_compass.dart';
 
 import '../../domain/diag/diag_log.dart';
+import '../../domain/notify/status_text.dart';
 import '../../domain/rescue/proximity_trend.dart';
 import '../../domain/rescue/rescue_acoustics.dart';
 import '../../domain/rescue/rescue_beacon_detector.dart';
@@ -55,10 +56,9 @@ class RescueTarget {
   String get key => alertId.isNotEmpty ? alertId : 'net:$incidentId';
 
   String get firstName {
-    final n = name.trim();
-    if (n.isEmpty) return 'the rider';
-    final i = n.indexOf(' ');
-    return i > 0 ? n.substring(0, i) : n;
+    // v3.62 QA6: "Find QA" for "QA Rookie"; the short safety name ("QA R.", never a surname).
+    final n = StatusText.safetyName(name);
+    return n.isEmpty ? 'the rider' : n;
   }
 }
 

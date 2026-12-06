@@ -131,29 +131,24 @@ class _RewCustomiseSheetState extends State<RewCustomiseSheet> {
             const SizedBox(height: Space.s8),
             Text(rcT('v362.privacy.note'), style: AppText.caption),
             const SizedBox(height: Space.s16),
-            Row(children: [
-              Expanded(
-                child: DsButton(
-                  key: const Key('rew_privacy_reset'),
-                  label: rcT('v362.privacy.reset'),
-                  tone: DsButtonTone.outline,
-                  height: 52,
-                  onPressed: () => setState(() => _draft = RidingPrivacy.defaults),
-                ),
+            // v3.62 QA: side by side only when both labels fit on one line; stacked full width with big text.
+            FitRow(gap: 8, runGap: 8, children: [
+              DsButton(
+                key: const Key('rew_privacy_reset'),
+                label: rcT('v362.privacy.reset'),
+                tone: DsButtonTone.outline,
+                height: 52,
+                onPressed: () => setState(() => _draft = RidingPrivacy.defaults),
               ),
-              const SizedBox(width: 8),
-              Expanded(
-                flex: 2,
-                child: DsButton(
-                  key: const Key('rew_privacy_save'),
-                  label: rcT('v362.privacy.save'),
-                  height: 52,
-                  onPressed: () async {
-                    final next = _draft;
-                    Navigator.maybePop(context);
-                    await rcSavePrivacy(context, next);
-                  },
-                ),
+              DsButton(
+                key: const Key('rew_privacy_save'),
+                label: rcT('v362.privacy.save'),
+                height: 52,
+                onPressed: () async {
+                  final next = _draft;
+                  Navigator.maybePop(context);
+                  await rcSavePrivacy(context, next);
+                },
               ),
             ]),
           ],

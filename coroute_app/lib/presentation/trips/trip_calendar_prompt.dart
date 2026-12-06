@@ -9,6 +9,7 @@ import '../../domain/trips/trip_plan.dart';
 
 /// v3.57.7 the one-time question (design board 7): "Add trips you accept to your phone calendar?" Shown the first
 /// time I'm going to (or host) a trip with a date. Allow asks the calendar permission and syncs at once.
+/// v3.62 QA6: asked only when the rider taps the trip page's Calendar row, never when a page opens.
 class TripCalendarPrompt {
   TripCalendarPrompt._();
 
@@ -73,7 +74,15 @@ class TripCalendarRow extends StatelessWidget {
     return DsCard(
       key: const Key('trip_calendar_row'),
       padding: const EdgeInsets.fromLTRB(14, 6, 6, 6),
-      onTap: () => _sheet(context, cal),
+      // v3.62 QA6: the first tap on "Add to calendar" asks (the trip page no longer asks on its own when it opens);
+      // after an answer the tap opens the calendar settings sheet.
+      onTap: () async {
+        if (cal != null && cal.shouldAsk(trip) && (trip.isHostish || trip.myRsvp == TripRsvp.going)) {
+          await TripCalendarPrompt.maybeAsk(context, trip);
+        } else {
+          await _sheet(context, cal);
+        }
+      },
       semanticsLabel: 'Calendar: $status',
       child: Row(children: [
         Icon(cal != null && cal.inCalendar(trip.tripId) ? Icons.event_available_rounded : Icons.calendar_month_rounded, color: AppTheme.text2),

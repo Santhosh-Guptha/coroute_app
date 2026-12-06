@@ -9,11 +9,14 @@ import '../../core/ui/ui.dart';
 import '../../data/local/saved_map_pack_store.dart';
 import '../../data/services/auth_service.dart';
 import '../../data/services/convoy_service.dart';
+import '../../data/services/crews_service.dart';
+import '../../data/services/feed_service.dart';
 import '../../data/services/garage_service.dart';
 import '../../data/services/trip_plans_service.dart';
 import '../../domain/trips/trip_plan.dart';
 import '../account/edit_profile_screen.dart';
 import '../diagnostics/pre_ride_phone_check_screen.dart';
+import '../feed/feed_screen.dart' show FeedScreen, FeedTab;
 import '../garage/garage_screen.dart';
 import '../ride/fuel_sheet.dart';
 import '../settings/map_around_me_sheet.dart';
@@ -138,6 +141,9 @@ class _HomeNextStepsCardState extends State<HomeNextStepsCard> {
         ((auth?.bloodGroup ?? '').isNotEmpty || (auth?.medicalNotes ?? '').isNotEmpty || (auth?.allergies ?? '').isNotEmpty);
     final permissionsOk = widget.permissionsOkOverride ?? (!_facts.preRideDue && _facts.nearbyOk);
     final bikeAdded = widget.garageBikeAddedOverride ?? (!_garageLoaded || _garageBikeCount > 0);
+    // v3.62 community feed: a rider in no community yet (crew list loaded and empty) is shown Upcoming trips, last.
+    final crews = context.watch<CrewsService?>();
+    final noCommunity = FeedService.communityOn && crews != null && crews.loaded && crews.crews.isEmpty;
 
     TripSummary? missingMapTrip = widget.plannedTripNeedingMapOverride;
     if (missingMapTrip == null && plans != null && plans.upcoming.isNotEmpty) {
@@ -210,6 +216,15 @@ class _HomeNextStepsCardState extends State<HomeNextStepsCard> {
           subtitle: 'Get timely fuel stop alerts on rides.',
           actionLabel: 'Set',
           onFix: (ctx) => showFuelSheet(ctx, configure: true),
+        ),
+      if (noCommunity)
+        NextStepItem(
+          id: 'feed_upcoming_trips',
+          icon: Icons.event_rounded,
+          title: 'Find rides to join',
+          subtitle: 'Upcoming trips from riding communities near you.',
+          actionLabel: 'Open',
+          onFix: (ctx) => FeedScreen.open(ctx, tab: FeedTab.trips),
         ),
     ];
 

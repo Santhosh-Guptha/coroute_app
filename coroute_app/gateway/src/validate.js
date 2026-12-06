@@ -83,13 +83,14 @@ const RULES = {
     return [s];
   },
   // v3.62 profile city and bio (rules in src/profile_share.js): other riders see them, so they are checked here.
+  // v3.62: the third element is the refusal code (CITY_TOO_EXACT, TEXT_NOT_ALLOWED, BIO_CONTACT, ...), sent as `code`.
   city(v) {
-    const [s, error] = PS.cleanCity(v);
-    return error ? [null, error] : [s];
+    const [s, error, code] = PS.cleanCity(v);
+    return error ? [null, error, code] : [s];
   },
   bio(v) {
-    const [s, error] = PS.cleanBio(v);
-    return error ? [null, error] : [s];
+    const [s, error, code] = PS.cleanBio(v);
+    return error ? [null, error, code] : [s];
   },
 };
 
@@ -108,6 +109,7 @@ const SWITCHES = ['smsOptOut', 'assistHelp', 'assistAsk', 'responderMedical'];
 function profileFields(input, { optionalEmpty = [] } = {}) {
   const out = {};
   const errors = {};
+  const codes = {};
   const emptyOk = new Set([...MAY_BE_EMPTY, ...optionalEmpty]);
   for (const key of SWITCHES) {
     if (!input || input[key] === undefined || input[key] === null) continue;
@@ -119,10 +121,14 @@ function profileFields(input, { optionalEmpty = [] } = {}) {
     if (typeof input[key] !== 'string' && typeof input[key] !== 'number') { errors[key] = 'This field must be text.'; continue; }
     const raw = String(input[key]).trim();
     if (raw === '' && emptyOk.has(key)) { out[key] = ''; continue; }
-    const [value, error] = rule(input[key]);
-    if (error) errors[key] = error; else out[key] = value;
+    const [value, error, code] = rule(input[key]);
+    if (error) { errors[key] = error; if (code) codes[key] = code; } else out[key] = value;
   }
-  if (Object.keys(errors).length) throw new ValidationError(Object.values(errors)[0], errors);
+  // v3.62: the first refused field's own code when it has one (422 CITY_TOO_EXACT / TEXT_NOT_ALLOWED / BIO_*).
+  if (Object.keys(errors).length) {
+    const first = Object.keys(errors)[0];
+    throw new ValidationError(errors[first], errors, 422, codes[first] || 'INVALID_INPUT');
+  }
   return out;
 }
 
@@ -315,7 +321,22 @@ function weatherPoints(input, nowS = Math.floor(Date.now() / 1000)) {
   return out;
 }
 
+/**
+ * v3.62 club-hosted rides (src/club_rides.js; canvases docs/design/v3.62_redesign/ClubRide_*.dc.html): the size of every
+ * host-written field and list. Text other riders see; the gateway refuses longer values (the app counts the same).
+ */
+const CLUB_RIDE_LIMITS = Object.freeze({
+  ABOUT_MAX: 1200, WEATHER_MAX: 140, CANCEL_NOTE_MAX: 140, ASK_NOTE_MAX: 140, MESSAGE_MAX: 200, REPORT_NOTE_MAX: 200,
+  PLACE_MAX: 80, STOP_NAME_MAX: 60, STOPS_MAX: 10, REGROUPS_MAX: 10, MIDDLES_MAX: 6,
+  LIST_ITEM_MAX: 60, INCLUDED_MAX: 8, NOT_INCLUDED_MAX: 8,
+  BUDGET_LINES_MAX: 8, BUDGET_NOTE_MAX: 60, BUDGET_AMOUNT_MAX: 200000,
+  DAYS_MAX: 7, DAY_LABEL_MAX: 20, DAY_ITEMS_MAX: 12, DAY_TIME_MAX: 8, DAY_WHAT_MAX: 60,
+  FAQ_MAX: 5, FAQ_Q_MAX: 100, FAQ_A_MAX: 200,
+  SEATS_MIN: 1, SEATS_MAX: 200, ASKING_FACTOR: 3, ASKING_MIN: 10, WAITLIST_MAX: 50,
+  HOLD_MS: 2 * 3600000, BIKE_TYPES_MAX: 4, MIN_CC_MAX: 2000, REPORTS_TO_HIDE: 3,
+});
+
 module.exports = {
   ValidationError, SWITCHES, profileFields, tripRecord, sitePath, cleanPhone, downsample, validPhone, clientIdOf, BLOOD_GROUPS,
-  ROLES_SETTABLE, roleOf, liveTokenOf, weatherPoints, bikeFields, BIKE_KEYS,
+  ROLES_SETTABLE, roleOf, liveTokenOf, weatherPoints, bikeFields, BIKE_KEYS, BIKE_TYPES, CLUB_RIDE_LIMITS,
 };

@@ -34,7 +34,7 @@ String jwt(Map<String, dynamic> claims) {
 Map<String, dynamic> user() => {'userId': 'usr_r4', 'name': 'R4 Rider', 'email': 'r4@coroute.test', 'role': 'RIDER', 'phone': '+919876543210', 'emergencyContact': '+919000000001', 'emergencyContactName': 'Family'};
 
 const lockBody = {
-  'error': "You're on a ride on Pixel 7. End the ride on that phone to sign in here.",
+  'error': "You're in a ride on another phone. End the ride there, or sign in here to move the ride to this phone.",
   'code': 'RIDE_ACTIVE_ELSEWHERE',
   'device': 'Pixel 7',
   'lockToken': 'lock-token-1',
@@ -55,7 +55,8 @@ void main() {
       expect(c, isNotNull);
       expect(c!.device, 'Pixel 7');
       expect(c.lockToken, 'lock-token-1');
-      expect(c.title, "You're on a ride on Pixel 7");
+      expect(c.title, "You're in a ride on another phone"); // v3.62 part B #19
+      expect(c.deviceLine, 'The ride is on Pixel 7.');
       expect(c.message, lockBody['error']);
       expect(RideLockChallenge.fromResult({'success': false, 'error': 'Invalid credentials.', 'statusCode': 401}), isNull);
       expect(RideLockChallenge.fromResult({'success': false, 'code': 'RIDE_ACTIVE_ELSEWHERE'}), isNull, reason: 'no token: a plain message');
@@ -139,10 +140,14 @@ void main() {
       ));
       await tester.tap(find.text('open'));
       await tester.pumpAndSettle();
-      expect(find.text("You're on a ride on Pixel 7"), findsOneWidget);
+      expect(find.text("You're in a ride on another phone"), findsOneWidget);
       expect(find.byKey(const Key('ride_lock_call_112')), findsOneWidget);
+      // v3.62 part B #19: "Sign in here" asks first, then sends the code.
+      await tester.tap(find.byKey(const Key('ride_lock_move')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('ride_lock_move_confirm')), findsOneWidget);
       await tester.tap(find.byKey(const Key('ride_lock_send')));
-      await tester.pump();
+      await tester.pumpAndSettle();
       expect(sent, 1);
       expect(find.byKey(const Key('ride_lock_code')), findsOneWidget);
       expect(find.textContaining('Send again in'), findsOneWidget);

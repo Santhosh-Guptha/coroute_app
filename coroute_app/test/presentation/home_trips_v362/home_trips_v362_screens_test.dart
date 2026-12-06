@@ -636,11 +636,14 @@ void main() {
         return const ExploreV362Screen();
       }, size: const Size(360, 2400));
       expect(find.byKey(const Key('exp_sec_near')), findsOneWidget);
-      final exploreGets = env.api.calls.where((c) => c.contains('explore')).length;
+      // v3.62 club-hosted rides: the club ride strip asks again for the new point (GET /explore/club-rides); the
+      // place feed is what must not be fetched again.
+      bool feed(String c) => c.contains('explore') && !c.contains('club-rides');
+      final exploreGets = env.api.calls.where(feed).length;
       await tester.tap(find.byKey(const Key('exp_use_location')));
       await _settle(tester);
       // The fix re-sorts on the phone; the feed is not fetched again.
-      expect(env.api.calls.where((c) => c.contains('explore')).length, exploreGets);
+      expect(env.api.calls.where(feed).length, exploreGets);
       expect(find.byKey(const Key('exp_use_location')), findsNothing);
       expect(find.byKey(const Key('exp_results')), findsNothing);
       expect(find.byKey(const Key('exp_empty')), findsOneWidget);

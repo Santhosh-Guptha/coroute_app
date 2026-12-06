@@ -329,7 +329,25 @@ function buildRouter({ auth, convoys, repo, soda, hub, startedAt, tracks, timeli
   // 3.55 crews and crew polls (src/crews.js, src/crew_routes.js; switches crews / crewPolls).
   require('./crew_routes').registerCrewRoutes({ r, repo, hub, wrap, requireAdmin, flagsOf, roadCredOf: () => convoys.roadCred || null });
   // v3.60 communities: public/private, join requests, picture, hosted rides with interest answers.
-  require('./community_routes').registerCommunityRoutes({ r, repo, hub, wrap, flagsOf, plans: require('./plans').forRepo(repo), roadCredOf: () => convoys.roadCred || null });
+  // v3.62 club-hosted rides (src/club_ride_routes.js, switch clubRidesV2 on top of communityRides): the hooks go into the
+  // community routes (list filter, create / edit / cancel), the ride page, requests, Explore and admin review after them.
+  const clubRides = require('./club_ride_routes').createClubRides({ repo, hub, flagsOf, roadCredOf: () => convoys.roadCred || null, tripPlansOf: () => convoys.tripPlans || null });
+  convoys.clubRides = clubRides; // the leased job (app.js) and tests reach it here
+  // v3.62 community rides (src/crew_ride_hosting.js, communityRidesV2): who can host, a member's ride waits for an admin.
+  const crewRideHosting = require('./crew_ride_hosting').createCrewRideHosting({ repo, hub, flagsOf, clubRides });
+  require('./community_routes').registerCommunityRoutes({ r, repo, hub, wrap, flagsOf, plans: require('./plans').forRepo(repo), roadCredOf: () => convoys.roadCred || null, clubRides, hosting: crewRideHosting });
+  clubRides.register({ r, wrap, requireAdmin });
+  crewRideHosting.register({ r, wrap });
+  // v3.62 pillion seats before the ride (src/crew_ride_pillions.js, pillionSeatsV2): seats, asks, pairs, kudos, buddies.
+  const crewRidePillions = require('./crew_ride_pillions').createCrewRidePillions({ repo, flagsOf, clubRides, convoys, roadCredOf: () => convoys.roadCred || null });
+  convoys.crewRidePillions = crewRidePillions; // trip_plans (seated at Start) and the leased job (app.js) reach it here
+  crewRidePillions.register({ r, wrap });
+  // v3.62 community feed, rider feed, follows, Upcoming trips (+ operator source), interest, early join, community notices
+  // (src/feed_routes.js; switches communityFeed / riderFeed). Installs its club ride hooks (askGate, afterSave, waitFirst).
+  const feed = require('./feed_routes').createFeed({ repo, hub, flagsOf, clubRides });
+  convoys.feed = feed; // the leased job (app.js), tests and the pillion hook (feed.pillionFreeOf) reach it here
+  feed.pillionFreeOf = (ride) => crewRidePillions.pillionFreeOf(ride); // v3.62 pillion seats on community cards
+  feed.register({ r, wrap, requireAdmin });
   // v3.62 road cred: /me/road-cred*, /me/challenges*, /riders/:username/card, /crews/:crewId/leaderboard|road-cred
   // (src/road_cred_routes.js; switches roadCred / ridingPrivacy, off = 404).
   require('./road_cred_routes').registerRoadCredRoutes({ r, repo, hub, wrap, flagsOf, roadCredOf: () => convoys.roadCred || null });
@@ -743,6 +761,8 @@ function buildRouter({ auth, convoys, repo, soda, hub, startedAt, tracks, timeli
   // v3.64 planned trips (src/trip_plan_routes.js): GET /trips?scope= and GET /trips/TRP-... are plans; the rest falls
   // through to the ride records below.
   require('./trip_plan_routes').registerTripPlanRoutes({ r, convoys, wrap, ensureProfileComplete, requireVerifiedForNewRide, rideLock, markRiding });
+  // v3.62 trip planner (src/trip_planner_routes.js): /trip-templates and /planner/:kind/:ownerId/:rideId/* (WEB).
+  require('./trip_planner_routes').registerTripPlannerRoutes({ r, wrap, plannerOf: () => convoys.tripPlanner || null });
 
   // Trips (summary records are kept forever; GPS trails are trimmed by retention)
   // ?summary=1: the list without GPS trails (each trail is fetched on demand with GET /trips/:tripId).

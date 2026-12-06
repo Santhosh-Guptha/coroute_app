@@ -48,7 +48,7 @@ class CommunitiesRail extends StatelessWidget {
       for (final i in invites)
         CommunityCard(
           title: i.crewName,
-          meta: '${i.memberCount} ${i.memberCount == 1 ? 'member' : 'members'} · from @${i.invitedBy}',
+          meta: '${i.memberCount} ${i.memberCount == 1 ? 'member' : 'members'} · from ${i.invitedByName.trim().isNotEmpty ? i.inviterLabel : '@${i.invitedBy}'}',
           icon: Icons.mail_outline_rounded,
           action: 'View invite',
           onAction: () => PeopleScreen.open(context, segment: PeopleSegment.requests),

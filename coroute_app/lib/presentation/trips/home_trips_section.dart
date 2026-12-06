@@ -200,10 +200,11 @@ class _HomeTripsSectionState extends State<HomeTripsSection> with WidgetsBinding
           const SizedBox(height: 10),
           DsButton(label: 'Join ride', icon: Icons.two_wheeler_rounded, onPressed: () => _join(t)),
           const SizedBox(height: 8),
-          Row(children: [
-            Expanded(child: OutlinedButton(onPressed: () => _late(t), style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(44)), child: const Text('Running late'))),
-            const SizedBox(width: 8),
-            Expanded(child: OutlinedButton(onPressed: () => _cantCome(t), style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(44)), child: const Text("Can't come"))),
+          // v3.62 QA: side by side only when both labels fit on one line; stacked full width with big text. Size(0, 44)
+          // instead of a full-width minimum so FitRow can measure the label (FitRow sets the width itself).
+          FitRow(gap: 8, runGap: 8, children: [
+            OutlinedButton(onPressed: () => _late(t), style: OutlinedButton.styleFrom(minimumSize: const Size(0, 44)), child: const Text('Running late')),
+            OutlinedButton(onPressed: () => _cantCome(t), style: OutlinedButton.styleFrom(minimumSize: const Size(0, 44)), child: const Text("Can't come")),
           ]),
           const SizedBox(height: 6),
           Text('Your cockpit opens when you tap Join ride. Location sharing and crash detection start then.', style: AppText.caption),
@@ -218,10 +219,11 @@ class _HomeTripsSectionState extends State<HomeTripsSection> with WidgetsBinding
           const SizedBox(height: 4),
           Text('${TripPlanRules.whenLabel(t.scheduledAt)} · ${TripPlanRules.countsLine(t.counts)}', style: AppText.label),
           const SizedBox(height: 10),
-          Row(children: [
-            Expanded(child: DsButton(label: 'Start ride', height: 48, onPressed: () => TripStartSheet.show(context, t))),
-            const SizedBox(width: 8),
-            Expanded(child: OutlinedButton(onPressed: () => TripPageScreen.open(context, t.tripId), style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)), child: const Text('Open trip'))),
+          // v3.62 QA: side by side only when both labels fit on one line; stacked full width with big text. Size(0, 48)
+          // instead of a full-width minimum so FitRow can measure the label (FitRow sets the width itself).
+          FitRow(gap: 8, runGap: 8, children: [
+            DsButton(label: 'Start ride', height: 48, onPressed: () => TripStartSheet.show(context, t)),
+            OutlinedButton(onPressed: () => TripPageScreen.open(context, t.tripId), style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48)), child: const Text('Open trip')),
           ]),
         ]),
       );
@@ -232,15 +234,14 @@ class _HomeTripsSectionState extends State<HomeTripsSection> with WidgetsBinding
           Text('${t.hostFirstName.isEmpty ? 'A rider' : t.hostFirstName} invited you', style: AppText.body.copyWith(fontWeight: FontWeight.w600)),
           Text('${t.name} · ${TripPlanRules.whenLabel(t.scheduledAt)}', style: AppText.label),
           const SizedBox(height: 10),
-          Row(children: [
-            Expanded(child: DsButton(label: 'See invitation', height: 44, onPressed: () => TripInvitationScreen.open(context, tripId: t.tripId))),
-            const SizedBox(width: 8),
-            Expanded(
-              child: OutlinedButton(
-                onPressed: () => _decline(t),
-                style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(44)),
-                child: const Text('Not this time'),
-              ),
+          // v3.62 QA: side by side only when both labels fit on one line; stacked full width with big text. Size(0, 44)
+          // instead of a full-width minimum so FitRow can measure the label (FitRow sets the width itself).
+          FitRow(gap: 8, runGap: 8, children: [
+            DsButton(label: 'See invitation', height: 44, onPressed: () => TripInvitationScreen.open(context, tripId: t.tripId)),
+            OutlinedButton(
+              onPressed: () => _decline(t),
+              style: OutlinedButton.styleFrom(minimumSize: const Size(0, 44)),
+              child: const Text('Not this time'),
             ),
           ]),
         ]),

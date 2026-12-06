@@ -11,6 +11,8 @@ import '../../domain/ride/ride_kind.dart';
 import '../../domain/trips/trips_v362.dart'; // v3.62 wave 3
 import '../home_trips_v362/ht_widgets_v362.dart';
 import '../home_trips_v362/trips_v362_screens.dart';
+import '../garage/complete_bike_sheet.dart' show BikeGateResult;
+import '../ride_ready/ride_ready_screen.dart'; // v3.62 fix C
 import '../rides/ride_kind_picker_screen.dart';
 import 'trip_invitation_screen.dart';
 import 'trip_page_screen.dart';
@@ -200,9 +202,19 @@ class _LegacyPlanCard extends StatefulWidget {
 class _LegacyPlanCardState extends State<_LegacyPlanCard> {
   bool _busy = false;
 
-  Future<void> _run(Future<String?> Function() f) async {
+  Future<void> _run(Future<String?> Function() f, {bool startsRide = false}) async {
     if (_busy) return;
     setState(() => _busy = true);
+    // v3.62 fix C (redesignV362 on): starting my old planned ride asks the one "Ready to ride" screen first (its
+    // planning asked nothing). Opening someone else's plan, or the switch off: unchanged.
+    if (startsRide && RideReadyGate.enabled) {
+      final r = await RideReadyGate.ensure(context);
+      if (!mounted) return;
+      if (r == BikeGateResult.cancelled) {
+        setState(() => _busy = false);
+        return;
+      }
+    }
     final err = await f();
     if (!mounted) return;
     setState(() => _busy = false);
@@ -246,23 +258,19 @@ class _LegacyPlanCardState extends State<_LegacyPlanCard> {
         const SizedBox(height: 2),
         Text(LegacyPlanRules.subtitle(mine: mine, scheduledAtMs: c.scheduledAt), style: AppText.caption.copyWith(color: AppTheme.text2)),
         const SizedBox(height: 12),
-        Row(children: [
-          Expanded(
-            child: DsButton(
-              key: const Key('legacy_plan_primary'),
-              label: primary,
-              loading: _busy,
-              onPressed: _busy ? null : () => _run(mine ? widget.convoys.startLegacyPlan : widget.convoys.openLegacyPlan),
-            ),
+        // v3.62 QA: side by side only when both labels fit on one line; stacked full width with big text.
+        FitRow(gap: 10, runGap: 8, children: [
+          DsButton(
+            key: const Key('legacy_plan_primary'),
+            label: primary,
+            loading: _busy,
+            onPressed: _busy ? null : () => _run(mine ? widget.convoys.startLegacyPlan : widget.convoys.openLegacyPlan, startsRide: mine),
           ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: DsButton(
-              key: const Key('legacy_plan_secondary'),
-              label: secondary,
-              tone: DsButtonTone.outline,
-              onPressed: _busy ? null : () => _cancel(mine),
-            ),
+          DsButton(
+            key: const Key('legacy_plan_secondary'),
+            label: secondary,
+            tone: DsButtonTone.outline,
+            onPressed: _busy ? null : () => _cancel(mine),
           ),
         ]),
       ]),

@@ -11,6 +11,7 @@ import '../chat/chat_thread_screen.dart';
 
 import '../../data/services/admin_warnings_service.dart';
 import '../../data/services/auth_service.dart';
+import '../../data/services/club_rides_service.dart';
 import '../../data/services/crews_service.dart';
 import '../../data/services/friends_service.dart';
 import '../../data/services/membership_service.dart';
@@ -27,6 +28,8 @@ import '../../domain/notify/status_text.dart';
 import '../../domain/notify/sos_push_twin.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import '../../domain/notify/push_kinds.dart';
+import '../club_rides/club_ride_page.dart';
+import '../feed/feed_screen.dart' show FeedPostScreen; // v3.62 rider feed (FEED_COMMENT)
 import '../social/crew_detail_screen.dart';
 import '../social/crews_screen.dart';
 import '../rider/trip_history_screen.dart';
@@ -41,6 +44,10 @@ import '../reviews_after_v362/rev_my_reviews_v362.dart';
 import '../../data/services/road_cred_service.dart';
 import '../road_cred/rew_hub_screen.dart';
 import 'feature_switch.dart';
+import '../../data/services/operators_v2_service.dart';
+import '../operators/operator_mode_screen.dart';
+import '../operators/operator_page_screen.dart';
+import '../operators/operator_trip_page.dart';
 
 /// 3.55 push notifications: opens the right screen for a tapped push, and shows a push that
 /// arrives while the app is in front as a snackbar (with "View"). Placed once in
@@ -233,6 +240,13 @@ class _PushRouterHostState extends State<PushRouterHost> {
         final crewId = route.crewId;
         if (crewId == null) return;
         context.read<CrewsService?>()?.refresh().ignore();
+        // v3.62 club-hosted rides: a CLUB_RIDE_* push (rideId checked by PushRouting) opens the ride page itself;
+        // with the switches off, the club page as before.
+        final rideId = route.rideId;
+        if (rideId != null && ClubRidesService.enabled) {
+          await ClubRidePage.open(navContext, crewId, rideId);
+          return;
+        }
         await CrewDetailScreen.open(navContext, crewId);
       case PushDestination.rideInvite:
         final inviteId = route.inviteId;
@@ -286,6 +300,23 @@ class _PushRouterHostState extends State<PushRouterHost> {
         }
       case PushDestination.appUpdate:
         await EngagementService.openStoreListing();
+      // v3.62 rider feed: a comment or an answer on my post opens the post (the gateway sends it only while
+      // `riderFeed` is on).
+      case PushDestination.feedPost:
+        final postId = route.postId;
+        if (postId != null) await FeedPostScreen.open(navContext, postId);
+      // v3.62 operator trips (only while operatorsV2 is on): the trip page, Operator mode (staff) or the business page.
+      case PushDestination.operator:
+        if (!OperatorsV2Service.enabled) return;
+        final tripId = route.tripId;
+        final operatorId = route.operatorId;
+        if (tripId != null) {
+          await OperatorTripPage.open(navContext, tripId, rideId: route.rideId);
+        } else if (PushRouting.operatorStaffTypes.contains(route.type)) {
+          await OperatorModeScreen.open(navContext, operatorId: operatorId);
+        } else if (operatorId != null) {
+          await OperatorPageScreen.open(navContext, operatorId);
+        }
       case PushDestination.none:
         return;
     }
@@ -351,6 +382,8 @@ class _PushRouterHostState extends State<PushRouterHost> {
       case PushDestination.profile:
       case PushDestination.myReviews:
       case PushDestination.appUpdate:
+      case PushDestination.feedPost:
+      case PushDestination.operator:
       case PushDestination.none:
         break;
     }

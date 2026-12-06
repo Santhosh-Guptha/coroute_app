@@ -118,6 +118,53 @@ class PreRideCompatGate {
   @visibleForTesting
   static void markAcknowledgedForTest(DateTime? at) => _acknowledgedAt = at;
 
+  /// v3.62 fix C: the rider went on past the one "Ready to ride" screen (which listed these checks): a later call of
+  /// [ensure] within 2 minutes (the offline solo fallback) asks only when a required check blocks the ride.
+  static void markAcknowledged() => _acknowledged(true);
+
+  /// One fix of the checks sheet (also the "Ready to ride" screen's red / amber phone lines). [setRerunOnResume] is
+  /// told before the app leaves for a settings page, so the caller re-reads on its return.
+  static Future<void> applyFix(
+    BuildContext context,
+    String fixKey, {
+    String manufacturer = '',
+    String brand = '',
+    void Function(bool rerun)? setRerunOnResume,
+  }) async {
+    switch (fixKey) {
+      case 'oemBattery':
+        setRerunOnResume?.call(true);
+        await OemBatteryGuide.show(context, manufacturer: manufacturer, brand: brand);
+      case 'backgroundUse':
+      case 'bgRestricted':
+        setRerunOnResume?.call(true);
+        await SafetyNative.openAppBatterySettings();
+      case 'dataSaver':
+        setRerunOnResume?.call(true);
+        await SafetyNative.openDataSaverSettings();
+      case 'locationService':
+        setRerunOnResume?.call(true);
+        await PermissionsService.request('locationService');
+      case 'sms':
+        await EmergencyTextsDisclosure.show(context);
+      case 'safeFallback':
+        final diag = Provider.of<DeviceDiagnosticService?>(context, listen: false);
+        if (diag != null) {
+          await diag.applyCompatOverride(enableQuirk: DeviceQuirk.disableWakeUpAccel, quirkEnabled: true);
+          await diag.applyCompatOverride(enableQuirk: DeviceQuirk.disableBleCodedPhy, quirkEnabled: true);
+          await diag.applyCompatOverride(
+            enableQuirk: DeviceQuirk.relaxAccelHzThreshold,
+            quirkEnabled: true,
+            allowWarnOverride: true,
+            acknowledgeCheck: 'model_compatibility',
+          );
+        }
+      default:
+        setRerunOnResume?.call(fixKey == 'fullScreen' || fixKey == 'battery');
+        await PermissionsService.request(fixKey);
+    }
+  }
+
   /// v3.62 review (safety): whether the start flow may skip the full Safety health check after "Continue anyway".
   /// Only for a permissions change (the sheet just showed those) and only when none of the items the sheet does not
   /// cover and no rider can waive (emergency contact, SOS alert channel, crash detection) is failing. The first ride,
@@ -316,42 +363,13 @@ class _PreRideCompatibilitySheetState extends State<_PreRideCompatibilitySheet> 
   }
 
   Future<void> _applyFix(String fixKey) async {
-    switch (fixKey) {
-      case 'oemBattery':
-        _rerunOnResume = true;
-        await OemBatteryGuide.show(
-          context,
-          manufacturer: _report.device.manufacturer,
-          brand: _report.device.brand,
-        );
-      case 'backgroundUse':
-      case 'bgRestricted':
-        _rerunOnResume = true;
-        await SafetyNative.openAppBatterySettings();
-      case 'dataSaver':
-        _rerunOnResume = true;
-        await SafetyNative.openDataSaverSettings();
-      case 'locationService':
-        _rerunOnResume = true;
-        await PermissionsService.request('locationService');
-      case 'sms':
-        await EmergencyTextsDisclosure.show(context);
-      case 'safeFallback':
-        final diag = Provider.of<DeviceDiagnosticService?>(context, listen: false);
-        if (diag != null) {
-          await diag.applyCompatOverride(enableQuirk: DeviceQuirk.disableWakeUpAccel, quirkEnabled: true);
-          await diag.applyCompatOverride(enableQuirk: DeviceQuirk.disableBleCodedPhy, quirkEnabled: true);
-          await diag.applyCompatOverride(
-            enableQuirk: DeviceQuirk.relaxAccelHzThreshold,
-            quirkEnabled: true,
-            allowWarnOverride: true,
-            acknowledgeCheck: 'model_compatibility',
-          );
-        }
-      default:
-        _rerunOnResume = fixKey == 'fullScreen' || fixKey == 'battery';
-        await PermissionsService.request(fixKey);
-    }
+    await PreRideCompatGate.applyFix(
+      context,
+      fixKey,
+      manufacturer: _report.device.manufacturer,
+      brand: _report.device.brand,
+      setRerunOnResume: (v) => _rerunOnResume = v,
+    );
     if (mounted) await _refresh();
   }
 

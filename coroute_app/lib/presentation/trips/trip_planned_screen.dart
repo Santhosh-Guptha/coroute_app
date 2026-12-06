@@ -8,7 +8,6 @@ import '../../domain/trips/trip_plan.dart';
 import '../home_trips_v362/ht_widgets_v362.dart';
 import '../home_trips_v362/trips_v362_screens.dart';
 import 'trip_invite_sheet.dart';
-import 'trip_calendar_prompt.dart';
 import 'trip_page_screen.dart';
 import 'trip_widgets.dart';
 
@@ -32,11 +31,8 @@ class _TripPlannedScreenState extends State<TripPlannedScreen> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) async {
-      final d = await context.read<TripPlansService>().loadDetail(widget.tripId);
-      // v3.57.7: the host's own trip with a date goes in the calendar (asked once).
-      if (d != null && mounted) await TripCalendarPrompt.maybeAsk(context, d.summary);
-    });
+    // v3.62 QA6: the calendar is asked only from the trip page's Calendar row ("Add to calendar"), never on its own.
+    WidgetsBinding.instance.addPostFrameCallback((_) => context.read<TripPlansService>().loadDetail(widget.tripId));
   }
 
   void _done() => Navigator.of(context).popUntil((r) => r.isFirst);
@@ -116,21 +112,20 @@ class _TripPlannedScreenState extends State<TripPlannedScreen> {
                 ),
               ],
               const Spacer(),
-              Row(children: [
-                Expanded(
-                  child: OutlinedButton(
-                    key: const Key('trip_planned_view'),
-                    onPressed: () {
-                      final nav = Navigator.of(context);
-                      nav.popUntil((r) => r.isFirst);
-                      nav.push(TripPageScreen.route(widget.tripId));
-                    },
-                    style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(50)),
-                    child: const Text('View trip'),
-                  ),
+              // v3.62 QA: side by side only when both labels fit on one line; stacked full width with big text.
+              // Size(0, 50) instead of a full-width minimum so FitRow can measure the label (FitRow sets the width).
+              FitRow(gap: 10, runGap: 8, children: [
+                OutlinedButton(
+                  key: const Key('trip_planned_view'),
+                  onPressed: () {
+                    final nav = Navigator.of(context);
+                    nav.popUntil((r) => r.isFirst);
+                    nav.push(TripPageScreen.route(widget.tripId));
+                  },
+                  style: OutlinedButton.styleFrom(minimumSize: const Size(0, 50)),
+                  child: const Text('View trip'),
                 ),
-                const SizedBox(width: 10),
-                Expanded(child: FilledButton(key: const Key('trip_planned_done'), onPressed: _done, style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)), child: const Text('Done'))),
+                FilledButton(key: const Key('trip_planned_done'), onPressed: _done, style: FilledButton.styleFrom(minimumSize: const Size(0, 50)), child: const Text('Done')),
               ]),
             ]),
           ),

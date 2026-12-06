@@ -52,10 +52,10 @@ Approved design: Design canvas "CoRoute Planned Trips" (13 screens). A plan is N
 | GET | /api/trips/:tripId | | {trip: TripDetail} (members, host or invited only; else 404) |
 | POST | /api/convoys | existing + startMode:'later', scheduledAt?, roundTrip? | existing convoy answer + {trip: TripSummary}; for 'later' the app goes to Trip planned, not the cockpit |
 | PATCH | /api/trips/:tripId | {name?, scheduledAt? (null = draft), meetingPoint?, start?, destination?, stops?, roundTrip?, speedLimitKmh?, polyline?, durationS?} host/co-host | {trip}; push TRIP_CHANGED (time/route/meeting point) to going+maybe+invited. Route edit (round 3): places must have real coordinates (422 BAD_START / BAD_DESTINATION / BAD_MEETING_POINT), a one-way trip needs a destination (422 DESTINATION_REQUIRED); a route change takes the planner's new polyline/durationS, or clears the old line when none is sent |
-| POST | /api/trips/:tripId/invite | {usernames?:[..], crewId?} host/co-host (going riders may share link/code only) | {results:[{username,status:INVITED\|ALREADY_INVITED\|ALREADY_IN\|NOT_A_FRIEND\|FULL}]}; push TRIP_INVITE |
+| POST | /api/trips/:tripId/invite | {usernames?:[..], crewId?} host/co-host (going riders may share link/code only) | {results:[{username,status:INVITED\|ALREADY_INVITED\|ALREADY_IN\|NOT_A_FRIEND\|FULL}]}; push TRIP_INVITE; a club ride's linked plan takes riders only through the club ride -> 409 CLUB_RIDE_PLAN |
 | GET | /api/trips/by-code/:code | | {trip: TripPreview} (for invite links; no rider names beyond first names, no positions) |
-| POST | /api/trips/:tripId/rsvp | {rsvp:'going'\|'maybe'\|'declined', code?} (code lets a link/code holder answer) | {trip}; push TRIP_RSVP to host (grouped) |
-| POST | /api/trips/:tripId/leave | | {ok}; host cannot leave without cohost -> 409 HOST_MUST_HANDOVER |
+| POST | /api/trips/:tripId/rsvp | {rsvp:'going'\|'maybe'\|'declined', code?} (code lets a link/code holder answer) | {trip}; push TRIP_RSVP to host (grouped); on a club ride's linked plan, a rider without a club seat -> 409 CLUB_RIDE_SEAT |
+| POST | /api/trips/:tripId/leave | | {ok}; host cannot leave without cohost -> 409 HOST_MUST_HANDOVER; leaving a club ride's linked plan also frees the club seat |
 | POST | /api/trips/:tripId/cohost | {userId} host | {trip} |
 | POST | /api/trips/:tripId/cancel | {note?<=140} host/co-host | {ok}; push TRIP_CANCELLED |
 | POST | /api/trips/:tripId/start | host/co-host | {convoy} (same as POST /convoys/:id/status STARTED) ; push TRIP_STARTED |
@@ -131,3 +131,68 @@ One chat thread per planned trip, kept through the live ride and after it (src/c
 - TRIP_REMINDER_HOUR names the required items still open ("Still to do: Helmet and riding gear.").
 - A missing required item never blocks Start.
 - Calendar: on the phone only (TripCalendarSync + CalendarChannel.kt); nothing on the gateway.
+
+## v3.62 Trip planner (end-to-end multi-day planner; canvases docs/design/v3.62_redesign/TripPlanner_*.dc.html, owner decisions DECISIONS_community_operator_6dec.md)
+
+One generic planner serves planned trips, club / community rides and operator trips. Switch `tripPlanner` (Community, default ON); off = 404 FEATURE_OFF on every route below and today's behaviour everywhere (trip page, club ride day plan text).
+
+### Owners and storage
+
+- An itinerary belongs to an owner `kind|ownerId|rideId`:
+  - `trip`: ownerId = rideId = the TRP id. Host = trip manager; riders = going; interested = maybe / invited.
+  - `club`: ownerId = crewId, rideId = the `crd_` id. Host = the ride host (or crew manager); trip lead = `club.safety.leadId` while IN; riders = IN; interested = ASKED / WAITLIST / HOLD.
+  - `operator`: registered by the operator module: `tripPlanner.registerOwner('operator', { context(ownerId, rideId, viewerId) })` returning `{title, hostId, role: host|lead|rider|interested|null, canView, joined:[{userId, name}], interested:[userId], tripId?, startAt, seats, open, tz}`.
+- Collections `planner_docs` (draft + published itinerary, carry list, luggage, someDays, rev, change log) and `planner_riders` (my days, my carry ticks, the last rev I saw). Pure rules: `gateway/src/itinerary.js`; templates: `gateway/src/trip_templates.json` (the app mirrors them in `lib/domain/trip_planner/trip_templates.dart`; a test keeps both equal).
+- The carry list is mirrored into a TRP plan's checklist (`CHECKLIST_MAX` is now 40, items keep `category`), so the v3.57.7 checklist, nudge and TRIP_REMINDER_HOUR keep working. Ticks are written to both and read as a union.
+- Club rides: the old free-text `dayPlan` stays as it is for old apps; new apps show the itinerary instead (old text under "Day plan notes").
+
+### Itinerary shape
+
+`{startDate: 'YYYY-MM-DD' (trip time zone), days: [{n, kind: RIDE|REST, title, start: {name, point?, at: 'HH:MM'}, stops: [{id, kind: FUEL|FOOD|SIGHT|REGROUP|STAY|OTHER, name, point?, at, waitMin, km, note}], km, polyline, durationS, stay?: {area, name, point?, checkIn, note, costEstimate}, planB?: {on, decideBy, note, stops, km, polyline}}]}`
+
+- Up to 14 days, 12 stops a day, a carry list of up to 40 items (`{id, text, required, category: gear|docs|medical|tools|rain|pillion|other, auto?}`).
+- `luggage`: `{saddleL, tankL, backpack: none|small|any, pillionBag, note}`.
+- Texts refuse links, e-mails, phone numbers, contact handles, money asks and abuse (422 BAD_ITINERARY). `costEstimate` is an estimate only; nothing is collected in CoRoute.
+- Privacy: the stay **area** is public; the stay's exact name / point (and STAY stop points, and a next day's start at that point) go only to riders who are in (`exactHidden: true` for everyone else). No rider positions before a ride.
+- Plan B always keeps the main route's REGROUP stops.
+
+### Endpoints (all need auth; `/api` prefix; WEB in route_split.md; errors {error, code})
+
+| Method | Path | Body | Who | Answer |
+|---|---|---|---|---|
+| GET | /trip-templates | | anyone signed in | `{version, carry:{id:item}, templates:[{id, name, summary, days, carry, luggage}]}` |
+| GET | /planner/mine | | host | `{trips:[{kind, ownerId, rideId, title, days, startDate, riders}]}` (Duplicate a past trip) |
+| GET | /planner/:kind/:ownerId/:rideId | | anyone who may see the ride | `{planner}` (below) |
+| PUT | /planner/:kind/:ownerId/:rideId | `{itinerary?, carry?, luggage?, someDays?}` | host | `{planner}`; saves the draft only |
+| POST | .../publish | `{note?}` (up to 140) | host | `{planner, told}`; the first publish is silent, later ones send one TRIP_PLAN_CHANGED to joined + interested riders; a `trip` owner moves the plan's time to Day 1's start |
+| POST | .../planb | `{day, on}` | host or trip lead | `{planner}`; TRIP_PLAN_B to the host and the riders of that day |
+| POST | .../duplicate | `{fromKind, fromOwnerId, fromRideId}` | host of both | `{planner}`; copies days, stops, carry list and luggage (no riders, no ticks) |
+| POST | .../nudge | `{userId}` | host | `{ok, sent}`; TRIP_CHECKLIST to that rider; 429 within 30 min |
+| PUT | .../checks | `{checks:{itemId:bool}}` | rider who is in | `{myChecks, ready}` (queued offline, last wins) |
+| PUT | .../days | `{fromDay, toDay, joinStopId, leaveStopId}` or `{all:true}` | rider who is in | `{days, daysLabel}` (queued offline); needs someDays on |
+| POST | .../seen | `{rev}` | anyone who may see | `{ok}`; hides the change notice (queued offline) |
+
+`planner` = `{ownerKind, ownerId, rideId, title, tz, tripId?, startAt, open, itinerary, published, rev, publishedRev, publishedAt, changes:[{kind, day, text, from, to}], changeNote, carry, luggage, someDays, me:{role, inRide, canEdit, canPlanB, days, checks, ready, seenRev}, limits, servedAt}`. The host gets the draft itinerary plus `pendingChanges` and `draftChanged`; everyone else gets the published one (redacted as above). Host and trip lead also get `riders:[{userId, name (short name), days, daysLabel, ready:{requiredDone, requiredTotal, suggestedDone, suggestedTotal, requiredOpen}}]`, `perDay:[count]`, `seats`, `counts:{joined, interested}`.
+
+Codes: 403 NOT_HOST, 404 TRIP_NOT_FOUND / FEATURE_OFF, 409 ALREADY_PUBLISHED (nothing changed since the last publish), NO_DAYS, NO_PLAN_B (that day has none), SOME_DAYS_OFF (join-for-some-days is off), DAY_FULL (no seat left on one of those days), NOT_GOING, TRIP_OVER, 422 BAD_ITINERARY / BAD_CHECKS, 429 RATE_LIMITED, 503 UNAVAILABLE.
+
+### Each ride day is its own live ride
+
+- Trip views carry `days: {count, rideDays, currentDay, nextDay, ran:[n], ownerKind}` when a published itinerary exists. The app's Start button reads "Start Day N".
+- `POST /api/trips/:tripId/start` takes an optional `{day}` (default: `nextDay`, else the first ride day). It uses that day's start, stops (Plan B's when on) and stay as the destination, names the ride "<name> · Day N", and sends TRIP_STARTED only to riders of that day. 422 BAD_DAY (a rest day or no such day), 409 DAY_DONE (already ridden).
+- When a day's live ride ends and a later ride day exists, the plan goes back to PLANNED with `nextDay` and the next day's time (rest days skipped; reminders sent again). After the last day the plan is ENDED. A day that is not started moves on to the next ride day in the same way.
+
+### Pushes (catalogue: push_catalogue.js; app: TripPush.types / plannerTypes; Android channel `trip_plans`)
+
+| Type | To | Data |
+|---|---|---|
+| TRIP_PLAN_CHANGED | joined + interested riders (not the host), once per publish | `{channel:'trip_plans', ownerKind, ownerId, rideId, tripId?, crewId? (club), eventId}` |
+| TRIP_PLAN_B | the host and the riders of that day | same |
+
+A club push opens the club ride page; a trip push opens the trip page.
+
+### App
+
+- Domain: `lib/domain/trip_planner/` (models, rules incl. the daylight check and diff, templates). Service: `TripPlannerService.of(api)` (`lib/data/services/trip_planner_service.dart`).
+- Screens: `TripPlannerScreen.open(context, ownerKind:, ownerId:, rideId:)` (host planner; riders get the itinerary), `MultiDayPlannerScreen`, `DayEditorScreen`, `ItineraryView` (embedded in a ride page or full screen; ride-day view), `CarryListSheet.show`, `SomeDaysSheet.show` (`lib/presentation/trip_planner/planner/`).
+- Offline: `GET /planner/...` and `/trip-templates` are in the OfflineSync read cache; checks, days and seen are in the write queue.

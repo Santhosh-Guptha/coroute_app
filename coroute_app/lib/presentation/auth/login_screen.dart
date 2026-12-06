@@ -12,6 +12,8 @@ import '../../data/services/meta_service.dart';
 import '../account/change_password_screen.dart';
 import '../../domain/auth/account_flows.dart';
 import '../security/secure_screen.dart';
+import '../../domain/auth/account_ended.dart';
+import 'account_ended_screen.dart';
 import 'check_inbox_screen.dart';
 import 'complete_profile_screen.dart';
 import 'ride_lock_dialog.dart';
@@ -91,6 +93,24 @@ class _LoginScreenState extends State<LoginScreen> {
       try {
         final auth = context.read<AuthService>();
         final reason = auth.lastSignOutReason;
+        // v3.62 (part B #21): the account was deleted / blocked / put on hold: a screen with the reason and help,
+        // instead of a one-line notice. Shown once (the reason is cleared).
+        final ended = AccountEnded.kindOf(auth.lastSignOutCode);
+        if (ended != null) {
+          auth.clearSignOutReason();
+          MetaService? meta;
+          try {
+            meta = context.read<MetaService>();
+          } on ProviderNotFoundException catch (_) {}
+          AccountEndedScreen.show(
+            context,
+            kind: ended,
+            message: reason,
+            supportEmail: meta?.meta?.supportEmail ?? '',
+            termsUrl: _termsUrlOr(meta),
+          ).ignore();
+          return;
+        }
         if (reason != null && reason.isNotEmpty) {
           setState(() => _sessionNotice = reason);
           auth.clearSignOutReason();
@@ -144,6 +164,12 @@ class _LoginScreenState extends State<LoginScreen> {
   String get _termsUrl => context.read<MetaService>().meta?.termsUrl.isNotEmpty == true
       ? context.read<MetaService>().meta!.termsUrl
       : '${AppConfig.apiBaseUrl}/terms';
+
+  /// v3.62 (part B #21): the terms page for the account-ended screen (the gateway's, else the default).
+  static String _termsUrlOr(MetaService? meta) {
+    final u = meta?.meta?.termsUrl ?? '';
+    return u.isNotEmpty ? u : '${AppConfig.apiBaseUrl}/terms';
+  }
 
   Future<void> _openUrl(String url) async {
     await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);

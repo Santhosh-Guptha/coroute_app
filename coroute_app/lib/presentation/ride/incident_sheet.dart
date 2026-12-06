@@ -18,6 +18,7 @@ import '../../data/models/safety_wire.dart';
 import '../../data/services/convoy_service.dart';
 import '../../data/services/timeline_service.dart';
 import '../../domain/notify/relation.dart';
+import '../../domain/notify/status_text.dart';
 import '../../domain/safety/calm_alert_policy.dart';
 import '../../domain/tracking/geo_math.dart';
 import '../alerts/alert_tiers.dart';
@@ -84,11 +85,15 @@ class IncidentSheetBody extends StatelessWidget {
     };
   }
 
+  /// v3.62 part D (item 30): the Lead's note on an SOS from a rider with frequent false alarms (pure, for tests).
+  static String falseAlarmNote(String riderName, int count) =>
+      'Frequent false alarms: ${_first(riderName)} cancelled $count SOS in the last 24 hours. Treat this one as real until you know they are OK.';
+
+  // v3.62 QA6: "Navigate to QA" / "Call QA" / "unless QA keeps the SOS open" for "QA Rookie": the first word only.
+  // Now the short safety name ("QA R.", "K. Srinivas" -> "Srinivas", never a surname), "the rider" when empty.
   static String _first(String name) {
-    final n = name.trim();
-    if (n.isEmpty) return 'rider';
-    final i = n.indexOf(' ');
-    return i > 0 ? n.substring(0, i) : n;
+    final n = StatusText.safetyName(name);
+    return n.isEmpty ? 'the rider' : n;
   }
 
   @override
@@ -139,7 +144,7 @@ class IncidentSheetBody extends StatelessWidget {
             what: [
               inc.summary,
               if (inc.auto && !inc.isReport) L10n.t('incident.automatic'),
-              if (!inc.isReport && inc.reportedByName.trim().isNotEmpty) L10n.t('incident.reportedBy', {'name': inc.reportedByName.trim()}),
+              if (!inc.isReport && inc.reportedByName.trim().isNotEmpty) L10n.t('incident.reportedBy', {'name': inc.reporterName}),
             ].join('. '),
             where: relation ?? where,
             updated: updated,
@@ -226,6 +231,11 @@ class IncidentSheetBody extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         header,
+        // v3.62 part D (item 30): a small note for the Lead only. It never changes how the SOS looks, sounds or works.
+        if (emergency && isLead && inc.frequentFalseAlarms > 0) ...[
+          const SizedBox(height: Space.s8),
+          Text(falseAlarmNote(inc.who, inc.frequentFalseAlarms), key: const Key('incident_false_alarm_note'), style: AppText.caption),
+        ],
         const SizedBox(height: Space.s16),
         if (emergency) ...[
           _DistanceEta(incident: inc, myLat: me?.lat, myLng: me?.lng, relation: relation, myUserId: myId),
@@ -264,7 +274,9 @@ class IncidentSheetBody extends StatelessWidget {
             style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(52)),
             onPressed: () => SafetyCardSheet.show(
               context,
-              name: inc.who,
+              // v3.62 QA6: the Medical ID card keeps the full name (it is shown to a doctor / paramedic); `who` is
+              // now the short safety name used in alert texts.
+              name: inc.subjectName.trim().isEmpty ? inc.who : inc.subjectName.trim(),
               medical: medical,
               contactName: rider?.emergencyContactName ?? '',
               contactPhone: contact,
@@ -352,7 +364,7 @@ class IncidentSheetBody extends StatelessWidget {
           Text(L10n.t('incident.closed'), textAlign: TextAlign.center, style: AppText.title.copyWith(fontSize: 18)),
           const SizedBox(height: Space.s4),
           Text(
-            rider == null ? 'The rider is no longer in the ride.' : '${rider.name} is not in an open alert any more.',
+            rider == null ? 'The rider is no longer in the ride.' : '${StatusText.safetyNameOr(rider.name, 'The rider')} is not in an open alert any more.',
             textAlign: TextAlign.center,
             style: AppText.body.copyWith(color: AppTheme.text2),
           ),
@@ -446,7 +458,7 @@ class _GuardedCloseSheetState extends State<GuardedCloseSheet> {
 
   String get _askName {
     final w = widget.withThemName?.trim() ?? '';
-    return w.isNotEmpty ? w : IncidentSheetBody._first(widget.riderName);
+    return IncidentSheetBody._first(w.isNotEmpty ? w : widget.riderName);
   }
 
   Future<void> _inPerson() async {
@@ -483,7 +495,7 @@ class _GuardedCloseSheetState extends State<GuardedCloseSheet> {
   Widget build(BuildContext context) {
     final withThem = widget.withThemName?.trim() ?? '';
     final askLabel = withThem.isNotEmpty ? CalmAlertCopy.guardedCloseAskRider(withThem) : CalmAlertCopy.guardedCloseAskFallback;
-    final riderName = widget.riderName;
+    final riderName = IncidentSheetBody._first(widget.riderName);
     final err = _error;
     // v3.62 audit: labels may wrap (up to three lines; text x2.0 on a 360 dp phone cut "Ask <name>..."); 64 dp is only
     // the minimum height, the buttons grow with the text.
@@ -825,7 +837,7 @@ class _Responders extends StatelessWidget {
                   Expanded(
                     child: Text(
                       [
-                        r.name.trim().isEmpty ? 'A rider' : r.name.trim(),
+                        StatusText.safetyNameOr(r.name, 'A rider'), // v3.62 QA6: short safety name
                         responderWords(r.kind),
                         if (r.at > 0) formatAgo(Duration(milliseconds: (now - r.at).clamp(0, 1 << 40).toInt())),
                       ].join(', '),
@@ -989,7 +1001,7 @@ class NetworkStatusLines extends StatelessWidget {
     final lines = <Widget>[];
     if (own != null && !forMe) {
       final eta = etaWords(own.etaS);
-      final who = own.userId == myUserId ? 'You' : (own.name.trim().isEmpty ? 'A rider' : own.name.trim());
+      final who = own.userId == myUserId ? 'You' : StatusText.safetyNameOr(own.name, 'A rider'); // v3.62 QA6
       lines.add(InfoLine(
         icon: Icons.groups_rounded,
         text: who == 'You' ? 'You are the nearest member${eta == null ? '' : ', $eta'}' : 'Nearest member: $who${eta == null ? '' : ', $eta'}',
@@ -998,7 +1010,7 @@ class NetworkStatusLines extends StatelessWidget {
     if (net != null) {
       final r = net.activeResponder;
       if (r != null) {
-        final name = r.name.trim().isEmpty ? 'A nearby rider' : r.name.trim();
+        final name = StatusText.safetyNameOr(r.name, 'A nearby rider'); // v3.62 QA6
         if (r.status == ResponderStatus.arrived) {
           final at = r.arrivedAt > 0 ? '. Reached ${_clock(context, r.arrivedAt)}' : '';
           lines.add(PositiveLine(
@@ -1019,7 +1031,7 @@ class NetworkStatusLines extends StatelessWidget {
       }
       for (final x in net.responders) {
         if (x.status == ResponderStatus.unableToReach && x.reason == 'NOT_FOUND') {
-          final name = x.name.trim().isEmpty ? 'A nearby rider' : x.name.trim();
+          final name = StatusText.safetyNameOr(x.name, 'A nearby rider'); // v3.62 QA6
           lines.add(InfoLine(icon: Icons.location_searching_rounded, text: '$name could not find ${forMe ? 'you' : incident.firstName}'));
         }
       }

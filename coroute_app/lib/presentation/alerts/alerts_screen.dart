@@ -13,6 +13,7 @@ import '../../data/services/feature_flags_service.dart';
 import '../../data/services/convoy_service.dart';
 import '../../data/services/safety_service.dart';
 import '../../data/services/timeline_service.dart';
+import '../../domain/notify/status_text.dart';
 import '../../domain/notify/alert_policy.dart';
 import '../../domain/notify/alert_priority.dart';
 import '../notifications/notification_center_screen.dart';
@@ -130,7 +131,15 @@ class _AlertsScreenState extends State<AlertsScreen> {
     // canvas "3 unread · today" / "All caught up".
     final facts = context.select<ConvoyService, AlertFacts>(alertFactsOf);
     final timeline = context.watch<TimelineService>();
-    final attention = gid == null ? 0 : alertsBadgeCount(facts, timeline);
+    // v3.62 QA6 (r92): the header said "All caught up" while the list showed 1 Important alert (a safety prompt such
+    // as "Check in every 60 min?"). It now counts exactly the Critical and Important rows the list shows (one helper).
+    final prompts = safetyPromptsOf(context);
+    context.select<ConvoyService, String>(networkAlertsSignature);
+    context.select<ConvoyService, List<SosAlertModel>>((s) => s.activeConvoy?.activeAlerts ?? const <SosAlertModel>[]);
+    final guidance = context.watch<EmergencyGuidance?>();
+    final attention = gid == null
+        ? 0
+        : _AlertsList.attentionCounts(context.read<ConvoyService>(), facts, timeline, guidance, prompts, DateTime.now().millisecondsSinceEpoch).total;
     final v362 = context.featureOn(FeatureFlagsService.redesignV362Flag);
     // v3.62 alerts vs notifications (owner, 4 Dec): this screen is the ride's live alerts only; invites, chats and
     // club news are in Notifications (Home bell).
@@ -257,12 +266,8 @@ class _AlertsList extends StatelessWidget {
   final VoidCallback onOpenTimeline;
   const _AlertsList({required this.onOpenTimeline});
 
-  static String _firstName(String name) {
-    final n = name.trim();
-    if (n.isEmpty) return 'rider';
-    final space = n.indexOf(' ');
-    return space > 0 ? n.substring(0, space) : n;
-  }
+  // v3.62 QA6: the short safety name ("Call QA R.", never "Call QA" or a surname).
+  static String _firstName(String name) => StatusText.safetyNameOr(name, 'the rider');
 
   /// Switches to the Ride tab, centres the map on the rider and opens their card.
   static void _showOnMap(BuildContext context, String userId) => RiderHomeScreen.showRiderOnMap(context, userId);
@@ -274,6 +279,31 @@ class _AlertsList extends StatelessWidget {
         ..clearSnackBars()
         ..showSnackBar(const SnackBar(content: Text('Could not open the phone app.')));
     }
+  }
+
+  /// v3.62 QA6: how many Critical and Important rows [build] shows (the header's "N alerts need attention"). Same
+  /// sources and filters as [build]: someone else's incidents, my SOS, assistance requests and critical timeline alerts;
+  /// accidents ahead (as guidance shows them), automatic checks about me, this phone's important prompts and important
+  /// timeline alerts.
+  static ({int critical, int important, int total}) attentionCounts(
+      ConvoyService service, AlertFacts facts, TimelineService timeline, EmergencyGuidance? guidance, List<SafetyPrompt> prompts, int now) {
+    final myUid = facts.userId;
+    final convoy = service.activeConvoy;
+    final mePos = myUid == null ? null : convoy?.riders[myUid];
+    final alerts = alertsFor(facts, timeline, nowMs: now, lat: mePos?.lat, lng: mePos?.lng);
+    final incidents = (convoy == null || myUid == null) ? const <IncidentView>[] : incidentsFor(convoy, timeline, myUid, now);
+    final incidentKeys = {for (final i in incidents) i.key};
+    final shown = alerts.where((a) => !incidentKeys.contains(a.key));
+    final hazardIds = {for (final v in guidance?.hazards ?? const <HazardView>[]) v.hazard.hazardId};
+    final critical = incidents.where((x) => !x.isMe).length +
+        (facts.mySosOpen || facts.sosWaiting ? 1 : 0) +
+        _assists(service).length +
+        shown.where((a) => a.tier == AlertTier.critical).length;
+    final important = service.hazards.where((h) => guidance == null || hazardIds.contains(h.hazardId)).length +
+        incidents.where((x) => x.isMe && !x.isAlert).length +
+        prompts.where((p) => p.tier != AlertTier.normal).length +
+        shown.where((a) => a.tier == AlertTier.important).length;
+    return (critical: critical, important: important, total: critical + important);
   }
 
   /// My accepted request first, then the others (closed ones left out).

@@ -51,7 +51,7 @@ function registerTripPlanRoutes({ r, convoys, wrap, ensureProfileComplete, requi
   r.post('/trips/:tripId/start', ready, noStore, writeLimiter, wrap(async (req, res) => {
     await ensureProfileComplete(req);
     if (rideLock) await rideLock.assertCanRide(req.user.userId, req.sessionSid, { reason: 'start' });
-    const out = await svc().start(id(req), req.user);
+    const out = await svc().start(id(req), req.user, { day: req.body?.day }); // v3.62 trip planner: Start Day N
     markRiding(req, out.convoy);
     res.json(out);
   }));

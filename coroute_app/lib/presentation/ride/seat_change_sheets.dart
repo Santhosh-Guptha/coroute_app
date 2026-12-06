@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../domain/notify/status_text.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../../core/ui/ui.dart';
@@ -175,7 +176,7 @@ class SeatChangeAskSheetContent extends StatelessWidget {
                 _ChoiceTile(
                   selected: !selectedPark && selectedHandoverId == r.userId,
                   icon: Icons.two_wheeler_rounded,
-                  label: 'Hand over my bike to ${r.name.split(' ').first}',
+                  label: 'Hand over my bike to ${StatusText.safetyNameOr(r.name, 'the rider')}',
                   onTap: () => onSelectHandover?.call(r.userId),
                 ),
               if (canPark)
@@ -212,52 +213,51 @@ class SeatChangeAskSheetContent extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 16),
-            Row(
+            // v3.62 QA: side by side only when both labels fit on one line (a long name stacks instead of "Ask Sri…");
+            // Size(0, 64) instead of a full-width minimum so FitRow can measure the label (FitRow sets the width).
+            FitRow(
+              gap: 12,
+              runGap: 8,
               children: [
-                Expanded(
-                  child: OutlinedButton(
-                    key: const ValueKey('seat_ask_cancel'),
-                    style: OutlinedButton.styleFrom(
-                      minimumSize: const Size.fromHeight(64),
-                      foregroundColor: AppTheme.text,
-                      side: BorderSide(color: AppTheme.border),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
-                      ),
+                OutlinedButton(
+                  key: const ValueKey('seat_ask_cancel'),
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(0, 64),
+                    foregroundColor: AppTheme.text,
+                    side: BorderSide(color: AppTheme.border),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16),
                     ),
-                    onPressed: onCancel,
-                    child: const Text(
-                      'Cancel',
-                      style: TextStyle(
-                        fontFamily: AppTheme.fontFamily,
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
-                      ),
+                  ),
+                  onPressed: onCancel,
+                  child: const Text(
+                    'Cancel',
+                    style: TextStyle(
+                      fontFamily: AppTheme.fontFamily,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: FilledButton(
-                    key: const ValueKey('seat_ask_send'),
-                    style: FilledButton.styleFrom(
-                      minimumSize: const Size.fromHeight(64),
-                      backgroundColor: AppTheme.brand,
-                      foregroundColor: AppTheme.onPrimary,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
-                      ),
+                FilledButton(
+                  key: const ValueKey('seat_ask_send'),
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size(0, 64),
+                    backgroundColor: AppTheme.brand,
+                    foregroundColor: AppTheme.onPrimary,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16),
                     ),
-                    onPressed: canSend ? onSubmit : null,
-                    child: Text(
-                      'Ask $targetFirstName',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontFamily: AppTheme.fontFamily,
-                        fontSize: 16,
-                        fontWeight: FontWeight.w800,
-                      ),
+                  ),
+                  onPressed: canSend ? onSubmit : null,
+                  child: Text(
+                    'Ask $targetFirstName',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontFamily: AppTheme.fontFamily,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
                     ),
                   ),
                 ),

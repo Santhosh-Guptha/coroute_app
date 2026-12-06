@@ -54,6 +54,13 @@ class StatusText {
     return (first.length <= 20 ? first : first.substring(0, 20)).trim();
   }
 
+  /// v3.62 QA6: [safetyName] with a fallback for no name ("the rider", "A rider", ...), for ride / alert texts that
+  /// used the first word only ("Call QA" for "QA Rookie").
+  static String safetyNameOr(String? name, String fallback) {
+    final n = safetyName(name ?? '');
+    return n.isEmpty ? fallback : n;
+  }
+
   /// v3.62 privacy review: never a surname. A first word of punctuation alone ("-") gives the next word, or '' when
   /// there is none (callers add a fallback). An initial ("K.", "K") gives the next word ("K. Srinivas" -> "Srinivas").
   /// A first word of two letters with a next word takes that word's initial ("QA Rookie" -> "QA R.", "Jo Smith" ->

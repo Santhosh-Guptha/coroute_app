@@ -99,6 +99,9 @@ class IncidentView {
   final bool silentAfterStop;
   final bool deadZone;
 
+  /// v3.62 part D (item 30): own SOS this rider cancelled in the last 24 h (Lead only, 3 or more; else 0).
+  final int frequentFalseAlarms;
+
   const IncidentView({
     required this.kind,
     required this.subjectUserId,
@@ -125,6 +128,7 @@ class IncidentView {
     this.checkOnly = false,
     this.silentAfterStop = false,
     this.deadZone = false,
+    this.frequentFalseAlarms = 0,
   });
 
   /// True for an SOS or a crash alert (the group can answer it).
@@ -159,10 +163,9 @@ class IncidentView {
 
   /// The reporter's first name, or "A rider".
   String get reporterName {
-    final n = reportedByName.trim();
-    if (n.isEmpty) return 'A rider';
-    final i = n.indexOf(' ');
-    return i > 0 ? n.substring(0, i) : n;
+    // v3.62 QA6: the short safety name, as everywhere in SOS texts.
+    final n = StatusText.safetyName(reportedByName);
+    return n.isEmpty ? 'A rider' : n;
   }
 
   /// The report names someone else than the reporter (the subject is a group member).
@@ -195,9 +198,10 @@ class IncidentView {
     }
   }
 
-  /// First name or "A rider".
+  /// Short safety name or "A rider".
   String get who {
-    final n = subjectName.trim();
+    // v3.62 QA6: was the full name ("QA Rookie needs help"); now the short safety name ("QA R.", never a surname).
+    final n = StatusText.safetyName(subjectName);
     return n.isEmpty ? 'A rider' : n;
   }
 
@@ -317,6 +321,7 @@ List<IncidentView> incidentsFromEvents(ConvoyModel c, Iterable<TimelineEventMode
       reportedByName: a.reportedByName,
       reportedBy: a.reportedBy,
       nearestHospital: a.nearestHospital,
+      frequentFalseAlarms: a.frequentFalseAlarms,
     ));
   }
 

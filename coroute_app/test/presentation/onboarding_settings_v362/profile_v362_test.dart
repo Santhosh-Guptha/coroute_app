@@ -725,7 +725,8 @@ void main() {
       expect(find.text('Keep your bio to 160 characters.'), findsOneWidget);
       await tester.enterText(find.byKey(const Key('pf_edit_city')), '17.44, 78.35');
       await tester.pump();
-      expect(find.text('Use a town or city name: letters only, no numbers.'), findsOneWidget);
+      // v3.62 fix 13: coordinates, pins and house numbers are "too exact" (CITY_TOO_EXACT).
+      expect(find.text('Town or city only, please: no house numbers, pin codes or street names.'), findsOneWidget);
       await tester.tap(find.byKey(const Key('pf_edit_save')));
       await _settle(tester);
       expect(env.api.calls.where((c) => c.startsWith('PATCH /me ')), isEmpty);

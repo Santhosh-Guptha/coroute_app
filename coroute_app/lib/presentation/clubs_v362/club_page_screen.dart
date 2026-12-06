@@ -12,19 +12,25 @@ import '../../data/services/communities_service.dart';
 import '../../data/services/convoy_service.dart';
 import '../../data/services/crews_service.dart';
 import '../../data/services/feature_flags_service.dart';
+import '../../data/services/pillion_seats_service.dart';
 import '../../data/services/plan_features_service.dart';
 import '../../data/services/ride_invites_service.dart';
 import '../../data/services/road_cred_service.dart';
 import '../../domain/road_cred/club_eligibility.dart';
 import '../../domain/road_cred/road_cred_levels.dart';
 import '../../domain/road_cred/road_cred_models.dart';
+import '../../domain/chat/chat_names.dart';
+import '../../domain/home/home_v3_stories.dart' show AppLayout;
 import '../../domain/social/club_fields.dart';
 import '../../domain/social/ride_invite_rules.dart';
 import '../chat/chat_thread_screen.dart';
 import '../invite_share_v362/share_studio_screen.dart';
+import '../layouts_v3/community_chat/cc_layout.dart';
 import '../invite_share_v362/studio_sources_v362.dart';
 import '../road_cred/rew_levels_screen.dart';
 import '../road_cred/rew_social_screens.dart';
+import '../club_rides/club_ride_sections.dart';
+import '../pillion_seats/crew_ride_settings_screen.dart' show CrewRideSettingsScreen;
 import '../road_cred/road_cred_widgets.dart';
 import '../social/community_widgets.dart';
 import '../social/crew_detail_screen.dart';
@@ -37,6 +43,7 @@ import 'club_admin_screens.dart';
 import 'club_join_screens.dart';
 import 'club_members_tab.dart';
 import 'club_widgets_v362.dart';
+import '../feed/feed_entry.dart' show CommunityPostsRow; // v3.62 community feed
 
 /// The tabs of the club page (Club_Page, Club_RidesTab, Club_MembersTab, Club_ChatTab). Polls keep their own tab
 /// (the boards have none; the v3.55 polls must stay reachable).
@@ -232,8 +239,13 @@ class _ClubPageScreenState extends State<ClubPageScreen> {
 
   // ---- build ----
 
+  // v3.62 Community layouts (owner-approved 5 Dec 2026, Community_Bold / _Calm club page): Bold = a tall cover with
+  // the 96 dp stamp across its edge and 2x2 big numbers; Calm = a short tinted cover, a 76 dp stamp and one stats
+  // line. Both put "Open the club chat" in a wide button. Switches off (layout null): today's page.
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => CcLayoutScope(builder: (context, layout) => _page(context, layout));
+
+  Widget _page(BuildContext context, AppLayout? layout) {
     final tabs = _tabs(context);
     final tab = tabs.contains(_tab) ? _tab : ClubTab.about;
     final credOn = clubCredOn(context);
@@ -249,7 +261,7 @@ class _ClubPageScreenState extends State<ClubPageScreen> {
               physics: const AlwaysScrollableScrollPhysics(),
               padding: const EdgeInsets.only(bottom: 32),
               children: [
-                _hero(credOn),
+                _hero(credOn, layout),
                 if (_loading && _crew == null && _view == null)
                   const Padding(padding: EdgeInsets.all(20), child: SkeletonProfile(cards: 2))
                 else if (_error != null)
@@ -264,9 +276,9 @@ class _ClubPageScreenState extends State<ClubPageScreen> {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         if (_crew != null) PendingChangesNote(prefix: '/crews/${_crew!.crewId}'),
-                        _stats(credOn),
+                        _stats(credOn, layout),
                         const SizedBox(height: Space.s12),
-                        _actionsRow(context),
+                        _actionsRow(context, layout),
                         const SizedBox(height: Space.s16),
                         if (tabs.length > 1) ...[
                           ClubTabs<ClubTab>(
@@ -311,22 +323,35 @@ class _ClubPageScreenState extends State<ClubPageScreen> {
 
   /// The cover band (v3.62 round 2: the club's cover photo with its framing, else the accent gradient from theme
   /// tokens), back, the club level pill, and the stamp in the club's look with the name beside it.
-  Widget _hero(bool credOn) {
+  Widget _hero(bool credOn, [AppLayout? layout]) {
     final level = _cred?.level;
+    // v3.62 layouts: cover height and stamp size (today: 140 dp cover, 96 dp stamp).
+    final coverH = switch (layout) { null => 140.0, AppLayout.bold => 196.0, AppLayout.calm => 112.0 };
+    final stampSize = layout == AppLayout.calm ? 76.0 : 96.0;
+    final stampTop = layout == null ? 96.0 : coverH - stampSize / 2;
     // v3.62 QA fix: the line above the name is the club's city. It showed the first join rule ("50 km", the km a
     // rider needs to join) with no label, which read as a distance. The rules stay in the "Who can join" card; with no
     // city the line is left out.
     final city = (_crew?.city ?? _view?.summary.city ?? '').trim();
-    final band = DecoratedBox(
-      key: const Key('club_cover_band'),
-      decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: clubAccentColors(_look.accent))),
-    );
+    final Widget band = switch (layout) {
+      // Calm: a plain tinted band.
+      AppLayout.calm => ColoredBox(key: const Key('club_cover_band'), color: AppTheme.tint),
+      // Bold: the club accent gradient with the hero lane marks.
+      AppLayout.bold => Stack(key: const Key('club_cover_band'), fit: StackFit.expand, children: [
+          DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: clubAccentColors(_look.accent)))),
+          const CcLaneMarks(),
+        ]),
+      null => DecoratedBox(
+          key: const Key('club_cover_band'),
+          decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: clubAccentColors(_look.accent))),
+        ),
+    };
     final coverUrl = _crew?.cover?.url ?? _view?.summary.coverUrl;
     return Stack(
       clipBehavior: Clip.none,
       children: [
         SizedBox(
-          height: 140,
+          height: coverH,
           width: double.infinity,
           child: coverUrl == null
               ? band
@@ -347,7 +372,7 @@ class _ClubPageScreenState extends State<ClubPageScreen> {
         if (credOn && level != null)
           Positioned(
             right: 14,
-            top: 104,
+            top: layout == null ? 104 : 14,
             child: Transform.rotate(
               angle: 0.05,
               child: Container(
@@ -368,15 +393,15 @@ class _ClubPageScreenState extends State<ClubPageScreen> {
             ),
           ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 96, 16, 0),
+          padding: EdgeInsets.fromLTRB(16, stampTop, 16, 0),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              ClubStamp(key: const Key('club_stamp'), name: _name, photoUrl: _photo, size: 96, look: _look),
+              ClubStamp(key: const Key('club_stamp'), name: _name, photoUrl: _photo, size: stampSize, look: _look),
               const SizedBox(width: 10),
               Expanded(
                 child: Padding(
-                  padding: const EdgeInsets.only(top: 48),
+                  padding: EdgeInsets.only(top: stampSize / 2),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisSize: MainAxisSize.min,
@@ -398,10 +423,11 @@ class _ClubPageScreenState extends State<ClubPageScreen> {
     );
   }
 
-  Widget _stats(bool credOn) {
+  Widget _stats(bool credOn, [AppLayout? layout]) {
     final c = credOn ? _cred?.counters : null;
     // v3.62 round 2: the club's Road points total (roadCred), with how many riders keep theirs private.
     final pts = credOn ? _cred?.roadPoints : null;
+    if (layout != null) return _statsV3(layout, c, pts);
     final stats = Wrap(
       key: const Key('club_stats'),
       spacing: 24,
@@ -426,8 +452,71 @@ class _ClubPageScreenState extends State<ClubPageScreen> {
     );
   }
 
+  /// v3.62 layouts: the same numbers as [_stats]. Bold: 2x2 big-number tiles (Road points in amber). Calm: one line
+  /// of four columns (a wrapping row at large text). Same keys as today.
+  Widget _statsV3(AppLayout layout, ClubCounters? c, ClubPoints? pts) {
+    final items = <(String, String, Key?)>[
+      (fmtThousands(_riders), _riders == 1 ? 'rider' : 'riders', null),
+      if (c != null) (fmtThousands(c.groupRides), 'group rides', null),
+      if (c != null) (fmtThousands(c.km), 'club km', null),
+      if (pts != null) (fmtThousands(pts.total), rcT('v362.club.points.total'), const Key('club_points_total')),
+    ];
+    final hidden = pts?.hiddenLine ?? '';
+    final large = MediaQuery.textScalerOf(context).scale(1) >= 1.3;
+    final Widget stats;
+    if (layout == AppLayout.bold) {
+      stats = LayoutBuilder(
+        builder: (context, box) {
+          final w = (box.maxWidth - 10) / 2;
+          return Wrap(key: const Key('club_stats'), spacing: 10, runSpacing: 10, children: [
+            for (final (value, label, key) in items)
+              SizedBox(
+                key: key,
+                width: w,
+                child: DsCard(
+                  padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+                  child: CcCount(value: value, label: label, valueColor: key == null ? AppTheme.brand : AppTheme.warnText),
+                ),
+              ),
+          ]);
+        },
+      );
+    } else if (large) {
+      stats = Wrap(key: const Key('club_stats'), spacing: 24, runSpacing: 8, children: [
+        for (final (value, label, key) in items) ClubStat(key: key, value: value, label: label),
+      ]);
+    } else {
+      stats = Row(key: const Key('club_stats'), children: [
+        for (final (value, label, key) in items)
+          Expanded(
+            key: key,
+            child: Semantics(
+              container: true,
+              label: '$value $label',
+              excludeSemantics: true,
+              child: Column(children: [
+                Text(value, maxLines: 1, style: AppText.title.copyWith(fontWeight: FontWeight.w800)),
+                Text(label, maxLines: 2, textAlign: TextAlign.center, style: AppText.caption),
+              ]),
+            ),
+          ),
+      ]);
+    }
+    return Padding(
+      padding: const EdgeInsets.only(top: Space.s12),
+      child: hidden.isEmpty
+          ? stats
+          : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              stats,
+              const SizedBox(height: 6),
+              Text(hidden, key: const Key('club_points_hidden'), style: AppText.caption),
+            ]),
+    );
+  }
+
   /// Join / Ask to join / Cancel request for riders not in yet; chat, invite and edit for members.
-  Widget _actionsRow(BuildContext context) {
+  /// v3.62 layouts: members get "Open the club chat" as a wide button above the round ones.
+  Widget _actionsRow(BuildContext context, [AppLayout? layout]) {
     final c = _crew;
     if (c == null) {
       if (_status == 'REQUESTED') {
@@ -446,10 +535,24 @@ class _ClubPageScreenState extends State<ClubPageScreen> {
       );
     }
     final chatOn = _chatOn(context);
-    return Wrap(
-      spacing: 8,
-      runSpacing: 8,
-      children: [
+    if (layout != null) {
+      final round = _roundActions(c, chatOn: false);
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (chatOn)
+          DsButton(
+            key: const Key('club_open_chat'),
+            label: rcT('v362.club.chat.open'),
+            icon: Icons.chat_bubble_outline_rounded,
+            onPressed: () => ChatThreadScreen.open(context, chatId: 'cc_${c.crewId.substring(3)}', title: c.name, avatarUrl: c.photoUrl),
+          ),
+        if (chatOn && round.isNotEmpty) const SizedBox(height: 10),
+        if (round.isNotEmpty) Wrap(spacing: 8, runSpacing: 8, children: round),
+      ]);
+    }
+    return Wrap(spacing: 8, runSpacing: 8, children: _roundActions(c, chatOn: chatOn));
+  }
+
+  List<Widget> _roundActions(CrewDetail c, {required bool chatOn}) => [
         if (chatOn)
           DsRoundButton(
             key: const Key('club_open_chat'),
@@ -473,9 +576,7 @@ class _ClubPageScreenState extends State<ClubPageScreen> {
             },
           ),
         if (c.isAdmin) DsRoundButton(key: const Key('club_settings'), icon: Icons.tune_rounded, label: 'Crew settings', size: 48, onTap: () => _actions.settings(c)),
-      ],
-    );
-  }
+      ];
 
   List<Widget> _aboutTab(bool credOn) {
     final cred = credOn ? _cred : null;
@@ -604,6 +705,8 @@ class _ClubPageScreenState extends State<ClubPageScreen> {
           ]),
         ),
       ],
+      // v3.62 community feed: the club's posts and Follow (hidden while `communityFeed` is off).
+      if (_name.isNotEmpty) CommunityPostsRow(key: const Key('club_posts_row'), crewId: widget.crewId, crewName: _name),
     ];
   }
 
@@ -649,16 +752,39 @@ class _ClubPageScreenState extends State<ClubPageScreen> {
     return c != null && me != null && c.tripStatus != 'ENDED' && c.isTripOwner(me);
   }
 
+  /// v3.62 club-hosted rides: Public is offered to clubs at level 2 and up (the club Road cred level when known).
+  bool get _canHostPublic => (_cred?.level.n ?? 1) >= 2;
+
   /// Club_RidesTab: the v3.60 hosted rides (plan, interested, edit, cancel) and the v3.55 "Start a ride" with the
   /// crew's ride invites, under the riding-voice titles.
   List<Widget> _ridesTab() {
     final c = _crew;
+    final clubRides = context.featureOn(CommunitiesService.ridesFlag) && context.featureOn(FeatureFlagsService.clubRidesV2Flag);
     final invites = c == null ? const <RideInvite>[] : (context.watch<RideInvitesService?>()?.pending ?? const <RideInvite>[]).where((i) => i.crewId == c.crewId).toList();
     return [
       ClubVoice('v362.club.rides.title', subKey: 'v362.club.rides.sub'),
       const SizedBox(height: Space.s12),
+      // v3.62 club-hosted rides (`communityRides` + `clubRidesV2`; every layout and the switches-off page share this
+      // tab). Host = admins and co-admins, as the gateway's create rule (CR.canManage). Public = club level 2+ from
+      // the club's Road cred; the gateway still decides (PUBLIC_NOT_ALLOWED), approved operators included.
+      if (clubRides) ...[
+        ClubRidesSection(key: const Key('club_rides_v2'), crewId: widget.crewId, clubName: _name, canHost: c?.canManage ?? false, canPublic: (c?.canManage ?? false) && _canHostPublic),
+        // v3.62 community rides: admins pick who can host and whether new rides have pillion seats.
+        if ((c?.canManage ?? false) && PillionSeatsService.communityOn)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              key: const Key('club_ride_settings'),
+              style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+              onPressed: () => CrewRideSettingsScreen.open(context, widget.crewId, crewName: _name),
+              icon: Icon(Icons.tune_rounded, color: AppTheme.primary),
+              label: Text('Ride settings: who can host, pillion seats', style: AppText.label.copyWith(color: AppTheme.primary)),
+            ),
+          ),
+        const SizedBox(height: Space.s16),
+      ],
       if (context.featureOn(CommunitiesService.ridesFlag)) ...[
-        CommunityRidesSection(key: const Key('club_rides_section'), crewId: widget.crewId, member: _member),
+        CommunityRidesSection(key: const Key('club_rides_section'), crewId: widget.crewId, member: _member, hideClubRides: clubRides),
         const SizedBox(height: Space.s16),
       ],
       if (c != null && context.featureOn('crewRides')) ...[
@@ -714,7 +840,7 @@ class _ClubPageScreenState extends State<ClubPageScreen> {
                   key: Key('club_pin_pick_${m.messageId}'),
                   minTileHeight: 48,
                   title: Text(m.text, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppText.body),
-                  subtitle: Text(m.fromName.isNotEmpty ? m.fromName : m.fromUsername, style: AppText.caption),
+                  subtitle: Text(m.senderLabel, style: AppText.caption), // v3.62 privacy fix: never the username
                   onTap: () => Navigator.pop(sheet, m),
                 ),
             ]),
@@ -746,7 +872,7 @@ class _ClubPageScreenState extends State<ClubPageScreen> {
               const SizedBox(height: 2),
               Text(p.text, maxLines: 6, overflow: TextOverflow.ellipsis, style: AppText.body),
               const SizedBox(height: 2),
-              Text(p.fromLabel, style: AppText.caption),
+              Text(ChatNames.person(p.fromName), style: AppText.caption), // v3.62 privacy fix: never the username
             ]),
           ),
           if (c.canManage)

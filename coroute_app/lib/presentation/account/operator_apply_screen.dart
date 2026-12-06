@@ -6,6 +6,8 @@ import '../../core/config/app_config.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/ui/ui.dart';
 import '../../data/services/api_client.dart';
+import '../../data/services/operators_v2_service.dart';
+import '../operators/operator_mode_screen.dart';
 
 /// v3.60 operators in the app: a riding club, tour company or fleet applies to run rides on CoRoute
 /// (POST /operators/apply), sees the review status (GET /operators/application) and, once approved, opens the
@@ -14,12 +16,23 @@ class OperatorApplyScreen extends StatefulWidget {
   const OperatorApplyScreen({super.key});
 
   static const String rowTitle = 'Run a club or tour on CoRoute';
-  static const Map<String, String> types = {
+  static const Map<String, String> legacyTypes = {
     'RIDING_CLUB': 'Riding club',
     'TOUR_OPERATOR': 'Tour operator',
     'RENTAL_FLEET': 'Rental fleet',
     'CORPORATE_FLEET': 'Corporate fleet',
   };
+
+  /// v3.62 operatorsV2 (owner, 6 Dec 2026): businesses only. Riding clubs host rides as a community; corporate fleets
+  /// stay private (older sign-ups keep working, see docs/operators_v2_migration.md).
+  static const Map<String, String> v2Types = {
+    'TOUR_OPERATOR': 'Tour operator',
+    'RENTAL_FLEET': 'Rental tours',
+    'RIDING_SCHOOL': 'Riding school',
+  };
+
+  /// The types this app offers now.
+  static Map<String, String> get types => OperatorsV2Service.enabled ? v2Types : legacyTypes;
 
   static Future<void> open(BuildContext context) =>
       Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const OperatorApplyScreen()));
@@ -35,7 +48,7 @@ class _OperatorApplyScreenState extends State<OperatorApplyScreen> {
   bool _busy = false;
   String? _error;
   Map<String, String> _fieldErrors = const {};
-  String _type = 'RIDING_CLUB';
+  String _type = OperatorsV2Service.enabled ? 'TOUR_OPERATOR' : 'RIDING_CLUB';
   final _name = TextEditingController();
   final _city = TextEditingController();
   final _email = TextEditingController();
@@ -188,9 +201,14 @@ class _OperatorApplyScreenState extends State<OperatorApplyScreen> {
           const SizedBox(height: 8),
           Text(line, style: AppText.body.copyWith(color: AppTheme.text2)),
           const SizedBox(height: 16),
-          if (status == 'APPROVED')
-            DsButton(key: const Key('operator_open_console'), label: 'Open operator console', icon: Icons.open_in_new_rounded, onPressed: _openConsole)
-          else if (status == 'REJECTED' || status == 'EXPIRED')
+          if (status == 'APPROVED') ...[
+            DsButton(key: const Key('operator_open_console'), label: 'Open operator console', icon: Icons.open_in_new_rounded, onPressed: _openConsole),
+            // v3.62: day-to-day operations in the app (trips and the team are set up on the web console).
+            if (OperatorsV2Service.enabled) ...[
+              const SizedBox(height: 8),
+              DsButton(key: const Key('operator_open_mode'), label: 'Open Operator mode', tone: DsButtonTone.outline, icon: Icons.badge_outlined, onPressed: () => OperatorModeScreen.open(context)),
+            ],
+          ] else if (status == 'REJECTED' || status == 'EXPIRED')
             DsButton(key: const Key('operator_edit'), label: 'Change and send again', onPressed: () => setState(() => _editing = true)),
         ],
       ),

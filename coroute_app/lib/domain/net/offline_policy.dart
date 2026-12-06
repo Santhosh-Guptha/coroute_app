@@ -151,6 +151,10 @@ class OfflinePolicy {
     ('PATCH', RegExp(r'^/trips/(TRP-[A-Z0-9]{8})$'), (m) => OfflineWriteRule('Trip changes', WriteMerge.merge, 'trip:${m[1]}')),
     ('POST', RegExp(r'^/trips/(TRP-[A-Z0-9]{8})/late$'), (m) => OfflineWriteRule('Running late', WriteMerge.lastWins, 'late:${m[1]}')),
     ('POST', RegExp(r'^/trips/(TRP-[A-Z0-9]{8})/message$'), (_) => const OfflineWriteRule('Message to riders', WriteMerge.append)),
+    // v3.62 trip planner: carry-list ticks, the days I ride and "read the change notice" wait offline (the rider's own).
+    ('PUT', RegExp(r'^/planner/(trip|club|operator)/([^/]+)/([^/]+)/checks$'), (m) => OfflineWriteRule('Carry list ticks', WriteMerge.lastWins, 'pchecks:${m[1]}:${m[2]}:${m[3]}')),
+    ('PUT', RegExp(r'^/planner/(trip|club|operator)/([^/]+)/([^/]+)/days$'), (m) => OfflineWriteRule('Days you ride', WriteMerge.lastWins, 'pdays:${m[1]}:${m[2]}:${m[3]}')),
+    ('POST', RegExp(r'^/planner/(trip|club|operator)/([^/]+)/([^/]+)/seen$'), (m) => OfflineWriteRule('Trip change read', WriteMerge.lastWins, 'pseen:${m[1]}:${m[2]}:${m[3]}')),
     // Chats
     ('POST', RegExp(r'^/chats/([^/]+)/messages$'), (_) => const OfflineWriteRule('Chat message', WriteMerge.append)),
     ('POST', RegExp(r'^/chats/([^/]+)/read$'), (m) => OfflineWriteRule('Chat read', WriteMerge.lastWins, 'read:${m[1]}')),
@@ -192,6 +196,9 @@ class OfflinePolicy {
     RegExp(r'^/me$'),
     RegExp(r'^/me/(push-prefs|notification-prefs|privacy|ride-invites|warnings|garage|bikes|stats|score|feed|activity|road-cred|challenges|place-reviews)(/.*)?$'),
     RegExp(r'^/trips(/.*)?$'),
+    // v3.62 trip planner: the itinerary offline copy (exact stay only for riders who are in; no positions of riders).
+    RegExp(r'^/planner/(trip|club|operator)/[^/]+/[^/]+$'),
+    RegExp(r'^/trip-templates$'),
     RegExp(r'^/chats(/.*)?$'),
     RegExp(r'^/(friends|crews|communities|clubs|blocks|ride-invites|notifications|leaderboard|leaderboards|score|explore|destinations|places|users)(/.*)?$'),
     RegExp(r'^/convoys/[^/]+/expenses$'),
@@ -309,10 +316,12 @@ class OfflinePolicy {
   static bool showStatusPill({required bool signedIn, required bool riding, required String line}) => signedIn && !riding && line.isNotEmpty;
 
   /// "Waiting to sync" line: "3 changes waiting to sync", "1 change could not be saved".
-  static String statusLine({required bool online, required int waiting, required int failed}) {
+  /// v3.62 negative scenarios E-17: [showingSaved] false (no screen was filled from the phone yet, e.g. the first run)
+  /// says only "Offline", never "showing saved data" when there is none.
+  static String statusLine({required bool online, required int waiting, required int failed, bool showingSaved = true}) {
     if (failed > 0) return failed == 1 ? '1 change could not be saved' : '$failed changes could not be saved';
     if (!online && waiting > 0) return 'Offline · ${waiting == 1 ? '1 change' : '$waiting changes'} saved on your phone';
-    if (!online) return 'Offline · showing saved data';
+    if (!online) return showingSaved ? 'Offline · showing saved data' : 'Offline';
     if (waiting > 0) return 'Syncing ${waiting == 1 ? '1 change' : '$waiting changes'}…';
     return '';
   }

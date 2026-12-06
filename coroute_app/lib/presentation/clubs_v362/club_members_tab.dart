@@ -290,8 +290,8 @@ class _ClubMembersTabState extends State<ClubMembersTab> {
       child: Row(children: [
         Expanded(
           child: RcRow(
-            title: username,
-            sub: displayName.isEmpty ? null : displayName,
+            // v3.62 QA6: the display name; the username only when there is none.
+            title: displayName.isEmpty ? username : displayName,
             trailing: r.isEmpty ? const SizedBox.shrink() : DsChip(r),
             onTap: () => RiderProfileScreen.open(context, username),
           ),
@@ -308,7 +308,7 @@ class _ClubMembersTabState extends State<ClubMembersTab> {
     final points = r.roadPoints.valueOrNull;
     final label = [
       r.rank == null ? 'Unranked' : 'Rank ${r.rank}',
-      r.username,
+      r.label,
       if (role.isNotEmpty) role,
       level,
       patches,
@@ -331,12 +331,12 @@ class _ClubMembersTabState extends State<ClubMembersTab> {
                     child: ExcludeSemantics(
                       child: Row(children: [
                         SizedBox(width: 28, child: Text(r.rank == null ? '–' : '${r.rank}', style: AppText.title.copyWith(fontWeight: FontWeight.w800))),
-                        UserAvatar(label: r.username, size: 36),
+                        UserAvatar(label: r.label, size: 36),
                         const SizedBox(width: 10),
                         Expanded(
                           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                             Wrap(spacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                              Text(r.username, style: AppText.body.copyWith(fontWeight: FontWeight.w700)),
+                              Text(r.label, style: AppText.body.copyWith(fontWeight: FontWeight.w700)), // v3.62 QA6: display name
                               if (role.isNotEmpty) DsChip(role),
                               if (r.isMe) const DsChip('You'),
                             ]),

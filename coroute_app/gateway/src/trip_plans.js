@@ -59,13 +59,14 @@ const QUIET_TO = 5;
 const QUIET_EXEMPT = new Set(['TRIP_REMINDER_HOUR', 'TRIP_READY', 'TRIP_STARTED']);
 const MUTE_EXEMPT = new Set(['TRIP_STARTED', 'TRIP_CANCELLED']);
 // v3.57.7 pre-ride checklist: the host's items (some required); every rider ticks their own copy.
-const CHECKLIST_MAX = 20;
+const CHECKLIST_MAX = 40; // v3.62 trip planner: carry list up to 40 items with categories (owner, 6 Dec 2026)
+const CHECK_CATEGORIES = ['gear', 'docs', 'medical', 'tools', 'rain', 'pillion', 'other'];
 const CHECK_TEXT_MAX = 60;
 const CHECK_ID_RE = /^[a-z0-9]{1,12}$/;
 const CHECK_AUTO = ['contact', 'medical', ''];
 const NUDGE_GAP_MS = 30 * MIN;
 
-/** Cleans a checklist from a request: up to 20 items {id, text, required, auto}; ids stay stable (new ones made). */
+/** Cleans a checklist from a request: up to 40 items {id, text, required, auto, category?}; ids stay stable (new ones made). */
 function cleanChecklist(list) {
   if (!Array.isArray(list)) return null;
   const out = [];
@@ -80,7 +81,8 @@ function cleanChecklist(list) {
     while (!id || seen.has(id)) id = `i${(n++).toString(36)}${crypto.randomBytes(2).toString('hex')}`.slice(0, 12);
     seen.add(id);
     const auto = CHECK_AUTO.includes(raw.auto) ? raw.auto : '';
-    out.push({ id, text, required: raw.required === true, ...(auto ? { auto } : {}) });
+    const category = CHECK_CATEGORIES.includes(raw.category) ? raw.category : '';
+    out.push({ id, text, required: raw.required === true, ...(auto ? { auto } : {}), ...(category ? { category } : {}) });
     if (out.length >= CHECKLIST_MAX) break;
   }
   return out;
@@ -233,7 +235,25 @@ class TripPlans {
     if (!plan || plan.status !== 'LIVE' || !plan.groupId) return plan;
     const meta = await this.repo.getConvoyMeta(plan.groupId).catch(() => null);
     if (meta && meta.tripStatus !== 'ENDED') return plan;
+    // v3.62 trip planner: each ride day is its own live ride. When a day's ride ends and a later ride day exists, the
+    // trip goes back to PLANNED for that day (new time, reminders again) instead of ending.
+    if (plan.currentDay) {
+      const f = await this._itineraryOf(plan);
+      const IT = require('./itinerary');
+      const nd = f ? IT.nextRideDay(f.itinerary, plan.currentDay) : 0;
+      const runs = { ...(plan.dayRuns || {}), [plan.currentDay]: { ...((plan.dayRuns || {})[plan.currentDay] || {}), endedAt: this.clock() } };
+      if (nd) return this._toDay(plan, nd, f, { dayRuns: runs, groupId: null, currentDay: 0 });
+      return this._setStatus(plan, 'ENDED', { endedAt: this.clock(), dayRuns: runs });
+    }
     return this._setStatus(plan, 'ENDED', { endedAt: this.clock() });
+  }
+  /** v3.62 trip planner: the plan waits for ride day `n` (PLANNED, its start time, reminders sent again). */
+  async _toDay(plan, n, f, extra = {}) {
+    const IT = require('./itinerary');
+    const at = IT.dayStartMs(f.itinerary, n, f.tz) || plan.scheduledAt;
+    const next = await this._setStatus(plan, 'PLANNED', { ...extra, nextDay: n, scheduledAt: at, sent: {} });
+    for (const m of await this.members(plan.tripId)) await this._saveMember(m, { scheduledAt: at, sent: {}, headingUntil: 0 }).catch(() => {});
+    return next;
   }
   async _savePlan(plan, patch) {
     const next = { ...strip(plan), ...patch, updatedAt: this.clock() };
@@ -349,7 +369,45 @@ class TripPlans {
   async _view(plan, me) {
     plan = await this._settle(plan);
     const members = await this.members(plan.tripId);
-    return this._withChat(await this._withPeople(this.detail(plan, me, members), me), plan, me, members);
+    const view = await this._withChat(await this._withPeople(this.detail(plan, me, members), me), plan, me, members);
+    return this._withDays(view, plan);
+  }
+  /**
+   * v3.62 trip planner: a plan with a published itinerary carries `days` {count, rideDays, currentDay (live now, 0),
+   * nextDay (the day Start begins), ran:[n], ownerKind} so the trip page shows "Start Day N". Never throws.
+   */
+  async _withDays(view, plan) {
+    try {
+      const f = await this._itineraryOf(plan);
+      if (!f) return view;
+      const IT = require('./itinerary');
+      const it = f.itinerary;
+      view.days = {
+        count: it.days.length, rideDays: it.days.filter((d) => d.kind === 'RIDE').length, currentDay: plan.status === 'LIVE' ? plan.currentDay || 0 : 0,
+        nextDay: plan.status === 'PLANNED' ? (plan.nextDay || IT.firstRideDay(it)) : 0, ran: Object.keys(plan.dayRuns || {}).map(Number).sort((a, b) => a - b),
+        ownerKind: plan.clubRide ? 'club' : 'trip',
+      };
+    } catch (e) { this.log.warn?.(`[trip-plans] days: ${e.message}`); }
+    return view;
+  }
+  /** The plan's published itinerary through the planner (null without one, or with the tripPlanner switch off). */
+  async _itineraryOf(plan) {
+    try { const pl = this.plannerOf && this.plannerOf(); return pl ? await pl.forPlan(plan) : null; } catch { return null; }
+  }
+  /**
+   * v3.62 trip planner: the host published the days of a personal trip; the planned time follows the start of the next
+   * ride day (only while PLANNED). Reminders start again for the new time.
+   */
+  async applyItineraryTime(tripId, it, tz) {
+    const plan = await this.plan(tripId);
+    if (!plan || plan.status !== 'PLANNED' || plan.clubRide) return null;
+    const IT = require('./itinerary');
+    const n = plan.nextDay || IT.firstRideDay(it);
+    const at = n ? IT.dayStartMs(it, n, tz) : 0;
+    if (!at || at === plan.scheduledAt) return plan;
+    const fresh = await this._savePlan(plan, { scheduledAt: at, sent: {} });
+    for (const m of await this.members(tripId)) await this._saveMember(m, { scheduledAt: at, sent: {} }).catch(() => {});
+    return fresh;
   }
   /**
    * v3.64 trip chat (src/chat.js): chatId, unread count and whether I may write. Riders who declined have no chat.
@@ -395,6 +453,8 @@ class TripPlans {
   async previewByCode(code, me) {
     const plan = await this.byCode(code);
     if (!plan) throw err('No trip found for that code.', 404, 'TRIP_NOT_FOUND');
+    // v3.62 club-hosted rides: a linked plan is only for riders the host let in (the club ride page is the way in).
+    if (plan.clubRide && !(await this.member(plan.tripId, me))) throw err('No trip found for that code.', 404, 'TRIP_NOT_FOUND');
     const view = this.preview(plan, me, await this.members(plan.tripId));
     // v3.64: the host's picture and username on the invitation (no user id: the viewer may not be on the trip yet).
     try {
@@ -475,6 +535,79 @@ class TripPlans {
       prefs: { muted: false, remindEve: true, remind1h: true }, sent: {}, tripStatus: plan.status, scheduledAt: plan.scheduledAt || 0,
     };
   }
+  // ------------------------------------------------------------ v3.62 club-hosted rides (src/club_ride_routes.js)
+  /**
+   * One plan per club ride, made when the ride is inside the plan window (60 days) and has a rider who is in, so the
+   * checklist, trip chat, calendar and Start work for the riders the host let in. Unlike create(): no open-plan cap and
+   * no membership check for the host (hosting is checked when the club ride is made), the seats are the ride's, and
+   * nobody joins it by code (rsvp / previewByCode refuse non-members). `link` = { crewId, rideId }. null when the start
+   * is outside the window.
+   */
+  async createLinked(host, ride, link) {
+    await this.ensureStore();
+    const t = this.clock();
+    const scheduledAt = cleanScheduledAt(ride.startAt, t);
+    if (!scheduledAt) return null;
+    const club = ride.club || {};
+    const rideKind = RK.cleanKind(club.rideKind) || 'together';
+    const noStart = rideKind === 'destination';
+    const start = noStart ? null : (placeFrom(club.meetPoint, ride.meetName) || null);
+    const destination = club.destPoint ? placeFrom(club.destPoint, ride.destName) : (ride.destName ? { name: String(ride.destName).slice(0, 120) } : null);
+    const checklist = cleanChecklist([
+      { id: 'contact', text: 'Emergency contact checked', required: true, auto: 'contact' },
+      { id: 'medical', text: 'Medical ID filled in', required: false, auto: 'medical' },
+      ...((club.conditions || {}).gearTick ? [{ id: 'gear', text: 'Full riding gear', required: true }] : []),
+      ...((club.conditions || {}).papersTick ? [{ id: 'papers', text: 'Licence, RC, insurance, PUC', required: true }] : []),
+      ...((club.conditions || {}).rainTick ? [{ id: 'rain', text: 'Rain gear packed', required: false }] : []),
+    ]) || [];
+    const plan = {
+      tripId: newTripId(), name: String(ride.title || 'Club ride').slice(0, 80), status: 'PLANNED', scheduledAt, start, destination,
+      stops: [], rideKind, checklist, roundTrip: !!club.roundTrip && !noStart, speedLimitKmh: 0, polyline: '', durationS: 0,
+      meetingPoint: noStart ? null : start, gathering: !noStart, hostId: host.userId, hostFirstName: firstName(host.name), cohostIds: [],
+      joinCode: await this._uniqueCode(), riderLimit: Math.max(2, Math.min(500, (Number(club.seats) || 1) + 1)),
+      groupId: null, note: '', sent: {}, rsvpPush: { lastAt: 0, pending: [] }, createdAt: t, updatedAt: t, startedAt: 0, endedAt: 0,
+      clubRide: { crewId: String(link.crewId), rideId: String(link.rideId) },
+    };
+    plan.distanceKm = distanceKmOf(plan);
+    const key = await this.soda.insert(PLANS, plan);
+    try { await this.soda.insert(MEMBERS, this._memberDoc(plan, host, { rsvp: 'going', role: 'host', invitedBy: '' })); } catch { /* raced */ }
+    this._audit('TRIP_PLAN_LINKED', host.userId, plan.tripId);
+    return { ...plan, key };
+  }
+  /** A rider the club host let in (going) or who left / was removed (declined). No push: the club ride sends its own. */
+  async linkMember(tripId, user, going) {
+    const plan = await this.plan(tripId);
+    if (!plan || !plan.clubRide || !['PLANNED', 'LIVE'].includes(plan.status)) return null;
+    const m = await this.member(tripId, user.userId);
+    if (m && m.role === 'host') return m;
+    const rsvp = going ? 'going' : 'declined';
+    if (m) return m.rsvp === rsvp ? m : this._saveMember(m, { rsvp, at: this.clock(), ...(going ? {} : { headingUntil: 0 }) });
+    if (!going) return null;
+    try { await this.soda.insert(MEMBERS, this._memberDoc(plan, user, { rsvp: 'going', role: 'rider', invitedBy: plan.hostId })); } catch { /* raced */ }
+    this.headingCache.clear();
+    return this.member(tripId, user.userId);
+  }
+  /** The club ride changed (name, start time, meet point): the linked plan follows. No push. */
+  async syncLinked(tripId, ride) {
+    const plan = await this.plan(tripId);
+    if (!plan || !plan.clubRide || plan.status !== 'PLANNED') return null;
+    const club = ride.club || {};
+    const t = this.clock();
+    const scheduledAt = cleanScheduledAt(ride.startAt, t) || plan.scheduledAt;
+    const noStart = (RK.cleanKind(club.rideKind) || 'together') === 'destination';
+    const start = noStart ? null : (placeFrom(club.meetPoint, ride.meetName) || plan.start);
+    const next = await this._savePlan(plan, { name: String(ride.title || plan.name).slice(0, 80), scheduledAt, start, meetingPoint: noStart ? null : start, riderLimit: Math.max(2, Math.min(500, (Number(club.seats) || 1) + 1)) });
+    if (scheduledAt !== plan.scheduledAt) for (const m of await this.members(tripId)) await this._saveMember(m, { scheduledAt });
+    return next;
+  }
+  /** The club ride was cancelled: the linked plan is cancelled without a second push (CLUB_RIDE_CANCELLED went). */
+  async cancelLinked(tripId, note = '') {
+    const plan = await this.plan(tripId);
+    if (!plan || !plan.clubRide || !['PLANNED'].includes(plan.status)) return null;
+    const c = cleanText(String(note || ''), 140);
+    return this._setStatus(plan, 'CANCELLED', { note: c.ok ? c.text : '', endedAt: this.clock() });
+  }
+
   /** A pseudo-snapshot for the POST /api/convoys answer of a plan (no room: the app goes to Trip planned). */
   convoyAnswer(summary) {
     return {
@@ -564,6 +697,8 @@ class TripPlans {
   // ------------------------------------------------------------ invites and answers
   async invite(tripId, user, { usernames, crewId } = {}) {
     const plan = await this._managed(tripId, user.userId);
+    // v3.62 club-hosted rides: seats of a linked plan are given on the club ride page, never by invite.
+    if (plan.clubRide) throw err('Riders get a seat on the club ride page.', 409, 'CLUB_RIDE_PLAN');
     const me = user.userId;
     const members = await this.members(tripId);
     const results = [];
@@ -624,6 +759,8 @@ class TripPlans {
     if (plan.hostId === user.userId) throw err('You host this trip.', 409, 'HOST_RSVP');
     if (!['PLANNED', 'LIVE'].includes(plan.status)) throw err('This trip is over.', 409, 'TRIP_OVER');
     let m = await this.member(tripId, user.userId);
+    // v3.62 club-hosted rides: nobody joins a linked plan by code; seats are given on the club ride page.
+    if (!m && plan.clubRide) throw err('Trip not found.', 404, 'TRIP_NOT_FOUND');
     if (!m) {
       const c = String(code || '').trim().toUpperCase();
       if (!c || c !== plan.joinCode) throw err('Trip not found.', 404, 'TRIP_NOT_FOUND');
@@ -632,6 +769,11 @@ class TripPlans {
       if (await F.blockedEither(this.soda, plan.hostId, user.userId).catch(() => false)) throw err('Trip not found.', 404, 'TRIP_NOT_FOUND');
       try { await this.soda.insert(MEMBERS, this._memberDoc(plan, user, { rsvp: 'invited', role: 'rider', invitedBy: '' })); } catch { /* raced: read below */ }
       m = await this.member(tripId, user.userId);
+    }
+    // v3.62 club-hosted rides: a linked plan follows the club ride's seats. A rider who left, was removed or was only
+    // invited never says going / maybe here (that would ride without a seat): they ask again on the club ride page.
+    if (plan.clubRide && rsvp !== 'declined' && !['going', 'maybe'].includes(m.rsvp)) {
+      throw err('Ask for a seat again on the club ride page.', 409, 'CLUB_RIDE_SEAT');
     }
     if (rsvp === 'going' && m.rsvp !== 'going') {
       if (this._full(plan, await this.members(tripId))) throw err('This trip is full.', 409, 'TRIP_FULL');
@@ -647,7 +789,19 @@ class TripPlans {
     if (dropCohost) fresh = await this._savePlan(plan, { cohostIds: (plan.cohostIds || []).filter((x) => x !== user.userId) });
     if (before !== rsvp) await this._rsvpPush(fresh, user, rsvp);
     this.headingCache.clear();
+    if (rsvp === 'declined' && before !== 'declined') await this._clubSeatFreed(plan, user);
     return this._view(fresh, user.userId);
+  }
+  /**
+   * v3.62 club-hosted rides: a rider who leaves the linked plan (leave, or "can't go") leaves the club ride too, so the
+   * seat frees and the waitlist moves by the club ride rules (club_ride_routes.leftLinkedPlan). Never for the host.
+   * Awaited so the seat is free when the answer comes back.
+   */
+  async _clubSeatFreed(plan, user) {
+    if (!plan.clubRide || plan.hostId === user.userId) return;
+    const cr = this.convoys && this.convoys.clubRides;
+    if (!cr || typeof cr.leftLinkedPlan !== 'function') return;
+    try { await cr.leftLinkedPlan(plan.clubRide, user.userId); } catch (e) { this.log.warn?.(`[trip-plans] club seat: ${e.message}`); }
   }
   async _rsvpPush(plan, user, rsvp) {
     const line = `${firstName(user.name)} ${rsvp === 'going' ? 'is going' : rsvp === 'maybe' ? 'might come' : "can't go"}`;
@@ -685,6 +839,7 @@ class TripPlans {
     const fresh = await this.plan(tripId);
     if (m.rsvp === 'going' || m.rsvp === 'maybe') await this._rsvpPush(fresh, user, 'declined');
     this.headingCache.clear();
+    if (m.rsvp !== 'declined') await this._clubSeatFreed(plan, user);
     return { ok: true };
   }
   async setCohost(tripId, user, targetId) {
@@ -710,8 +865,20 @@ class TripPlans {
 
   // ------------------------------------------------------------ ride day
   /** Host / co-host starts: the live ride is created (same code), riders are told. Returns { convoy, trip }. */
-  async start(tripId, user) {
+  async start(tripId, user, { day } = {}) {
     const plan = await this._managed(tripId, user.userId);
+    // v3.62 trip planner: a plan with published days starts ONE day as its own live ride (Start Day N).
+    const f = await this._itineraryOf(plan);
+    const IT = require('./itinerary');
+    let dayN = 0;
+    let route = null;
+    if (f) {
+      dayN = day !== undefined && day !== null ? Math.round(Number(day)) : (plan.nextDay || IT.firstRideDay(f.itinerary));
+      const d = f.itinerary.days[dayN - 1];
+      if (!d || d.kind !== 'RIDE') throw err('Pick a ride day to start.', 422, 'BAD_DAY');
+      if ((plan.dayRuns || {})[dayN]) throw err(`Day ${dayN} has already been ridden.`, 409, 'DAY_DONE');
+      route = IT.dayRoute(f.itinerary, dayN);
+    }
     const p = {
       name: plan.name, startMode: 'now', start: plan.start && Number.isFinite(plan.start.lat) ? plan.start : undefined,
       startPoint: (plan.start && plan.start.name) || '', destination: (plan.destination && plan.destination.name) || '',
@@ -723,12 +890,28 @@ class TripPlans {
       rideKind: RK.cleanKind(plan.rideKind) || 'together',
     };
     if (p.rideKind === 'destination' || p.rideKind === 'commute') { delete p.start; p.startPoint = ''; p.gathering = false; }
+    if (route) {
+      // The day's own route: its start, stops in order and the night's stay (Plan B stops when Plan B is on).
+      p.name = `${plan.name} · Day ${dayN}`.slice(0, 80);
+      if (route.start && p.rideKind !== 'destination' && p.rideKind !== 'commute') { p.start = route.start; p.startPoint = route.start.name || ''; p.gathering = false; }
+      p.stops = route.stops;
+      p.roundTrip = false;
+      if (route.destination) { p.destination = route.destination.name || ''; p.destLat = route.destination.lat; p.destLng = route.destination.lng; }
+    }
     const snap = await this.convoys.createConvoy(user, p, { joinCode: plan.joinCode });
     const groupId = snap.groupId || (snap.convoy && snap.convoy.groupId);
-    const fresh = await this._setStatus(plan, 'LIVE', { groupId, startedAt: this.clock(), joinCode: snap.joinCode || plan.joinCode });
-    const to = (await this.members(tripId)).filter((m) => m.userId !== user.userId && (m.rsvp === 'going' || m.rsvp === 'maybe'));
-    await this._push(to, fresh, 'TRIP_STARTED', { title: `${firstName(user.name)} started the ride`, body: `${plan.name}. Tap Join ride.`, priority: 'high', ttl: 3 * HOUR });
+    const dayExtra = route ? { currentDay: dayN, nextDay: 0, dayRuns: { ...(plan.dayRuns || {}), [dayN]: { groupId, startedAt: this.clock() } } } : {};
+    const fresh = await this._setStatus(plan, 'LIVE', { groupId, startedAt: this.clock(), joinCode: snap.joinCode || plan.joinCode, ...dayExtra });
+    let to = (await this.members(tripId)).filter((m) => m.userId !== user.userId && (m.rsvp === 'going' || m.rsvp === 'maybe'));
+    if (route) {
+      // Riders who join for some days hear only about their days.
+      const pl = this.plannerOf && this.plannerOf();
+      const daysOf = pl ? await pl.daysByRider(f.docKey).catch(() => new Map()) : new Map();
+      to = to.filter((m) => IT.ridesDay(daysOf.get(m.userId) || null, dayN));
+    }
+    await this._push(to, fresh, 'TRIP_STARTED', { title: `${firstName(user.name)} started the ride`, body: route ? `${plan.name}, Day ${dayN}. Tap Join ride.` : `${plan.name}. Tap Join ride.`, priority: 'high', ttl: 3 * HOUR });
     this._audit('TRIP_PLAN_STARTED', user.userId, plan.tripId);
+    await this._seatPillions(plan, groupId);
     return { convoy: snap, trip: await this._view(fresh, user.userId) };
   }
   async joinLive(tripId, user, riderProfile = {}) {
@@ -740,7 +923,14 @@ class TripPlans {
     if (m && !['going', 'maybe'].includes(m.rsvp) && !this.isManager(plan, user.userId)) throw err('Say you are going first.', 409, 'NOT_GOING');
     const snap = await this.convoys.joinByCode(user, plan.joinCode, riderProfile, { invited: true });
     if (m && m.rsvp !== 'going') await this._saveMember(m, { rsvp: 'going' }).catch(() => {});
+    await this._seatPillions(plan, plan.groupId || (snap && snap.groupId));
     return { convoy: snap };
+  }
+  /** v3.62 pillion seats (src/crew_ride_pillions.js): approved pairs of the linked community ride sit on one bike at Start. */
+  async _seatPillions(plan, groupId) {
+    const cp = this.convoys && this.convoys.crewRidePillions;
+    if (!cp || !plan || !plan.clubRide || !groupId) return;
+    try { await cp.seatPairsOnJoin(plan.clubRide, groupId); } catch (e) { this.log.warn?.(`[trip-plans] pillion seats: ${e.message}`); }
   }
   _headingWindow(plan, t = this.clock()) {
     if (plan.status !== 'PLANNED') return false;
@@ -928,6 +1118,15 @@ class TripPlans {
       if (!plan.scheduledAt) continue;
       try { out.reminders += await this._planReminders(plan, t); } catch (e) { this.log.warn?.(`[trip-plans] reminders failed: ${e.message}`); }
       if (t >= plan.scheduledAt + NOT_STARTED_AFTER_MS) {
+        // v3.62 trip planner: a ride day not started moves the trip on to the next ride day; the trip ends after the
+        // last day (ENDED when some day ran, else NOT_STARTED as before).
+        const f = await this._itineraryOf(plan);
+        if (f) {
+          const IT = require('./itinerary');
+          const nd = IT.nextRideDay(f.itinerary, plan.nextDay || IT.firstRideDay(f.itinerary));
+          if (nd) { await this._toDay(plan, nd, f).catch(() => {}); continue; }
+          if (Object.keys(plan.dayRuns || {}).length) { await this._setStatus(plan, 'ENDED', { endedAt: t }); out.ended++; continue; }
+        }
         const fresh = await this._setStatus(plan, 'NOT_STARTED', { endedAt: t });
         const to = (await this.members(plan.tripId)).filter((m) => m.rsvp === 'going' || m.role !== 'rider');
         await this._push(to, fresh, 'TRIP_NOT_STARTED', { title: `${plan.name} did not start`, body: 'It moved to Past. Plan it again any time.' });
@@ -1013,6 +1212,7 @@ class TripPlans {
   /** Account erase: the rider's member docs go; their plans are cancelled. */
   async forgetUser(userId) {
     await this.ensureStore();
+    try { const pl = this.plannerOf && this.plannerOf(); if (pl) await pl.forgetUser(userId); } catch { /* best effort */ }
     for (const m of (await this.soda.query(MEMBERS, { userId }, { limit: 500 })).map(withKey)) {
       if (m.role === 'host' && m.tripStatus === 'PLANNED') {
         const plan = await this.plan(m.tripId);

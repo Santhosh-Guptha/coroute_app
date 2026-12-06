@@ -700,7 +700,7 @@
             ride.riders.forEach(function (x) {
               var sos = ride.alerts.some(function (a) { return a.rider.username === x.username; });
               riders.appendChild(h('li', h('span.r-role', { text: x.role === 'LEAD' ? 'L' : x.role === 'SWEEPER' ? 'S' : '·' }), h('b' + (x.stale ? '.r-stale' : ''), { text: '@' + x.username }),
-                sos ? chip('SOS', 'bad') : null, h('span.spacer'), h('span.small.muted', { text: (x.speedKmh ? x.speedKmh + ' km/h · ' : '') + ago(x.lastSeenAt) })));
+                sos ? chip('SOS', 'bad') : null, h('span.spacer'), h('span.small.muted', { text: ago(x.lastSeenAt) }) /* v3.62: no speed on the operator live board */));
               marks.push({ lat: x.lat, lng: x.lng, color: color, sos: sos, stale: x.stale, short: x.role === 'LEAD' ? 'L' : x.role === 'SWEEPER' ? 'S' : (x.displayName || x.username || '?').slice(0, 1).toUpperCase(), label: x.displayName || x.username, title: ride.title + ' · @' + x.username });
             });
             var card = h('div.ridecard' + (sel === ride.rideId ? '.is-sel' : ''), { style: { '--rc': color }, onclick: function () { sel = sel === ride.rideId ? null : ride.rideId; tick(); } },
@@ -815,6 +815,14 @@
       }
       load();
     }
+  };
+
+  // v3.62 operatorsV2: the trips / requests / live ops / team / leads pages live in console_v2.js and plug in here.
+  window.CoRouteOperator = {
+    h: h, clear: clear, $: $, api: api, base: function () { return base(); }, sections: sections, route: function () { route(); },
+    toast: toast, dialog: dialog, confirmDialog: confirmDialog, chip: chip, field: field, tile: tile, pageHead: pageHead, loading: loading,
+    errorNode: errorNode, date: date, ago: ago, state: function () { return S; }, writable: function () { return writable(); }, feat: feat,
+    onLeave: function (f) { cleanup.push(f); }
   };
 
   // ------------------------------------------------------------------ boot

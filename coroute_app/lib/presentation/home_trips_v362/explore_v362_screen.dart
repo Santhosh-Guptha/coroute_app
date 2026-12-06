@@ -9,6 +9,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/ui/ui.dart';
 import '../../data/services/api_client.dart';
 import '../../data/services/explore_service.dart';
+import '../../data/services/feature_flags_service.dart';
 import '../../data/services/permissions_service.dart';
 import '../../data/services/safety_service.dart';
 import '../../domain/explore/destinations.dart';
@@ -19,13 +20,22 @@ import '../explore/explore_screen.dart' show DestinationPostcard, ExploreMapScre
 import '../explore/ride_detail_screen.dart';
 import '../finding/find_anything_screen.dart';
 import '../home/ride_start_view.dart';
+import '../club_rides/club_ride_sections.dart';
+import '../layouts_v3/explore_v3_screen.dart';
 import '../onboarding/permissions_screen.dart';
 import '../widgets/feature_switch.dart';
 import 'ht_widgets_v362.dart';
 
 /// v3.62 wave 3: the Explore tab. With `redesignV362` on, [ExploreV362Screen]; off, [legacy] (the v3.58/v3.59
 /// Explore, unchanged).
-Widget exploreTabFor(BuildContext context, {required Widget Function() legacy}) => htV362On(context) ? const ExploreV362Screen() : legacy();
+/// v3.62 Explore Bold / Calm (owner, 5 Dec 2026): with `homeStoriesV3` on too, [ExploreV3Screen] in the rider's layout.
+Widget exploreTabFor(BuildContext context, {required Widget Function() legacy}) => htV362On(context)
+    ? (context.featureOn(FeatureFlagsService.homeStoriesV3Flag) ? const ExploreV3Screen() : const ExploreV362Screen())
+    : legacy();
+
+/// v3.62 Explore Bold / Calm: the same "Use my location" hooks as [ExploreV362Screen] (tests swap them there).
+Future<bool> exploreAskLocation() => ExploreV362Screen.askLocation();
+Future<(double, double)?> exploreCurrentFix() => ExploreV362Screen.currentFix();
 
 /// The rider's Explore feed choices, on this phone only (Exp_Customise "Make it yours").
 class ExploreFeedStore {
@@ -347,6 +357,8 @@ class _ExploreV362ScreenState extends State<ExploreV362Screen> {
             break;
         }
       }
+      // v3.62 club-hosted rides: public club rides near the fix this screen already has (never asks for location).
+      body.add(PublicClubRidesStrip(key: const Key('exp_club_rides'), lat: _fix?.$1, lng: _fix?.$2));
       if (ranked.isEmpty && all != null) {
         // v3.62 audit: places exist but the saved range hides them all: say so and offer "Show all".
         final hidden = everyPlace.isNotEmpty;
@@ -682,10 +694,11 @@ class _ExploreCustomiseSheetState extends State<ExploreCustomiseSheet> {
             ]),
           ),
         const SizedBox(height: Space.s16),
-        Row(children: [
-          Expanded(child: OutlinedButton(key: const Key('exp_custom_reset'), onPressed: () => setState(() => _p = ExploreFeedPrefs.defaults), style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)), child: const Text('Reset'))),
-          const SizedBox(width: Space.s12),
-          Expanded(flex: 2, child: DsButton(key: const Key('exp_custom_save'), label: 'Save my feed', onPressed: () => Navigator.of(context).pop(_p))),
+        // v3.62 QA: side by side only when both labels fit on one line; stacked full width with big text. Size(0, 48)
+        // instead of a full-width minimum so FitRow can measure the label (FitRow sets the width itself).
+        FitRow(gap: Space.s12, runGap: 8, children: [
+          OutlinedButton(key: const Key('exp_custom_reset'), onPressed: () => setState(() => _p = ExploreFeedPrefs.defaults), style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48)), child: const Text('Reset')),
+          DsButton(key: const Key('exp_custom_save'), label: 'Save my feed', onPressed: () => Navigator.of(context).pop(_p)),
         ]),
         const SizedBox(height: Space.s8),
       ]),

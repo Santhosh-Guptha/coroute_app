@@ -153,6 +153,25 @@ class PermissionRevocationSafetyService extends ChangeNotifier with WidgetsBindi
     }
   }
 
+  /// v3.62 QA6: the one-line cockpit pill ("Helmet Intercom Voice Transmission · Some features off" was cut in every
+  /// cockpit shot). Short words; the full card keeps [affectedFeature] and [reasonRequired].
+  static String pillLabel(TripPermission perm) {
+    switch (perm) {
+      case TripPermission.location:
+        return 'Location access off';
+      case TripPermission.locationService:
+        return 'Location is off';
+      case TripPermission.locationAlways:
+        return 'Background tracking off';
+      case TripPermission.microphone:
+        return 'Intercom mic off';
+      case TripPermission.bluetooth:
+        return 'Remote & airbag off';
+      case TripPermission.notification:
+        return 'Alerts may not show';
+    }
+  }
+
   /// Returns the rider-friendly explanation of why this permission is needed.
   static String reasonRequired(TripPermission perm) {
     switch (perm) {

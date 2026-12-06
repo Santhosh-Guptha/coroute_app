@@ -11,6 +11,9 @@ import '../../domain/share/share_kit_models.dart';
 import '../../data/services/feature_flags_service.dart';
 import '../../domain/privacy/private_places.dart';
 import '../../data/services/private_places_store.dart';
+import '../../domain/privacy/hide_ride_ends.dart';
+import '../privacy/hide_ride_ends_sheet.dart';
+import '../feed/feed_entry.dart' show PostThisRideCard; // v3.62 rider feed
 import '../share/share_kit_sheet.dart';
 import '../share/trip_card_editor_screen.dart';
 import 'package:share_plus/share_plus.dart';
@@ -366,6 +369,11 @@ class _TripReportScreenState extends State<TripReportScreen> with SingleTickerPr
       setState(() => _preparingCard = false);
     }
     if (!mounted) return;
+    // v3.62 part D (item 16): no privacy zone yet -> asked once whether to hide where this ride started (zone at the
+    // raw first point). Every card below is built after the answer, so a new zone is already left off.
+    final rawStart = HideRideEnds.startOf([for (final p in _sketch(myId).points) (p.latitude, p.longitude)]);
+    await maybeAskHideRideEnds(context, start: rawStart);
+    if (!mounted) return;
     if (FeatureFlagsService.on('tripCardCustom')) {
       await TripCardEditorScreen.open(context, data: _shareData(myId, passRawSketch: true));
       return;
@@ -627,6 +635,9 @@ class _TripReportScreenState extends State<TripReportScreen> with SingleTickerPr
           endedAt: t.endTimeEpochMs > 0 ? DateTime.fromMillisecondsSinceEpoch(t.endTimeEpochMs) : null,
           durationMin: d.movingMs > 0 ? (d.movingMs / 60000).round() : null,
         ),
+      // v3.62 rider feed: post this ride (ends and private places are cut by the composer); hidden while `riderFeed` is off.
+      if (!widget.adminView && raw.points.length >= 2)
+        PostThisRideCard(track: [for (final p in raw.points) (p.latitude, p.longitude)], title: t.tripName, durationMin: d.movingMs > 0 ? (d.movingMs / 60000).round() : null),
       if (t.groupId.isNotEmpty) _afterRidePlaces(t.groupId),
       if (t.groupId.isNotEmpty) RideChatHistory(groupId: t.groupId, myUserId: myId ?? ''),
       const SizedBox(height: 16),
@@ -960,6 +971,9 @@ class _TripReportScreenState extends State<TripReportScreen> with SingleTickerPr
                 endedAt: t.endTimeEpochMs > 0 ? DateTime.fromMillisecondsSinceEpoch(t.endTimeEpochMs) : null,
                 durationMin: moving > 0 ? (moving / 60000).round() : null,
               ),
+            // v3.62 rider feed: post this ride (the composer cuts the ends and private places); hidden while `riderFeed` is off.
+            if (!widget.adminView && sketch.points.length >= 2)
+              PostThisRideCard(track: [for (final p in sketch.points) (p.latitude, p.longitude)], title: t.tripName, durationMin: moving > 0 ? (moving / 60000).round() : null),
             // 3.55 follow-up: the place questions of this ride not answered yet (kept on the phone
             // for 7 days, at most 2; admin switches placeReviews and reviewPrompt).
             if (!widget.adminView && t.groupId.isNotEmpty) _afterRidePlaces(t.groupId),

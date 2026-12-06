@@ -8,6 +8,7 @@ const Map<String, bool> newScreensOff = {
   FeatureFlagsService.clubJoinRulesFlag: false,
   FeatureFlagsService.reviewsV2Flag: false,
   FeatureFlagsService.redesignV362Flag: false,
+  FeatureFlagsService.homeStoriesV3Flag: false,
   'declutterMerge': false,
   'findAnything': false,
   'homeNextSteps': false,

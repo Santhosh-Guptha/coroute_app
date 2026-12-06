@@ -59,6 +59,13 @@ import '../road_cred/rew_hub_screen.dart';
 import '../road_cred/rew_patches_screen.dart';
 import '../road_cred/road_cred_widgets.dart';
 import '../share/share_kit_sheet.dart';
+// v3.62 Bold / Calm layouts (owner, 5 Dec 2026)
+import '../../domain/home/home_v3_stories.dart' show AppLayout;
+import '../../domain/road_cred/road_cred_models.dart' show RoadCredSummary;
+import '../home_v3/home_v3_parts.dart' show V3Hero;
+import '../layouts_v3/settings_profile/layouts_v3.dart';
+import '../layouts_v3/settings_profile/profile_bold_v3.dart';
+import '../operators/operator_mode_row.dart';
 
 part 'account_v362.dart';
 

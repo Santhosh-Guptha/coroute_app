@@ -1,0 +1,71 @@
+{
+  "version": 1,
+  "note": "v3.62 trip planner templates (GET /api/trip-templates). The app keeps the same list in lib/domain/trip_planner/trip_templates.dart; test/domain/trip_planner/trip_templates_reconcile_test.dart compares them.",
+  "carry": {
+    "helmet": { "text": "Full-face helmet (ISI)", "category": "gear", "required": true },
+    "jacket": { "text": "Riding jacket with armour", "category": "gear", "required": true },
+    "gloves": { "text": "Gloves", "category": "gear", "required": true },
+    "boots": { "text": "Riding boots", "category": "gear", "required": true },
+    "knees": { "text": "Knee guards", "category": "gear", "required": false },
+    "thermals": { "text": "Thermals and a warm layer", "category": "gear", "required": true },
+    "licence": { "text": "Licence", "category": "docs", "required": true },
+    "papers": { "text": "RC, insurance, PUC", "category": "docs", "required": true },
+    "photoid": { "text": "Photo ID for the stay", "category": "docs", "required": true },
+    "permit": { "text": "Area permit copies", "category": "docs", "required": false },
+    "meds": { "text": "Your own medicines", "category": "medical", "required": true },
+    "firstaid": { "text": "First-aid kit (one per 4 bikes)", "category": "medical", "required": false },
+    "altitude": { "text": "Altitude sickness tablets (ask your doctor)", "category": "medical", "required": false },
+    "puncture": { "text": "Puncture kit and inflator", "category": "tools", "required": true },
+    "lube": { "text": "Chain lube", "category": "tools", "required": false },
+    "cables": { "text": "Clutch and throttle cable", "category": "tools", "required": false },
+    "rainsuit": { "text": "Rain suit and boot covers", "category": "rain", "required": true },
+    "drybag": { "text": "Dry bags for papers", "category": "rain", "required": false },
+    "phelmet": { "text": "Pillion helmet and gloves", "category": "pillion", "required": true },
+    "pjacket": { "text": "Pillion jacket", "category": "pillion", "required": false },
+    "contact": { "text": "Emergency contact set in CoRoute", "category": "medical", "required": true, "auto": "contact" },
+    "medid": { "text": "Medical ID filled in", "category": "medical", "required": false, "auto": "medical" }
+  },
+  "templates": [
+    {
+      "id": "blank", "name": "Blank trip", "summary": "Start with one day",
+      "days": [ { "kind": "RIDE", "title": "", "startAt": "06:00", "stops": [], "stayArea": "" } ],
+      "carry": ["helmet", "jacket", "gloves", "licence", "papers", "contact", "medid"],
+      "luggage": { "saddleL": 0, "tankL": 10, "backpack": "small", "pillionBag": true, "note": "" }
+    },
+    {
+      "id": "weekend_ghat", "name": "Weekend ghat run", "summary": "2 days, stay 1 night, Required gear, papers, rain kit",
+      "days": [
+        { "kind": "RIDE", "title": "Out to the ghats", "startAt": "06:00", "stops": [ { "kind": "FUEL", "name": "Fuel before the ghat", "at": "07:00", "waitMin": 10 }, { "kind": "FOOD", "name": "Breakfast", "at": "08:15", "waitMin": 40 }, { "kind": "REGROUP", "name": "Regroup at the ghat foot", "at": "10:30", "waitMin": 10 } ], "stayArea": "Stay town" },
+        { "kind": "RIDE", "title": "Back home", "startAt": "07:00", "stops": [ { "kind": "FOOD", "name": "Breakfast", "at": "08:30", "waitMin": 40 }, { "kind": "FUEL", "name": "Fuel", "at": "11:00", "waitMin": 10 } ], "stayArea": "" }
+      ],
+      "carry": ["helmet", "jacket", "gloves", "boots", "knees", "licence", "papers", "photoid", "meds", "firstaid", "puncture", "rainsuit", "drybag", "contact", "medid"],
+      "luggage": { "saddleL": 20, "tankL": 10, "backpack": "small", "pillionBag": true, "note": "" }
+    },
+    {
+      "id": "long_weekend", "name": "Long weekend, 4 to 5 days", "summary": "Days with stays, a rest day, full carry list and luggage limits",
+      "days": [
+        { "kind": "RIDE", "title": "Day 1", "startAt": "06:00", "stops": [ { "kind": "FUEL", "name": "Fuel", "at": "07:00", "waitMin": 10 }, { "kind": "FOOD", "name": "Breakfast", "at": "08:15", "waitMin": 40 }, { "kind": "REGROUP", "name": "Regroup", "at": "11:00", "waitMin": 10 } ], "stayArea": "Night 1 town" },
+        { "kind": "RIDE", "title": "Day 2", "startAt": "06:00", "stops": [ { "kind": "FUEL", "name": "Fuel", "at": "07:00", "waitMin": 10 }, { "kind": "FOOD", "name": "Breakfast", "at": "08:15", "waitMin": 40 }, { "kind": "SIGHT", "name": "Viewpoint", "at": "10:00", "waitMin": 20 } ], "stayArea": "Night 2 town" },
+        { "kind": "REST", "title": "Rest day", "startAt": "", "stops": [], "stayArea": "Night 2 town" },
+        { "kind": "RIDE", "title": "Day 4", "startAt": "06:30", "stops": [ { "kind": "FOOD", "name": "Breakfast", "at": "08:30", "waitMin": 40 }, { "kind": "REGROUP", "name": "Regroup", "at": "11:00", "waitMin": 10 } ], "stayArea": "Night 4 town" },
+        { "kind": "RIDE", "title": "Home", "startAt": "07:00", "stops": [ { "kind": "FOOD", "name": "Breakfast", "at": "08:30", "waitMin": 40 }, { "kind": "FUEL", "name": "Fuel", "at": "11:00", "waitMin": 10 } ], "stayArea": "" }
+      ],
+      "carry": ["helmet", "jacket", "gloves", "boots", "knees", "licence", "papers", "photoid", "meds", "firstaid", "puncture", "lube", "cables", "rainsuit", "drybag", "phelmet", "pjacket", "contact", "medid"],
+      "luggage": { "saddleL": 20, "tankL": 10, "backpack": "small", "pillionBag": true, "note": "About 15 kg in all. Nothing on the tail rack above the tail light." }
+    },
+    {
+      "id": "himalayan_week", "name": "Himalayan week", "summary": "7 days, altitude rest day, cold and spares list",
+      "days": [
+        { "kind": "RIDE", "title": "Day 1", "startAt": "06:00", "stops": [ { "kind": "FUEL", "name": "Fuel", "at": "07:00", "waitMin": 10 }, { "kind": "FOOD", "name": "Breakfast", "at": "08:30", "waitMin": 40 } ], "stayArea": "Night 1 town" },
+        { "kind": "RIDE", "title": "Day 2", "startAt": "06:30", "stops": [ { "kind": "FOOD", "name": "Breakfast", "at": "08:30", "waitMin": 40 }, { "kind": "REGROUP", "name": "Regroup before the pass", "at": "11:00", "waitMin": 15 } ], "stayArea": "Night 2 town" },
+        { "kind": "REST", "title": "Altitude rest day", "startAt": "", "stops": [], "stayArea": "Night 2 town" },
+        { "kind": "RIDE", "title": "Day 4", "startAt": "07:00", "stops": [ { "kind": "FUEL", "name": "Last fuel for a while", "at": "07:30", "waitMin": 15 }, { "kind": "REGROUP", "name": "Regroup at the top", "at": "11:30", "waitMin": 15 } ], "stayArea": "Night 4 town" },
+        { "kind": "RIDE", "title": "Day 5", "startAt": "07:00", "stops": [ { "kind": "FOOD", "name": "Breakfast", "at": "08:30", "waitMin": 40 }, { "kind": "SIGHT", "name": "Viewpoint", "at": "11:00", "waitMin": 20 } ], "stayArea": "Night 5 town" },
+        { "kind": "RIDE", "title": "Day 6", "startAt": "07:00", "stops": [ { "kind": "FOOD", "name": "Breakfast", "at": "08:30", "waitMin": 40 }, { "kind": "REGROUP", "name": "Regroup", "at": "12:00", "waitMin": 10 } ], "stayArea": "Night 6 town" },
+        { "kind": "RIDE", "title": "Home", "startAt": "06:30", "stops": [ { "kind": "FOOD", "name": "Breakfast", "at": "08:30", "waitMin": 40 }, { "kind": "FUEL", "name": "Fuel", "at": "11:00", "waitMin": 10 } ], "stayArea": "" }
+      ],
+      "carry": ["helmet", "jacket", "gloves", "boots", "knees", "thermals", "licence", "papers", "photoid", "permit", "meds", "firstaid", "altitude", "puncture", "lube", "cables", "rainsuit", "drybag", "phelmet", "pjacket", "contact", "medid"],
+      "luggage": { "saddleL": 30, "tankL": 10, "backpack": "small", "pillionBag": true, "note": "Pack warm layers on top. Keep the bike balanced side to side." }
+    }
+  ]
+}

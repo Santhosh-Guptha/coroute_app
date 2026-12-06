@@ -60,7 +60,8 @@ class FindSynonymTable {
     'crash_sos': ['crash', 'fall', 'accident', 'impact', 'sos', 'emergency', '112', 'rescue', 'help'],
     'helmet_audio': ['helmet', 'earbuds', 'headset', 'bluetooth', 'sena', 'cardo', 'remote', 'volume button', 'wind'],
     'gpx': ['gpx', 'kml', 'import', 'export', 'track', 'replay', 'relive'],
-    'appearance': ['dark mode', 'light mode', 'theme', 'palette', 'appearance', 'night mode'],
+    // v3.62 QA: Text size lives on the Appearance & language page.
+    'appearance': ['dark mode', 'light mode', 'theme', 'palette', 'appearance', 'night mode', 'text size', 'font size', 'bigger text', 'smaller text'],
     'language': ['hindi', 'telugu', 'language', 'translate', 'english'],
     'garage': ['bike', 'motorcycle', 'service', 'odometer', 'tyre', 'chain', 'oil', 'garage'],
     'expenses': ['bill', 'split', 'expense', 'money', 'cost', 'fuel split'],

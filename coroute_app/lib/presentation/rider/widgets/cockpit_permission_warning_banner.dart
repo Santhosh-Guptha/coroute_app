@@ -381,10 +381,11 @@ class _CockpitPermissionWarningBannerState extends State<CockpitPermissionWarnin
   /// optional permission. 48 dp tall for gloves.
   Widget _pill(PermissionRevocationSafetyService safety, TripPermission perm,
       {required bool isEssential, required String feature, required String badgeText, required IconData icon, required Color color}) {
-    final line = isEssential ? badgeText : '$feature · Some features off';
+    // v3.62 QA6: short words that fit ("Intercom mic off"); the long feature name stays in the card and for TalkBack.
+    final line = isEssential ? badgeText : PermissionRevocationSafetyService.pillLabel(perm);
     return Semantics(
       container: true,
-      label: 'Permission Warning: $line. Tap for details',
+      label: 'Permission Warning: $line. $feature. Tap for details',
       child: Container(
         key: const Key('cockpit_permission_compact'),
         margin: widget.margin ?? const EdgeInsets.symmetric(horizontal: Space.s12, vertical: Space.s4),

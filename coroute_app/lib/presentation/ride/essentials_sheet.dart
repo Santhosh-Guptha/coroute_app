@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../domain/notify/status_text.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/theme/app_theme.dart';
@@ -202,7 +203,7 @@ class _EssentialsSheetState extends State<_EssentialsSheet> {
         ? null
         : lowest.riderId == convoyService?.myUserId
             ? 'You'
-            : (convoy?.riders[lowest.riderId]?.name.split(' ').first ?? 'A rider');
+            : (StatusText.safetyNameOr(convoy?.riders[lowest.riderId]?.name, 'A rider'));
     final lowestInitials = lowest == null
         ? ''
         : lowest.riderId == convoyService?.myUserId

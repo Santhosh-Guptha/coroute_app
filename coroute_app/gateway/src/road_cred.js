@@ -874,7 +874,8 @@ class RoadCred {
         card.push({ id: a.id, name: a.name, month: a.month, settled: a.settled, rider: HIDDEN });
         continue;
       }
-      const displayName = require('./social_routes').firstNameOf(u.name || u.username || '');
+      // v3.62: no display name -> 'Rider' (firstNameOf('')), never the username.
+      const displayName = require('./social_routes').firstNameOf(u.name || '');
       card.push({ id: a.id, name: a.name, month: a.month, settled: a.settled, rider: { username: u.username || '', displayName, line: a.line } });
     }
     const { allHomeRides, allHomeCounted, ...shown } = counters; // eslint-disable-line no-unused-vars
@@ -949,6 +950,9 @@ class RoadCred {
         self: m.userId === viewerId, pts, pointsVisible: true,
         out: {
           username: u.username || '',
+          // v3.62 QA6: club boards show the short display name ("QA C."), not the username.
+          // No display name -> 'Rider', never the username.
+          displayName: require('./social_routes').firstNameOf(u.name || ''),
           level: lv.n,
           roadPoints: pts,
           badgesCount: Object.keys(doc.badges || {}).length,

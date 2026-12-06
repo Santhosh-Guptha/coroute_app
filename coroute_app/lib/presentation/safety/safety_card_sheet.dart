@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../domain/notify/status_text.dart';
 import '../../core/l10n/l10n.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/ui/ui.dart';
@@ -72,7 +73,7 @@ class SafetyCardSheet extends StatelessWidget {
     final notes = m.notes.trim();
     final contact = contactText(contactName, contactPhone);
     final phone = contactPhone.trim();
-    final first = name.trim().isEmpty ? '' : name.trim().split(' ').first;
+    final first = StatusText.safetyName(name);
 
     Widget row(IconData icon, String label, String value, {bool big = false}) {
       return Padding(

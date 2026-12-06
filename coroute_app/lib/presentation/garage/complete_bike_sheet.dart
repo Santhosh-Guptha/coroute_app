@@ -36,6 +36,16 @@ class BikeGate {
   static Future<BikeGateResult> ensureReady(BuildContext context, {bool pillionAccount = false, bool allowPillion = true, GarageService? garage}) async {
     if (pillionAccount) return BikeGateResult.pillion;
     final g = garage ?? GarageService.shared;
+    if (!await needsDetails(context, garage: g)) return BikeGateResult.rider;
+    if (!context.mounted) return BikeGateResult.cancelled;
+    final r = await showCompleteBikeSheet(context, garage: g, allowPillion: allowPillion);
+    return r ?? BikeGateResult.cancelled;
+  }
+
+  /// v3.62 fix C: only the check of [ensureReady] (garage loaded, the profile's bike restored first), no sheet; the
+  /// "Ready to ride" screen lists it as one optional line.
+  static Future<bool> needsDetails(BuildContext context, {GarageService? garage}) async {
+    final g = garage ?? GarageService.shared;
     await g.load();
     var step = BikeGatePlan.decide(pillionAccount: false, loaded: g.isLoaded, active: g.activeBikeNotifier.value);
     if (step == BikeGateStep.ask && context.mounted) {
@@ -45,10 +55,7 @@ class BikeGate {
         step = BikeGatePlan.decide(pillionAccount: false, loaded: g.isLoaded, active: g.activeBikeNotifier.value);
       }
     }
-    if (step == BikeGateStep.rider) return BikeGateResult.rider;
-    if (!context.mounted) return BikeGateResult.cancelled;
-    final r = await showCompleteBikeSheet(context, garage: g, allowPillion: allowPillion);
-    return r ?? BikeGateResult.cancelled;
+    return step != BikeGateStep.rider;
   }
 
   /// The app's garage binding (restores from the profile), when it binds this garage.

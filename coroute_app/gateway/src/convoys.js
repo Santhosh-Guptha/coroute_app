@@ -72,6 +72,13 @@ const SOS_DEDUPE_MS = (() => { const n = parseInt(process.env.SOS_DEDUPE_MS || '
 const SOS_STORM_MAX = 2;
 /** v3.62: closed-app SOS pushes per rider per 10 minutes (the SOS itself is never limited). */
 const SOS_PUSH_MAX = 6;
+/**
+ * v3.62 part D (item 30): a rider who closed this many of their own manual SOS as cancelled / false alarm in the last
+ * 24 h gets a small "frequent false alarms" note on their next SOS, for the Lead and the admin list only. A NOTE ONLY:
+ * the SOS is still delivered, loud and with the same status; nothing is held, delayed, downgraded or capped.
+ */
+const SOS_FREQUENT_CANCELS = 3;
+const SOS_CANCEL_WINDOW_MS = 24 * 3600000;
 /** Telemetry alone touches the convoy document at most this often (ride liveness for the stale-convoy job). */
 const META_TOUCH_MS = 10 * 60000;
 
@@ -334,6 +341,9 @@ class ConvoyManager extends EventEmitter {
   /** `admin`: for the fleet feed and admins (alerts without medical info). `calm`: app supports calm1 (v3.58.2). */
   snapshot(room, { admin = false, calm = true, viewerUserId = null } = {}) {
     const m = room.meta;
+    // v3.62 part D: the Lead (or an admin) also sees the "frequent false alarms" note of an open SOS (reconnect, other node).
+    let lead = false;
+    try { lead = admin || (!!viewerUserId && this.isLead(room, { userId: viewerUserId })); } catch { lead = false; }
     return {
       groupId: m.groupId,
       name: m.name,
@@ -352,7 +362,7 @@ class ConvoyManager extends EventEmitter {
       endedAtEpochMs: m.endedAtEpochMs || 0,
       riders: Object.fromEntries([...room.riders.entries()].map(([k, v]) => [k, publicRider(v)])),
       activeAlerts: [...room.alerts.values()].filter((a) => !a.resolved).map((a) => publicAlert(a, {
-        medical: !admin, summary: this._summary(room.groupId, a.alertId), calm, viewerUserId,
+        medical: !admin, summary: this._summary(room.groupId, a.alertId), calm, viewerUserId, lead,
       })),
       messages: room.messages.slice(-200),
       stopPoints: m.stopPoints || [],
@@ -1550,6 +1560,21 @@ class ConvoyManager extends EventEmitter {
     return out.slice(0, 2);
   }
 
+  /**
+   * v3.62 pillion seats (NEEDS SAFETY REVIEW): the pillion seated on the subject's bike goes first in the peer check
+   * (marked `pillion`). Not already a candidate (no fresh fix nearby, no BLE): added as `forced` only when `mayForce`
+   * (the crash countdown runs) or another rider is asked anyway, so the alert never waits longer because of them.
+   * Old apps without 'calm1' and guests are never asked. At most 2 asked, as before.
+   */
+  _pillionFirst(room, subjectUserId, list, mayForce) {
+    const p = this._pillionOf(room, subjectUserId);
+    if (!p || p.isGuest === true || !this._riderHasCap(room, p.userId, 'calm1')) return list;
+    const inList = list.find((c) => c.userId === p.userId);
+    if (inList) return [{ ...inList, pillion: true }, ...list.filter((c) => c.userId !== p.userId)].slice(0, 2);
+    if (!mayForce && !list.length) return list;
+    return [{ userId: p.userId, name: firstNameOf(p.name) || 'Rider', distM: null, ble: false, freshFix: false, pillion: true, forced: true }, ...list].slice(0, 2);
+  }
+
   /** True if rider's live fix has stayed > 20 km/h for >= 3 s continuously. */
   _isRiderMovingSteady20(room, alert, t) {
     const r = room?.riders?.get(alert.userId);
@@ -1779,13 +1804,21 @@ class ConvoyManager extends EventEmitter {
     const calmOn = flagOn('calmAlerts');
     const askPeers = calmOn && flagOn('peerCheck');
     const eligibleForChecking = !confirmedLate && !immediateRed && (src === 'CRASH_AUTO' || (isLateSos && calmOn && flagOn('lateSosPrompt')));
-    const candidates = eligibleForChecking && askPeers ? this._checkCandidates(room, user.userId, latC, lngC, t, msg) : [];
+    let candidates = eligibleForChecking && askPeers ? this._checkCandidates(room, user.userId, latC, lngC, t, msg) : [];
     // v3.58.2 review: the phone now sends a crash alarm when its 30 s countdown STARTS. With nobody to ask
     // (or Calm Alerts switched off) it must still wait for the countdown, exactly like before Calm Alerts:
     // never red before the rider could tap "I'm OK". It turns red at the countdown end (no extra wait).
     const countdownHold = src === 'CRASH_AUTO' && !confirmedLate && !immediateRed
       && Number.isFinite(Number(msg.countdownEndsAt)) && Number(msg.countdownEndsAt) > t + 1000;
-    const enterChecking = (eligibleForChecking && candidates.length > 0) || countdownHold;
+    // v3.62 pillion seats (owner, 6 Dec 2026; NEEDS SAFETY REVIEW, switch pillionPeerCheck): a crash detected on the
+    // rider's phone asks the pillion seated on that bike first. Never adds time: a pillion asked only because they are
+    // the pillion (`forced`, no fresh fix nearby) is added only while the crash countdown already runs or another
+    // rider is asked anyway, and never brings the 15 s extra wait (extraMs counts real candidates only).
+    if (src === 'CRASH_AUTO' && eligibleForChecking && askPeers && flagOn('pillionPeerCheck')) {
+      candidates = this._pillionFirst(room, user.userId, candidates, countdownHold);
+    }
+    const realAsked = candidates.filter((c) => !c.forced).length;
+    const enterChecking = (eligibleForChecking && realAsked > 0) || countdownHold;
 
     let checkData = null;
     if (enterChecking) {
@@ -1793,7 +1826,7 @@ class ConvoyManager extends EventEmitter {
         ? clampTime(msg.countdownEndsAt, t, t + 60000, t)
         : 0;
       // Extra time only when somebody was asked; a countdown hold with nobody asked ends at the countdown.
-      const extraMs = candidates.length ? Math.max(1000, (config.sosCheckExtraS ?? 15) * 1000) : 0;
+      const extraMs = realAsked ? Math.max(1000, (config.sosCheckExtraS ?? 15) * 1000) : 0;
       const deadlineAt = (countdownEndsAt > t ? countdownEndsAt : t) + extraMs;
       checkData = {
         askedIds: candidates.map((c) => c.userId),
@@ -1835,8 +1868,14 @@ class ConvoyManager extends EventEmitter {
     // Round 10 rescue beacon: the 16-bit id the phone's locator sound / BLE carries (src/rescue_beacon.js).
     alert.rescueId = rescueIdFor({ msgRescueId: msg.rescueId, clientId: cid, alertId: alert.alertId });
     const ownerDoc = await ownerP;
+    // v3.62 part D (item 30): from the profile already fetched above (no new lookup, no new wait). Note only.
+    try {
+      const n = recentSelfCancels(ownerDoc, t);
+      if (n >= SOS_FREQUENT_CANCELS && !auto && src !== 'CRASH_AUTO') alert.frequentFalseAlarms = n;
+    } catch { /* a note never stops an SOS */ }
     await this._storeAlert(room, alert, ownerDoc, { sender: user.userId });
     if (!ownerDoc && !enterChecking) this._lateMedical(room.groupId, alert.alertId, ownerLate);
+    if (alert.frequentFalseAlarms) this._sendFalseAlarmNote(room, alert);
     return { alert, duplicate: false, persisted: !(room.unsaved && room.unsaved.has(alert.alertId)) };
   }
 
@@ -1861,6 +1900,22 @@ class ConvoyManager extends EventEmitter {
         if (this.mirror) this.mirror.local(groupId, full);
       })
       .catch(() => {});
+  }
+
+  /**
+   * v3.62 part D (item 30): the "frequent false alarms" note goes to the Lead(s) only (SOS_NOTE on their sockets), after
+   * the ALERT went out to everyone. Never to the rider themself or the pack; old apps ignore the type. Never throws.
+   */
+  _sendFalseAlarmNote(room, a) {
+    try {
+      const n = Number(a.frequentFalseAlarms) || 0;
+      if (n <= 0 || a.resolved) return;
+      const payload = { type: 'SOS_NOTE', alertId: a.alertId, userId: a.userId, frequentFalseAlarms: n, ts: now() };
+      for (const id of room.riders.keys()) {
+        if (!id || id === a.userId || !this.isLead(room, { userId: id })) continue;
+        this.emit('echo', room.groupId, payload, id);
+      }
+    } catch (e) { this.log.warn('[convoys] false alarm note failed', e.message); }
   }
 
   /**
@@ -2103,7 +2158,12 @@ class ConvoyManager extends EventEmitter {
         const within = statusOf(a) === 'CHECKING' || t - (a.confirmedAt || a.timestamp || 0) <= config.emergencyCancelGraceS * 1000;
         next = r === 'PEER_VERIFIED_SAFE' ? 'PEER_VERIFIED_SAFE' : (within && notified === 0 ? 'CANCELLED' : 'FALSE_ALARM');
       }
-      await this.setEmergencyStatus(groupId, alertId, next, { by: user.userId });
+      const closed = await this.setEmergencyStatus(groupId, alertId, next, { by: user.userId });
+      // v3.62 part D (item 30): the rider's own cancel of a button SOS is counted (crash detection and peer checks
+      // are not the rider's doing). Not awaited; separate from falseAlarmAt, so no help is ever limited by it.
+      if (closed && (next === 'CANCELLED' || next === 'FALSE_ALARM') && !a.auto && sourceOf(a) !== 'CRASH_AUTO' && !a.reportedBy) {
+        Promise.resolve().then(() => this.repo.addSosSelfCancel(user.userId, t)).catch(() => {});
+      }
       return true;
     }
     // v3.58.2 review: while CHECKING, a non-owner "handled" is an OK vote, so the rule-5 guard (2 riders, or a
@@ -2996,6 +3056,36 @@ class ConvoyManager extends EventEmitter {
     }
   }
 
+  /**
+   * v3.62 pillion seats before the ride (src/crew_ride_pillions.js): a pair the bike's rider already said yes to on the
+   * community ride page is seated at Start, as SIT_PILLION applies it, without the ask and without the 60 s decline
+   * window (owner, 6 Dec 2026: "an approved pair is seated automatically at Start"). Skipped (false) when either is not
+   * in the room yet, the pillion is already seated, the bike has another pillion, the rider is a pillion, the ride
+   * ended, the pillion switch is off, or an SOS / safety check is open (never during an emergency).
+   */
+  async seatApprovedPair(groupId, pillionId, riderId) {
+    if (this.featureFlags && !this.featureFlags.isOn('pillionSeat')) return false;
+    const room = await this.getRoom(groupId).catch(() => null);
+    if (!room || !room.meta || room.meta.tripStatus === 'ENDED' || this._hasOpenEmergency(room)) return false;
+    const me = room.riders.get(pillionId);
+    const target = room.riders.get(riderId);
+    if (!me || !target || pillionId === riderId) return false;
+    if (me.isCoRiding && me.ridingWithUserId === riderId) return false;
+    if (me.isCoRiding || this._isPillionRecord(target) || this._pillionOf(room, riderId) || this._pillionOf(room, pillionId)) return false;
+    const t = now();
+    const pRec = this._pillionBikeRecord(me);
+    const nextMe = { ...me, ...pRec, rideVehicle: pRec, isCoRiding: true, ridingWithUserId: riderId, pillionSeatAt: t, bikeOwnerId: '' };
+    delete nextMe.fuelEstimate;
+    await this._saveRiderNow(room, nextMe);
+    this._emit(groupId, 'PILLION_SEATED', {
+      pillion: this._who(nextMe),
+      rider: { ...this._who(target), vehicleModel: target.vehicleModel || '', vehicleColor: target.vehicleColor || '', vehicleKind: target.vehicleKind || '' },
+      at: t, declineBy: t, approved: true, preRide: true,
+    });
+    this.emit('activity', groupId, { type: 'CORIDE', user: { userId: me.userId, name: me.name || '' }, withUserId: riderId });
+    return true;
+  }
+
   _who(r) { return { userId: r.userId, name: r.name || '' }; }
 
   /** A rider record changed by the server: memory, its own document now, the snapshot soon, RIDER_UPDATE. */
@@ -3830,6 +3920,8 @@ class ConvoyManager extends EventEmitter {
             ? { state: net.state, stage: net.stage, notified: net.notified, responders: net.responders.map((x) => ({ name: x.name, status: x.status, etaS: x.etaS ?? null })) }
             : { state: 'OFF', stage: 0, notified: 0, responders: [] },
           falseAlarms30d: falseAlarmCount(u, now()),
+          // v3.62 part D (item 30): own SOS cancelled in the 24 h before this one (>= 3 only; a note, never a limit).
+          frequentFalseAlarms: Number(a.frequentFalseAlarms) || 0,
           groupId: room.groupId, convoyName: room.meta.name || '', alertId: a.alertId, alertType: a.alertType || 'EMERGENCY', auto: !!a.auto,
           userId: a.userId, userName: a.userName || rider?.name || '', lat: a.lat || 0, lng: a.lng || 0,
           startedAt: a.timestamp || 0, occurredAt: a.occurredAt || a.timestamp || 0,
@@ -4672,6 +4764,12 @@ function falseAlarmCount(u, t) {
   return list.filter((x) => Number.isFinite(x) && t - x <= config.abuseWindowD * 86400000).length;
 }
 
+/** v3.62 part D (item 30): own SOS the rider cancelled (or closed as a false alarm) in the rolling 24 h before [t]. */
+function recentSelfCancels(u, t) {
+  const list = u && Array.isArray(u.sosSelfCancelAt) ? u.sosSelfCancelAt : [];
+  return list.filter((x) => Number.isFinite(x) && x <= t && t - x <= SOS_CANCEL_WINDOW_MS).length;
+}
+
 /** Segment index of the point on the group's route polyline (within NET_ON_ROUTE_M), or null. */
 function routeIndexOf(meta, lat, lng) {
   const poly = meta && meta.route && meta.route.polyline;
@@ -4854,8 +4952,9 @@ function publicCheck(a) {
  * An alert as sent on the wire: responders as a list; medical info only for the convoy room
  * (`medical: false` for admins and the fleet feed), and only while the alert is open.
  */
-function publicAlert(a, { medical = true, summary = null, calm = true, viewerUserId = null } = {}) {
-  const { key, groupId, medical: med, responders, network, ownNearest, liveLink, liveLinkCount, hospitalTried, check: rawCheck, pendingClose, ...rest } = a;
+function publicAlert(a, { medical = true, summary = null, calm = true, viewerUserId = null, lead = false } = {}) {
+  // v3.62 part D: frequentFalseAlarms is for the Lead / admin only (lead: true), never in the room-wide ALERT.
+  const { key, groupId, medical: med, responders, network, ownNearest, liveLink, liveLinkCount, hospitalTried, check: rawCheck, pendingClose, frequentFalseAlarms, ...rest } = a;
   const source = sourceOf(a);
   const st = statusOf(a);
   const isLegacyStatusCheck = !calm && st === 'CHECKING';
@@ -4895,6 +4994,7 @@ function publicAlert(a, { medical = true, summary = null, calm = true, viewerUse
   // 3.16: the live link's times only (never the hash), and the nearest hospital once known.
   if (liveLink && liveLink.hash) out.liveLink = { expiresAt: liveLink.expiresAt || 0, revokedAt: liveLink.revokedAt || 0 };
   if (a.nearestHospital && a.nearestHospital.name) out.nearestHospital = a.nearestHospital;
+  if (lead && Number(frequentFalseAlarms) > 0 && viewerUserId !== a.userId) out.frequentFalseAlarms = Number(frequentFalseAlarms);
   return out;
 }
 

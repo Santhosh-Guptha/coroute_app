@@ -160,6 +160,9 @@ class DsScreenHeader extends StatelessWidget {
   final String backLabel;
   final Widget? trailing;
 
+  /// v3.62 QA6: lines the subtitle may take ("Who sees what" was cut at x1.3); 1 by default.
+  final int subtitleMaxLines;
+
   const DsScreenHeader({
     super.key,
     required this.title,
@@ -167,6 +170,7 @@ class DsScreenHeader extends StatelessWidget {
     this.onBack,
     this.backLabel = 'Back',
     this.trailing,
+    this.subtitleMaxLines = 1,
   });
 
   @override
@@ -185,7 +189,7 @@ class DsScreenHeader extends StatelessWidget {
               Text(title, style: AppText.headline, maxLines: 1, overflow: TextOverflow.ellipsis),
               if (subtitle != null) ...[
                 const SizedBox(height: 1),
-                Text(subtitle!, style: AppText.label, maxLines: 1, overflow: TextOverflow.ellipsis),
+                Text(subtitle!, style: AppText.label, maxLines: subtitleMaxLines, overflow: TextOverflow.ellipsis),
               ],
             ],
           ),
@@ -518,37 +522,60 @@ class DsListRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final labelStyle = AppText.body.copyWith(fontWeight: FontWeight.w500);
+    final valueStyle = AppText.body.copyWith(fontWeight: FontWeight.w600, color: valueColor ?? AppTheme.accentText);
     final row = Container(
       constraints: const BoxConstraints(minHeight: 52),
+      padding: const EdgeInsets.symmetric(vertical: 6),
       decoration: BoxDecoration(
         border: divider ? Border(bottom: BorderSide(color: AppTheme.border)) : null,
       ),
-      child: Row(
-        children: [
-          if (icon != null) ...[
-            Icon(icon, size: 22, color: AppTheme.accentText),
-            const SizedBox(width: 12),
-          ],
-          Expanded(child: Text(label, style: AppText.body.copyWith(fontWeight: FontWeight.w500))),
-          if (value != null) ...[
-            const SizedBox(width: Space.s8),
-            // Capped so a long value ("Manage & service") at a large text
-            // scale wraps on the right instead of overflowing the row.
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 150),
-              child: Text(
-                value!,
-                maxLines: 2,
+      child: LayoutBuilder(builder: (context, box) {
+        // v3.62 QA (owner: "text looks tight"): label and value side by side only when both fit on one line each;
+        // otherwise the value goes under the label at full width (no more "5:30 / am" squeezed into a narrow column).
+        final scaler = MediaQuery.textScalerOf(context);
+        // Measured with the style the Text really draws with (theme font merged in), plus 8% to spare.
+        final base = DefaultTextStyle.of(context).style;
+        double widthOf(String s, TextStyle st) =>
+            (TextPainter(text: TextSpan(text: s, style: base.merge(st)), textDirection: TextDirection.ltr, textScaler: scaler, maxLines: 1)..layout()).width * 1.08;
+        final tail = (trailing != null ? 32.0 : 0) + (onTap != null ? 24.0 : 0);
+        final lead = icon != null ? 34.0 : 0.0;
+        final room = (box.hasBoundedWidth ? box.maxWidth : double.infinity) - lead - tail - Space.s8 - 12;
+        final labelW = widthOf(label, labelStyle);
+        final stack = value != null && labelW + widthOf(value!, valueStyle) > room;
+        final labelText = Text(label, style: labelStyle);
+        final valueText = value == null
+            ? null
+            : Text(value!,
+                maxLines: stack ? 4 : 2,
                 overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.end,
-                style: AppText.body.copyWith(fontWeight: FontWeight.w600, color: valueColor ?? AppTheme.accentText),
-              ),
+                textAlign: stack ? TextAlign.start : TextAlign.end,
+                style: valueStyle);
+        return Row(
+          children: [
+            if (icon != null) ...[
+              Icon(icon, size: 22, color: AppTheme.accentText),
+              const SizedBox(width: 12),
+            ],
+            Expanded(
+              child: stack
+                  ? Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [labelText, const SizedBox(height: 2), valueText!],
+                    )
+                  : labelText,
             ),
+            // The value gets all the room the label does not need (not a 50/50 split of the row).
+            if (valueText != null && !stack) ...[
+              const SizedBox(width: Space.s8),
+              ConstrainedBox(constraints: BoxConstraints(maxWidth: (room - labelW).clamp(48.0, double.infinity)), child: valueText),
+            ],
+            ?trailing,
+            if (onTap != null) Icon(Icons.chevron_right_rounded, color: AppTheme.muted),
           ],
-          ?trailing,
-          if (onTap != null) Icon(Icons.chevron_right_rounded, color: AppTheme.muted),
-        ],
-      ),
+        );
+      }),
     );
     return onTap == null ? row : InkWell(onTap: onTap, child: row);
   }

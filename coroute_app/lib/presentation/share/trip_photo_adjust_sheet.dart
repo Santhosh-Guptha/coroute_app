@@ -100,30 +100,27 @@ class _TripPhotoAdjustSheetState extends State<TripPhotoAdjustSheet> {
             ),
             Icon(Icons.zoom_in_rounded, color: AppTheme.textSecondary, size: 22),
           ]),
-          Row(children: [
-            Expanded(
-              child: OutlinedButton.icon(
-                key: const Key('trip_photo_reset'),
-                onPressed: _f.isCentred
-                    ? null
-                    : () {
-                        HapticFeedback.selectionClick();
-                        _set(PhotoFraming.centred);
-                      },
-                style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-                icon: const Icon(Icons.restart_alt_rounded, size: 18),
-                label: const Text('Reset'),
-              ),
+          // v3.62 QA: side by side only when both labels fit on one line; stacked full width with big text. Size(0, 48)
+          // instead of a full-width minimum so FitRow can measure the label (FitRow sets the width itself).
+          FitRow(gap: Space.s12, runGap: 8, children: [
+            OutlinedButton.icon(
+              key: const Key('trip_photo_reset'),
+              onPressed: _f.isCentred
+                  ? null
+                  : () {
+                      HapticFeedback.selectionClick();
+                      _set(PhotoFraming.centred);
+                    },
+              style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48)),
+              icon: const Icon(Icons.restart_alt_rounded, size: 18),
+              label: const Text('Reset'),
             ),
-            const SizedBox(width: Space.s12),
-            Expanded(
-              child: FilledButton.icon(
-                key: const Key('trip_photo_done'),
-                onPressed: () => Navigator.of(context).pop(_f),
-                style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-                icon: const Icon(Icons.check_rounded, size: 18),
-                label: const Text('Done'),
-              ),
+            FilledButton.icon(
+              key: const Key('trip_photo_done'),
+              onPressed: () => Navigator.of(context).pop(_f),
+              style: FilledButton.styleFrom(minimumSize: const Size(0, 48)),
+              icon: const Icon(Icons.check_rounded, size: 18),
+              label: const Text('Done'),
             ),
           ]),
         ],

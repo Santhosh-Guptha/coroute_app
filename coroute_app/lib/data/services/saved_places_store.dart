@@ -38,6 +38,9 @@ class SavedPlacesStore extends ChangeNotifier {
 
   static String _keyFor(String rider) => '$_key@$rider';
 
+  /// v3.62 (part B #21): this rider's stored keys, removed when the account was deleted / blocked / held.
+  static List<String> riderKeys(String riderId) => [_keyFor(riderId)];
+
   /// Shows [riderId]'s places (null: signed out, none). The other rider's places and reminders go at once.
   Future<void> useRider(String? riderId) async {
     final id = riderId == null || riderId.isEmpty ? null : riderId;

@@ -21,6 +21,9 @@ import '../rides/ride_kind_picker_screen.dart';
 import 'my_trips_screen.dart';
 import '../checklist/pre_ride_checklist_screen.dart';
 import '../trip_planner/trip_planner_screen.dart';
+import '../../data/services/trip_planner_service.dart'; // v3.62 trip planner
+import '../../domain/trip_planner/trip_planner_models.dart' show PlannerOwner;
+import '../trip_planner/planner/itinerary_view.dart';
 import '../weather/route_weather_widgets.dart';
 import '../widgets/feature_switch.dart';
 import '../widgets/offline_status.dart';
@@ -66,11 +69,11 @@ class _TripPageScreenState extends State<TripPageScreen> {
   }
 
   Future<void> _load() async {
-    final d = await context.read<TripPlansService>().loadDetail(widget.tripId);
+    await context.read<TripPlansService>().loadDetail(widget.tripId);
     if (!mounted) return;
     setState(() => _loaded = true);
-    // v3.57.7: the one-time "add trips to your calendar" question, the first time I'm in a trip with a date.
-    if (d != null) await TripCalendarPrompt.maybeAsk(context, d.summary);
+    // v3.62 QA6 (r86): no calendar question when the page opens (it popped up over the trip). The rider is asked only
+    // on tapping the Calendar row ("Add to calendar"), whose switch asks for calendar access.
   }
 
   /// v3.57.7 the host reminds a rider of their open checklist items.
@@ -343,6 +346,16 @@ class _TripPageScreenState extends State<TripPageScreen> {
                       destinationName: s.destinationName,
                     ),
                   ),
+                // v3.62 trip planner (agent B): the multi-day itinerary (days, stops, stays, carry list, Plan B). The host
+                // gets "Plan the days"; riders see it once published. Open the live ride from a ride day = back here.
+                if (TripPlannerService.enabled && s.isOpen)
+                  ItineraryView(
+                    key: ValueKey('trip_itinerary_${s.tripId}'),
+                    owner: PlannerOwner.trip(s.tripId),
+                    inset: 0,
+                    hostName: s.hostFirstName.isEmpty ? 'The host' : s.hostFirstName,
+                    onOpenLiveRide: (_) async => Navigator.of(context).maybePop(),
+                  ),
                 // v3.57.7 pre-ride checklist: the host sees who is ready; a rider ticks their own copy.
                 const SizedBox(height: 12),
                 if (host && d != null && s.status == TripStatus.planned)
@@ -378,16 +391,15 @@ class _TripPageScreenState extends State<TripPageScreen> {
                 if (!host && d != null && acts.contains(TripAction.reminders)) ...[const SizedBox(height: 12), _remindersCard(d)],
                 if (!host && (acts.contains(TripAction.late) || acts.contains(TripAction.leave))) ...[
                   const SizedBox(height: 12),
-                  Row(children: [
-                    if (acts.contains(TripAction.late)) Expanded(child: OutlinedButton(onPressed: _busy ? null : () => _late(s), style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)), child: const Text('Running late'))),
-                    if (acts.contains(TripAction.late) && acts.contains(TripAction.leave)) const SizedBox(width: 8),
+                  // v3.62 QA: side by side only when both labels fit on one line; stacked full width with big text.
+                  // Size(0, 48) instead of a full-width minimum so FitRow can measure the label (FitRow sets the width).
+                  FitRow(gap: 8, runGap: 8, children: [
+                    if (acts.contains(TripAction.late)) OutlinedButton(onPressed: _busy ? null : () => _late(s), style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48)), child: const Text('Running late')),
                     if (acts.contains(TripAction.leave))
-                      Expanded(
-                        child: OutlinedButton(
-                          onPressed: _busy ? null : () => _leave(s),
-                          style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48), foregroundColor: StatusColors.critical),
-                          child: const Text('Leave trip'),
-                        ),
+                      OutlinedButton(
+                        onPressed: _busy ? null : () => _leave(s),
+                        style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48), foregroundColor: StatusColors.critical),
+                        child: const Text('Leave trip'),
                       ),
                   ]),
                 ],
@@ -446,17 +458,15 @@ class _TripPageScreenState extends State<TripPageScreen> {
           const SizedBox(height: 4),
           Text('That time has passed. What would you like to do?', style: AppText.label),
           const SizedBox(height: 10),
-          Row(children: [
-            Expanded(child: FilledButton(onPressed: () => TripStartSheet.show(context, s), style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(44)), child: const Text('Start now'))),
-            const SizedBox(width: 8),
-            Expanded(child: OutlinedButton(onPressed: () => _changeTime(s), style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(44)), child: const Text('New time'))),
-            const SizedBox(width: 8),
-            Expanded(
-              child: OutlinedButton(
-                onPressed: () => _cancel(s),
-                style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(44), foregroundColor: StatusColors.critical),
-                child: const Text('Cancel'),
-              ),
+          // v3.62 QA: side by side only when all three labels fit on one line; stacked full width with big text.
+          // Size(0, 44) instead of a full-width minimum so FitRow can measure the label (FitRow sets the width).
+          FitRow(gap: 8, runGap: 8, children: [
+            FilledButton(onPressed: () => TripStartSheet.show(context, s), style: FilledButton.styleFrom(minimumSize: const Size(0, 44)), child: const Text('Start now')),
+            OutlinedButton(onPressed: () => _changeTime(s), style: OutlinedButton.styleFrom(minimumSize: const Size(0, 44)), child: const Text('New time')),
+            OutlinedButton(
+              onPressed: () => _cancel(s),
+              style: OutlinedButton.styleFrom(minimumSize: const Size(0, 44), foregroundColor: StatusColors.critical),
+              child: const Text('Cancel'),
             ),
           ]),
         ]),
@@ -648,8 +658,9 @@ class _TripPageScreenState extends State<TripPageScreen> {
     if (acts.contains(TripAction.start)) {
       // v3.57.7: a missing required checklist item is named here; it never blocks the start.
       final hint = d == null ? null : TripChecklist.startHint(d.readinessByRider);
-      return bar(DsButton(key: const Key('trip_start'), label: 'Start ride', icon: Icons.play_arrow_rounded, onPressed: _busy ? null : () => TripStartSheet.show(context, s)),
-          hint ?? 'Works any time. Riders get a Ride started alert.');
+      // v3.62 trip planner: a multi-day trip starts one day at a time ("Start Day 2"); each day is its own live ride.
+      return bar(DsButton(key: const Key('trip_start'), label: TripDays.startLabel(s.days), icon: Icons.play_arrow_rounded, onPressed: _busy ? null : () => TripStartSheet.show(context, s)),
+          hint ?? (s.days?.multi == true ? 'Day ${s.days!.nextDay} is its own live ride. Riders of that day get a Ride started alert.' : 'Works any time. Riders get a Ride started alert.'));
     }
     if (acts.contains(TripAction.joinLive)) {
       return bar(DsButton(

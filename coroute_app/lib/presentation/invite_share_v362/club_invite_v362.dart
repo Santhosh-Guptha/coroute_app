@@ -179,9 +179,9 @@ class _ClubInviteCardState extends State<ClubInviteCard> {
       padding: const EdgeInsets.only(bottom: 16),
       child: Column(key: const Key('club_invite_card_v362'), mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
-          InvAvatar(name: i.invitedBy, avatarUrl: i.invitedByAvatar),
+          InvAvatar(name: i.inviterLabel, avatarUrl: i.invitedByAvatar),
           const SizedBox(width: 10),
-          Expanded(child: Text('${i.invitedBy.isEmpty ? 'A rider' : i.invitedBy} invited you', style: AppText.label.copyWith(fontWeight: FontWeight.w700))),
+          Expanded(child: Text('${i.inviterLabel.isEmpty ? 'A rider' : i.inviterLabel} invited you', style: AppText.label.copyWith(fontWeight: FontWeight.w700))),
         ]),
         const SizedBox(height: 8),
         Semantics(header: true, child: Text(i.crewName, style: AppText.headline.copyWith(fontWeight: FontWeight.w800))),
@@ -189,10 +189,11 @@ class _ClubInviteCardState extends State<ClubInviteCard> {
         const SizedBox(height: 12),
         DsCard(tinted: true, padding: const EdgeInsets.all(12), child: Text(InviteTexts.clubSees, key: const Key('club_invite_privacy'), style: AppText.label.copyWith(color: AppTheme.text2))),
         const SizedBox(height: 12),
-        Row(children: [
-          Expanded(child: OutlinedButton(key: const Key('club_invite_not_now'), onPressed: _busy ? null : () => _answer(false), style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(52)), child: const Text('Not now'))),
-          const SizedBox(width: 10),
-          Expanded(flex: 2, child: DsButton(key: const Key('club_invite_join'), label: 'Join ${i.crewName}', loading: _busy, onPressed: _busy ? null : () => _answer(true))),
+        // v3.62 QA: side by side only when both labels fit on one line (a long club name stacks); Size(0, 52) instead
+        // of a full-width minimum so FitRow can measure the label (FitRow sets the width itself).
+        FitRow(gap: 10, runGap: 8, children: [
+          OutlinedButton(key: const Key('club_invite_not_now'), onPressed: _busy ? null : () => _answer(false), style: OutlinedButton.styleFrom(minimumSize: const Size(0, 52)), child: const Text('Not now')),
+          DsButton(key: const Key('club_invite_join'), label: 'Join ${i.crewName}', loading: _busy, onPressed: _busy ? null : () => _answer(true)),
         ]),
       ]),
     );

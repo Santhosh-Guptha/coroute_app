@@ -99,7 +99,12 @@ class SosAlertModel {
     this.level,
     this.check,
     this.pendingClose,
+    this.frequentFalseAlarms = 0,
   }) : occurredAt = occurredAt ?? timestamp;
+
+  /// v3.62 part D (item 30): how many of their own SOS this rider cancelled in the 24 h before this one, sent by the
+  /// gateway to the Lead only, and only at 3 or more (0 otherwise). A note for the Lead: the SOS is real and loud as ever.
+  final int frequentFalseAlarms;
 
   /// v3.58.2 Calm Alerts state.
   final String? level;
@@ -166,6 +171,7 @@ class SosAlertModel {
     bool clearCheck = false,
     CalmPendingClose? pendingClose,
     bool clearPendingClose = false,
+    int? frequentFalseAlarms,
   }) {
     return SosAlertModel(
       alertId: alertId ?? this.alertId,
@@ -200,6 +206,7 @@ class SosAlertModel {
       level: level ?? this.level,
       check: clearCheck ? null : (check ?? this.check),
       pendingClose: clearPendingClose ? null : (pendingClose ?? this.pendingClose),
+      frequentFalseAlarms: frequentFalseAlarms ?? this.frequentFalseAlarms,
     );
   }
 
@@ -237,6 +244,7 @@ class SosAlertModel {
       if (level != null) 'level': level,
       if (check != null) 'check': check!.toJson(),
       if (pendingClose != null) 'pendingClose': pendingClose!.toJson(),
+      if (frequentFalseAlarms > 0) 'frequentFalseAlarms': frequentFalseAlarms,
     };
   }
 
@@ -278,6 +286,7 @@ class SosAlertModel {
       level: json['level']?.toString(),
       check: CalmCheckState.fromJson(json['check']),
       pendingClose: CalmPendingClose.fromJson(json['pendingClose']),
+      frequentFalseAlarms: ((json['frequentFalseAlarms'] as num?)?.toInt() ?? 0).clamp(0, 99),
     );
   }
 }

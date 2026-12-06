@@ -38,7 +38,7 @@ function whenLabel(ms) {
   } catch { return ''; }
 }
 
-function registerCommunityRoutes({ r, repo, hub = null, wrap, flagsOf = () => null, plans = null, roadCredOf = () => null }) {
+function registerCommunityRoutes({ r, repo, hub = null, wrap, flagsOf = () => null, plans = null, roadCredOf = () => null, clubRides = null, hosting = null }) {
   const soda = repo.soda;
   const perUser = (req) => req.user?.userId || req.ip;
   const limiter = (windowMs, limit, message) => rateLimit({ windowMs, limit, standardHeaders: 'draft-7', legacyHeaders: false, keyGenerator: perUser, message: { error: message, code: 'RATE_LIMITED' } });
@@ -56,6 +56,8 @@ function registerCommunityRoutes({ r, repo, hub = null, wrap, flagsOf = () => nu
   const noStore = (res) => res.set('Cache-Control', 'no-store');
   const sendErr = (res, e) => {
     if (e instanceof CR.CrewError) return res.status(e.status).json({ error: e.message, code: e.code });
+    // v3.62 club-hosted rides (src/club_rides.js): which field and why, so the host flow can point at it.
+    if (e && e.name === 'ClubRideError') return res.status(e.status).json({ error: e.message, code: e.code, ...(e.reason ? { reason: e.reason } : {}), ...(e.field ? { field: e.field } : {}), ...(e.key ? { key: e.key } : {}) });
     if (e instanceof A.AvatarError) return res.status(e.status || 400).json({ error: e.message, code: e.code });
     throw e;
   };
@@ -391,7 +393,9 @@ function registerCommunityRoutes({ r, repo, hub = null, wrap, flagsOf = () => nu
 
   // ---- hosted rides ----
   async function ridesView(crew, viewerId, me, now = Date.now()) {
-    const rides = await CR.ridesOf(soda, crew.crewId, now);
+    let rides = await CR.ridesOf(soda, crew.crewId, now);
+    // v3.62 club-hosted rides (src/club_ride_routes.js, switch clubRidesV2): only rides this viewer's audience allows.
+    if (clubRides && clubRides.on()) rides = await clubRides.filterVisible(crew, rides, viewerId);
     const hosts = await usersByIds(rides.map((x) => x.hostId));
     const out = [];
     for (const ride of rides) {
@@ -407,6 +411,8 @@ function registerCommunityRoutes({ r, repo, hub = null, wrap, flagsOf = () => nu
         interested: interested.map((a) => iu.get(a.userId)).filter((u) => !gone(u)).map(cardOf),
         myAnswer: mineA ? mineA.answer : null,
         canEdit: !!me && (ride.hostId === viewerId || CR.canManage(me)),
+        // v3.62 club ride card fields (never the exact meet point).
+        ...(clubRides ? await clubRides.cardFields(ride, viewerId) : {}),
       });
     }
     return out.sort((a, b) => (a.past - b.past) || (a.past ? b.startAt - a.startAt : a.startAt - b.startAt));
@@ -417,13 +423,19 @@ function registerCommunityRoutes({ r, repo, hub = null, wrap, flagsOf = () => nu
   r.get('/crews/:crewId/rides', readLimiter, wrap(async (req, res) => {
     const found = await withMe(req);
     if (!found || (!found.me && CR.visibilityOf(found.crew) !== 'public')) return noStore(res).status(404).json(NOT_FOUND);
-    noStore(res).json({ ok: true, rides: await ridesView(found.crew, req.user.userId, found.me), canHost: !!found.me && CR.canManage(found.me) });
+    // v3.62 community rides (src/crew_ride_hosting.js, communityRidesV2): the crew's "who can host" setting.
+    noStore(res).json({ ok: true, rides: await ridesView(found.crew, req.user.userId, found.me), canHost: hosting ? hosting.canHostRide(found.crew, found.me) : (!!found.me && CR.canManage(found.me)),
+      needsCheck: !!(hosting && hosting.needsCrewCheck(found.crew, found.me)), kind: found.crew.club ? 'club' : 'crew',
+      // v3.62 club rides: whether this club may host Public rides (level 2+ or approved operator), same rule as create.
+      canPublic: !!(found.me && CR.canManage(found.me) && clubRides && clubRides.on() && await clubRides.canHostPublic(found.crew).catch(() => false)) });
   }));
 
   r.post('/crews/:crewId/rides', rideLimiter, wrap(async (req, res) => {
     const found = await withMe(req);
     if (!found || !found.me) return res.status(404).json(NOT_FOUND);
-    if (!CR.canManage(found.me)) return res.status(403).json(NOT_MANAGER);
+    // v3.62 community rides: members host when the crew allows it (src/crew_ride_hosting.js); off = managers only.
+    const memberHost = !CR.canManage(found.me) && !!hosting && hosting.canHostRide(found.crew, found.me);
+    if (!CR.canManage(found.me) && !memberHost) return res.status(403).json(NOT_MANAGER);
     if (plans) {
       const eff = await plans.effectiveFor(req.user.userId);
       if (!eff.features.communityRides) return res.status(403).json({ error: 'Hosting community rides is not included in your plan.', code: 'PLAN_FEATURE' });
@@ -431,8 +443,15 @@ function registerCommunityRoutes({ r, repo, hub = null, wrap, flagsOf = () => nu
       if (upcoming.length >= eff.limits.upcomingRidesMax) return res.status(409).json({ error: `Your plan allows up to ${eff.limits.upcomingRidesMax} planned rides at a time.`, code: 'RIDE_LIMIT' });
     }
     try {
-      const ride = await CR.createRide(soda, found.crew, req.user.userId, req.body);
-      await toMembers(found.crew.crewId, { type: 'CREW_RIDE_NEW', crewId: found.crew.crewId, crewName: found.crew.name, rideId: ride.rideId, title: ride.title, when: whenLabel(ride.startAt) }, req.user.userId);
+      // v3.62 club-hosted rides: the new fields are checked first (nothing is stored when one is refused).
+      // A member's ride is always a club-layer ride (seats, audience, crew check).
+      const prepared = clubRides ? await clubRides.prepare(found.crew, req.body, null, { member: found.me, force: memberHost }) : null;
+      let ride = await CR.createRide(soda, found.crew, req.user.userId, req.body);
+      if (prepared) ride = await clubRides.afterSave(ride, prepared, { created: true, byUser: req.user });
+      // v3.62 community rides: a member's ride in a "an admin checks first" crew waits; the crew hears it on publish.
+      const checked = hosting ? await hosting.afterCreate(ride, found.crew, found.me, req.user) : { ride, pending: false };
+      ride = checked.ride;
+      if (!checked.pending) await toMembers(found.crew.crewId, { type: 'CREW_RIDE_NEW', crewId: found.crew.crewId, crewName: found.crew.name, rideId: ride.rideId, title: ride.title, when: whenLabel(ride.startAt) }, req.user.userId);
       const view = (await ridesView(found.crew, req.user.userId, found.me)).find((x) => x.rideId === ride.rideId);
       res.status(201).json({ ok: true, ride: view });
     } catch (e) { sendErr(res, e); }
@@ -450,7 +469,10 @@ function registerCommunityRoutes({ r, repo, hub = null, wrap, flagsOf = () => nu
     if (!found || !found.me) return res.status(404).json({ error: 'Ride not found.', code: 'RIDE_NOT_FOUND' });
     if (found.ride.hostId !== req.user.userId && !CR.canManage(found.me)) return res.status(403).json(NOT_MANAGER);
     try {
-      await CR.updateRide(soda, found.ride, req.body);
+      const prepared = clubRides ? await clubRides.prepare(found.crew, req.body, found.ride, { member: found.me }) : null;
+      const saved = await CR.updateRide(soda, found.ride, req.body);
+      if (prepared) await clubRides.afterSave(saved, prepared, { byUser: req.user, prevRide: found.ride });
+      if (hosting && found.ride.crewCheck) await hosting.afterEdit(await CR.getRide(soda, found.crew.crewId, found.ride.rideId), found.crew, found.me, req.user);
       await toMembers(found.crew.crewId, { type: 'CREW_UPDATED', crewId: found.crew.crewId, event: 'RIDES' }, req.user.userId);
       const view = (await ridesView(found.crew, req.user.userId, found.me)).find((x) => x.rideId === found.ride.rideId);
       res.json({ ok: true, ride: view });
@@ -463,6 +485,8 @@ function registerCommunityRoutes({ r, repo, hub = null, wrap, flagsOf = () => nu
     if (found.ride.hostId !== req.user.userId && !CR.canManage(found.me)) return res.status(403).json(NOT_MANAGER);
     const interested = (await CR.rsvpsOf(soda, found.ride.rideId).catch(() => [])).filter((x) => x.answer === 'INTERESTED').map((x) => x.userId);
     await CR.cancelRide(soda, found.ride);
+    // v3.62 club-hosted rides: riders who asked or are in hear it; the linked trip plan is cancelled.
+    if (clubRides && found.ride.club) await clubRides.onCancelled(found.ride, req.user, {}).catch(() => {});
     await toMembers(found.crew.crewId, { type: 'CREW_UPDATED', crewId: found.crew.crewId, event: 'RIDES' }, req.user.userId);
     // v3.64 push (src/push_events.js): riders who said they were interested hear that it is cancelled.
     try { require('./push_events').bus.emit('crewRideCancelled', { userIds: interested, crewId: found.crew.crewId, crewName: found.crew.name, rideId: found.ride.rideId, title: found.ride.title, byUserId: req.user.userId }); } catch { /* never in the way */ }

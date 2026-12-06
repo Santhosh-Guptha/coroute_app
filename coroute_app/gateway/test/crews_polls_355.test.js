@@ -72,11 +72,11 @@ async function setUser(userId, patch) {
 test('crew name and description rules: length, sanitising, profanity, contact details', () => {
   assert.deepEqual(CR.validateCrewName('  Deccan   <b>Riders</b> '), { ok: true, value: 'Deccan bRiders/b' });
   for (const [name, code] of [['ab', 'CREW_NAME_FORMAT'], ['a'.repeat(41), 'CREW_NAME_FORMAT'], ['   ', 'CREW_NAME_FORMAT'], ['!!!', 'CREW_NAME_FORMAT'],
-    [null, 'CREW_NAME_FORMAT'], ['Shit Riders', 'CREW_NAME_NOT_ALLOWED'], ['Call 9876543210', 'CREW_TEXT_CONTACT'],
+    [null, 'CREW_NAME_FORMAT'], ['Shit Riders', 'TEXT_NOT_ALLOWED'], ['BitchesOnBikes', 'TEXT_NOT_ALLOWED'], ['Gandugang', 'TEXT_NOT_ALLOWED'], ['PornStar Crew', 'CREW_NAME_NOT_ALLOWED'], ['Nazi Riders', 'CREW_NAME_NOT_ALLOWED'], ['Call 9876543210', 'CREW_TEXT_CONTACT'],
     ['me@mail.com crew', 'CREW_TEXT_CONTACT'], ['www.crew.in', 'CREW_TEXT_CONTACT']]) {
     assert.equal(CR.validateCrewName(name).code, code, String(name));
   }
-  for (const ok of ['Essex Riders', 'Cockpit Crew', 'Kuttanad Loop', 'Ghats 2026', 'abc', 'a'.repeat(40)]) assert.equal(CR.validateCrewName(ok).ok, true, ok);
+  for (const ok of ['Essex Riders', 'Scunthorpe Riders', 'Kshitij Crew', 'Cockpit Crew', 'Kuttanad Loop', 'Ghats 2026', 'abc', 'a'.repeat(40)]) assert.equal(CR.validateCrewName(ok).ok, true, ok);
   assert.equal(CR.validateDescription('x'.repeat(200)).ok, true);
   assert.equal(CR.validateDescription('x'.repeat(201)).code, 'CREW_DESC_FORMAT');
   assert.equal(CR.validateDescription(undefined).value, '');
@@ -198,7 +198,8 @@ test('invites: friends only; non-friend, unknown, blocked and suspended answer t
   // The invitee sees it, with the inviter's card only.
   const fl = await t.api('GET', '/crews', null, friend.token);
   assert.equal(fl.json.invites.length, 1);
-  assert.deepEqual(Object.keys(fl.json.invites[0].invitedBy).sort(), ['avatarUrl', 'username']);
+  // v3.62 QA6: plus the inviter's short display name (the card read "qa_captain invites you").
+  assert.deepEqual(Object.keys(fl.json.invites[0].invitedBy).sort(), ['avatarUrl', 'displayName', 'username']);
   // The admin sees the pending invite; the invitee cannot see the crew yet.
   assert.equal((await detail(crew, a)).json.invites.length, 1);
   assert.equal((await detail(crew, friend)).status, 404);

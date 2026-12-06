@@ -462,6 +462,10 @@ class LeaderboardRow {
   final int? rank;
   final bool isMe;
 
+  /// v3.62 QA6: the name shown on club boards: the rider's short display name, the username only when the gateway
+  /// sent none (older gateway).
+  String get label => displayName.trim().isNotEmpty ? displayName.trim() : username;
+
   /// "#4", or "–" when unranked.
   String get rankLabel => rank == null ? '–' : '#$rank';
 

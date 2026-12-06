@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
@@ -12,7 +13,9 @@ import '../../core/constants/app_constants.dart';
 import '../../domain/auth/session_policy.dart';
 import '../../domain/garage/bike_sync.dart';
 import '../local/sensitive_prefs.dart';
+import 'account_data_purge.dart';
 import 'api_client.dart';
+import '../../domain/auth/account_ended.dart';
 import '../../domain/net/offline_policy.dart'; // v3.57.8 offline sync
 import 'ride_chat_store.dart';
 import 'safety_native.dart';
@@ -61,6 +64,18 @@ class AuthService extends ChangeNotifier {
   void _sessionEndedByGateway() {
     if (_userId == null) return;
     _lastSignOutReason = _api.lastSessionEndMessage ?? _lastSignOutReason;
+    _lastSignOutCode = _api.lastSessionEndCode ?? _lastSignOutCode;
+    // v3.62 (part B #21): the account was deleted or blocked: this rider's data on the phone goes with the sign-out
+    // (on hold is temporary: the data stays, scoped to the rider and unseen by others). Remembered here (the wipe
+    // clears the rider id first) and run by _wipe, i.e. through the guard: never mid-ride or mid-SOS, also when a
+    // sign-out was already waiting for the ride to end. Also saved, so an app killed while it waits runs it at the
+    // next start ([resumePendingAccountPurge]).
+    if (AccountEnded.purgesData(_lastSignOutCode)) {
+      _purgeRiderAfterWipe = _userId;
+      _savePendingPurge(_userId!, _lastSignOutCode!).ignore();
+    }
+    // v3.62 (part B #19): the words of the "signed out after the ride" notice (RIDE_HANDOVER: the ride moved).
+    _guard.endReason = _api.lastSessionEndReason ?? _guard.endReason;
     if (_guard.busy && !_endedDuringRide) {
       // Never mid-ride: keep the profile (SOS texts, Medical ID) and the screen until the ride is over.
       _endedDuringRide = true;
@@ -72,6 +87,81 @@ class AuthService extends ChangeNotifier {
   }
 
   String? _lastSignOutReason;
+
+  /// v3.62 (part B #21): the gateway's code for the last session end (ACCOUNT_GONE / ACCOUNT_BLOCKED /
+  /// ACCOUNT_ON_HOLD show the account screen; anything else the usual sign-in notice).
+  String? _lastSignOutCode;
+  String? get lastSignOutCode => _lastSignOutCode;
+
+  /// v3.62 (part B #21): the rider whose per-rider data the next wipe removes (account deleted / blocked / held).
+  String? _purgeRiderAfterWipe;
+
+  /// v3.62 (part B #21): "pending account purge" saved while a deleted / blocked account's purge waits for a ride or
+  /// SOS to end ({riderId, code}); removed once the purge ran.
+  static const String pendingPurgeKey = 'coroute_pending_account_purge_v362';
+
+  Future<void> _savePendingPurge(String riderId, String code) async {
+    try {
+      final p = await SharedPreferences.getInstance();
+      await p.setString(pendingPurgeKey, jsonEncode({'riderId': riderId, 'code': code}));
+    } catch (_) {}
+  }
+
+  Future<void> _clearPendingPurge() async {
+    try {
+      final p = await SharedPreferences.getInstance();
+      await p.remove(pendingPurgeKey);
+    } catch (_) {}
+  }
+
+  Timer? _pendingPurgeTimer;
+
+  /// v3.62 (part B #21, app killed while the purge waited): at start-up (main.dart, once the guard knows what runs),
+  /// a saved pending purge runs after [firstWait] (a ride resumed from the phone's copy shows up by then) as soon as
+  /// [busy] says no ride / SOS / crash countdown runs, checked every [every]. Dropped without purging when that rider
+  /// is signed in again (the account came back). Resolves when it ran or was dropped. Never throws.
+  Future<void> resumePendingAccountPurge({required bool Function() busy, Duration firstWait = const Duration(seconds: 60), Duration every = const Duration(seconds: 30)}) async {
+    Map? pending;
+    try {
+      final raw = (await SharedPreferences.getInstance()).getString(pendingPurgeKey);
+      if (raw != null) pending = jsonDecode(raw) as Map?;
+    } catch (_) {
+      pending = null;
+    }
+    final rider = pending?['riderId']?.toString() ?? '';
+    if (rider.isEmpty) {
+      await _clearPendingPurge();
+      return;
+    }
+    final done = Completer<void>();
+    Future<void> attempt() async {
+      if (done.isCompleted) return;
+      if (_userId == rider && _api.hasToken) {
+        await _clearPendingPurge(); // signed in again as that rider: the account is fine
+      } else if (busy()) {
+        return; // a ride or SOS runs: later
+      } else {
+        try {
+          await forgetRiderData(rider);
+        } catch (_) {}
+        await _clearPendingPurge();
+      }
+      _pendingPurgeTimer?.cancel();
+      _pendingPurgeTimer = null;
+      if (!done.isCompleted) done.complete();
+    }
+    _pendingPurgeTimer?.cancel();
+    _pendingPurgeTimer = Timer(firstWait, () {
+      if (done.isCompleted) return;
+      attempt();
+      if (!done.isCompleted) _pendingPurgeTimer = Timer.periodic(every, (_) => attempt());
+    });
+    return done.future;
+  }
+
+  /// v3.62 (part B #21): removes a rider's per-rider data (tests replace it).
+  @visibleForTesting
+  static Future<void> Function(String riderId) forgetRiderData = AccountDataPurge.forgetRider;
 
   /// The last `subscriptionStatus` object the gateway sent with `/me` or a login,
   /// kept so the plan service can pick it up even if it is created after the reply.
@@ -96,7 +186,10 @@ class AuthService extends ChangeNotifier {
   String? get lastSignOutReason => _lastSignOutReason;
   void clearSignOutReason() {
     _lastSignOutReason = null;
+    _lastSignOutCode = null;
     _api.lastSessionEndMessage = null;
+    _api.lastSessionEndCode = null;
+    _api.lastSessionEndReason = null;
   }
 
   /// Admin rights come only from the role the server stored for this account.
@@ -104,6 +197,7 @@ class AuthService extends ChangeNotifier {
 
   @override
   void dispose() {
+    _pendingPurgeTimer?.cancel();
     _api.removeListener(_onApiChanged);
     super.dispose();
   }
@@ -287,6 +381,7 @@ class AuthService extends ChangeNotifier {
           // Revoked token, deleted, held or blocked account, as stated by the gateway. 3.57: through the guard
           // (never mid-ride; a crash countdown restored at start-up keeps the rider signed in until it is over).
           _lastSignOutReason = e.message;
+          _lastSignOutCode = e.code;
           _sessionEndedByGateway();
         }
       } catch (_) {}
@@ -303,6 +398,7 @@ class AuthService extends ChangeNotifier {
     } on ApiException catch (e) {
       if (e.endsSession) {
         _lastSignOutReason = e.message;
+        _lastSignOutCode = e.code;
         _sessionEndedByGateway();
       }
     } catch (_) {}
@@ -974,6 +1070,15 @@ class AuthService extends ChangeNotifier {
       try {
         await f();
       } catch (_) {}
+    }
+    // v3.62 (part B #21): the account ended: its per-rider data leaves the phone too (after the ride / SOS).
+    final purge = _purgeRiderAfterWipe;
+    _purgeRiderAfterWipe = null;
+    if (purge != null) {
+      try {
+        await forgetRiderData(purge);
+      } catch (_) {}
+      await _clearPendingPurge();
     }
   }
 

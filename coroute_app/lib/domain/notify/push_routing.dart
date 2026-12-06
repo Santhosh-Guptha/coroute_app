@@ -55,6 +55,13 @@ enum PushDestination {
   /// v3.62 Road cred (PATCH_EARNED, LEVEL_UP, AWARD_WON): the Road cred hub; Profile while `roadCred` is off.
   roadCred,
 
+  /// v3.62 rider feed: one post (FEED_COMMENT); needs [PushRoute.postId].
+  feedPost,
+
+  /// v3.62 operator trips (OPERATOR_*): the trip page when [PushRoute.tripId] is set, else Operator mode (staff
+  /// pushes) or the business page, by [PushRoute.operatorId].
+  operator,
+
   /// Unknown type or bad ids: nothing happens.
   none,
 }
@@ -70,12 +77,21 @@ class PushRoute {
   final String? action;
   final String? type;
 
-  const PushRoute(this.destination, {this.crewId, this.pollId, this.inviteId, this.requestId, this.chatId, this.tripId, this.action, this.type});
+  /// v3.62 club-hosted rides: the ride (crd_...) of a CLUB_RIDE_* push; the club page opens it.
+  final String? rideId;
+
+  /// v3.62 rider feed: the post (fp_...) of a FEED_COMMENT push.
+  final String? postId;
+
+  /// v3.62 operator trips: the operator (op_...) of an OPERATOR_* push.
+  final String? operatorId;
+
+  const PushRoute(this.destination, {this.crewId, this.pollId, this.inviteId, this.requestId, this.chatId, this.tripId, this.action, this.type, this.rideId, this.postId, this.operatorId});
 
   static const PushRoute nowhere = PushRoute(PushDestination.none);
 
   /// The same route with a notification button's action (v3.64 in-app banner buttons).
-  PushRoute withAction(String a) => PushRoute(destination, crewId: crewId, pollId: pollId, inviteId: inviteId, requestId: requestId, chatId: chatId, tripId: tripId, action: a, type: type);
+  PushRoute withAction(String a) => PushRoute(destination, crewId: crewId, pollId: pollId, inviteId: inviteId, requestId: requestId, chatId: chatId, tripId: tripId, action: a, type: type, rideId: rideId, postId: postId, operatorId: operatorId);
 
   @override
   String toString() => 'PushRoute($destination, crew: $crewId, poll: $pollId, invite: $inviteId, request: $requestId)';
@@ -110,6 +126,32 @@ class PushRouting {
     ...moreTypes,
     // v3.62 Road cred and club join conditions (gateway src/road_cred.js, push_catalogue.js; UPPER_CASE ids)
     ...roadCredTypes,
+    // v3.62 club-hosted rides (gateway src/club_ride_routes.js, push_catalogue.js)
+    ...clubRideTypes,
+    // v3.62 community feed, rider feed, Upcoming trips (gateway src/feed_routes.js)
+    ...feedTypes,
+    // v3.62 operator trips (gateway src/operator_trip_routes.js, push_catalogue.js)
+    ...operatorTypes,
+  };
+
+  /// v3.62 operator trips. Data: tripId, rideId, operatorId, alertId (ids only; never a meet point or a rider's details).
+  static const Set<String> operatorTypes = {
+    'OPERATOR_NEW_TRIP', 'OPERATOR_EARLY_JOIN', 'OPERATOR_SEAT_REQUEST', 'OPERATOR_SEAT_DECIDED', 'OPERATOR_SEAT_OFFERED',
+    'OPERATOR_MOVE_DECIDED', 'OPERATOR_TRIP_CHANGED', 'OPERATOR_TRIP_CANCELLED', 'OPERATOR_LEAD_HANDOVER', 'OPERATOR_OPS_ALERT',
+  };
+
+  /// Staff pushes: Operator mode (requests, the live board).
+  static const Set<String> operatorStaffTypes = {'OPERATOR_SEAT_REQUEST', 'OPERATOR_OPS_ALERT'};
+
+  /// v3.62 community feed and rider feed. Data: crewId, rideId, postId, change (never a place or a rider's details).
+  /// No TRIP_ prefix on purpose: that prefix is the planned trips' channel and buttons (app and native side).
+  static const Set<String> feedTypes = {'COMMUNITY_POST', 'COMMUNITY_TRIP', 'COMMUNITY_TRIP_EARLY', 'COMMUNITY_TRIP_SEATS', 'COMMUNITY_TRIP_CHANGED', 'FEED_COMMENT'};
+
+  /// v3.62 club-hosted rides. Data carries crewId and rideId only (never a meet point or a rider's details).
+  static const Set<String> clubRideTypes = {
+    'CLUB_RIDE_REQUEST', 'CLUB_RIDE_DECIDED', 'CLUB_RIDE_WAITLIST_SEAT', 'CLUB_RIDE_CHANGED', 'CLUB_RIDE_CANCELLED', 'CLUB_RIDE_MESSAGE',
+    // v3.62 community rides and pillion seats (crewId, rideId and a pair id only; never a pickup spot).
+    'CREW_RIDE_TO_CHECK', 'PILLION_ASK', 'PILLION_ANSWER', 'PILLION_CANCELLED', 'PILLION_LOOKING', 'PILLION_REMINDER', 'RIDE_BUDDY',
   };
 
   /// v3.62 Road cred pushes. Data carries ids and names only (badgeId, level, awardId, crewId).
@@ -248,12 +290,76 @@ class PushRouting {
       case 'CLUB_ELIGIBLE':
         final crewId = idOf(payload['crewId']);
         return crewId == null ? const PushRoute(PushDestination.crewInvites) : PushRoute(PushDestination.crewPoll, crewId: crewId, type: type);
+      // v3.62 community feed: a trip of a followed community opens its ride page (through the club page when the club
+      // rides switches are off); a community post opens the club page; a comment opens the post.
+      case 'COMMUNITY_POST':
+        final crewId = idOf(payload['crewId']);
+        return crewId == null ? const PushRoute(PushDestination.crewInvites) : PushRoute(PushDestination.crewPoll, crewId: crewId, type: type);
+      case 'FEED_COMMENT':
+        final postId = payload['postId'];
+        return postId != null && RegExp(r'^fp_[a-f0-9]{16}$').hasMatch(postId) ? PushRoute(PushDestination.feedPost, postId: postId, type: type) : PushRoute.nowhere;
+      // v3.62 club-hosted rides: the club's page, with the ride to open on it (rideId).
+      case 'COMMUNITY_TRIP':
+      case 'COMMUNITY_TRIP_EARLY':
+      case 'COMMUNITY_TRIP_SEATS':
+      case 'COMMUNITY_TRIP_CHANGED':
+      case 'CLUB_RIDE_REQUEST':
+      case 'CLUB_RIDE_DECIDED':
+      case 'CLUB_RIDE_WAITLIST_SEAT':
+      case 'CLUB_RIDE_CHANGED':
+      case 'CLUB_RIDE_CANCELLED':
+      case 'CLUB_RIDE_MESSAGE':
+      case 'CREW_RIDE_TO_CHECK':
+      case 'PILLION_ASK':
+      case 'PILLION_ANSWER':
+      case 'PILLION_CANCELLED':
+      case 'PILLION_LOOKING':
+      case 'PILLION_REMINDER':
+      case 'RIDE_BUDDY':
+        // v3.62 pillion consent on operator trips: the ask / answer opens the operator trip page.
+        final opTrip = payload['tripId'];
+        if ((type == 'PILLION_ASK' || type == 'PILLION_ANSWER') && opTrip != null && RegExp(r'^ot_[a-f0-9]{16}$').hasMatch(opTrip)) {
+          final opRide = payload['rideId'];
+          return PushRoute(PushDestination.operator, tripId: opTrip, rideId: opRide != null && RegExp(r'^or_[a-f0-9]{16}$').hasMatch(opRide) ? opRide : null, type: type);
+        }
+        final crewId = idOf(payload['crewId']);
+        final rideId = payload['rideId'];
+        return crewId == null
+            ? const PushRoute(PushDestination.crewInvites)
+            : PushRoute(PushDestination.crewPoll, crewId: crewId, type: type, rideId: rideId != null && RegExp(r'^crd_[a-f0-9]{16}$').hasMatch(rideId) ? rideId : null);
+      // v3.62 trip planner: a club ride's itinerary opens the club ride page; a trip's (or an operator trip with a
+      // trip id) opens the trip page below.
+      case 'TRIP_PLAN_CHANGED':
+      case 'TRIP_PLAN_B':
+        if (payload['ownerKind'] == 'club') {
+          final crewId = idOf(payload['crewId'] ?? payload['ownerId']);
+          final rideId = payload['rideId'];
+          if (crewId != null && rideId != null && RegExp(r'^crd_[a-f0-9]{16}$').hasMatch(rideId)) {
+            return PushRoute(PushDestination.crewPoll, crewId: crewId, type: type, rideId: rideId);
+          }
+          return crewId == null ? PushRoute.nowhere : PushRoute(PushDestination.crewPoll, crewId: crewId, type: type);
+        }
+        break;
       // v3.62: back to the ride (the first screen restores the live ride; its re-join brings the SOS card).
       case 'GROUP_SOS':
       case 'GROUP_SOS_RESOLVED':
       case 'SOS_CHECK_ASK':
       case 'SOS_CLEAR':
         return const PushRoute(PushDestination.home);
+    }
+    // v3.62 operator trips. The live hand-over goes back to the live ride; staff pushes open Operator mode.
+    if (operatorTypes.contains(type)) {
+      if (type == 'OPERATOR_LEAD_HANDOVER') return PushRoute(PushDestination.liveRide, type: type);
+      final tripId = payload['tripId'];
+      final rideId = payload['rideId'];
+      final operatorId = payload['operatorId'];
+      final okTrip = tripId != null && RegExp(r'^ot_[a-f0-9]{16}$').hasMatch(tripId) ? tripId : null;
+      final okRide = rideId != null && RegExp(r'^or_[a-f0-9]{16}$').hasMatch(rideId) ? rideId : null;
+      final okOp = operatorId != null && RegExp(r'^op_[A-Za-z0-9_-]{4,40}$').hasMatch(operatorId) ? operatorId : null;
+      // Staff pushes without a usable id still open Operator mode (first team); rider pushes go Home.
+      if (operatorStaffTypes.contains(type)) return PushRoute(PushDestination.operator, operatorId: okOp, rideId: okRide, type: type);
+      if (okTrip == null && okOp == null) return PushRoute(PushDestination.home, type: type);
+      return PushRoute(PushDestination.operator, tripId: okTrip, rideId: okRide, operatorId: okOp, type: type);
     }
     final trip = TripPush.parse(type, payload);
     if (trip != null) return PushRoute(PushDestination.trip, tripId: trip.tripId, action: trip.action, type: trip.type);

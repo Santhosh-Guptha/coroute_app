@@ -124,23 +124,20 @@ class _TripInviteSheetState extends State<TripInviteSheet> {
             ]),
           ),
           const SizedBox(height: 10),
-          Row(children: [
-            if (t.joinCode.isNotEmpty) ...[
+          // v3.62 QA: side by side only when both labels fit on one line; stacked full width with big text (the old fixed
+          // 128 px "Share link" could wrap with big text).
+          FitRow(gap: 10, runGap: 8, children: [
+            if (t.joinCode.isNotEmpty)
               SizedBox(
-                width: 128,
                 height: 52,
                 child: OutlinedButton(onPressed: () => shareTripInvite(context, t), child: const Text('Share link')),
               ),
-              const SizedBox(width: 10),
-            ],
-            Expanded(
-              child: DsButton(
-                key: const Key('trip_invite_send'),
-                label: count == 0 ? 'Pick riders' : 'Send $count ${count == 1 ? 'invite' : 'invites'}',
-                height: 52,
-                loading: _busy,
-                onPressed: count == 0 || _busy ? null : _send,
-              ),
+            DsButton(
+              key: const Key('trip_invite_send'),
+              label: count == 0 ? 'Pick riders' : 'Send $count ${count == 1 ? 'invite' : 'invites'}',
+              height: 52,
+              loading: _busy,
+              onPressed: count == 0 || _busy ? null : _send,
             ),
           ]),
           const SizedBox(height: 6),

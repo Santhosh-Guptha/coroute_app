@@ -104,6 +104,8 @@ extension _NotificationSettingsV362 on _NotificationSettingsScreenState {
                   ),
                 ],
               ]),
+              // v3.62 community feed: notices a day and per-community levels (hidden while `communityFeed` is off).
+              const CommunityNoticesRow(),
               const SizedBox(height: Space.s16),
               Text(
                 'Alerts during a ride (SOS, crash, stopped or separated riders) show in the ride and always ring. Everything '

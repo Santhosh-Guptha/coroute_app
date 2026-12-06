@@ -119,6 +119,52 @@ class TripReviewSheet extends StatefulWidget {
     return DarkCheck.reviewLine(departure: now, eta: Duration(seconds: route.durationS), lat: lat, lng: lng, fmtTime: fmtTime);
   }
 
+  /// v3.62 fix C: the review's after-dark and weather lines for a start that skips this sheet ("Lone wolf, right
+  /// now"), for the Ready to ride screen or the start note. Same rules: the sunset from [darkLine], one weather check
+  /// (cached; none under data saver, none without a route). Never throws; empty when nothing applies.
+  static Future<List<String>> rideNotes(
+    BuildContext context, {
+    required RouteModel? route,
+    double? destinationLat,
+    double? destinationLng,
+    String destinationName = '',
+    List<(String, double, double)> namedStops = const [],
+    DateTime? now,
+  }) async {
+    final r = route;
+    if (r == null) return const [];
+    final at = now ?? DateTime.now();
+    final loc = MaterialLocalizations.of(context);
+    final h24 = MediaQuery.alwaysUse24HourFormatOf(context);
+    final notes = <String>[];
+    final dark = darkLine(
+      now: at,
+      route: r,
+      destinationLat: destinationLat,
+      destinationLng: destinationLng,
+      fmtTime: (d) => loc.formatTimeOfDay(TimeOfDay.fromDateTime(d), alwaysUse24HourFormat: h24),
+    );
+    if (dark != null) notes.add(dark);
+    final weather = Provider.of<WeatherService?>(context, listen: false);
+    final lowData = Provider.of<SettingsService?>(context, listen: false)?.lowData ?? false;
+    if (weather != null && !lowData && r.points.isNotEmpty) {
+      try {
+        final w = await weather
+            .check(WeatherService.samplePoints(
+              line: r.points,
+              durationS: r.durationS,
+              departS: at.millisecondsSinceEpoch ~/ 1000,
+              namedStops: namedStops,
+              destinationName: destinationName,
+            ))
+            .timeout(const Duration(seconds: 8));
+        final line = w?.line.trim() ?? '';
+        if (line.isNotEmpty) notes.add(line);
+      } catch (_) {}
+    }
+    return notes;
+  }
+
   /// "From Home to Fort", "From Home", "To Fort" or "".
   static String fromTo(String? start, String? destination) {
     final s = (start ?? '').trim();

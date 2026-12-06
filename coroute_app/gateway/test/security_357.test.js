@@ -647,7 +647,10 @@ test('new-device e-mail: once per new device, never for the first sign-in; suspe
   assert.equal((await call('PATCH', `/admin/users/${v.user.userId}/status`, { status: 'BLOCKED', reason: 'test' }, admin.json.token)).status, 200);
   assert.equal((await ws.closed).code, 4403);
   assert.equal((await call('GET', '/me', null, s.json.token)).status, 403);
-  assert.equal((await call('POST', '/auth/refresh', { refreshToken: s.json.refreshToken })).status, 401);
+  // v3.62 (part B #21): the refresh says why (the account's own code; every app build signs out on it).
+  const rf = await call('POST', '/auth/refresh', { refreshToken: s.json.refreshToken });
+  assert.equal(rf.status, 403);
+  assert.equal(rf.json.code, 'ACCOUNT_BLOCKED');
 });
 
 test('a sign-out never cuts a rider out of a live ride: the ride socket stays (SOS still relays) until the ride ends', async () => {

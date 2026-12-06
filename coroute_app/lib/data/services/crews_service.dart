@@ -83,6 +83,9 @@ class CrewInvite {
   final int memberCount;
   final String invitedBy;
   final String? invitedByAvatar;
+
+  /// v3.62 QA6: the inviter's short display name ("Ravi", "QA C."); '' from an older gateway.
+  final String invitedByName;
   final int createdAt;
   final int expiresAt;
   const CrewInvite({
@@ -93,9 +96,15 @@ class CrewInvite {
     this.memberCount = 0,
     this.invitedBy = '',
     this.invitedByAvatar,
+    this.invitedByName = '',
     this.createdAt = 0,
     this.expiresAt = 0,
   });
+
+  /// v3.62 QA6: who invited, as shown ("qa_captain invites you" showed the username): the display name, the username
+  /// only as a fallback, '' when unknown.
+  String get inviterLabel => invitedByName.trim().isNotEmpty ? invitedByName.trim() : invitedBy.trim();
+
   factory CrewInvite.fromJson(Map m) {
     final by = m['invitedBy'] is Map ? m['invitedBy'] as Map : const {};
     return CrewInvite(
@@ -106,6 +115,7 @@ class CrewInvite {
       memberCount: _i(m['memberCount']),
       invitedBy: by['username']?.toString() ?? '',
       invitedByAvatar: _avatar(by['avatarUrl']),
+      invitedByName: by['displayName']?.toString() ?? '',
       createdAt: _i(m['createdAt']),
       expiresAt: _i(m['expiresAt']),
     );

@@ -274,7 +274,8 @@ class ProfileHighlightV362 extends StatelessWidget {
       child: Column(mainAxisSize: MainAxisSize.min, children: [
         disc,
         const SizedBox(height: 4),
-        Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: AppText.caption.copyWith(color: AppTheme.text)),
+        // v3.62 QA6: two lines ("Ghats ex..." was cut at x1.3); the row aligns the circles at the top.
+        Text(label, maxLines: 2, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: AppText.caption.copyWith(color: AppTheme.text, height: 1.15)),
       ]),
     );
     return Semantics(
@@ -317,9 +318,15 @@ class ProfileTabSpec {
 /// Icon tabs (Rides / Patches / Garage) over their content. Not a TabBarView: the content sits in the page's own
 /// scroll, so a long grid and big text never fight a fixed height.
 class ProfileTabsV362 extends StatefulWidget {
-  const ProfileTabsV362({super.key, required this.tabs, this.initial = 0});
+  const ProfileTabsV362({super.key, required this.tabs, this.initial = 0, this.segmented = false, this.header});
   final List<ProfileTabSpec> tabs;
   final int initial;
+
+  /// v3.62 Profile · Bold: the tabs as a segmented control (the chosen one filled teal); off, today's underline.
+  final bool segmented;
+
+  /// v3.62 layouts: a line between the tabs and their content (another rider's "Everyone sees ..." line).
+  final Widget? header;
 
   @override
   State<ProfileTabsV362> createState() => _ProfileTabsV362State();
@@ -335,9 +342,13 @@ class _ProfileTabsV362State extends State<ProfileTabsV362> {
     if (tabs.isEmpty) return const SizedBox.shrink();
     final found = tabs.indexWhere((t) => t.id == _id);
     final i = found >= 0 ? found : widget.initial.clamp(0, tabs.length - 1);
+    final seg = widget.segmented;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      DecoratedBox(
-        decoration: BoxDecoration(border: Border(bottom: BorderSide(color: AppTheme.border))),
+      Container(
+        padding: seg ? const EdgeInsets.all(4) : EdgeInsets.zero,
+        decoration: seg
+            ? BoxDecoration(color: AppTheme.card, borderRadius: BorderRadius.circular(16), border: Border.all(color: AppTheme.border))
+            : BoxDecoration(border: Border(bottom: BorderSide(color: AppTheme.border))),
         child: Row(children: [
           for (var k = 0; k < tabs.length; k++)
             Expanded(
@@ -349,7 +360,32 @@ class _ProfileTabsV362State extends State<ProfileTabsV362> {
                 container: true,
                 excludeSemantics: true,
                 onTap: () => setState(() => _id = tabs[k].id), // v3.62: reachable with TalkBack
-                child: InkWell(
+                child: seg
+                    ? Material(
+                        color: k == i ? AppTheme.primary : Colors.transparent,
+                        borderRadius: BorderRadius.circular(12),
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(12),
+                          onTap: () => setState(() => _id = tabs[k].id),
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(minHeight: 48),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
+                              child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                                Icon(tabs[k].icon, size: 18, color: k == i ? AppTheme.onPrimary : AppTheme.text2),
+                                const SizedBox(width: 4),
+                                Flexible(
+                                  child: Text(tabs[k].label,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: AppText.label.copyWith(color: k == i ? AppTheme.onPrimary : AppTheme.text2, fontWeight: FontWeight.w800)),
+                                ),
+                              ]),
+                            ),
+                          ),
+                        ),
+                      )
+                    : InkWell(
                   onTap: () => setState(() => _id = tabs[k].id),
                   child: Container(
                     constraints: const BoxConstraints(minHeight: 52),
@@ -369,6 +405,7 @@ class _ProfileTabsV362State extends State<ProfileTabsV362> {
         ]),
       ),
       const SizedBox(height: 12),
+      ?widget.header,
       KeyedSubtree(key: Key('pf_tab_body_${tabs[i].id}'), child: Builder(builder: tabs[i].build)),
     ]);
   }
@@ -589,7 +626,10 @@ class ProfileSafetyBannerV362 extends StatelessWidget {
 /// v3.62 bio and city under the name (owner, 4 Dec 2026): the bio as written (up to 160 characters, wraps), then the
 /// city with a small pin. Nothing when both are empty. Plain text only: never a link.
 class ProfileAboutV362 extends StatelessWidget {
-  const ProfileAboutV362({super.key, this.bio, this.city = '', this.bioKey = const Key('pf_about_bio'), this.cityKey = const Key('pf_about_city')});
+  const ProfileAboutV362({super.key, this.bio, this.city = '', this.bioKey = const Key('pf_about_bio'), this.cityKey = const Key('pf_about_city'), this.onHero});
+
+  /// v3.62 Profile · Bold: the text colour on the hero (centred, white); null = today's look.
+  final Color? onHero;
   final String? bio;
   final String city;
   final Key bioKey;
@@ -600,8 +640,13 @@ class ProfileAboutV362 extends StatelessWidget {
     final b = (bio ?? '').trim();
     final c = city.trim();
     if (b.isEmpty && c.isEmpty) return const SizedBox.shrink();
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-      if (b.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4), child: Text(b, key: bioKey, style: AppText.body)),
+    final h = onHero;
+    return Column(crossAxisAlignment: h != null ? CrossAxisAlignment.center : CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+      if (b.isNotEmpty)
+        Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: Text(b, key: bioKey, textAlign: h != null ? TextAlign.center : null, style: AppText.body.copyWith(color: h)),
+        ),
       if (c.isNotEmpty)
         Padding(
           padding: const EdgeInsets.only(top: 4),
@@ -611,9 +656,9 @@ class ProfileAboutV362 extends StatelessWidget {
             label: 'City: $c',
             excludeSemantics: true,
             child: Row(mainAxisSize: MainAxisSize.min, children: [
-              Icon(Icons.place_outlined, size: 16, color: AppTheme.text2),
+              Icon(Icons.place_outlined, size: 16, color: h ?? AppTheme.text2),
               const SizedBox(width: 4),
-              Flexible(child: Text(c, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.label.copyWith(color: AppTheme.text2))),
+              Flexible(child: Text(c, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.label.copyWith(color: h ?? AppTheme.text2))),
             ]),
           ),
         ),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../domain/notify/status_text.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../../core/theme/app_theme.dart';
@@ -57,7 +58,7 @@ class _RouteStopsPanelState extends State<RouteStopsPanel> {
       final reached = <String>[], passed = <String>[], waiting = <String>[];
       convoy.riders.forEach((uid, r) {
         final a = arrivals[uid];
-        final first = r.name.split(' ').first;
+        final first = StatusText.safetyNameOr(r.name, 'Rider');
         if (a != null && a.reached) {
           reached.add('$first ${hhmm.format(DateTime.fromMillisecondsSinceEpoch(a.arrivedAt))}');
         } else if (a != null && a.passed) {
@@ -229,28 +230,25 @@ class _RouteStopsPanelState extends State<RouteStopsPanel> {
         ),
       ),
       const SizedBox(height: Space.s12),
-      Row(
+      // v3.62 QA: side by side only when both labels fit on one line; stacked full width with big text.
+      FitRow(
+        gap: 10,
+        runGap: 8,
         children: [
-          Expanded(
-            child: DsButton(
-              tone: DsButtonTone.outline,
-              icon: lead ? Icons.add_rounded : Icons.add_comment_outlined,
-              fontSize: 15,
-              label: lead ? 'Add a stop' : 'Suggest a stop',
-              onPressed: planned.length + suggestions.length >= 20 ? null : addOrSuggest,
-            ),
+          DsButton(
+            tone: DsButtonTone.outline,
+            icon: lead ? Icons.add_rounded : Icons.add_comment_outlined,
+            fontSize: 15,
+            label: lead ? 'Add a stop' : 'Suggest a stop',
+            onPressed: planned.length + suggestions.length >= 20 ? null : addOrSuggest,
           ),
-          if (!shrinkWrap) ...[
-            const SizedBox(width: 10),
-            Expanded(
-              child: DsButton(
-                icon: Icons.navigation_rounded,
-                fontSize: 15,
-                label: 'Back to riding',
-                onPressed: () => Navigator.of(context).maybePop(),
-              ),
+          if (!shrinkWrap)
+            DsButton(
+              icon: Icons.navigation_rounded,
+              fontSize: 15,
+              label: 'Back to riding',
+              onPressed: () => Navigator.of(context).maybePop(),
             ),
-          ],
         ],
       ),
       if (suggestions.isNotEmpty) ...[

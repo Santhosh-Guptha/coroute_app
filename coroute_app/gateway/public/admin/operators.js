@@ -43,8 +43,8 @@
     clear(view);
     var tabs = h('div.row', { role: 'tablist', 'aria-label': 'Status' });
     var search = h('input', { type: 'search', placeholder: 'Name, city or e-mail', value: state.q });
-    var type = CR.ui.select([['', 'All types'], ['TOUR_OPERATOR', 'Tour operator'], ['RIDING_CLUB', 'Riding club'], ['RENTAL_FLEET', 'Rental fleet'], ['CORPORATE_FLEET', 'Corporate fleet']], state.type);
-    view.appendChild(ui.pageHead('Operators', 'Tour operators, riding clubs and fleets that applied for the operator console. Approve with limits and features; every decision is audited.',
+    var type = CR.ui.select([['', 'All types'], ['TOUR_OPERATOR', 'Tour operator'], ['RENTAL_FLEET', 'Rental tours'], ['RIDING_SCHOOL', 'Riding school'], ['RIDING_CLUB', 'Riding club (older sign-up)'], ['CORPORATE_FLEET', 'Corporate fleet (older sign-up)']], state.type);
+    view.appendChild(ui.pageHead('Operators', 'Tour operators, rental tours and riding schools that applied for the operator console (older riding-club and fleet sign-ups stay as they are). Approve with limits and features, then verify the business before its trips go public; every decision is audited.',
       h('button.btn', { type: 'button', text: 'Templates per type', onclick: templatesDialog })));
     var banner = h('div');
     view.appendChild(banner);
@@ -189,6 +189,31 @@
       }
       act.appendChild(buttons);
       view.appendChild(act);
+      // v3.62 (operatorsV2): verification before public trips, and rider reports (3 open reports pause public trips; live rides never pause).
+      if (o.status === 'APPROVED') {
+        var trust = h('div.card.op-gap', h('div.card__head', h('h2', { text: 'Verification and reports' }), h('p', { text: 'Trips stay private drafts until the business is verified. Three open reports pause public trips; live rides keep running.' })), ui.loading());
+        view.appendChild(trust);
+        api('GET', '/admin/operators/' + encodeURIComponent(o.operatorId) + '/reports').then(function (t) {
+          while (trust.childNodes.length > 1) trust.removeChild(trust.lastChild);
+          trust.appendChild(h('p', ui.chip(t.verified ? 'Verified business' : 'Not verified yet', t.verified ? 'ok' : 'warn'), ' ', t.paused ? h('span.chip.chip--bad', { text: 'Public trips paused' }) : null));
+          var open = t.reports.filter(function (x) { return x.status === 'OPEN'; });
+          if (!t.reports.length) trust.appendChild(h('p.empty', { text: 'No reports.' }));
+          else trust.appendChild(h('div.table-wrap', h('table.table', h('thead', h('tr', h('th', { text: 'When' }), h('th', { text: 'Reason' }), h('th', { text: 'Note' }), h('th', { text: 'Status' }))),
+            h('tbody', t.reports.map(function (x) { return h('tr', h('td.nowrap', { text: date(x.at, true) }), h('td', { text: x.reasonLabel || x.reason }), h('td', { text: x.note || '-' }), h('td', { text: x.status === 'OPEN' ? 'Open' : 'Resolved' })); })))));
+          var row = h('div.row.row--end.op-gap');
+          row.appendChild(h('button.btn' + (t.verified ? '' : '.btn--primary'), { type: 'button', text: t.verified ? 'Remove verification' : 'Verify business', onclick: function () {
+            ui.confirm(t.verified ? 'Remove verification?' : 'Verify ' + o.name + '?', t.verified ? 'Public trips go back to private drafts until verified again.' : 'Checked the business is real: its trips can go public.', t.verified ? 'Remove' : 'Verify').then(function (ok) {
+              if (ok) run('/verify', 'POST', { verified: !t.verified }, t.verified ? 'Verification removed.' : 'Verified.').catch(function (e) { ui.toast(e.message, true); });
+            });
+          } }));
+          if (open.length || t.paused) row.appendChild(h('button.btn', { type: 'button', text: 'Resolve open reports' + (t.paused ? ' and resume trips' : ''), onclick: function () {
+            ui.confirm('Resolve ' + open.length + ' open reports?', 'Marks them resolved' + (t.paused ? ' and lets public trips show again.' : '.'), 'Resolve').then(function (ok) {
+              if (ok) run('/reports/resolve', 'POST', {}, 'Reports resolved.').catch(function (e) { ui.toast(e.message, true); });
+            });
+          } }));
+          trust.appendChild(row);
+        }).catch(function (e) { while (trust.childNodes.length > 1) trust.removeChild(trust.lastChild); trust.appendChild(ui.error(e)); });
+      }
     }).catch(function (e) { clear(view).appendChild(ui.error(e)); });
   }
 

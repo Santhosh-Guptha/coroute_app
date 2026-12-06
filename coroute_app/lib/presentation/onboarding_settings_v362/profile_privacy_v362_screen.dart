@@ -79,6 +79,7 @@ class _ProfilePrivacyV362ScreenState extends State<ProfilePrivacyV362Screen> {
       title: ProfilePrivacyV362Screen.title,
       // v3.62 QA: the title once (the hero repeated it); its line is the header's subtitle.
       subtitle: 'Everyone sees your ride summary. You choose what friends see. Each switch saves at once.',
+      subtitleMaxLines: 4, // v3.62 QA6: it was cut after "You..." at x1.3
       children: [
         // Everyone, always: read only (a tick, never a switch).
         OsSection(key: const Key('wsw_everyone'), title: 'Everyone · always', children: [

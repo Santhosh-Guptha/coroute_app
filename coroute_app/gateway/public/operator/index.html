@@ -12,6 +12,7 @@
 <link rel="stylesheet" href="/operator/operator.css">
 <script defer src="/operator/map.js"></script>
 <script defer src="/operator/operator.js"></script>
+<script defer src="/operator/console_v2.js"></script>
 </head>
 <body>
 <noscript><p class="noscript">The CoRoute operator console needs JavaScript.</p></noscript>
@@ -20,7 +21,7 @@
   <form id="signin-form" class="signin__card" novalidate>
     <div class="brandline"><img src="/favicon.svg" alt="" width="36" height="36"><span>CoRoute <b>Operator</b></span></div>
     <h1>Sign in</h1>
-    <p class="muted">For approved tour operators, clubs and fleets, and their co-organisers. Use the account you ride with.</p>
+    <p class="muted">For approved tour operators, rental tours and riding schools, and their managers. Use the account you ride with.</p>
     <label class="field"><span>Email or callsign</span><input id="signin-id" name="identifier" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
     <label class="field"><span>Password</span><input id="signin-pw" name="password" type="password" autocomplete="current-password" required></label>
     <p id="signin-error" class="form-error" role="alert" hidden></p>
@@ -53,11 +54,17 @@
     <select id="op-switch" class="select--sm" aria-label="Operator" hidden></select>
     <nav id="nav" class="nav" aria-label="Sections">
       <a href="#/overview" data-section="overview">Overview</a>
+      <a href="#/trips" data-section="trips" data-v2 hidden>Trips &amp; departures</a>
+      <a href="#/requests" data-section="requests" data-v2 hidden>Requests <span class="navbadge" id="req-badge" hidden></span></a>
+      <a href="#/liveops" data-section="liveops" data-v2 hidden>Live ops <span class="navbadge" id="ops-badge" hidden>SOS</span></a>
       <a href="#/roster" data-section="roster">Roster</a>
       <a href="#/rides" data-section="rides">Rides</a>
       <a href="#/live" data-section="live">Live map <span class="navbadge" id="sos-badge" hidden>SOS</span></a>
       <a href="#/reports" data-section="reports">Attendance &amp; reports</a>
       <a href="#/broadcasts" data-section="broadcasts">Broadcasts</a>
+      <a href="#/team" data-section="team" data-v2 hidden>Team &amp; roles</a>
+      <a href="#/leads" data-section="leads" data-v2 hidden>Assign leads</a>
+      <a href="#/account" data-section="account" data-v2 hidden>Business details</a>
     </nav>
     <div class="side__foot">
       <div id="whoami" class="whoami"></div>

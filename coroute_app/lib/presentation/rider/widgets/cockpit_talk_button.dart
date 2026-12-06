@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../domain/notify/status_text.dart';
 import 'package:flutter/services.dart';
 import 'package:permission_handler/permission_handler.dart' show openAppSettings;
 import 'package:provider/provider.dart';
@@ -345,14 +346,14 @@ class _TalkOptions extends StatelessWidget {
             ChoiceChip(
               key: Key('talk_private_${r.userId}'),
               avatar: const Icon(Icons.lock_rounded, size: 16),
-              label: Text(r.name.split(' ').first),
+              label: Text(StatusText.safetyNameOr(r.name, 'Rider')),
               selected: target == r.userId,
               materialTapTargetSize: MaterialTapTargetSize.padded,
               onSelected: (_) => ic.setTalkTarget(userId: r.userId, name: r.name),
             ),
         ]),
         const SizedBox(height: Space.s4),
-        Text(target == null ? 'The whole group hears you.' : 'Private: only ${ic.talkTargetName?.split(' ').first ?? 'this rider'} hears you.',
+        Text(target == null ? 'The whole group hears you.' : 'Private: only ${StatusText.safetyNameOr(ic.talkTargetName, 'this rider')} hears you.',
             style: AppText.caption),
         if (settings != null) ...[
           const SizedBox(height: Space.s16),

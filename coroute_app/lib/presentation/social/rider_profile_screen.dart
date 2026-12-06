@@ -6,6 +6,7 @@ import '../../core/ui/ui.dart';
 import '../../data/services/api_client.dart';
 import '../../data/services/friends_service.dart';
 import '../../data/services/trip_plans_service.dart';
+import '../../domain/notify/status_text.dart';
 import '../../domain/social/person_ref.dart';
 import '../../domain/social/username_rules.dart';
 import '../../domain/trips/trip_plan.dart';
@@ -24,6 +25,11 @@ import '../../domain/road_cred/riding_privacy.dart';
 import '../../domain/road_cred/road_cred_models.dart';
 import '../onboarding_settings_v362/profile_insta_v362.dart';
 import '../road_cred/road_cred_widgets.dart';
+// v3.62 Bold / Calm layouts (owner, 5 Dec 2026)
+import '../../domain/home/home_v3_stories.dart' show AppLayout;
+import '../home_v3/home_v3_parts.dart' show V3Hero;
+import '../layouts_v3/settings_profile/layouts_v3.dart';
+import '../layouts_v3/settings_profile/profile_bold_v3.dart';
 
 part 'rider_profile_v362.dart';
 
@@ -339,7 +345,7 @@ class _RiderProfileScreenState extends State<RiderProfileScreen> {
               key: const Key('profile_message'),
               label: 'Message',
               icon: Icons.chat_bubble_outline_rounded,
-              onPressed: () => ChatThreadScreen.openWithFriend(context, username: p.username, avatarUrl: p.avatarUrl),
+              onPressed: () => ChatThreadScreen.openWithFriend(context, username: p.username, displayName: p.displayName, avatarUrl: p.avatarUrl),
             ));
             gap();
           }
@@ -434,7 +440,7 @@ class _RiderProfileScreenState extends State<RiderProfileScreen> {
               const SizedBox(height: 8),
               Row(
                 children: [
-                  Expanded(child: DsStatCell(label: 'Riding hours', value: '${(p.ridingHours ?? 0).round()} h')),
+                  Expanded(child: DsStatCell(label: 'Riding hours', value: p.ridingHours == null ? '-' : '${p.ridingHours!.round()} h')),
                   const SizedBox(width: 8),
                   Expanded(child: DsStatCell(label: 'Rider score', value: p.score == null ? '-' : '${p.score}')),
                 ],
@@ -442,7 +448,7 @@ class _RiderProfileScreenState extends State<RiderProfileScreen> {
             ],
           ] else if (p.relation != 'SELF' && p.relation != 'BLOCKED') ...[
             const SizedBox(height: Space.s16),
-            Text(p.publicStats ? 'Ride totals are shown to friends only.' : '${p.username} keeps ride totals for friends.',
+            Text(p.publicStats ? 'Ride totals are shown to friends only.' : '${_totalsName(p.displayName)} keeps ride totals for friends.',
                 style: AppText.caption.copyWith(color: AppTheme.text2)),
           ],
           if (p.relation == 'FRIENDS') ...[
@@ -466,4 +472,10 @@ class _RiderProfileScreenState extends State<RiderProfileScreen> {
       ),
     );
   }
+}
+
+// v3.62: the "keeps ride totals" line names the rider by the short-name rule, never the username.
+String _totalsName(String? displayName) {
+  final s = StatusText.safetyName(displayName ?? '');
+  return s.isEmpty ? 'This rider' : s;
 }

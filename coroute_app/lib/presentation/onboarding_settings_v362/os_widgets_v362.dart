@@ -289,7 +289,10 @@ class OsCall112 extends StatelessWidget {
 /// A plain screen frame for wave 6: header with back, then a scrolling column (content width 640), an optional
 /// bottom action pinned under it.
 class OsPage extends StatelessWidget {
-  const OsPage({super.key, required this.title, this.subtitle, required this.children, this.onBack, this.trailing, this.bottom, this.pageKey});
+  const OsPage({super.key, required this.title, this.subtitle, required this.children, this.onBack, this.trailing, this.bottom, this.pageKey, this.subtitleMaxLines = 1});
+
+  /// v3.62 QA6: see [DsScreenHeader.subtitleMaxLines].
+  final int subtitleMaxLines;
   final String title;
   final String? subtitle;
   final List<Widget> children;
@@ -309,7 +312,7 @@ class OsPage extends StatelessWidget {
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
-              child: DsScreenHeader(title: title, subtitle: subtitle, onBack: onBack ?? () => Navigator.maybePop(context), trailing: trailing),
+              child: DsScreenHeader(title: title, subtitle: subtitle, subtitleMaxLines: subtitleMaxLines, onBack: onBack ?? () => Navigator.maybePop(context), trailing: trailing),
             ),
             Expanded(
               child: ListView(

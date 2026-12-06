@@ -31,33 +31,41 @@ class HudMetric extends StatelessWidget {
   final Color? valueColor;
   final bool big;
 
+  /// v3.62 QA6: the gap on each side of a value, so two metrics never touch.
+  static const double sideGap = 4;
+
   @override
   Widget build(BuildContext context) {
     return Semantics(
       label: '$label $value${unit == null ? '' : ' $unit'}',
       excludeSemantics: true,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text.rich(
-              TextSpan(children: [
-                TextSpan(text: value),
-                if (unit != null) TextSpan(text: ' $unit', style: AppText.label.copyWith(fontSize: big ? 14 : 12)),
-              ]),
-              maxLines: 1,
-              style: AppText.metric.copyWith(
-                fontSize: big ? 26 : 20,
-                height: 1.15,
-                color: valueColor ?? AppTheme.text,
-                fontFeatures: const [FontFeature.tabularFigures()],
+      // v3.62 QA6 (duo_dark_cockpit_sos.png): at x1.3 the scaled-down values filled their cells edge to edge, so
+      // "0:00" and "0.0 km" (and "Moving" / "Ridden") ran together across the divider. A side gap keeps them apart.
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: HudMetric.sideGap),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text.rich(
+                TextSpan(children: [
+                  TextSpan(text: value),
+                  if (unit != null) TextSpan(text: ' $unit', style: AppText.label.copyWith(fontSize: big ? 14 : 12)),
+                ]),
+                maxLines: 1,
+                style: AppText.metric.copyWith(
+                  fontSize: big ? 26 : 20,
+                  height: 1.15,
+                  color: valueColor ?? AppTheme.text,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
               ),
             ),
-          ),
-          const SizedBox(height: 2),
-          FittedBox(fit: BoxFit.scaleDown, child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.caption)),
-        ],
+            const SizedBox(height: 2),
+            FittedBox(fit: BoxFit.scaleDown, child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.caption)),
+          ],
+        ),
       ),
     );
   }

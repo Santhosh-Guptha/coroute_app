@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../domain/notify/status_text.dart';
 
 import '../../widgets/person.dart';
 import 'package:flutter/services.dart';
@@ -515,7 +516,7 @@ class CompactConvoyRoster extends StatelessWidget {
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          isMe ? 'You' : r.name.split(' ').first,
+                          isMe ? 'You' : StatusText.safetyNameOr(r.name, 'Rider'),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(

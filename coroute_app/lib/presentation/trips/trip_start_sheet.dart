@@ -5,6 +5,8 @@ import '../../core/theme/app_theme.dart';
 import '../../core/ui/ui.dart';
 import '../../data/services/trip_plans_service.dart';
 import '../../domain/trips/trip_plan.dart';
+import '../garage/complete_bike_sheet.dart' show BikeGateResult;
+import '../ride_ready/ride_ready_screen.dart'; // v3.62 fix C
 import '../widgets/person.dart';
 import 'trip_widgets.dart';
 
@@ -30,6 +32,16 @@ class _TripStartSheetState extends State<TripStartSheet> {
     setState(() => _busy = true);
     final svc = context.read<TripPlansService>();
     final nav = Navigator.of(context);
+    // v3.62 fix C (redesignV362 on): planning asked nothing, so the one "Ready to ride" screen asks here, where the
+    // ride starts (permissions, the first-ride phone check, safety items). Off: unchanged.
+    if (RideReadyGate.enabled) {
+      final r = await RideReadyGate.ensure(context);
+      if (!mounted) return;
+      if (r == BikeGateResult.cancelled) {
+        setState(() => _busy = false);
+        return;
+      }
+    }
     final r = await svc.start(widget.trip.tripId);
     if (!mounted) return;
     setState(() => _busy = false);

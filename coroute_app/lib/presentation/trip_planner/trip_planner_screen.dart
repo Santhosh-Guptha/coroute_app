@@ -37,6 +37,8 @@ import '../garage/complete_bike_sheet.dart'; // 3.55 mandatory bike details
 import '../../domain/intel/route_difficulty.dart'; // v3.62 route difficulty chip
 import '../checklist/pre_ride_checklist_screen.dart'; // v3.63 trip planning lite
 import 'stop_weather_list.dart';
+import '../../domain/trip_planner/trip_planner_models.dart' show PlannerOwner, PlannerOwnerKind; // v3.62 trip planner
+import 'planner/multi_day_planner_screen.dart';
 import '../weather/route_weather_widgets.dart'; // v3.64 route weather (#53)
 import '../../data/services/place_review_service.dart'; // v3.64 suggestions along the route
 import '../../domain/places/place_suggestion.dart';
@@ -50,6 +52,8 @@ import '../../data/services/crews_service.dart'; // v3.62 wave 3 one-page planne
 import '../clubs_v362/club_widgets_v362.dart' show ClubStamp;
 import '../home_trips_v362/ht_widgets_v362.dart';
 import '../home_trips_v362/trips_v362_screens.dart' show commuteScreenFor;
+import '../ride_ready/ride_ready_screen.dart'; // v3.62 fix C: one "Ready to ride" screen
+import '../../domain/ride/lone_wolf_rides.dart';
 
 part 'trip_planner_v362.dart';
 
@@ -66,6 +70,11 @@ class TripPlannerScreen extends StatefulWidget {
 
   /// v3.64 route editing: a saved plan to edit (prefilled; "Save route" sends PATCH /trips/:id). Null = a new trip.
   final TripDetail? editPlan;
+
+  /// v3.62 end-to-end trip planner: the generic multi-day planner for a trip (TRP id), a club / crew ride (crewId +
+  /// crd_ id) or an operator trip. Hosts get the planner; riders get the itinerary. Reused by club rides and operators.
+  static Future<void> open(BuildContext context, {required String ownerKind, required String ownerId, required String rideId}) =>
+      MultiDayPlannerScreen.open(context, PlannerOwner(PlannerOwnerKind.parse(ownerKind), ownerId, rideId));
 
   /// v3.60.0 review: the name a "Start right away" ride gets when the rider typed none, e.g. "Ride, 2 Dec".
   static String defaultRideName(DateTime now) {
@@ -473,6 +482,13 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
       if (!mounted) return;
       setState(() => _loadingMessage = null);
 
+      // v3.62 fix C (QA: "Lone wolf · Starts as soon as you tap" was followed by a sheet about sharing the ride code
+      // and a group speed limit): riding alone right now skips the group review; the Ready screen still runs.
+      if (RideReadyGate.enabled && _v362Alone && _startNow) {
+        await _launch(name);
+        return;
+      }
+
       // Stage 4: Return to exact trip creation review stage with all details restored
       final limit = await TripReviewSheet.show(
         context,
@@ -507,6 +523,29 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
 
   Future<void> _launch(String name) async {
     if (_launching) return;
+    // v3.62 fix C (redesignV362 on): one "Ready to ride" screen instead of the compatibility sheet, "Complete your
+    // bike", "Riders helping riders" and the checklist; a plan for later asks nothing (its Start asks).
+    if (RideReadyGate.enabled) {
+      if (_startNow) {
+        // Lone wolf "now" skipped the review: its after-dark and weather lines come with the Ready screen (or as a
+        // short start note when that screen does not open).
+        final notes = _v362Alone
+            ? TripReviewSheet.rideNotes(
+                context,
+                route: _route,
+                destinationLat: _destination?.lat,
+                destinationLng: _destination?.lng,
+                destinationName: _destination?.name ?? '',
+                namedStops: [for (final s in _stops) (s.name, s.lat, s.lng)],
+              )
+            : null;
+        final r = await RideReadyGate.ensure(context, notes: notes);
+        if (r == BikeGateResult.cancelled || !mounted) return;
+      }
+      if (!mounted) return;
+      await _create(name);
+      return;
+    }
     // v3.64 planned trips: a plan for later needs no location permission or pre-ride compatibility check yet (asked at Start).
     if (_startNow && !await PreRideCompatGate.ensure(context)) return;
     if (!mounted) return;
@@ -578,6 +617,8 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
       return;
     }
     if (!mounted) return;
+    // v3.62 fix C: a "Lone wolf" ride says "Solo" in the cockpit (nothing about it is on the wire).
+    if (_v362Alone && _startNow) LoneWolfRides.add(convoy.groupId);
 
     // FEAT-MAP-01: Invisible Background Route Tile Prefetch
     // Seamlessly prefetch route corridor tiles in the background without blocking or showing separate download screens.

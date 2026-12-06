@@ -331,16 +331,15 @@ class InviteMethodsScreen extends StatelessWidget {
         const SizedBox(height: 6),
         Text(InviteTexts.qrHint, textAlign: TextAlign.center, style: AppText.caption),
         const SizedBox(height: 12),
-        Row(children: [
-          Expanded(child: DsButton(key: const Key('invite_share_text'), label: 'Share link', icon: Icons.ios_share_rounded, onPressed: quickShare)),
-          const SizedBox(width: 8),
-          Expanded(
-            child: OutlinedButton(
-              key: const Key('invite_make_card'),
-              onPressed: () => ShareStudioScreen.open(context, input),
-              style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(52)),
-              child: const Text('Make a card', textAlign: TextAlign.center),
-            ),
+        // v3.62 QA: side by side only when both labels fit on one line; stacked full width with big text. Size(0, 52)
+        // instead of a full-width minimum so FitRow can measure the label (FitRow sets the width itself).
+        FitRow(gap: 8, runGap: 8, children: [
+          DsButton(key: const Key('invite_share_text'), label: 'Share link', icon: Icons.ios_share_rounded, onPressed: quickShare),
+          OutlinedButton(
+            key: const Key('invite_make_card'),
+            onPressed: () => ShareStudioScreen.open(context, input),
+            style: OutlinedButton.styleFrom(minimumSize: const Size(0, 52)),
+            child: const Text('Make a card', textAlign: TextAlign.center),
           ),
         ]),
         const InvNote('Share link opens your phone\'s share list: WhatsApp, SMS and more.'),

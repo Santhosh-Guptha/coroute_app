@@ -35,6 +35,7 @@ const P = require('./people');
 const A = require('./avatars');
 const CV = require('./covers'); // v3.58 profile cover photo
 const PS = require('./profile_share'); // v3.62 "Who sees what"
+const RF = require('./friends_ride_feed'); // v3.62 Home "Pack stories"
 const { ChannelsManager } = require('./nearby_channel');
 const { stampEvent } = require('./push');
 
@@ -64,6 +65,9 @@ const round1 = (n) => Math.round(n * 10) / 10;
 // ------------------------------------------------------------------ ride totals
 const statsCache = new Map(); // userId -> { at, stats }
 const STATS_TTL_MS = 2 * 60000;
+// v3.62 Home "Pack stories": GET /me/friends/rides/feed per caller (userId -> { at, items }).
+const feedCache = new Map();
+const FEED_TTL_MS = 60000;
 
 /**
  * Ride totals from the stored trips (summary records are kept forever): one ride per group (the
@@ -107,7 +111,10 @@ function withRoadCredTotals(stats, counters) {
   if (!counters || typeof counters !== 'object') return stats;
   const rides = Math.max(0, Math.floor(Number(counters.rides) || 0));
   const km = Math.max(0, Number(counters.km) || 0);
-  return { ...stats, trips: Math.max(stats.trips, rides), totalKm: round1(Math.max(stats.totalKm, km)) };
+  // v3.62 QA6: `partial` = the Road cred counters know more rides / km than the stored trips, so the details built from
+  // the stored trips (longest ride, hours, average) would mislead ("3 km longest, 0 h" beside 60 rides / 6,314 km).
+  const partial = rides > stats.trips || km > stats.totalKm + 1;
+  return { ...stats, trips: Math.max(stats.trips, rides), totalKm: round1(Math.max(stats.totalKm, km)), ...(partial ? { partial: true } : {}) };
 }
 
 /** The Road cred counters kept on the rider's doc (null when none or unreadable; never builds or writes one). */
@@ -120,6 +127,12 @@ async function roadCredCountersOf(repo, userId) {
   } catch {
     return null;
   }
+}
+
+/** v3.62 QA6: the stats as the rider's own screens get them: the internal `partial` flag left out. */
+function ownStats(stats) {
+  const { partial, ...rest } = stats || {}; // eslint-disable-line no-unused-vars
+  return rest;
 }
 
 async function rideStatsOf(repo, userId, { fresh = false } = {}) {
@@ -383,13 +396,13 @@ function registerSocialRoutes({ r, repo, auth, hub = null, wrap, requireAdmin, f
         memberSince: Number(u.createdAt) || 0,
         inviteCode: code, inviteLink: code ? inviteLinkOf(code) : null, shareText: code ? shareTextOf(u.username, code) : null,
       },
-      stats: { ...(await rideStatsOf(repo, u.userId)), memberSince: Number(u.createdAt) || 0 },
+      stats: { ...ownStats(await rideStatsOf(repo, u.userId)), memberSince: Number(u.createdAt) || 0 },
     });
   }));
 
   r.get('/me/stats', profileLimiter, wrap(async (req, res) => {
     const u = await me(req);
-    res.set('Cache-Control', 'no-store').json({ ok: true, stats: { ...(await rideStatsOf(repo, u.userId, { fresh: req.query.fresh === '1' })), memberSince: Number(u.createdAt) || 0 } });
+    res.set('Cache-Control', 'no-store').json({ ok: true, stats: { ...ownStats(await rideStatsOf(repo, u.userId, { fresh: req.query.fresh === '1' })), memberSince: Number(u.createdAt) || 0 } });
   }));
 
   r.get('/users/username-available', availabilityLimiter, wrap(async (req, res) => {
@@ -619,7 +632,13 @@ function registerSocialRoutes({ r, repo, auth, hub = null, wrap, requireAdmin, f
     const s = await rideStatsOf(repo, t.userId);
     profile.stats = { trips: s.trips, totalKm: s.totalKm };
     const detail = vis.rideStats || vis.rideList || vis.lastRide ? rideDetail(await repo.listTripsForUser(t.userId, 1000).catch(() => [])) : null;
-    if (vis.rideStats) Object.assign(profile.stats, { ridingHours: s.ridingHours, longestTripKm: s.longestTripKm, avgTripKm: detail.avgTripKm, monthly: detail.monthly });
+    // v3.62 QA6: when the stored trips are only part of the rider's rides (s.partial), the average comes from the totals
+    // and the longest ride / hours (known only from those trips) are left out instead of showing "3 km" / "0 h".
+    if (vis.rideStats) {
+      Object.assign(profile.stats, s.partial
+        ? { avgTripKm: s.trips ? round1(s.totalKm / s.trips) : 0, monthly: detail.monthly }
+        : { ridingHours: s.ridingHours, longestTripKm: s.longestTripKm, avgTripKm: detail.avgTripKm, monthly: detail.monthly });
+    }
     if (vis.riderScore) {
       const score = await storedScoreOf(repo, t.userId);
       Object.assign(profile.stats, { score: score ? score.score : null, level: score ? score.level : null });
@@ -816,6 +835,45 @@ function registerSocialRoutes({ r, repo, auth, hub = null, wrap, requireAdmin, f
   // ---- People hub: search by username prefix, "People you rode with" ----
   /** Hidden from `uid` both ways: riders I blocked and riders who blocked me. */
   const hiddenFor = async (uid) => new Set([...(await F.blockedBy(soda, uid)).map((b) => b.blocked), ...(await F.blockersOf(soda, uid))]);
+
+  // v3.62 Home "Pack stories" (src/friends_ride_feed.js): friends' rides of the last 7 days, newest first, at most 20.
+  // Only friends whose "rideList" item is on; km only with "rideStats" on; blocks either way and accounts that are not
+  // active are left out; a coarse destination town only (never a place, start, route, speed or duration). Cached per
+  // caller for 60 s; a block or unfriend clears both riders' copies. Friends switch off: an empty list (no error on Home).
+  r.get('/me/friends/rides/feed', profileLimiter, wrap(async (req, res) => {
+    res.set('Cache-Control', 'private, no-store');
+    const uid = req.user.userId;
+    if (!isOn('friends')) return res.json({ ok: true, items: [] });
+    const hit = feedCache.get(uid);
+    if (hit && Date.now() - hit.at < FEED_TTL_MS) return res.json({ ok: true, items: hit.items });
+    const { friends: edges } = await F.listFor(soda, uid);
+    const hidden = await hiddenFor(uid);
+    const ids = [...new Set(edges.map((e) => (e.a === uid ? e.b : e.a)))].filter((id) => id && id !== uid && !hidden.has(id));
+    const friends = new Map();
+    if (ids.length) {
+      const users = await usersByIds(ids);
+      for (const id of ids) {
+        const u = users.get(id);
+        if (!u || (u.status && u.status !== 'ACTIVE')) continue;
+        const vis = PS.visibleTo(u, { friend: true });
+        if (!vis.rideList) continue;
+        friends.set(id, { displayName: firstNameOf(u.name), avatarUrl: avatarOf(u, flagsOf), showKm: vis.rideStats });
+      }
+    }
+    const now = Date.now();
+    const trips = [];
+    const list = [...friends.keys()];
+    for (let i = 0; i < list.length; i += 100) {
+      const rows = await soda.query('trips', { userId: { $in: list.slice(i, i + 100) }, endTimeEpochMs: { $gte: now - RF.WINDOW_MS } }, {
+        orderBy: [{ path: 'endTimeEpochMs', datatype: 'number', order: 'desc' }], limit: 300,
+      }).catch(() => []);
+      for (const row of rows) trips.push(row.value);
+    }
+    const items = RF.feedItems(trips, friends, now);
+    feedCache.set(uid, { at: now, items });
+    if (feedCache.size > 5000) feedCache.delete(feedCache.keys().next().value);
+    res.json({ ok: true, items });
+  }));
 
   r.get('/users/search', feature('friends'), searchLimiter, wrap(async (req, res) => {
     res.set('Cache-Control', 'private, no-store');
@@ -1021,6 +1079,7 @@ function registerSocialRoutes({ r, repo, auth, hub = null, wrap, requireAdmin, f
   r.delete('/friends/:username', friendWriteLimiter, wrap(async (req, res) => {
     const t = await U.findUserByUsername(repo, String(req.params.username || ''));
     const ok = !!t && await F.removeFriend(soda, req.user.userId, t.userId);
+    if (t) { feedCache.delete(req.user.userId); feedCache.delete(t.userId); } // v3.62 Pack stories
     res.json({ ok: true, removed: ok });
   }));
 
@@ -1035,6 +1094,7 @@ function registerSocialRoutes({ r, repo, auth, hub = null, wrap, requireAdmin, f
     // Unknown usernames answer the same (no enumeration through the block button).
     if (!t) return res.json({ ok: true, blocked: true });
     try { await F.block(soda, req.user.userId, t.userId); } catch (e) { return sendErr(res, e); }
+    feedCache.delete(req.user.userId); feedCache.delete(t.userId); // v3.62 Pack stories: a block hides rides at once
     res.json({ ok: true, blocked: true });
   }));
   r.delete('/blocks/:username', friendWriteLimiter, wrap(async (req, res) => {
@@ -1077,4 +1137,4 @@ function registerSocialRoutes({ r, repo, auth, hub = null, wrap, requireAdmin, f
   }));
 }
 
-module.exports = { attachSocial, registerSocialRoutes, rideTotals, withRoadCredTotals, searchKeyOf, firstNameOf, inviteLinkOf, friendInvitePage, _statsCache: statsCache };
+module.exports = { attachSocial, registerSocialRoutes, rideTotals, withRoadCredTotals, searchKeyOf, firstNameOf, inviteLinkOf, friendInvitePage, _statsCache: statsCache, _feedCache: feedCache };

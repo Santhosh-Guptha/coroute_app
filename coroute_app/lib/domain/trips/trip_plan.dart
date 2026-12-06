@@ -95,6 +95,37 @@ class TripCounts {
   Map<String, int> toJson() => {'going': going, 'maybe': maybe, 'invited': invited, 'declined': declined};
 }
 
+/// v3.62 trip planner: a multi-day trip's day state. Each ride day is its own live ride: [nextDay] is the day Start
+/// begins (0 while a day is live or the trip is over), [currentDay] the day riding now, [ran] the days already ridden.
+class TripDays {
+  const TripDays({this.count = 0, this.rideDays = 0, this.currentDay = 0, this.nextDay = 0, this.ran = const []});
+  final int count;
+  final int rideDays;
+  final int currentDay;
+  final int nextDay;
+  final List<int> ran;
+
+  bool get multi => count > 1;
+
+  static TripDays? fromJson(Object? raw) {
+    if (raw is! Map) return null;
+    int n(Object? v) => v is num ? v.toInt().clamp(0, 99) : 0;
+    final d = TripDays(
+      count: n(raw['count']),
+      rideDays: n(raw['rideDays']),
+      currentDay: n(raw['currentDay']),
+      nextDay: n(raw['nextDay']),
+      ran: raw['ran'] is List ? [for (final x in raw['ran'] as List) if (x is num) x.toInt()] : const [],
+    );
+    return d.count > 0 ? d : null;
+  }
+
+  Map<String, Object?> toJson() => {'count': count, 'rideDays': rideDays, 'currentDay': currentDay, 'nextDay': nextDay, 'ran': ran};
+
+  /// "Start Day 2" on a multi-day trip; "Start ride" otherwise.
+  static String startLabel(TripDays? d) => d != null && d.multi && d.nextDay > 0 ? 'Start Day ${d.nextDay}' : 'Start ride';
+}
+
 class TripSummary {
   final String tripId;
   final String name;
@@ -127,6 +158,9 @@ class TripSummary {
   /// v3.57.7 the meeting point's name (the calendar entry's place); '' when none.
   final String meetingPointName;
 
+  /// v3.62 trip planner: the multi-day state (gateway `days`); null for a one-day trip or an older gateway.
+  final TripDays? days;
+
   const TripSummary({
     required this.tripId,
     this.name = 'Trip',
@@ -150,6 +184,7 @@ class TripSummary {
     this.chatCanSend = false,
     this.rideKind = RideKind.together,
     this.meetingPointName = '',
+    this.days,
   });
 
   factory TripSummary.fromJson(Map raw) => TripSummary(
@@ -177,6 +212,7 @@ class TripSummary {
         meetingPointName: _str(raw['meetingPointName']).isNotEmpty
             ? _str(raw['meetingPointName'])
             : (raw['meetingPoint'] is Map ? _str((raw['meetingPoint'] as Map)['name']) : ''),
+        days: TripDays.fromJson(raw['days']),
       );
 
   Map<String, Object?> toJson() => {
@@ -208,6 +244,7 @@ class TripSummary {
         if (chatId.isNotEmpty) 'chatCanSend': chatCanSend,
         'rideKind': rideKind.wire,
         if (meetingPointName.isNotEmpty) 'meetingPointName': meetingPointName,
+        if (days != null) 'days': days!.toJson(),
       };
 
   bool get isHostish => myRole == TripRole.host || myRole == TripRole.cohost;
@@ -243,6 +280,7 @@ class TripSummary {
         chatCanSend: chatCanSend,
         rideKind: rideKind,
         meetingPointName: meetingPointName,
+        days: days,
       );
 
   /// v3.64 trip chat access for this trip.
@@ -633,7 +671,12 @@ class TripPush {
     'TRIP_READY', 'TRIP_LATE_HOST', 'TRIP_NOT_STARTED', 'TRIP_STARTED', 'TRIP_HEADING', 'TRIP_RUNNING_LATE', 'TRIP_MESSAGE',
     'TRIP_CHAT', // v3.64 a trip chat message (or a digest of several): opens the trip's chat
     'TRIP_CHECKLIST', // v3.57.7 the host asks me to finish the pre-ride checklist
+    'TRIP_PLAN_CHANGED', // v3.62 trip planner: the host published a change (stop, day, stay); club rides open the club ride
+    'TRIP_PLAN_B', // v3.62 trip planner: the host / trip lead switched a day to the weather Plan B (or back)
   };
+
+  /// v3.62 trip planner pushes. Data: ownerKind (trip / club / operator), ownerId, rideId, tripId? and crewId (club).
+  static const Set<String> plannerTypes = {'TRIP_PLAN_CHANGED', 'TRIP_PLAN_B'};
 
   /// Action ids a notification button may carry, and their labels (the native side shows the same words).
   static const Map<String, String> actionLabels = {

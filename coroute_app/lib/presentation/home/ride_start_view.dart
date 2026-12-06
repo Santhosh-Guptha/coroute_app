@@ -32,6 +32,7 @@ import '../account/email_verify_banner.dart';
 import '../../domain/invites/invites_v362.dart'; // v3.62 wave 4
 import '../home_trips_v362/ht_widgets_v362.dart';
 import '../invite_share_v362/inv_widgets_v362.dart';
+import '../ride_ready/ride_ready_screen.dart'; // v3.62 fix C: one "Ready to ride" screen
 
 part 'join_code_v362.dart';
 
@@ -83,6 +84,12 @@ class RideStartView extends StatelessWidget {
       if (_needsProfile(context.read<AuthService>())) {
         final ok = await openProfile(context);
         if (!ok || !context.mounted) return;
+      }
+      // v3.62 fix C (redesignV362 on): planning needs no ride-time permissions or phone checks; the one "Ready to
+      // ride" screen asks them where a ride really starts (planner Start, commute, a planned trip's Start, joining).
+      if (RideReadyGate.enabled) {
+        await RideKindPickerScreen.open(context, loneWolfNow: loneWolfNow);
+        return;
       }
       if (!await PreRideCompatGate.ensure(context)) return;
       if (!context.mounted) return;
@@ -740,7 +747,8 @@ Future<void> showJoinRideSheet(
       builder: (_) => JoinRideSheet(initialCode: initialCode),
     );
     if (joined != true || !navContext.mounted) return;
-    await PreRideChecklistSheet.show(navContext);
+    // v3.62 fix C: the Ready screen before the join already listed the checklist and "Riders helping riders".
+    if (!RideReadyGate.enabled) await PreRideChecklistSheet.show(navContext);
     if (!navContext.mounted) return;
     nav.popUntil((r) => r.isFirst);
   } finally {
@@ -788,14 +796,15 @@ class _JoinRideSheetState extends State<JoinRideSheet> {
     final auth = context.read<AuthService>();
     final convoyService = context.read<ConvoyService>();
 
-    if (!await PreRideCompatGate.ensure(context)) {
-      if (mounted) setState(() => _busy = false);
-      return;
-    }
-    if (!mounted) return;
-    // 3.55 mandatory bike details: a rider needs a complete bike ("Complete your bike", pre-filled);
-    // a pillion goes on and picks the bike they sit on after joining. SOS is never behind this.
-    final gate = await BikeGate.ensureReady(context, pillionAccount: auth.isPillion);
+    // v3.62 fix C: one "Ready to ride" screen with redesignV362 on (bike details optional there, "I'm riding pillion"
+    // kept); off, the old gates below unchanged.
+    final gate = await RideReadyGate.run(context, allowPillion: true, legacy: () async {
+      if (!await PreRideCompatGate.ensure(context)) return BikeGateResult.cancelled;
+      if (!mounted) return BikeGateResult.cancelled;
+      // 3.55 mandatory bike details: a rider needs a complete bike ("Complete your bike", pre-filled);
+      // a pillion goes on and picks the bike they sit on after joining. SOS is never behind this.
+      return BikeGate.ensureReady(context, pillionAccount: auth.isPillion);
+    });
     if (!mounted) return;
     if (gate == BikeGateResult.cancelled) {
       setState(() => _busy = false);

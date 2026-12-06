@@ -91,17 +91,12 @@ extension _AccountV362 on _AccountScreenState {
 
     final earned = cred == null ? const <RiderBadge>[] : ([...cred.earnedBadges]..sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0)));
 
-    return Scaffold(
-      key: const Key('profile_v362'),
-      backgroundColor: AppTheme.bg,
-      body: SafeArea(
-        bottom: false,
-        child: ContentWidth(
-          maxWidth: 640,
-          child: ListView(
-            physics: AppScrollBehavior.physics,
-            padding: EdgeInsets.fromLTRB(16, 8, 16, 96 + MediaQuery.paddingOf(context).bottom),
-            children: [
+    // v3.62 Bold / Calm layouts (owner, 5 Dec 2026; canvas Profile_Bold / Profile_Calm): Bold draws the head as the teal
+    // hero with the big centred picture and the stats card on its edge; Calm (and the switches off) is today's head.
+    // Same keys, words and taps in both; everything under the head is the same.
+    return AppLayoutBuilder(builder: (context, layout) {
+      final bold = layout == AppLayout.bold;
+      final head = <Widget>[
               ProfileTopBarV362(
                 key: const Key('pf_top_bar'),
                 title: handle.isNotEmpty ? handle : osT('v362.pf.main.title'),
@@ -160,11 +155,13 @@ extension _AccountV362 on _AccountScreenState {
                   ),
                 ]),
               ],
-              const SizedBox(height: Space.s12),
-              FitRow(children: [
-                DsButton(key: const Key('pf_edit_profile'), label: 'Edit profile', icon: Icons.edit_rounded, tone: DsButtonTone.outline, height: 48, fontSize: 15, onPressed: openEdit),
-                DsButton(key: const Key('pf_share_profile'), label: 'Share profile', icon: Icons.ios_share_rounded, tone: DsButtonTone.outline, height: 48, fontSize: 15, onPressed: _shareProfileV362),
-              ]),
+      ];
+      // Bold: Edit profile is the filled button (Profile_Bold).
+      final buttons = FitRow(children: [
+        DsButton(key: const Key('pf_edit_profile'), label: 'Edit profile', icon: Icons.edit_rounded, tone: bold ? DsButtonTone.brand : DsButtonTone.outline, height: 48, fontSize: 15, onPressed: openEdit),
+        DsButton(key: const Key('pf_share_profile'), label: 'Share profile', icon: Icons.ios_share_rounded, tone: DsButtonTone.outline, height: 48, fontSize: 15, onPressed: _shareProfileV362),
+      ]);
+      final rest = <Widget>[
               // Safety first: until every step is done, the slim banner stays above everything else.
               if (!checklist.complete) ...[
                 const SizedBox(height: Space.s12),
@@ -210,7 +207,7 @@ extension _AccountV362 on _AccountScreenState {
                   ),
               ]),
               const SizedBox(height: Space.s12),
-              ProfileTabsV362(key: const Key('pf_tabs'), tabs: [
+              ProfileTabsV362(key: const Key('pf_tabs'), segmented: bold, tabs: [
                 ProfileTabSpec(
                   id: 'rides',
                   label: 'Rides',
@@ -317,6 +314,8 @@ extension _AccountV362 on _AccountScreenState {
                 ),
                 if (context.featureOn('operators'))
                   OsRow(key: const Key('profile_operator'), icon: Icons.storefront_outlined, title: OperatorApplyScreen.rowTitle, onTap: () => OperatorApplyScreen.open(context)),
+                // v3.62 Operator mode for operator staff (owner, 6 Dec 2026); nothing shows for other riders.
+                if (context.featureOn('operators')) const OperatorModeRow(),
                 OsRow(key: Key(AccountScreen.helpRowKeys[0]), icon: Icons.help_outline_rounded, title: RateAndFeedback.feedbackTitle, sub: 'Help, report a problem, rate CoRoute', onTap: () => RateAndFeedback.openFeedback(context)),
                 OsRow(key: Key(AccountScreen.helpRowKeys[1]), icon: Icons.privacy_tip_outlined, title: PrivacyTermsSheet.title, onTap: () => PrivacyTermsSheet.show(context, meta)),
               ]),
@@ -352,10 +351,114 @@ extension _AccountV362 on _AccountScreenState {
               ),
               const SizedBox(height: 4),
               Text('Ride together. Stay safe.', style: AppText.caption, textAlign: TextAlign.center),
-            ],
+      ];
+      final bottomPad = 96 + MediaQuery.paddingOf(context).bottom;
+      return Scaffold(
+        key: const Key('profile_v362'),
+        backgroundColor: AppTheme.bg,
+        body: SafeArea(
+          bottom: false,
+          child: ContentWidth(
+            maxWidth: 640,
+            child: ListView(
+              physics: AppScrollBehavior.physics,
+              padding: bold ? EdgeInsets.only(bottom: bottomPad) : EdgeInsets.fromLTRB(16, 8, 16, bottomPad),
+              children: bold
+                  ? [
+                      _boldHeadV3(
+                        context,
+                        handle: handle,
+                        name: name,
+                        label: username.isNotEmpty ? username : name,
+                        avatarUrl: photosOn ? profile?.avatarUrl : null,
+                        cred: cred,
+                        garage: garage,
+                        isPillion: auth.isPillion,
+                        since: since,
+                        bio: (profile?.bio ?? '').isNotEmpty ? profile!.bio : auth.bio,
+                        city: (profile?.city ?? '').isNotEmpty ? profile!.city : auth.city,
+                        stats: headerStats,
+                        onStat: {
+                          'rides': () => _push(const TripHistoryScreen()),
+                          if (peopleOn) 'friends': () => PeopleScreen.open(context),
+                        },
+                        openEdit: openEdit,
+                      ),
+                      for (final w in [buttons, ...rest]) Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: w),
+                    ]
+                  : [...head, const SizedBox(height: Space.s12), buttons, ...rest],
+            ),
           ),
         ),
+      );
+    });
+  }
+
+  /// v3.62 Profile · Bold head (canvas Profile_Bold): the same keys, words and taps as today's head.
+  Widget _boldHeadV3(
+    BuildContext context, {
+    required String handle,
+    required String name,
+    required String label,
+    required String? avatarUrl,
+    required RoadCredSummary? cred,
+    required GarageService garage,
+    required bool isPillion,
+    required String since,
+    required String? bio,
+    required String city,
+    required List<ProfileStat> stats,
+    required Map<String, VoidCallback> onStat,
+    required VoidCallback openEdit,
+  }) {
+    return ProfileBoldHeroV3(
+      key: const Key('pf_header'),
+      topBar: HeroTopBarV3(
+        key: const Key('pf_top_bar'),
+        title: handle.isNotEmpty ? handle : osT('v362.pf.main.title'),
+        onBack: _back,
+        trailing: [
+          HeroRoundButtonV3(key: const Key('profile_settings'), icon: Icons.settings_rounded, label: 'Settings', onTap: () => SettingsScreen.open(context)),
+        ],
       ),
+      avatar: ProfileAvatarRingV362(
+        key: const Key('pf_avatar'),
+        label: label,
+        avatarUrl: avatarUrl,
+        level: cred?.level,
+        size: 120,
+        semanticLabel: 'Your profile picture${cred == null ? '' : ', ${cred.level.title}'}. Edit profile',
+        onTap: openEdit,
+      ),
+      name: Semantics(
+        header: true,
+        child: Text(name.isEmpty ? 'Your name' : name, key: const Key('pf_name'), maxLines: 2, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: ProfileBoldText.name),
+      ),
+      lines: [
+        ValueListenableBuilder(
+          valueListenable: garage.activeBikeNotifier,
+          builder: (context, bike, _) {
+            final line = [
+              if (isPillion) 'Pillion' else if (bike != null) bike.name,
+              if (since.isNotEmpty) since,
+            ].join(' · ');
+            return line.isEmpty ? const SizedBox.shrink() : Text(line, key: const Key('pf_ride_line'), textAlign: TextAlign.center, style: ProfileBoldText.line);
+          },
+        ),
+        ProfileAboutV362(key: const Key('pf_about'), bio: bio, city: city, onHero: V3Hero.onHero),
+      ],
+      pills: [
+        if (cred != null)
+          ProfilePillV362(
+            key: const Key('profile_road_cred'),
+            text: '${cred.level.title} · ${pfThousands(cred.roadPoints)} RP',
+            icon: Icons.military_tech_rounded,
+            semanticLabel: '${cred.level.title}, ${cred.roadPoints} Road points. Open levels',
+            onTap: () => RewHubScreen.open(context),
+          ),
+      ],
+      stats: stats,
+      onStat: onStat,
     );
   }
 

@@ -218,7 +218,10 @@ class TripPlansService extends ChangeNotifier with WidgetsBindingObserver {
       calendar?.sync(_trips.values).ignore();
     } on ApiException catch (e) {
       // 404 = an older gateway without planned trips: nothing to show, not an error.
-      _error = e.statusCode == 404 ? null : (e.isOffline ? 'No connection. Showing saved trips.' : e.message);
+      // v3.62 negative scenarios E-17: "Showing saved trips" only when trips are saved on the phone (first run offline).
+      _error = e.statusCode == 404
+          ? null
+          : (e.isOffline ? (_trips.isEmpty ? 'No connection. Check your internet and try again.' : 'No connection. Showing saved trips.') : e.message);
       if (e.statusCode == 404) _loadedOnce = true;
     } catch (_) {
       _error = 'Could not load your trips.';

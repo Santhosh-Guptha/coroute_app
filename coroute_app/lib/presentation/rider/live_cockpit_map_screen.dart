@@ -1,4 +1,5 @@
 import '../../data/services/ride_essentials_coordinator.dart';
+import '../../domain/notify/status_text.dart';
 import '../../data/services/route_essentials_service.dart';
 import 'package:coroute_app/presentation/ride/essentials_sheet.dart';
 import '../widgets/feature_switch.dart';
@@ -69,6 +70,7 @@ import '../../domain/notify/alert_policy.dart';
 import '../../domain/notify/alert_priority.dart';
 import '../../data/services/road_cred_service.dart';
 import '../../domain/ride/ride_facts.dart';
+import '../../domain/ride/lone_wolf_rides.dart'; // v3.62 fix C: "Solo" in the group strip
 import '../../domain/road/cockpit_layout.dart';
 import '../../domain/safety/effective_speed_limit.dart';
 import '../../domain/diag/diag_log.dart';
@@ -270,6 +272,10 @@ class LiveCockpitMapScreen extends StatefulWidget {
   /// v3.62 QA5 (item 10): Android Back during a ride. An open ride sheet is closed first; true when Back was used up
   /// here (the shell then does nothing else). Set by the shown cockpit.
   static bool handleBack() => _backHandler?.call() ?? false;
+
+  /// v3.62 QA6 SAFETY: whether the top column (top bar + alert cards) is hidden by the tap-to-declutter. Never while a
+  /// critical alert (an SOS / crash banner) is on top: the emergency banner must stay on screen.
+  static bool hudHidden({required bool chromeHidden, required bool criticalTop}) => chromeHidden && !criticalTop;
   static bool Function()? _backHandler;
 
   @override
@@ -3717,7 +3723,7 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
         child: RideAlert(
           tier: AlertTier.important,
           title: OffRouteGroupMonitor.title,
-          message: target == null ? 'No recent position from the group.' : 'The group is near ${target.peer.name.split(' ').first}.',
+          message: target == null ? 'No recent position from the group.' : 'The group is near ${StatusText.safetyNameOr(target.peer.name, 'a rider')}.',
           actionLabel: target == null ? null : 'Route to group',
           onAction: target == null ? null : () => _routeToGroup(convoy, me),
           moreActions: [
@@ -4219,6 +4225,12 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
     // v3.62 QA (S2): a critical alert (my SOS, another rider's SOS / crash) goes right under the top bar, above the
     // lower-priority cards (permission warning, offline, public ride...), so it shows at once and fully on screen.
     final criticalTop = topSlot != null && topSlot.tier == AlertTier.critical;
+    // v3.62 QA6 SAFETY: any open alert of the group (an SOS, a crash, a Calm Alerts check "may have fallen") or my own
+    // SOS being sent keeps the top column (banner / check cards) on screen through a map tap.
+    final hudHidden = LiveCockpitMapScreen.hudHidden(
+      chromeHidden: _chromeHidden,
+      criticalTop: criticalTop || convoy.activeAlerts.any((a) => !a.resolved) || service.pendingSos != null,
+    );
     if (!criticalTop && _criticalBottom.value != 0) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _criticalBottom.value = 0;
@@ -4545,20 +4557,34 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
             // sheet; only this Positioned follows the drag (the column is built once per frame).
             // Empty space inside stays click-through to the map.
             ListenableBuilder(
-              listenable: _sheetTop,
+              listenable: _sheetMotion,
               builder: (_, hud) {
                 final hudTop = topInset + Space.s8;
-                final hudBottom = side ? bottomInset + Space.s8 : _clampSafe(_sheetTop.value + Space.s8, 0, h - hudTop - 48);
+                // v3.62 QA6 (r67): with the sheet open the SOS button (riding on the sheet's edge) sat on the "How much
+                // fuel" card. While the sheet is open and no critical alert shows, the cards end above the SOS button
+                // (same place as its Positioned below). Collapsed, nothing changes (the cards keep their room). With a
+                // critical alert the sheet's largest size already keeps SOS under the banner ([_emergencySheetMax]), and
+                // the banner is never clipped for it.
+                final sosClear = !side && !criticalTop && !_chromeHidden && _sheetExpansion.value > 0.02
+                    ? _clampSafe(_sheetTop.value + Space.s12, bottomInset + Space.s12, h - sosSize - topInset - Space.s8) + sosSize + Space.s8
+                    : 0.0;
+                final hudBottom = side
+                    ? bottomInset + Space.s8
+                    : _clampSafe(math.max(_sheetTop.value + Space.s8, sosClear), 0, h - hudTop - 48);
                 return Positioned(
                   top: hudTop,
                   left: (side ? panelW : leftInset) + Space.s12,
                   right: rightInset + Space.s12,
                   bottom: hudBottom,
+                  // v3.62 QA6 SAFETY (r77): one tap on the map during an SOS hid the red emergency banner too. While a
+                  // critical alert is on top (my SOS, another rider's SOS / crash, assistance) the top column never
+                  // hides; only the non-critical chrome (sheet, control column, Orbit) does.
+                  key: const Key('cockpit_hud_column'),
                   child: AnimatedOpacity(
-                    opacity: _chromeHidden ? 0 : 1,
+                    opacity: hudHidden ? 0 : 1,
                     duration: Motion.screen,
                     child: IgnorePointer(
-                      ignoring: _chromeHidden,
+                      ignoring: hudHidden,
                       child: ClipRect(
                         clipper: const _HudBottomClipper(),
                         child: OverflowBox(
@@ -4662,6 +4688,8 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
                         child: RideTogetherGroupStrip(
                           riderCount: RideFacts.activeBikeCount(convoy.riders),
                           bikeCount: RideFacts.activeBikeCount(convoy.riders),
+                          // v3.62 fix C: a one-seat or "Lone wolf" ride nobody joined says "Solo".
+                          solo: LoneWolfRides.showSolo(soloRide: convoy.isSoloRide, groupId: convoy.groupId, bikes: RideFacts.activeBikeCount(convoy.riders)),
                           spread: rtSvc.spreadSummary,
                           activeMeetPoint: rtSvc.activeMeetPoint,
                           statusBanner: rtSvc.statusBanner,
@@ -4836,7 +4864,7 @@ class _LiveCockpitMapScreenState extends State<LiveCockpitMapScreen>
                       }
                       final d = GeoMath.haversine(me.lat, me.lng, leadRider.lat, leadRider.lng);
                       if (d <= 600) return const SizedBox.shrink();
-                      final first = leadRider.name.split(' ').first;
+                      final first = StatusText.safetyNameOr(leadRider.name, 'the Lead');
                       return Padding(
                         padding: const EdgeInsets.only(top: Space.s8),
                         child: DsCard(
@@ -6651,8 +6679,8 @@ class RiderMapMarker extends StatelessWidget {
   Widget build(BuildContext context) {
     final bike = bikeRider ?? rider;
     final mePillion = isMe && bike.userId != rider.userId;
-    final first = bike.name.split(' ').first;
-    final pillionFirst = pillion == null ? '' : (mePillion ? 'You' : pillion!.name.split(' ').first);
+    final first = StatusText.safetyNameOr(bike.name, '');
+    final pillionFirst = pillion == null ? '' : (mePillion ? 'You' : StatusText.safetyNameOr(pillion!.name, ''));
     final isTunnel = rider.isTunnelCoasting;
     final isMesh = rider.isMeshPeer;
     final speedBadge = riderMapSpeedLabel(rider, status: status, nowMs: nowMs, smoother: RiderSpeedDisplay.shared);

@@ -63,6 +63,10 @@
    "name": "Community and chat"
   },
   {
+   "id": "chat",
+   "name": "Chat"
+  },
+  {
    "id": "safety",
    "name": "Safety centre"
   },
@@ -81,9 +85,85 @@
   {
    "id": "reviews",
    "name": "Reviews and feedback"
+  },
+  {
+   "id": "clubrides",
+   "name": "Club rides"
+  },
+  {
+   "id": "communityrides",
+   "name": "Community rides"
+  },
+  {
+   "id": "operators",
+   "name": "Operators"
   }
  ],
  "boards": {
+  "Explore_Bold.dc.html": {
+   "x": 0,
+   "y": 2400,
+   "w": 862,
+   "h": 2190,
+   "title": "Explore tab: Bold layout (Home B2 language: full-bleed hero, overlapping card, picture cards), light + notes - owner approved, 5 Dec 2026",
+   "page": "explore"
+  },
+  "Explore_Bold_Dark.dc.html": {
+   "x": 922,
+   "y": 2400,
+   "w": 440,
+   "h": 2190,
+   "title": "Explore tab: Bold layout, dark - owner approved, 5 Dec 2026",
+   "page": "explore"
+  },
+  "Explore_Calm.dc.html": {
+   "x": 1482,
+   "y": 2400,
+   "w": 862,
+   "h": 1900,
+   "title": "Explore tab: Calm layout (Home B1 language: clean bands, quieter), light + notes - owner approved, 5 Dec 2026",
+   "page": "explore"
+  },
+  "Explore_Calm_Dark.dc.html": {
+   "x": 2404,
+   "y": 2400,
+   "w": 440,
+   "h": 1900,
+   "title": "Explore tab: Calm layout, dark - owner approved, 5 Dec 2026",
+   "page": "explore"
+  },
+  "Ride_Bold.dc.html": {
+   "x": 0,
+   "y": 2100,
+   "w": 868,
+   "h": 1960,
+   "title": "Ride tab hub (centre key) + Ready to ride: Bold layout (Home B2 language: full-bleed hero, overlapping card, picture cards), light + notes - owner approved, 5 Dec 2026",
+   "page": "ride"
+  },
+  "Ride_Bold_Dark.dc.html": {
+   "x": 928,
+   "y": 2100,
+   "w": 440,
+   "h": 1960,
+   "title": "Ride tab hub (centre key) + Ready to ride: Bold layout, dark - owner approved, 5 Dec 2026",
+   "page": "ride"
+  },
+  "Ride_Calm.dc.html": {
+   "x": 1488,
+   "y": 2100,
+   "w": 868,
+   "h": 1850,
+   "title": "Ride tab hub (centre key) + Ready to ride: Calm layout (Home B1 language: clean bands, quieter), light + notes - owner approved, 5 Dec 2026",
+   "page": "ride"
+  },
+  "Ride_Calm_Dark.dc.html": {
+   "x": 2416,
+   "y": 2100,
+   "w": 440,
+   "h": 1850,
+   "title": "Ride tab hub (centre key) + Ready to ride: Calm layout, dark - owner approved, 5 Dec 2026",
+   "page": "ride"
+  },
   "Main.dc.html": {
    "x": 0,
    "y": 0,
@@ -210,6 +290,166 @@
    "w": 860,
    "h": 844,
    "title": "Large text x1.3 / x2",
+   "page": "home"
+  },
+  "Home_v3_A.dc.html": {
+   "x": 0,
+   "y": 2000,
+   "w": 940,
+   "h": 1480,
+   "title": "Home v3 A: ride-ready dashboard (light + notes)",
+   "page": "home"
+  },
+  "Home_v3_A_Empty.dc.html": {
+   "x": 1000,
+   "y": 2000,
+   "w": 440,
+   "h": 1480,
+   "title": "Home v3 A: empty state (new rider)",
+   "page": "home"
+  },
+  "Home_v3_A_Dark.dc.html": {
+   "x": 1500,
+   "y": 2000,
+   "w": 440,
+   "h": 1480,
+   "title": "Home v3 A: dark",
+   "page": "home"
+  },
+  "Home_v3_A_LargeText.dc.html": {
+   "x": 2000,
+   "y": 2000,
+   "w": 410,
+   "h": 1000,
+   "title": "Home v3 A: 360 dp, text x1.3",
+   "page": "home"
+  },
+  "Home_v3_B.dc.html": {
+   "x": 2590,
+   "y": 2000,
+   "w": 940,
+   "h": 1530,
+   "title": "Home v3 B: story feed (light + notes) - owner picked this direction, 5 Dec 2026",
+   "page": "home"
+  },
+  "Home_v3_B_Empty.dc.html": {
+   "x": 3590,
+   "y": 2000,
+   "w": 440,
+   "h": 1530,
+   "title": "Home v3 B: empty state (new rider)",
+   "page": "home"
+  },
+  "Home_v3_B_Dark.dc.html": {
+   "x": 4090,
+   "y": 2000,
+   "w": 440,
+   "h": 1530,
+   "title": "Home v3 B: dark",
+   "page": "home"
+  },
+  "Home_v3_B_LargeText.dc.html": {
+   "x": 4590,
+   "y": 2000,
+   "w": 410,
+   "h": 1100,
+   "title": "Home v3 B: 360 dp, text x1.3",
+   "page": "home"
+  },
+  "Home_v3_C.dc.html": {
+   "x": 5180,
+   "y": 2000,
+   "w": 940,
+   "h": 1660,
+   "title": "Home v3 C: map-first (light + notes)",
+   "page": "home"
+  },
+  "Home_v3_C_Empty.dc.html": {
+   "x": 6180,
+   "y": 2000,
+   "w": 440,
+   "h": 1420,
+   "title": "Home v3 C: empty state (new rider)",
+   "page": "home"
+  },
+  "Home_v3_C_Dark.dc.html": {
+   "x": 6680,
+   "y": 2000,
+   "w": 440,
+   "h": 1420,
+   "title": "Home v3 C: dark",
+   "page": "home"
+  },
+  "Home_v3_C_LargeText.dc.html": {
+   "x": 7180,
+   "y": 2000,
+   "w": 410,
+   "h": 1100,
+   "title": "Home v3 C: 360 dp, text x1.3",
+   "page": "home"
+  },
+  "Home_v3_B1.dc.html": {
+   "x": 0,
+   "y": 4400,
+   "w": 862,
+   "h": 1560,
+   "title": "Home v3 B1: classic stories (light + notes)",
+   "page": "home"
+  },
+  "Home_v3_B1_Dark.dc.html": {
+   "x": 922,
+   "y": 4400,
+   "w": 440,
+   "h": 1560,
+   "title": "Home v3 B1: classic stories, dark",
+   "page": "home"
+  },
+  "Home_v3_B2.dc.html": {
+   "x": 1482,
+   "y": 4400,
+   "w": 862,
+   "h": 1560,
+   "title": "Home v3 B2: bold hero (light + notes) - owner approved, 5 Dec 2026; Bold layout",
+   "page": "home"
+  },
+  "Home_v3_B2_Dark.dc.html": {
+   "x": 2404,
+   "y": 4400,
+   "w": 440,
+   "h": 1560,
+   "title": "Home v3 B2: bold hero, dark",
+   "page": "home"
+  },
+  "Home_v3_B3.dc.html": {
+   "x": 2964,
+   "y": 4400,
+   "w": 862,
+   "h": 1560,
+   "title": "Home v3 B3: dark night-ride (light + notes)",
+   "page": "home"
+  },
+  "Home_v3_B3_Dark.dc.html": {
+   "x": 3886,
+   "y": 4400,
+   "w": 440,
+   "h": 1560,
+   "title": "Home v3 B3: dark night-ride, dark",
+   "page": "home"
+  },
+  "Home_v3_B4.dc.html": {
+   "x": 4446,
+   "y": 4400,
+   "w": 862,
+   "h": 1560,
+   "title": "Home v3 B4: feed cards (light + notes)",
+   "page": "home"
+  },
+  "Home_v3_B4_Dark.dc.html": {
+   "x": 5368,
+   "y": 4400,
+   "w": 440,
+   "h": 1560,
+   "title": "Home v3 B4: feed cards, dark",
    "page": "home"
   },
   "Trip_OnePage.dc.html": {
@@ -466,6 +706,14 @@
    "w": 390,
    "h": 1800,
    "title": "Permissions list (later visits)",
+   "page": "perms"
+  },
+  "Ride_Ready.dc.html": {
+   "x": 5640,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Ready to ride (one screen before a ride)",
    "page": "perms"
   },
   "Profile_Main.dc.html": {
@@ -1100,6 +1348,70 @@
    "title": "Polls",
    "page": "community"
   },
+  "Community_Bold.dc.html": {
+   "x": 0,
+   "y": 2360,
+   "w": 1668,
+   "h": 2370,
+   "title": "Community \u00b7 Bold layout (hub + club page), light + notes - owner approved, 5 Dec 2026",
+   "page": "community"
+  },
+  "Community_Bold_Dark.dc.html": {
+   "x": 1728,
+   "y": 2360,
+   "w": 868,
+   "h": 2370,
+   "title": "Community \u00b7 Bold layout (hub + club page), dark - owner approved, 5 Dec 2026",
+   "page": "community"
+  },
+  "Community_Calm.dc.html": {
+   "x": 2716,
+   "y": 2360,
+   "w": 1668,
+   "h": 2020,
+   "title": "Community \u00b7 Calm layout (hub + club page), light + notes - owner approved, 5 Dec 2026",
+   "page": "community"
+  },
+  "Community_Calm_Dark.dc.html": {
+   "x": 4444,
+   "y": 2360,
+   "w": 868,
+   "h": 2020,
+   "title": "Community \u00b7 Calm layout (hub + club page), dark - owner approved, 5 Dec 2026",
+   "page": "community"
+  },
+  "Chat_Bold.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1668,
+   "h": 1160,
+   "title": "Chat \u00b7 Bold layout (list + one conversation), light + notes - owner approved, 5 Dec 2026",
+   "page": "chat"
+  },
+  "Chat_Bold_Dark.dc.html": {
+   "x": 1728,
+   "y": 0,
+   "w": 868,
+   "h": 1160,
+   "title": "Chat \u00b7 Bold layout (list + one conversation), dark - owner approved, 5 Dec 2026",
+   "page": "chat"
+  },
+  "Chat_Calm.dc.html": {
+   "x": 2716,
+   "y": 0,
+   "w": 1668,
+   "h": 1160,
+   "title": "Chat \u00b7 Calm layout (list + one conversation), light + notes - owner approved, 5 Dec 2026",
+   "page": "chat"
+  },
+  "Chat_Calm_Dark.dc.html": {
+   "x": 4444,
+   "y": 0,
+   "w": 868,
+   "h": 1160,
+   "title": "Chat \u00b7 Calm layout (list + one conversation), dark - owner approved, 5 Dec 2026",
+   "page": "chat"
+  },
   "Notif_Center.dc.html": {
    "x": 8930,
    "y": 0,
@@ -1476,6 +1788,86 @@
    "title": "Settings v2 dark",
    "page": "settings"
   },
+  "Settings_Bold.dc.html": {
+   "x": 0,
+   "y": 2660,
+   "w": 1300,
+   "h": 2500,
+   "title": "Settings home: Bold layout (Home B2 language), light + 360 dp x1.3 + notes - owner approved, 5 Dec 2026",
+   "page": "settings"
+  },
+  "Settings_Bold_Dark.dc.html": {
+   "x": 1360,
+   "y": 2660,
+   "w": 440,
+   "h": 2500,
+   "title": "Settings home: Bold layout, dark - owner approved, 5 Dec 2026",
+   "page": "settings"
+  },
+  "Settings_Calm.dc.html": {
+   "x": 1920,
+   "y": 2660,
+   "w": 1300,
+   "h": 1900,
+   "title": "Settings home: Calm layout (Home B1 language), light + 360 dp x1.3 + notes - owner approved, 5 Dec 2026",
+   "page": "settings"
+  },
+  "Settings_Calm_Dark.dc.html": {
+   "x": 3280,
+   "y": 2660,
+   "w": 440,
+   "h": 1900,
+   "title": "Settings home: Calm layout, dark - owner approved, 5 Dec 2026",
+   "page": "settings"
+  },
+  "Layout_Picker.dc.html": {
+   "x": 3840,
+   "y": 2660,
+   "w": 1730,
+   "h": 1120,
+   "title": "Settings > App > Layout: Bold vs Calm picker with live previews, light + 360 dp x1.3 + notes - owner approved, 5 Dec 2026",
+   "page": "settings"
+  },
+  "Layout_Picker_Dark.dc.html": {
+   "x": 5630,
+   "y": 2660,
+   "w": 868,
+   "h": 960,
+   "title": "Layout picker, dark - owner approved, 5 Dec 2026",
+   "page": "settings"
+  },
+  "Profile_Bold.dc.html": {
+   "x": 0,
+   "y": 2160,
+   "w": 1730,
+   "h": 1890,
+   "title": "Profile (own + friend view): Bold layout, light + 360 dp x1.3 + notes - owner approved, 5 Dec 2026",
+   "page": "profile"
+  },
+  "Profile_Bold_Dark.dc.html": {
+   "x": 1790,
+   "y": 2160,
+   "w": 868,
+   "h": 1890,
+   "title": "Profile (own + friend view): Bold layout, dark - owner approved, 5 Dec 2026",
+   "page": "profile"
+  },
+  "Profile_Calm.dc.html": {
+   "x": 2778,
+   "y": 2160,
+   "w": 1730,
+   "h": 1620,
+   "title": "Profile (own + friend view): Calm layout, light + 360 dp x1.3 + notes - owner approved, 5 Dec 2026",
+   "page": "profile"
+  },
+  "Profile_Calm_Dark.dc.html": {
+   "x": 4568,
+   "y": 2160,
+   "w": 868,
+   "h": 1620,
+   "title": "Profile (own + friend view): Calm layout, dark - owner approved, 5 Dec 2026",
+   "page": "profile"
+  },
   "Set_Home_v2_More.dc.html": {
    "x": 11280,
    "y": 0,
@@ -1603,9 +1995,289 @@
    "h": 844,
    "title": "Not yet, almost there",
    "page": "club"
+  },
+  "ClubRide_Host_Bold.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 4788,
+   "h": 1300,
+   "title": "Host a club ride: 8 steps \u00b7 Bold, light + notes + owner questions - owner approved, 5 Dec 2026",
+   "page": "clubrides"
+  },
+  "ClubRide_Host_Calm.dc.html": {
+   "x": 0,
+   "y": 1560,
+   "w": 4318,
+   "h": 1300,
+   "title": "Host a club ride: 8 steps \u00b7 Calm, light + notes - owner approved, 5 Dec 2026",
+   "page": "clubrides"
+  },
+  "ClubRide_Page_Bold.dc.html": {
+   "x": 0,
+   "y": 3120,
+   "w": 1768,
+   "h": 4220,
+   "title": "Club ride page (rider view) + 7 states \u00b7 Bold, light + notes - owner approved, 5 Dec 2026",
+   "page": "clubrides"
+  },
+  "ClubRide_Page_Bold_Dark.dc.html": {
+   "x": 1888,
+   "y": 3120,
+   "w": 868,
+   "h": 4220,
+   "title": "Club ride page + states \u00b7 Bold, dark - owner approved, 5 Dec 2026",
+   "page": "clubrides"
+  },
+  "ClubRide_Page_Calm.dc.html": {
+   "x": 0,
+   "y": 7600,
+   "w": 1768,
+   "h": 4060,
+   "title": "Club ride page (rider view) + 7 states \u00b7 Calm, light + notes - owner approved, 5 Dec 2026",
+   "page": "clubrides"
+  },
+  "ClubRide_Page_Calm_Dark.dc.html": {
+   "x": 1888,
+   "y": 7600,
+   "w": 868,
+   "h": 4060,
+   "title": "Club ride page + states \u00b7 Calm, dark - owner approved, 5 Dec 2026",
+   "page": "clubrides"
+  },
+  "ClubRide_Manage.dc.html": {
+   "x": 0,
+   "y": 11920,
+   "w": 3458,
+   "h": 1260,
+   "title": "Host management: requests, roster, message riders, edit or cancel + notes - owner approved, 5 Dec 2026",
+   "page": "clubrides"
+  },
+  "ClubRide_Cards.dc.html": {
+   "x": 0,
+   "y": 13440,
+   "w": 3028,
+   "h": 1180,
+   "title": "Where club rides appear: club Rides tab, Community, Explore, Home stories + notes - owner approved, 5 Dec 2026",
+   "page": "clubrides"
+  },
+  "CommunityRide_Bold.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 3928,
+   "h": 1240,
+   "title": "Community-hosted rides (crews, communities): crew Rides tab, who can host, crew visibility, member ride check, crew ride page, Community / Explore / Home \u00b7 Bold + notes + owner questions - owner approved, 6 Dec 2026",
+   "page": "communityrides"
+  },
+  "CommunityRide_Bold_Dark.dc.html": {
+   "x": 4048,
+   "y": 0,
+   "w": 1728,
+   "h": 1240,
+   "title": "Community-hosted rides \u00b7 Bold, dark - owner approved, 6 Dec 2026",
+   "page": "communityrides"
+  },
+  "CommunityRide_Calm.dc.html": {
+   "x": 0,
+   "y": 1500,
+   "w": 3458,
+   "h": 1240,
+   "title": "Community-hosted rides \u00b7 Calm, light + notes - owner approved, 6 Dec 2026",
+   "page": "communityrides"
+  },
+  "Pillion_Seats_Bold.dc.html": {
+   "x": 0,
+   "y": 3000,
+   "w": 4788,
+   "h": 1240,
+   "title": "Pillion seats: how are you coming, offer a seat, ride page seat counts, matching list, ask, rider says yes, host roster, looking for a seat \u00b7 Bold + notes + owner questions - owner approved, 6 Dec 2026",
+   "page": "communityrides"
+  },
+  "Pillion_Seats_Bold_Dark.dc.html": {
+   "x": 4908,
+   "y": 3000,
+   "w": 1728,
+   "h": 1240,
+   "title": "Pillion seats \u00b7 Bold, dark - owner approved, 6 Dec 2026",
+   "page": "communityrides"
+  },
+  "Pillion_Seats_Calm.dc.html": {
+   "x": 0,
+   "y": 4500,
+   "w": 4318,
+   "h": 1240,
+   "title": "Pillion seats \u00b7 Calm, light + notes - owner approved, 6 Dec 2026",
+   "page": "communityrides"
+  },
+  "Pillion_Scenarios.dc.html": {
+   "x": 0,
+   "y": 6000,
+   "w": 4788,
+   "h": 1910,
+   "title": "Pillion scenarios (16): safety, map, SOS/crash, comfort choices, cancel, no-show, swap, gear, fuel share, report, kudos, buddy, full for bikes, bikes vs people, check-in, privacy \u00b7 Bold + notes - owner approved, 6 Dec 2026",
+   "page": "communityrides"
+  },
+  "Pillion_Scenarios_Dark.dc.html": {
+   "x": 4908,
+   "y": 6000,
+   "w": 2588,
+   "h": 940,
+   "title": "Pillion scenarios (ride-day and safety) \u00b7 Bold, dark - owner approved, 6 Dec 2026",
+   "page": "communityrides"
+  },
+  "CommunityFeed_Bold.dc.html": {
+   "x": 0,
+   "y": 8170,
+   "w": 4388,
+   "h": 2330,
+   "title": "Public community feed, follow, posts, Upcoming trips (list + calendar), Interested, early join, notice rules + 6 scenarios \u00b7 Bold + notes + owner questions - owner approved, 6 Dec 2026",
+   "page": "communityrides"
+  },
+  "CommunityFeed_Bold_Dark.dc.html": {
+   "x": 4508,
+   "y": 8170,
+   "w": 1728,
+   "h": 1240,
+   "title": "Community feed, upcoming trips, early join, trip changes \u00b7 Bold, dark - owner approved, 6 Dec 2026",
+   "page": "communityrides"
+  },
+  "CommunityFeed_Calm.dc.html": {
+   "x": 0,
+   "y": 10760,
+   "w": 4318,
+   "h": 1240,
+   "title": "Community feed and upcoming trips \u00b7 Calm, light + notes - owner approved, 6 Dec 2026",
+   "page": "communityrides"
+  },
+  "RiderFeed_Bold.dc.html": {
+   "x": 6356,
+   "y": 8170,
+   "w": 3998,
+   "h": 1100,
+   "title": "Rider feed (owner idea 6 Dec 2026: Instagram feed for riding and riders): finished ride + route, photos with plate blur, route questions, comments, rider follow, saved routes, report \u00b7 Bold + notes - design record, built 6 Dec 2026",
+   "page": "communityrides"
+  },
+  "RiderFeed_Calm.dc.html": {
+   "x": 4438,
+   "y": 10760,
+   "w": 3138,
+   "h": 1100,
+   "title": "Rider feed \u00b7 Calm, light + notes - design record, built 6 Dec 2026",
+   "page": "communityrides"
+  },
+  "TripPlanner_Bold.dc.html": {
+   "x": 0,
+   "y": 12260,
+   "w": 4788,
+   "h": 2510,
+   "title": "Trip planner end to end: template / duplicate, days, day editor (stops, route, daylight, Plan B), add a stop, stay, carry list Required vs Suggested, luggage, readiness; rider itinerary + offline, carry ticks, ride-day view, partial days, change notices \u00b7 Bold + notes + owner questions - owner approved, 6 Dec 2026",
+   "page": "communityrides"
+  },
+  "TripPlanner_Bold_Dark.dc.html": {
+   "x": 4908,
+   "y": 12260,
+   "w": 2158,
+   "h": 1240,
+   "title": "Trip planner \u00b7 Bold, dark - owner approved, 6 Dec 2026",
+   "page": "communityrides"
+  },
+  "TripPlanner_Calm.dc.html": {
+   "x": 0,
+   "y": 15030,
+   "w": 5178,
+   "h": 1240,
+   "title": "Trip planner \u00b7 Calm, light + notes - owner approved, 6 Dec 2026",
+   "page": "communityrides"
+  },
+  "TripPlanner_Calm_Dark.dc.html": {
+   "x": 5298,
+   "y": 15030,
+   "w": 1298,
+   "h": 1240,
+   "title": "Trip planner \u00b7 Calm, dark - owner approved, 6 Dec 2026",
+   "page": "communityrides"
+  },
+  "Operator_Page_Bold.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 2198,
+   "h": 2540,
+   "title": "Operator page (verified business, kudos, how they run trips, follow) + states + feedback \u00b7 Bold, light + notes + owner questions - owner approved, 6 Dec 2026",
+   "page": "operators"
+  },
+  "Operator_Page_Bold_Dark.dc.html": {
+   "x": 2318,
+   "y": 0,
+   "w": 868,
+   "h": 2540,
+   "title": "Operator page + states \u00b7 Bold, dark - owner approved, 6 Dec 2026",
+   "page": "operators"
+  },
+  "Operator_Page_Calm.dc.html": {
+   "x": 0,
+   "y": 2800,
+   "w": 1768,
+   "h": 2460,
+   "title": "Operator page + states + feedback \u00b7 Calm, light + notes - owner approved, 6 Dec 2026",
+   "page": "operators"
+  },
+  "Operator_Trip_Bold.dc.html": {
+   "x": 0,
+   "y": 5520,
+   "w": 2628,
+   "h": 4260,
+   "title": "Operator trip page (departures, crew, safety plan, request a seat) + states + request sheet + feed / events / notices \u00b7 Bold, light + notes - owner approved, 6 Dec 2026",
+   "page": "operators"
+  },
+  "Operator_Trip_Bold_Dark.dc.html": {
+   "x": 2748,
+   "y": 5520,
+   "w": 868,
+   "h": 4260,
+   "title": "Operator trip page + states \u00b7 Bold, dark - owner approved, 6 Dec 2026",
+   "page": "operators"
+  },
+  "Operator_Trip_Calm.dc.html": {
+   "x": 0,
+   "y": 10040,
+   "w": 2198,
+   "h": 4060,
+   "title": "Operator trip page + states + request sheet + surfaces \u00b7 Calm, light + notes - owner approved, 6 Dec 2026",
+   "page": "operators"
+  },
+  "Operator_Console_Web.dc.html": {
+   "x": 0,
+   "y": 14360,
+   "w": 3908,
+   "h": 3900,
+   "title": "Operator web console 1440 px: dashboard, recurring departures, requests, team + roles, assign leads, live ops (light + dark) + notes - owner approved, 6 Dec 2026",
+   "page": "operators"
+  },
+  "Operator_Mode_App.dc.html": {
+   "x": 0,
+   "y": 18520,
+   "w": 5648,
+   "h": 1240,
+   "title": "In-app Operator mode (operations) + trip lead view: check-in, briefing, hand-over, report + notes - owner approved, 6 Dec 2026",
+   "page": "operators"
+  },
+  "Operator_Scenarios.dc.html": {
+   "x": 0,
+   "y": 20020,
+   "w": 2380,
+   "h": 2100,
+   "title": "Operator scenarios: 16 cases, who is told, the screen line + notes - owner approved, 6 Dec 2026",
+   "page": "operators"
   }
  },
  "order": [
+  "Explore_Bold.dc.html",
+  "Explore_Bold_Dark.dc.html",
+  "Explore_Calm.dc.html",
+  "Explore_Calm_Dark.dc.html",
+  "Ride_Bold.dc.html",
+  "Ride_Bold_Dark.dc.html",
+  "Ride_Calm.dc.html",
+  "Ride_Calm_Dark.dc.html",
   "Main.dc.html",
   "Invite_Main.dc.html",
   "Invite_Methods.dc.html",
@@ -1622,6 +2294,26 @@
   "Home_CardMenus.dc.html",
   "Home_Dark.dc.html",
   "Home_LargeText.dc.html",
+  "Home_v3_A.dc.html",
+  "Home_v3_A_Empty.dc.html",
+  "Home_v3_A_Dark.dc.html",
+  "Home_v3_A_LargeText.dc.html",
+  "Home_v3_B.dc.html",
+  "Home_v3_B_Empty.dc.html",
+  "Home_v3_B_Dark.dc.html",
+  "Home_v3_B_LargeText.dc.html",
+  "Home_v3_C.dc.html",
+  "Home_v3_C_Empty.dc.html",
+  "Home_v3_C_Dark.dc.html",
+  "Home_v3_C_LargeText.dc.html",
+  "Home_v3_B1.dc.html",
+  "Home_v3_B1_Dark.dc.html",
+  "Home_v3_B2.dc.html",
+  "Home_v3_B2_Dark.dc.html",
+  "Home_v3_B3.dc.html",
+  "Home_v3_B3_Dark.dc.html",
+  "Home_v3_B4.dc.html",
+  "Home_v3_B4_Dark.dc.html",
   "Trip_OnePage.dc.html",
   "Trip_KindOptions.dc.html",
   "Trip_WhereOptions.dc.html",
@@ -1654,6 +2346,7 @@
   "Perm_Denied.dc.html",
   "Perm_Done.dc.html",
   "Perm_ListLater.dc.html",
+  "Ride_Ready.dc.html",
   "Profile_Main.dc.html",
   "Profile_EditInPlace.dc.html",
   "Profile_Garage.dc.html",
@@ -1665,6 +2358,10 @@
   "Profile_Dark.dc.html",
   "Profile_Insta.dc.html",
   "Profile_Edit_v2.dc.html",
+  "Profile_Bold.dc.html",
+  "Profile_Bold_Dark.dc.html",
+  "Profile_Calm.dc.html",
+  "Profile_Calm_Dark.dc.html",
   "Club_Page.dc.html",
   "Club_EditClub.dc.html",
   "Club_AdjustCover.dc.html",
@@ -1734,6 +2431,14 @@
   "Com_Channels.dc.html",
   "Com_Polls.dc.html",
   "Notif_Center.dc.html",
+  "Community_Bold.dc.html",
+  "Community_Bold_Dark.dc.html",
+  "Community_Calm.dc.html",
+  "Community_Calm_Dark.dc.html",
+  "Chat_Bold.dc.html",
+  "Chat_Bold_Dark.dc.html",
+  "Chat_Calm.dc.html",
+  "Chat_Calm_Dark.dc.html",
   "Safe_Centre.dc.html",
   "Safe_EmergencySheet.dc.html",
   "Safe_SOSHold.dc.html",
@@ -1781,6 +2486,12 @@
   "Set_Home_v2.dc.html",
   "Set_Home_v2_Dark.dc.html",
   "Set_Home_v2_More.dc.html",
+  "Settings_Bold.dc.html",
+  "Settings_Bold_Dark.dc.html",
+  "Settings_Calm.dc.html",
+  "Settings_Calm_Dark.dc.html",
+  "Layout_Picker.dc.html",
+  "Layout_Picker_Dark.dc.html",
   "Rev_StopNudge.dc.html",
   "Rev_QuickReview.dc.html",
   "Rev_PendingReviews.dc.html",
@@ -1795,9 +2506,93 @@
   "Rew_Reveal.dc.html",
   "Rew_RiderCard.dc.html",
   "Club_Eligibility.dc.html",
-  "Club_NotYet.dc.html"
+  "Club_NotYet.dc.html",
+  "ClubRide_Host_Bold.dc.html",
+  "ClubRide_Host_Calm.dc.html",
+  "ClubRide_Page_Bold.dc.html",
+  "ClubRide_Page_Bold_Dark.dc.html",
+  "ClubRide_Page_Calm.dc.html",
+  "ClubRide_Page_Calm_Dark.dc.html",
+  "ClubRide_Manage.dc.html",
+  "ClubRide_Cards.dc.html",
+  "CommunityRide_Bold.dc.html",
+  "CommunityRide_Bold_Dark.dc.html",
+  "CommunityRide_Calm.dc.html",
+  "Pillion_Seats_Bold.dc.html",
+  "Pillion_Seats_Bold_Dark.dc.html",
+  "Pillion_Seats_Calm.dc.html",
+  "Pillion_Scenarios.dc.html",
+  "Pillion_Scenarios_Dark.dc.html",
+  "CommunityFeed_Bold.dc.html",
+  "CommunityFeed_Bold_Dark.dc.html",
+  "CommunityFeed_Calm.dc.html",
+  "RiderFeed_Bold.dc.html",
+  "RiderFeed_Calm.dc.html",
+  "TripPlanner_Bold.dc.html",
+  "TripPlanner_Bold_Dark.dc.html",
+  "TripPlanner_Calm.dc.html",
+  "TripPlanner_Calm_Dark.dc.html",
+  "Operator_Page_Bold.dc.html",
+  "Operator_Page_Bold_Dark.dc.html",
+  "Operator_Page_Calm.dc.html",
+  "Operator_Trip_Bold.dc.html",
+  "Operator_Trip_Bold_Dark.dc.html",
+  "Operator_Trip_Calm.dc.html",
+  "Operator_Console_Web.dc.html",
+  "Operator_Mode_App.dc.html",
+  "Operator_Scenarios.dc.html"
  ],
  "notes": {
+  "operators_t": {
+   "x": 0,
+   "y": -260,
+   "text": "Operators: verified businesses host trips (feed, events, notices, interest, early join) with many departures, staff roles and a trip lead per trip. No money in CoRoute. Bold and Calm, web console, scenarios.",
+   "kind": "title1",
+   "maxW": 5648,
+   "page": "operators"
+  },
+  "operators_n": {
+   "x": 0,
+   "y": 22380,
+   "w": 900,
+   "size": "m",
+   "fill": "orange",
+   "page": "operators",
+   "text": "Operators: builds on operators.js / operator_routes.js (apply, approve, limits, club crew roster, operator_rides with lead + sweeper, sign-ups with approval, live map, SOS contact view, attendance, broadcasts), club rides (ask / waitlist / report / Explore index) and the shared multi-day trip planner (community boards).\nNew: operator page + follow + kudos/tags, trips with recurring departures, request a seat / interested / early join / move, staff roles + removal guard, lead per trip or per day + backup lead + one-step hand-over, check-in, briefing, staff kit list, end-of-trip report, live ops board (no speed).\nOwner rule (6 Dec 2026): no prices, fees, pay/book links or links to an operator site, in the app, website or console. One line only: \"The operator will share any trip arrangements with you directly.\"\nOwner questions: kudos-only rating; riding clubs to the community side; own road-cost estimate on operator trips; operator mode in the Play app; lead rule Road captain+; early join 48 h."
+  },
+  "communityrides_t": {
+   "x": 0,
+   "y": -260,
+   "kind": "title1",
+   "maxW": 7496,
+   "page": "communityrides",
+   "text": "Community rides: crews and public communities host the same rides as clubs, pillion seats (offer, ask, approve), 16 pillion scenarios, and the public community feed with Upcoming trips, Interested and early join, and the end-to-end trip planner. Bold and Calm, light and dark."
+  },
+  "communityrides_n": {
+   "x": 0,
+   "y": 16530,
+   "w": 900,
+   "size": "m",
+   "fill": "orange",
+   "page": "communityrides",
+   "text": "Builds on: one crews collection (crews, communities, clubs, operator clubs), the v3.62 club ride layer (crewId based), v3.55/v3.59 pillion seat + seat approvals, crew ride Interested answers, notification prefs + quiet hours, Expenses split.\nNew: crew \"who can host\" setting, pre-ride pillion offers / asks (crew_ride_pillions), people cap, community follows + posts + feed, Upcoming trips index, early join window, community notice cap, PAID_TOUR report, structured multi-day itinerary + carry list categories + luggage + partial days + change diff (trip planner, generic for operators).\nOwner decisions 6 Dec 2026: community rides are non-commercial; NO payments at all (app or website); operator trips appear with an \"Operator\" tag (operator screens: other agent)."
+  },
+  "explore_layouts_t": {
+   "x": 0,
+   "y": 2200,
+   "text": "Explore in two layouts riders pick in Settings: Bold (Home B2 language) and Calm (Home B1 language). Same data as today; design only.",
+   "kind": "title1",
+   "maxW": 2844,
+   "page": "explore"
+  },
+  "ride_layouts_t": {
+   "x": 0,
+   "y": 1900,
+   "text": "Ride tab (centre key hub, replaces the Ride key sheet) in Bold and Calm, with the Ready to ride screen. Emergency first and red. Cockpit unchanged.",
+   "kind": "title1",
+   "maxW": 2856,
+   "page": "ride"
+  },
   "club": {
    "x": 1360,
    "y": 0,
@@ -1840,6 +2635,49 @@
    "fill": "orange",
    "page": "home",
    "text": "Home: what changes\n• One hero card replaces four (next steps, safety, trips, next-ride carousel).\n• Emergency: one tap in the greeting row on every state; same Emergency sheet as today; SOS texts word for word. In a ride: press-and-hold SOS.\n• New states: new rider, ride today (countdown, checklist, I'm late), ride in progress.\n• Customise Home: Emergency and Ride now are locked, cannot be hidden.\nServer data needed: club stamp art, RSVP counts, \"I'm late\" status, rider live state on Home, weather line, Customise Home choices per rider."
+  },
+  "home_v3_t": {
+   "x": 0,
+   "y": 1740,
+   "text": "Home v3: three directions to pick from (owner, 5 Dec 2026: \"sooooo boring\")",
+   "kind": "title1",
+   "maxW": 7590,
+   "page": "home"
+  },
+  "home_v3_a_n": {
+   "x": 0,
+   "y": 3720,
+   "w": 700,
+   "size": "m",
+   "fill": "orange",
+   "page": "home",
+   "text": "A \u00b7 Ride-ready dashboard. Effort M. Boards: Home_v3_A, _Empty, _Dark, _LargeText.\n\u2022 Shows: dark dawn hero (next ride's weather + sunrise arc) under the same header (Emergency, bell, avatar); Ride now card with the safety line word for word; big next-trip card (route art, odometer countdown, who is coming); gauge tiles (km this month, bike range); pit-stop chips; ride-idea tiles.\n\u2022 Data: SunTimes, TripPlansService.nextTrip, HomeModes.tMinus, SafetyService.estimatedUsableKm, fuelProfile, IntercomService, HomeNextStepsCard, ExploreService.\n\u2022 New: weather line (WeatherService for the meeting point, cached 1 h); trip detail read for polyline + rider avatars (ends drawn dashed, no basemap); gateway monthly km field (all-time km until then); ring, gauge and odometer painters."
+  },
+  "home_v3_b_n": {
+   "x": 2590,
+   "y": 3720,
+   "w": 700,
+   "size": "m",
+   "fill": "orange",
+   "page": "home",
+   "text": "B \u00b7 Story feed. Effort M (L with the friends feed). Boards: Home_v3_B, _Empty, _Dark, _LargeText.\n\u2022 Shows: Pack stories row (invites, club rides as stamps, polls, awards, your next patch); gradient Ride now card; Next steps chips; slim next trip; \"Road to the next level\" with one bar per real level rule; ride-idea carousel; miles + streak; bike chips.\n\u2022 Data: RideInvitesService, ClubsService, CrewsService (UpcomingFeed), RoadAward, RoadCredService counters + road_cred_levels, ExploreService, HomeMiles / ProfileStats.serverTotals, streakWeeks.\n\u2022 New: story row + viewer, seen state on the phone; optional friends ride feed (\"Ravi rode Srisailam\"): gateway, follows Who sees what, town only."
+  },
+  "home_v3_c_n": {
+   "x": 5180,
+   "y": 3720,
+   "w": 700,
+   "size": "m",
+   "fill": "orange",
+   "page": "home",
+   "text": "C \u00b7 Map-first. Effort L. Boards: Home_v3_C, _Empty, _Dark, _LargeText.\n\u2022 Shows: drawn mini-map of your area (ride ideas as pins; opted-in group rides as 5 km hex areas with rider count and direction; no basemap, no rider or \"you\" dot); safety line under it; one-thumb dock (Join, Kick-start, Plan); riding-rhythm calendar; garage tile with range bar.\n\u2022 Data: ExploreService / ExploreRanking, PublicRideMarker + PublicRidePrefs.showNearby, coarse last fix, rides list + streakWeeks, GarageService, SafetyService range.\n\u2022 New: map painter, pure-Dart coarsening rule with tests, nearby rides fetched on Home (5 min throttle), calendar, hide-on-scroll dock."
+  },
+  "home_v3_bv_t": {
+   "x": 0,
+   "y": 4140,
+   "text": "Home v3 B variants: the owner picked B (story feed) on 5 Dec 2026. B1 classic stories, B2 bold hero, B3 dark night-ride, B4 feed cards.",
+   "kind": "title1",
+   "maxW": 5808,
+   "page": "home"
   },
   "trip_t": {
    "x": 0,
@@ -1888,7 +2726,7 @@
    "y": -260,
    "text": "Permissions: one at a time, disclosures word for word",
    "kind": "title1",
-   "maxW": 5560,
+   "maxW": 6030,
    "page": "perms"
   },
   "perm_n": {
@@ -2027,6 +2865,22 @@
    "maxW": 8930,
    "page": "community"
   },
+  "community_layouts_t": {
+   "x": 0,
+   "y": 2100,
+   "text": "Community tab layouts: Bold (B2 bold hero) and Calm (B1 calm bands), riders pick one in Settings. Hub + club page, light with notes, and dark.",
+   "kind": "title1",
+   "maxW": 5312,
+   "page": "community"
+  },
+  "chat_layouts_t": {
+   "x": 0,
+   "y": -260,
+   "text": "Chat tab layouts: Bold (B2 bold hero) and Calm (B1 calm bands). Chat list + one conversation; bubbles stay calm in both.",
+   "kind": "title1",
+   "maxW": 5312,
+   "page": "chat"
+  },
   "community_n": {
    "x": 0,
    "y": 1320,
@@ -2104,6 +2958,22 @@
    "page": "settings",
    "text": "Settings: search-based layout (settingsSearch); warning switches, road-data consent, check-in timer, \"Safety is always on\", private places, quiet hours, App lock, sign-out and two-step delete copied word for word. Crash detection and SOS have no switch: always on.\nNew: Devices (helmet remote, watch, airbag), text size + units, offline trip maps with storage bar, per-type notification sound, private-place hide distance, \"Make it yours\" (Safety always first), Rewards and patches section.\nServer: \"Patches and rewards\" push type in push_catalogue.js; rider settings for points, patch alerts, monthly awards.\nDecisions: \"Your plan / Membership\" row and \"Plan\" notification left out (Play policy): bring back with neutral wording? Check the locked-screen SOS works with press and hold."
   },
+  "settings_layouts_t": {
+   "x": 0,
+   "y": 2400,
+   "text": "Settings in two layouts riders pick in Settings > App > Layout: Bold (Home B2 language) and Calm (Home B1 language), plus the Layout picker. Safety card first and never reset in both; same rows and search.",
+   "kind": "title1",
+   "maxW": 6498,
+   "page": "settings"
+  },
+  "profile_layouts_t": {
+   "x": 0,
+   "y": 1900,
+   "text": "Profile in two layouts: Bold (Home B2 language) and Calm (Home B1 language), own profile and a friend's view with \"Hidden by rider\" locks. Same data and Who sees what rules.",
+   "kind": "title1",
+   "maxW": 5436,
+   "page": "profile"
+  },
   "settings_v2_n": {
    "x": 10340,
    "y": 1620,
@@ -2120,6 +2990,23 @@
    "kind": "title1",
    "maxW": 7050,
    "page": "reviews"
+  },
+  "clubrides_t": {
+   "x": 0,
+   "y": -260,
+   "text": "Club rides: clubs host rides for members, members + friends, or the public. Host flow, ride page with states, host management, where they appear. Bold and Calm.",
+   "kind": "title1",
+   "maxW": 4788,
+   "page": "clubrides"
+  },
+  "clubrides_n": {
+   "x": 0,
+   "y": 14880,
+   "w": 900,
+   "size": "m",
+   "fill": "orange",
+   "page": "clubrides",
+   "text": "Club rides: builds on club hosted rides (crews.js crd_), operator public sign-ups with approval (operators.js), club join rules, trip plan checklist / chat / ride kinds, Expenses split.\nNew: visibility (members, members + friends, public), seats + approval + waitlist, meet area vs exact point after approval, budget ESTIMATE lines (plain numbers, nothing collected), conditions (verified vs rider-ticked), pace preset (never speed), safety plan, day plan, FAQ, public moderation + report, Explore index.\nOwner questions: plain numbers or \"Rs\"; crd_ only or linked TRP- plan; who may host public rides; human check for a first public ride; which friends count."
   },
   "reviews_n": {
    "x": 0,

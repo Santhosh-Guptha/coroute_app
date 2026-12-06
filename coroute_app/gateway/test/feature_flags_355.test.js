@@ -65,6 +65,8 @@ test('pure: defaults, locked features, cleaning and the socket message map', () 
   }
   const dm = CATALOG.find((x) => x.id === 'declutterMerge');
   assert.ok(dm && !dm.locked && dm.defaultOn === true, 'declutterMerge is switchable and on by default (owner, 3 Dec 2026)');
+  const hs = CATALOG.find((x) => x.id === 'homeStoriesV3');
+  assert.ok(hs && !hs.locked && hs.defaultOn === true, 'homeStoriesV3 is switchable and on by default (owner, 5 Dec 2026)');
   for (const id of ['findAnything', 'homeNextSteps', 'settingsSearch']) {
     const f = CATALOG.find((x) => x.id === id);
     assert.ok(f && !f.locked && f.defaultOn === true, `${id} is switchable and on by default (owner, 3 Dec 2026)`);

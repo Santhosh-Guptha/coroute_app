@@ -13,6 +13,7 @@ import 'solo_fix_source.dart' show altAccuracyOf, speedFixOf;
 import '../../domain/tracking/battery_performance_monitor.dart';
 import '../../domain/safety/accel_bucket.dart';
 import '../../domain/safety/cancelled_sos.dart';
+import '../../domain/safety/false_sos_tip.dart';
 import '../../domain/tracking/dead_reckoning_engine.dart';
 import '../../domain/tracking/fix_gate.dart';
 import 'accel_source.dart';
@@ -319,6 +320,9 @@ class ConvoyService extends ChangeNotifier {
   /// v3.57.4: SOS cancelled before the server confirmed it (clientId -> reason); closed as soon as the server shows it.
   final CancelledSosMemory _cancelledSos = CancelledSosMemory();
   static const String _kCancelledSos = 'coroute_cancelled_sos_v1';
+
+  /// v3.62 part D (item 30): alertId -> the Lead's "frequent false alarms" count (SOS_NOTE), memory only.
+  final Map<String, int> _sosNotes = {};
 
   /// v3.57.4 SOS delivery receipts: alerts of other riders this phone confirmed (SOS_SEEN) on this connection,
   /// the gateway's count per alert (SOS_SEEN_BY), and when the server confirmed my own SOS.
@@ -1002,14 +1006,39 @@ class ConvoyService extends ChangeNotifier {
   /// The ride was resumed from the phone's own copy and the server has not confirmed it yet.
   bool get rideIsProvisional => _provisionalRide;
 
+  /// v3.62 E-9: the ids of this rider's own open SOS in the last copy written (a change saves the copy at once).
+  String _snapshotSos = '';
+
+  /// v3.62 E-9: own open SOS put back from the phone's copy, not confirmed by the server yet. The first server answer
+  /// for the ride decides: still open there → kept (the server's version); closed / unknown there → removed.
+  final Set<String> _restoredSosIds = {};
+
+  String _ownOpenSosKey(ConvoyModel convoy) {
+    final uid = _myUserId;
+    if (uid == null) return '';
+    return [for (final a in convoy.activeAlerts) if (a.userId == uid && !a.resolved) a.alertId].join(',');
+  }
+
+  /// v3.62 E-9: my own SOS opened or closed: the phone's copy follows at once (not at the next 5-minute save).
+  void _snapshotIfOwnSosChanged() {
+    final live = activeConvoy;
+    if (live == null || _provisionalRide) return;
+    if (_ownOpenSosKey(live) != _snapshotSos) _saveRideSnapshot(live);
+  }
+
   void _saveRideSnapshot(ConvoyModel convoy) {
     if (convoy.tripStatus != 'STARTED' && convoy.tripStatus != 'PAUSED') return;
     final now = _clock();
-    if (!OfflineRideRestore.dueToSave(lastSavedMs: _snapshotSavedMs, nowMs: now, stateChanged: convoy.tripStatus != _snapshotStatus)) return;
+    final sos = _ownOpenSosKey(convoy);
+    if (!OfflineRideRestore.dueToSave(
+        lastSavedMs: _snapshotSavedMs, nowMs: now, stateChanged: convoy.tripStatus != _snapshotStatus || sos != _snapshotSos)) {
+      return;
+    }
     _snapshotSavedMs = now;
     _snapshotStatus = convoy.tripStatus;
+    _snapshotSos = sos;
     try {
-      final json = OfflineRideRestore.trim(convoy.toJson(), sizeOf: (m) => jsonEncode(m).length);
+      final json = OfflineRideRestore.trim(convoy.toJson(), sizeOf: (m) => jsonEncode(m).length, myUserId: _myUserId);
       final text = jsonEncode({'at': now, 'user': _myUserId ?? '', 'convoy': json});
       SharedPreferences.getInstance().then((p) => p.setString(_keyRideSnapshot, text)).catchError((Object _) => false);
     } catch (_) {
@@ -1020,6 +1049,8 @@ class ConvoyService extends ChangeNotifier {
   void _clearRideSnapshot() {
     _snapshotSavedMs = 0;
     _snapshotStatus = '';
+    _snapshotSos = '';
+    _restoredSosIds.clear();
     _provisionalRide = false;
     SharedPreferences.getInstance().then((p) => p.remove(_keyRideSnapshot)).catchError((Object _) => false);
   }
@@ -1034,13 +1065,31 @@ class ConvoyService extends ChangeNotifier {
       if (m is! Map || m['convoy'] is! Map) return;
       // Never another account's ride (sign-out clears it too).
       if ((m['user'] ?? '') != (_myUserId ?? '')) return;
-      final convoy = ConvoyModel.fromJson(Map<String, dynamic>.from(m['convoy'] as Map));
+      var convoy = ConvoyModel.fromJson(Map<String, dynamic>.from(m['convoy'] as Map));
       final at = m['at'] is int ? m['at'] as int : 0;
       if (!OfflineRideRestore.usable(savedGroupId: savedGid, snapshotGroupId: convoy.groupId, tripStatus: convoy.tripStatus, snapshotAtMs: at, nowMs: _clock())) return;
       if (_activeGroupId != null || _disposed) return;
+      // v3.62 E-9: only this rider's own open SOS comes back from the copy, and not one they already closed on the
+      // phone (a resolve still waiting to go, or a cancelled SOS whose frame may have reached the server). Nothing is
+      // sent for it: it is shown, and the server's first answer keeps or removes it (_mergeServerConvoy).
+      final uid = _myUserId;
+      final now = _clock();
+      final ownSos = [
+        for (final a in convoy.activeAlerts)
+          if (uid != null &&
+              a.userId == uid &&
+              !a.resolved &&
+              !_pendingResolves.containsKey(a.alertId) &&
+              (a.clientId.isEmpty || _cancelledSos.reasonFor(a.clientId, now) == null))
+            a,
+      ];
+      convoy = convoy.copyWith(activeAlerts: ownSos);
       _provisionalRide = true;
-      DiagLog.warn(DiagCat.ride, 'ride_resumed_offline', {'ageMin': (_clock() - at) ~/ 60000, 'status': convoy.tripStatus});
+      DiagLog.warn(DiagCat.ride, 'ride_resumed_offline', {'ageMin': (_clock() - at) ~/ 60000, 'status': convoy.tripStatus, 'ownSos': ownSos.length});
       _activate(convoy);
+      _restoredSosIds
+        ..clear()
+        ..addAll(ownSos.map((a) => a.alertId));
     } catch (e) {
       debugPrint('offline ride resume note: $e');
     }
@@ -1133,6 +1182,7 @@ class ConvoyService extends ChangeNotifier {
 
   void _activate(ConvoyModel convoy) {
     _unconfirmedRideGid = null;
+    _restoredSosIds.clear(); // v3.62 E-9: a convoy from the server replaces the phone's copy (and its restored SOS)
     _rideEndedNotice = false;
     // Resolves restored after a restart belong to this ride: they survive its first activation.
     if (_activeGroupId != convoy.groupId && _pendingResolvesGid != convoy.groupId) {
@@ -1246,8 +1296,20 @@ class ConvoyService extends ChangeNotifier {
 
   void _mergeServerConvoy(ConvoyModel serverConvoy) {
     final gid = serverConvoy.groupId;
-    final current = _allConvoys[gid];
+    var current = _allConvoys[gid];
     final myId = _myUserId;
+    // v3.62 E-9: an own SOS put back from the phone's copy is settled by the server's first full answer: still open
+    // there → the server's version stays (merged below); not open there (closed while the app was away) → removed.
+    if (_restoredSosIds.isNotEmpty && current != null && gid == _activeGroupId) {
+      final openOnServer = {for (final a in serverConvoy.activeAlerts) if (!a.resolved) a.alertId};
+      final gone = _restoredSosIds.where((id) => !openOnServer.contains(id)).toSet();
+      _restoredSosIds.clear();
+      if (gone.isNotEmpty) {
+        DiagLog.info(DiagCat.sos, 'restored_sos_closed_on_server', {'n': gone.length});
+        current = current.copyWith(activeAlerts: current.activeAlerts.where((a) => !gone.contains(a.alertId)).toList());
+        _allConvoys[gid] = current;
+      }
+    }
 
     if (current != null && myId != null) {
       final localMe = current.riders[myId];
@@ -1795,7 +1857,13 @@ class ConvoyService extends ChangeNotifier {
         break;
       case 'ALERT':
         if (convoy == null || e['alert'] is! Map) return;
-        final alert = SosAlertModel.fromJson(Map<String, dynamic>.from(e['alert'] as Map));
+        var alert = SosAlertModel.fromJson(Map<String, dynamic>.from(e['alert'] as Map));
+        // v3.62 part D (item 30): the Lead's "frequent false alarms" note (SOS_NOTE / Lead snapshot) survives a later
+        // room-wide ALERT for the same SOS, which never carries it.
+        if (alert.frequentFalseAlarms == 0 && !alert.resolved) {
+          final kept = _sosNotes[alert.alertId] ?? convoy.activeAlerts.where((a) => a.alertId == alert.alertId).firstOrNull?.frequentFalseAlarms ?? 0;
+          if (kept > 0) alert = alert.copyWith(frequentFalseAlarms: kept);
+        }
         if (_heatSaver) scheduleMicrotask(_syncHeat); // B12: after the alert is stored, back to full-rate GPS
         final pending = _pendingSos;
         if (pending != null && pending.matches(alert.clientId)) {
@@ -1816,6 +1884,21 @@ class ConvoyService extends ChangeNotifier {
         _networkRevision++;
         _resubscribeIfPreStartChanged(); // v3.64: an alert before the start gets the full GPS cadence at once
         _closeIfCancelledBefore(alert); // v3.57.4: cancelled on the phone before this echo -> closed now
+        _restoredSosIds.remove(alert.alertId); // v3.62 E-9: the server's own word on it
+        _snapshotIfOwnSosChanged();
+        break;
+      case 'SOS_NOTE':
+        // v3.62 part D (item 30): sent to the Lead only. A note on an SOS that is already out; it changes nothing else.
+        if (convoy == null) return;
+        final noteId = e['alertId']?.toString() ?? '';
+        final noteN = ((e['frequentFalseAlarms'] as num?)?.toInt() ?? 0).clamp(0, 99);
+        if (noteId.isEmpty || noteN <= 0) return;
+        _sosNotes[noteId] = noteN;
+        if (_sosNotes.length > 50) _sosNotes.remove(_sosNotes.keys.first);
+        if (!convoy.activeAlerts.any((a) => a.alertId == noteId)) return;
+        _allConvoys[gid] = convoy.copyWith(activeAlerts: [
+          for (final a in convoy.activeAlerts) a.alertId == noteId ? a.copyWith(frequentFalseAlarms: noteN) : a,
+        ]);
         break;
       case 'ALERT_RESOLVED':
         if (convoy == null) return;
@@ -1864,6 +1947,8 @@ class ConvoyService extends ChangeNotifier {
         _liveLinks.remove(resolvedId);
         _allConvoys[gid] = convoy.copyWith(activeAlerts: convoy.activeAlerts.where((a) => a.alertId != resolvedId).toList());
         _networkRevision++;
+        _restoredSosIds.remove(resolvedId);
+        _snapshotIfOwnSosChanged(); // v3.62 E-9: a closed own SOS leaves the phone's copy at once
         break;
       case 'SOS_SEEN_BY':
         // v3.57.4: how many riders' phones confirmed an alert (shown to the rider in trouble).
@@ -2035,12 +2120,12 @@ class ConvoyService extends ChangeNotifier {
           // another rider look after the ride (pause, regroup, let riders in, end) until the owner is back.
           final reason = e['reason']?.toString() ?? '';
           final prev = e['previousOwnerUserId']?.toString() ?? '';
-          final prevName = convoy.riders[prev]?.name.split(' ').first ?? 'The Trip owner';
+          final prevName = StatusText.safetyNameOr(convoy.riders[prev]?.name, 'The Trip owner');
           if (reason == 'OWNER_UNREACHABLE' && newOwner == _myUserId) {
             DiagLog.info(DiagCat.ride, 'owner_cover_me');
             _say("$prevName's phone cannot be reached. You are looking after the ride until they are back.", 'owner_cover:$gid');
           } else if (reason == 'OWNER_BACK' && prev == _myUserId) {
-            _say('${convoy.riders[newOwner]?.name.split(' ').first ?? 'The Trip owner'} is back and has the ride again.', 'owner_back:$gid');
+            _say('${StatusText.safetyNameOr(convoy.riders[newOwner]?.name, 'The Trip owner')} is back and has the ride again.', 'owner_back:$gid');
           }
         }
         break;
@@ -4537,10 +4622,10 @@ class ConvoyService extends ChangeNotifier {
         null) {
       return false;
     }
-    final handoverFirst = handoverToUserId == null ? null : c.riders[handoverToUserId]?.name.split(' ').first;
+    final handoverFirst = handoverToUserId == null ? null : StatusText.safetyNameOr(c.riders[handoverToUserId]?.name, 'the rider');
     _showSeatChangeNotice(
       SeatChangeNotice.asked(
-        targetFirstName: target.name.split(' ').first,
+        targetFirstName: StatusText.safetyNameOr(target.name, 'the rider'),
         kind: kind,
         handoverFirstName: handoverFirst,
         park: park,
@@ -5328,6 +5413,19 @@ class ConvoyService extends ChangeNotifier {
     return true;
   }
 
+  /// v3.62 part D (item 30): the "hold to send" tip on the cockpit notice line, once per 24 h per rider. Never throws.
+  void _maybeFalseSosTip(bool wasButtonSos) {
+    if (!wasButtonSos) return;
+    final key = '${FalseSosTip.prefKey}@${_myUserId ?? ''}';
+    final nowMs = _clock();
+    SharedPreferences.getInstance().then((prefs) async {
+      if (!FalseSosTip.shouldShow(wasFalseAlarm: true, wasButtonSos: true, lastShownMs: prefs.getInt(key), nowMs: nowMs)) return;
+      await prefs.setInt(key, nowMs);
+      _showSosOk(FalseSosTip.text);
+      notifyListeners();
+    }).catchError((Object _) {});
+  }
+
   void _showSosOk(String text) {
     _sosOkNotice = text;
     _sosOkClear?.cancel();
@@ -5371,6 +5469,11 @@ class ConvoyService extends ChangeNotifier {
         ?.where((a) => a.userId == _myUserId && !a.resolved)
         .firstOrNull;
     final wasChecking = openAlert?.isChecking ?? (waiting?.countdownEndsAt != null);
+    // v3.62 part D (item 30): a gentle tip after a button SOS the rider cancelled (at most once a day). Never a limit.
+    final wasButtonSos = openAlert != null
+        ? !(openAlert.auto || openAlert.isCrash || openAlert.isReport || openAlert.effectiveSource == EmergencySource.crashAuto)
+        : (waiting != null && !waiting.auto && waiting.type != SosTypes.crash);
+    if (reason == ResolveReason.falseAlarm || reason == ResolveReason.cancelled) _maybeFalseSosTip(wasButtonSos);
     if (waiting != null) {
       // v3.57.4: its frame (or HTTP copy) may already have reached the server without the echo getting back.
       // Remembered, so the alert is closed the moment the server shows it (ALERT / SNAPSHOT).
@@ -5406,11 +5509,13 @@ class ConvoyService extends ChangeNotifier {
       _allConvoys[gid] = convoy.copyWith(activeAlerts: convoy.activeAlerts.where((a) => a.alertId != alertId).toList());
       notifyListeners();
     }
+    _restoredSosIds.remove(alertId);
     _pendingResolves[alertId] = reason;
     _pendingResolvesGid = gid;
     _savePendingResolves();
     if (_rt.send({'type': 'SOS_RESOLVE', 'alertId': alertId, if (_netOn) 'reason': reason.wire})) _resolvesSentAt = _clock();
     if (mine) _mySosClosed(reason: reason.wire, wasChecking: wasChecking);
+    _snapshotIfOwnSosChanged(); // v3.62 E-9 (the waiting resolve also keeps it out of a restore)
   }
 
   // ---- v3.58.2 Calm Alerts actions ----
@@ -6303,7 +6408,8 @@ class ConvoyService extends ChangeNotifier {
     } catch (_) {
       summary = null;
     }
-    await _trips.saveTrip(buildTripHistory(convoy, userId: userId, summary: summary), userId: userId);
+    // v3.62 QA6: a ride that ended in this app (end, leave, offline end): Home may offer "How was your ride?" once.
+    await _trips.saveTrip(buildTripHistory(convoy, userId: userId, summary: summary), userId: userId, endedHere: true);
   }
 
   /// The phone's own record of a convoy trip, saved the moment it ends so the

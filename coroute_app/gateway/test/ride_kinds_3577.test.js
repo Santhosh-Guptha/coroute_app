@@ -187,7 +187,8 @@ test('checklist: cleaning, readiness, ticks, host view, nudge and the 1 h remind
   assert.equal(list.length, 3);
   assert.equal(new Set(list.map((i) => i.id)).size, 3, 'unique ids');
   assert.deepEqual(readinessOf(list, { rain: true }), { done: 1, total: 3, requiredOpen: ['Helmet and riding gear'] });
-  assert.equal(cleanChecklist(Array.from({ length: 40 }, (_, i) => ({ text: `Item ${i}` }))).length, 20);
+  // v3.62 trip planner: up to 40 items (carry list with categories; owner, 6 Dec 2026).
+  assert.equal(cleanChecklist(Array.from({ length: 60 }, (_, i) => ({ text: `Item ${i}` }))).length, 40);
 
   const h = await reg('Check');
   const r = await reg('CheckRider');

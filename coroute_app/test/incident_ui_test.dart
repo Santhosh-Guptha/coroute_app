@@ -18,6 +18,7 @@ import 'package:coroute_app/data/services/convoy_service.dart';
 import 'package:coroute_app/data/services/realtime_service.dart';
 import 'package:coroute_app/data/services/trip_storage_service.dart';
 import 'package:coroute_app/presentation/ride/incident_banner.dart';
+import 'package:coroute_app/domain/safety/calm_alert_policy.dart' show CloseSosOutcome;
 import 'package:coroute_app/presentation/ride/incident_sheet.dart';
 import 'package:coroute_app/presentation/ride/incident_view.dart';
 import 'package:coroute_app/presentation/ride/navigate_to.dart';
@@ -414,5 +415,42 @@ void main() {
     expect(self.title, 'Your group was asked to check on you');
     expect(QueuedLine.textFor(), 'Waiting for signal');
     expect(QueuedLine.textFor(failed: true, what: 'Your stop reason'), 'Your stop reason, not sent');
+  });
+
+  // v3.62 QA6 (r70_incident.png): the sheet said "Navigate to QA" / "Find QA" / "Call QA" for "QA Rookie", and the
+  // banner "QA Rookie needs help". Every SOS text now uses the short safety name ("QA R."): never "QA", never the surname.
+  testWidgets('QA6: "QA Rookie" is "QA R." on the banner and the sheet (Navigate, Call, summary), never "QA" or "Rookie"', (tester) async {
+    ConvoyModel qa() => ConvoyModel.fromJson({
+          'groupId': 'G1',
+          'name': 'Hill run',
+          'joinCode': '123456',
+          'createdByUserId': 'u_lead',
+          'tripStatus': 'STARTED',
+          'riders': {
+            'u_me': rider('u_me', 'Me'),
+            'u_lead': rider('u_lead', 'QA Captain', role: 'LEAD'),
+            'u_k': rider('u_k', 'QA Rookie', lat: kLat, lng: kLng, phone: '+91 98765 43210'),
+          },
+          'activeAlerts': [
+            {...crash(), 'userName': 'QA Rookie', 'alertType': 'EMERGENCY', 'auto': false},
+          ],
+        });
+    final i = incidentsFromEvents(qa(), const [], 'u_me', now).single;
+    expect(i.who, 'QA R.');
+    expect(i.summary, 'QA R. needs help');
+    await render(tester, IncidentBanner(incident: i, myLat: myLat, myLng: myLng, nowMs: now, onOpen: () {}, phone: '+91 98765 43210'), c: qa(), size: const Size(360, 900), scale: 1.0);
+    expect(find.text('QA R. needs help'), findsOneWidget);
+    expect(find.text('Navigate to QA R.'), findsOneWidget);
+    expect(find.text('Call QA R.'), findsOneWidget);
+    expect(find.textContaining('Rookie'), findsNothing);
+    await render(tester, const IncidentSheetBody(convoyId: 'G1', subjectUserId: 'u_k', alertId: 'A1', nowMs: now), c: qa(), size: const Size(360, 1600), scale: 1.0);
+    expect(find.text('Navigate to QA R.'), findsOneWidget);
+    expect(find.text('Call QA R.'), findsOneWidget);
+    expect(find.text('Navigate to QA'), findsNothing);
+    expect(find.text('Call QA'), findsNothing);
+    expect(find.textContaining('Rookie'), findsNothing, reason: 'never the surname');
+    expect(IncidentSheetBody.handledNote(CloseSosOutcome.vetoStarted, 'QA Rookie'), 'Closing in about 10 s unless QA R. keeps the SOS open.');
+    expect(IncidentSheetBody.handledNote(CloseSosOutcome.stillOpen, 'K. Srinivas Rao'), contains('until Srinivas or'));
+    expect(IncidentSheetBody.handledNote(CloseSosOutcome.vetoStarted, '  '), contains('unless the rider keeps'));
   });
 }

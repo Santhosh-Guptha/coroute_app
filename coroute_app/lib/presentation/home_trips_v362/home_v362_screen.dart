@@ -38,6 +38,7 @@ import '../garage/garage_screen.dart';
 import '../home/device_safety_facts.dart';
 import '../home/home_next_steps_card.dart';
 import '../home/ride_start_view.dart';
+import '../home_v3/home_v3_screen.dart' show HomeV3Screen, homeV3On;
 import '../rider/rider_home_screen.dart';
 import '../safety/closed_during_ride_card.dart';
 import '../notifications/notification_center_screen.dart';
@@ -58,8 +59,13 @@ import 'ht_widgets_v362.dart';
 
 /// The Ride tab's Home: the v3.62 Home with `redesignV362` on, else the v3.59 [HomeScreen] (unchanged).
 /// Only called while no live ride is on (with a ride the shell shows the cockpit, which this never changes).
+/// v3.62 Home v3 (owner, 5 Dec 2026): with `homeStoriesV3` on too, the Bold / Calm Home ([HomeV3Screen]).
 Widget homeTabFor(BuildContext context, {bool showRideSaved = false, VoidCallback? onViewSummary, VoidCallback? onDismissRideSaved, required Widget Function() legacy}) =>
-    htV362On(context) ? HomeV362Screen(showRideSaved: showRideSaved, onViewSummary: onViewSummary, onDismissRideSaved: onDismissRideSaved) : legacy();
+    !htV362On(context)
+        ? legacy()
+        : homeV3On(context)
+            ? HomeV3Screen(showRideSaved: showRideSaved, onViewSummary: onViewSummary, onDismissRideSaved: onDismissRideSaved)
+            : HomeV362Screen(showRideSaved: showRideSaved, onViewSummary: onViewSummary, onDismissRideSaved: onDismissRideSaved);
 
 /// The rider's Home card order and hidden cards, on this phone only (Home_CardMenus "Customise Home").
 class HomeLayoutStore {
@@ -839,17 +845,15 @@ class _HomeCustomiseSheetState extends State<HomeCustomiseSheet> {
           ]),
         ),
         const SizedBox(height: 8),
-        Row(children: [
-          Expanded(
-            child: OutlinedButton(
-              key: const Key('home_custom_reset'),
-              onPressed: () => setState(() => _l = HomeLayout.defaults),
-              style: OutlinedButton.styleFrom(minimumSize: const Size(48, 48)),
-              child: const Text('Reset to default'),
-            ),
+        // v3.62 QA: side by side only when both labels fit on one line; stacked full width with big text.
+        FitRow(gap: 8, runGap: 8, children: [
+          OutlinedButton(
+            key: const Key('home_custom_reset'),
+            onPressed: () => setState(() => _l = HomeLayout.defaults),
+            style: OutlinedButton.styleFrom(minimumSize: const Size(48, 48)),
+            child: const Text('Reset to default'),
           ),
-          const SizedBox(width: 8),
-          Expanded(child: DsButton(key: const Key('home_custom_done'), label: 'Done', height: 48, onPressed: () => Navigator.pop(context, _l))),
+          DsButton(key: const Key('home_custom_done'), label: 'Done', height: 48, onPressed: () => Navigator.pop(context, _l)),
         ]),
       ]),
     );

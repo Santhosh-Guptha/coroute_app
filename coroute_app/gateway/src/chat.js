@@ -396,7 +396,7 @@ function registerChatRoutes({ r, repo, hub = null, wrap, flagsOf = () => null, t
     for (const other of a.others) {
       if (await F.blockedEither(soda, uid, other).catch(() => false)) continue;
       const payload = stampEvent({ type: 'CHAT_MESSAGE', chatId: a.chat.chatId, messageId: msg.messageId, kind: 'trip', tripId: a.plan.tripId,
-        username: sender ? sender.username : '', tripName: a.plan.name, preview: previewOf(msg.text), message: { ...view, mine: false } });
+        username: sender ? sender.username : '', fromName, tripName: a.plan.name, preview: previewOf(msg.text), message: { ...view, mine: false } });
       let delivered = 0;
       try { if (hub) delivered = hub.sendToUser(other, payload) || 0; } catch { /* best effort */ }
       if (!push || delivered) continue;
@@ -445,7 +445,9 @@ function registerChatRoutes({ r, repo, hub = null, wrap, flagsOf = () => null, t
     for (const c of dms) {
       const other = users.get(c.members.find((m) => m !== uid));
       if (!other || other.status === 'BLOCKED') continue;
-      out.push({ chatId: c.chatId, kind: 'dm', title: other.username || 'Rider', subtitle: firstNameOf(other.name), avatarUrl: avatarOf(other),
+      // v3.62 (owner, 5 Dec 2026): displayName (short-name rule) is the DM's main label in the app; title stays the
+      // username for older builds.
+      out.push({ chatId: c.chatId, kind: 'dm', title: other.username || 'Rider', subtitle: firstNameOf(other.name), displayName: firstNameOf(other.name), avatarUrl: avatarOf(other),
         lastAt: c.lastAt, lastPreview: c.lastPreview, lastMine: c.lastBy === uid, unread: await unreadIn(soda, c.chatId, uid, now) });
     }
     // Community chats of my communities that have chat.
@@ -500,7 +502,7 @@ function registerChatRoutes({ r, repo, hub = null, wrap, flagsOf = () => null, t
     if (!(await F.areFriends(soda, uid, other.userId)) || await F.blockedEither(soda, uid, other.userId)) return res.status(404).json(notFriend);
     if (!(await plans.featureFor(uid, 'friendChat'))) return res.status(403).json(PL.PLAN_OFF('Chat with friends'));
     const chat = await ensureDm(soda, uid, other.userId);
-    noStore(res).json({ ok: true, chat: { chatId: chat.chatId, kind: 'dm', title: other.username, subtitle: firstNameOf(other.name), avatarUrl: avatarOf(other) } });
+    noStore(res).json({ ok: true, chat: { chatId: chat.chatId, kind: 'dm', title: other.username, subtitle: firstNameOf(other.name), displayName: firstNameOf(other.name), avatarUrl: avatarOf(other) } });
   }));
 
   // ---- messages ----
@@ -528,7 +530,8 @@ function registerChatRoutes({ r, repo, hub = null, wrap, flagsOf = () => null, t
     }
     else {
       const ou = (await usersByIds(a.others)).get(a.others[0]);
-      Object.assign(meta, { title: ou ? ou.username : 'Rider', username: ou ? ou.username : '' });
+      // v3.62 (owner, 5 Dec 2026): displayName for the thread's app bar (never the username as the main label).
+      Object.assign(meta, { title: ou ? ou.username : 'Rider', username: ou ? ou.username : '', displayName: firstNameOf(ou && ou.name) });
     }
     noStore(res).json({ ok: true, chat: meta, messages: list.map((m) => messageView(m, users, uid)), more: raw.length >= LIMITS.PAGE });
   }));
@@ -568,7 +571,8 @@ function registerChatRoutes({ r, repo, hub = null, wrap, flagsOf = () => null, t
     // Fan-out after answering: socket to everyone, push only to riders who are not on a ride.
     for (const other of a.others) {
       const payload = stampEvent({ type: 'CHAT_MESSAGE', chatId: a.chat.chatId, messageId: msg.messageId, kind: a.kind,
-        username: sender ? sender.username : '', crewName: a.kind === 'crew' ? a.crew.name : undefined, preview: previewOf(text),
+        // v3.62: fromName (short-name rule) is what the app notice and the push title show; username stays for old builds.
+        username: sender ? sender.username : '', fromName: firstNameOf(sender && sender.name), crewName: a.kind === 'crew' ? a.crew.name : undefined, preview: previewOf(text),
         message: { ...view, mine: false } });
       let delivered = 0;
       try { if (hub) delivered = hub.sendToUser(other, payload) || 0; } catch { /* best effort */ }

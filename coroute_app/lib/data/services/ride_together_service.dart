@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../../domain/notify/status_text.dart';
 
 import 'package:flutter/foundation.dart';
 
@@ -325,7 +326,7 @@ class RideTogetherService extends ChangeNotifier {
         break;
       case 'ROUTE_FOLLOW':
         if (_on('followLead') && !_myOwnRoute && !isLead) {
-          final byName = (e['leadName']?.toString() ?? 'Lead').trim().split(' ').first;
+          final byName = StatusText.safetyNameOr(e['leadName']?.toString(), '');
           _statusBanner = 'Following ${byName.isEmpty ? 'Lead' : byName}\'s detour';
           _statusBannerUntilMs = _clock() + 8000;
           final rawLine = e['line'];

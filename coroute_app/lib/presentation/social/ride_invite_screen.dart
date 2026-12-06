@@ -16,6 +16,7 @@ import '../../domain/social/ride_invite_rules.dart';
 import '../diagnostics/pre_ride_compat_gate.dart';
 import '../garage/complete_bike_sheet.dart';
 import '../home/ride_start_view.dart';
+import '../ride_ready/ride_ready_screen.dart'; // v3.62 fix C
 import '../widgets/pre_ride_checklist_sheet.dart';
 import '../widgets/push_router_host.dart';
 import 'user_avatar.dart';
@@ -88,12 +89,12 @@ class _RideInviteScreenState extends State<RideInviteScreen> {
       if (!ok || !mounted) return setState(() => _busy = false);
     }
     if (!mounted) return;
-    if (!await PreRideCompatGate.ensure(context)) {
-      if (mounted) setState(() => _busy = false);
-      return;
-    }
-    if (!mounted) return;
-    final gate = await BikeGate.ensureReady(context, pillionAccount: auth.isPillion);
+    // v3.62 fix C: one "Ready to ride" screen with redesignV362 on; off, the old gates unchanged.
+    final gate = await RideReadyGate.run(context, allowPillion: true, legacy: () async {
+      if (!await PreRideCompatGate.ensure(context)) return BikeGateResult.cancelled;
+      if (!mounted) return BikeGateResult.cancelled;
+      return BikeGate.ensureReady(context, pillionAccount: auth.isPillion);
+    });
     if (!mounted) return;
     if (gate == BikeGateResult.cancelled) return setState(() => _busy = false);
     double lat = 0, lng = 0;
@@ -133,7 +134,8 @@ class _RideInviteScreenState extends State<RideInviteScreen> {
     if (gate == BikeGateResult.pillion) convoys.requestPillionPick(); // 3.55 pillion seat
     // Back to the home shell (it switches to the Ride tab), then the pre-ride checklist.
     nav.popUntil((r) => r.isFirst);
-    if (nav.context.mounted) await PreRideChecklistSheet.show(nav.context);
+    // v3.62 fix C: with the Ready screen the checklist was listed before the join.
+    if (nav.context.mounted && !RideReadyGate.enabled) await PreRideChecklistSheet.show(nav.context);
   }
 
   Future<void> _decline(RideInvite inv) async {

@@ -47,6 +47,7 @@ class NotificationCategories {
     if (cat != null && byId(cat) != null) return cat;
     final t = type ?? '';
     if (t == 'GROUP_SOS' || t == 'GROUP_SOS_RESOLVED' || t == 'SOS_CHECK_ASK' || t == 'SOS_CLEAR') return 'safety';
+    if (t.startsWith('PILLION_') || t == 'RIDE_BUDDY') return 'community'; // v3.62 pillion seats (push_catalogue.js community)
     if (t.startsWith('RIDE_') || t.startsWith('TRIP_')) return 'rides';
     if (t == 'CHAT_MESSAGE') return 'messages';
     // v3.62 (gateway push_catalogue.js): Road cred pushes are "Reviews and points"; a club you now qualify for is social.
@@ -56,7 +57,11 @@ class NotificationCategories {
         t == 'CREW_ROLE_CHANGED' || t == 'CREW_REMOVED' || t == 'CREW_DELETED') {
       return 'social';
     }
-    if (t == 'POLL_CREATED' || t.startsWith('CREW_RIDE_')) return 'community';
+    if (t == 'POLL_CREATED' || t.startsWith('CREW_RIDE_') || t.startsWith('CLUB_RIDE_')) return 'community'; // v3.62 club-hosted rides
+    if (t.startsWith('COMMUNITY_') || t == 'FEED_COMMENT') return 'community'; // v3.62 community feed and rider feed
+    // v3.62 operator trips (push_catalogue.js): new trips, early join and seat requests are Community; the rest Rides.
+    if (t == 'OPERATOR_NEW_TRIP' || t == 'OPERATOR_EARLY_JOIN' || t == 'OPERATOR_SEAT_REQUEST') return 'community';
+    if (t.startsWith('OPERATOR_')) return 'rides';
     if (t.startsWith('REVIEW_')) return 'reviews';
     if (t.startsWith('SECURITY_') || t == 'EMAIL_CONFIRM_REMINDER' || t == 'DIAG_LOG_REQUEST') return 'account';
     if (t.startsWith('SUBSCRIPTION_')) return 'plan';

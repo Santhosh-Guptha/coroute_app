@@ -59,7 +59,7 @@ void main() {
 
   test('every known type routes somewhere', () {
     for (final t in PushRouting.knownTypes) {
-      final payload = {'crewId': 'cr_1', 'inviteId': 'ri_1', 'pollId': 'po_1', 'requestId': 'fr_1', 'chatId': 'dm_1', 'tripId': 'TRP-ABCD2345'}; // v3.60 chatId for CHAT_MESSAGE; v3.64 tripId for TRIP_*
+      final payload = {'crewId': 'cr_1', 'inviteId': 'ri_1', 'pollId': 'po_1', 'requestId': 'fr_1', 'chatId': 'dm_1', 'tripId': 'TRP-ABCD2345', 'postId': 'fp_0123456789abcdef'}; // v3.60 chatId for CHAT_MESSAGE; v3.64 tripId for TRIP_*; v3.62 postId for FEED_COMMENT
       expect(PushRouting.routeFor(t, payload).destination, isNot(PushDestination.none), reason: t);
     }
   });

@@ -7,6 +7,7 @@ import '../../core/ui/ui.dart';
 import '../../data/services/notification_prefs_service.dart';
 import '../../data/services/push_service.dart';
 import '../../domain/notify/notification_categories.dart';
+import '../feed/feed_entry.dart' show CommunityNoticesRow; // v3.62 community feed
 import '../widgets/offline_status.dart';
 import '../onboarding_settings_v362/os_widgets_v362.dart';
 
@@ -158,6 +159,8 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
                 onTap: svc == null ? null : () => _pickTime(q, start: false),
               ),
             ],
+            // v3.62 community feed: notices a day and per-community levels (hidden while `communityFeed` is off).
+            const CommunityNoticesRow(),
             Padding(
               padding: const EdgeInsets.all(Space.s16),
               child: Text(

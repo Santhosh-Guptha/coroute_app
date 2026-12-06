@@ -19,7 +19,11 @@ class RideTogetherGroupStrip extends StatelessWidget {
     this.activeMeetPoint,
     this.statusBanner,
     this.onTap,
+    this.solo = false,
   });
+
+  /// v3.62 fix C (QA: a lone wolf cockpit said "Group · 1 bike"): "Solo" instead of the group count.
+  final bool solo;
 
   final int riderCount;
   final int? bikeCount;
@@ -38,7 +42,9 @@ class RideTogetherGroupStrip extends StatelessWidget {
         : '$riderCount ${riderCount == 1 ? 'rider' : 'riders'}';
     final label = statusBanner != null && statusBanner!.isNotEmpty
         ? statusBanner!
-        : 'Group · $countText'
+        : solo
+            ? 'Solo'
+            : 'Group · $countText'
             '${spread != null ? ' · ${spread!.spreadLabel}' : ''}';
 
     return Material(

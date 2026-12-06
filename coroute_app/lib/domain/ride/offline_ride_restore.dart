@@ -37,15 +37,48 @@ class OfflineRideRestore {
 
   /// Keys of the convoy JSON that are not kept in the snapshot: chat, open alerts and wait requests come back
   /// from the server; an alert restored from an old copy could show an emergency that was closed long ago.
+  /// (v3.62: except the rider's own open SOS, see [ownOpenSos]; the server's answer closes it if it was closed.)
   static const List<String> droppedKeys = ['messages', 'activeAlerts', 'waitRequests', 'pendingMembers', 'routeBreadcrumbs'];
 
+  /// v3.62 negative scenarios E-9 (safety): the one exception to "no alerts in the copy". The rider's OWN open SOS
+  /// (already received by the server) is kept, so a restart with no signal shows it at once (banner, emergency state)
+  /// instead of nothing until the server answers. Only these fields are kept: no medical details, no responders, no
+  /// other riders' names (calm check votes, pending close, reporter), no hospital / nearby search / live link. Other
+  /// riders' alerts stay out (their medical and contact details never go into the copy). The server's answer wins:
+  /// see ConvoyService._mergeServerConvoy.
+  static const List<String> ownSosKeys = [
+    'alertId', 'userId', 'userName', 'lat', 'lng', 'alertType', 'timestamp', 'occurredAt', 'clientId', 'auto', //
+    'status', 'source', 'severity', 'level',
+  ];
+
+  /// The rider's own open alerts out of a convoy JSON's `activeAlerts`, with only [ownSosKeys].
+  static List<Map<String, dynamic>> ownOpenSos(Object? activeAlerts, String myUserId) {
+    if (myUserId.isEmpty || activeAlerts is! List) return const [];
+    final out = <Map<String, dynamic>>[];
+    for (final a in activeAlerts) {
+      if (a is! Map || a['userId'] != myUserId || a['resolved'] == true) continue;
+      final id = a['alertId'];
+      if (id is! String || id.isEmpty) continue;
+      out.add({
+        for (final k in ownSosKeys)
+          if (a[k] != null) k: a[k],
+        'resolved': false,
+      });
+    }
+    return out;
+  }
+
   /// Trims a convoy JSON for the snapshot. The route is dropped only when the whole thing would be larger than
-  /// [maxChars] (the ride still resumes; the route line comes back with the server).
-  static Map<String, dynamic> trim(Map<String, dynamic> convoy, {required int Function(Map<String, dynamic>) sizeOf, int maxChars = 300000}) {
+  /// [maxChars] (the ride still resumes; the route line comes back with the server). With [myUserId], the rider's own
+  /// open SOS is kept in `activeAlerts` ([ownOpenSos]); every other alert is dropped.
+  static Map<String, dynamic> trim(Map<String, dynamic> convoy,
+      {required int Function(Map<String, dynamic>) sizeOf, int maxChars = 300000, String? myUserId}) {
     final out = Map<String, dynamic>.from(convoy);
     for (final k in droppedKeys) {
       out.remove(k);
     }
+    final mine = ownOpenSos(convoy['activeAlerts'], myUserId ?? '');
+    if (mine.isNotEmpty) out['activeAlerts'] = mine;
     if (sizeOf(out) > maxChars) out.remove('route');
     return out;
   }

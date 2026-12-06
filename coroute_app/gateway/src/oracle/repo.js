@@ -1055,11 +1055,41 @@ class Repo {
   }
   /** Appends a false alarm time to the user (last 10 kept, server only). */
   async addFalseAlarm(userId, at) {
+    return this._userSerial(userId, () => this._addFalseAlarm(userId, at));
+  }
+  /**
+   * v3.62 part D: the two counters below are written at the same moment (an SOS closed as a false alarm), each by
+   * reading and replacing the users doc. Run one after the other per rider, so neither write loses the other's list.
+   */
+  _userSerial(userId, fn) {
+    const chains = this._userChains || (this._userChains = new Map());
+    const prev = chains.get(userId) || Promise.resolve();
+    const run = prev.catch(() => {}).then(fn);
+    const tail = run.catch(() => {});
+    chains.set(userId, tail);
+    tail.then(() => { if (chains.get(userId) === tail) chains.delete(userId); });
+    return run;
+  }
+  async _addFalseAlarm(userId, at) {
     const r = await this.soda.findOne(C.users, { userId });
     if (!r) return null;
     const list = [...(Array.isArray(r.value.falseAlarmAt) ? r.value.falseAlarmAt : []), at].filter(Number.isFinite).slice(-10);
     await this.soda.replace(C.users, r.key, { ...r.value, falseAlarmAt: list });
     return list;
+  }
+  /**
+   * v3.62 part D (item 30): appends the time the rider closed their OWN SOS as cancelled / false alarm (last 10 kept,
+   * server only). Kept apart from falseAlarmAt on purpose: falseAlarmAt feeds the safety network's abuser limits, and
+   * a rider's own cancels must never delay or cap any help. Only read for the Lead's "frequent false alarms" note.
+   */
+  async addSosSelfCancel(userId, at) {
+    return this._userSerial(userId, async () => {
+      const r = await this.soda.findOne(C.users, { userId });
+      if (!r) return null;
+      const list = [...(Array.isArray(r.value.sosSelfCancelAt) ? r.value.sosSelfCancelAt : []), at].filter(Number.isFinite).slice(-10);
+      await this.soda.replace(C.users, r.key, { ...r.value, sosSelfCancelAt: list });
+      return list;
+    });
   }
   async resetFalseAlarms(userId) {
     const r = await this.soda.findOne(C.users, { userId });

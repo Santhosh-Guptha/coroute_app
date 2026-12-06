@@ -150,11 +150,31 @@ class RideLock {
     return best;
   }
 
-  /** The 423 error for a sign-in blocked by `lock` (message, device label, override token). */
+  /**
+   * The 423 error for a sign-in blocked by `lock` (message, device label, override token).
+   * v3.62 (part B #19, QA: "a confusing message for ~10 min"): a phone is told plainly that it can take the ride
+   * over ("Sign in here" = the e-mail code handover below; the code stays, so a stolen password alone can never
+   * sign a riding phone out). `unlocksInSec`: when the lock ends by itself if the riding phone stays silent (off,
+   * no signal, app killed); `otherPhoneSilent`: that phone has not been seen for longer than its heartbeat, so the
+   * wait is real (while it is seen the lock simply lasts until the ride ends). Websites and consoles cannot carry
+   * a ride: they keep "end it on that phone".
+   */
   _blocked(user, lock, ctx, { mfa = false } = {}) {
     const dev = label(lock.session);
-    const e = new AuthError(`You're on a ride on ${dev}. End the ride on that phone to sign in here.`, 423, CODE);
-    e.extra = { device: dev, lockToken: this.issueToken(user, ctx, { mfa }), codeLength: 6 };
+    const client = String((ctx && ctx.client) || '').toLowerCase();
+    const phone = client === '' || client === 'app' || client === 'legacy';
+    const msg = phone
+      ? "You're in a ride on another phone. End the ride there, or sign in here to move the ride to this phone."
+      : `You're on a ride on ${dev}. End the ride on that phone to sign in here.`;
+    const e = new AuthError(msg, 423, CODE);
+    const t = this.clock();
+    const seen = Number(lock.seen) || Math.max(Number(lock.session && lock.session.lastSeenAt) || 0, Number(lock.session && lock.session.rideSeenAt) || 0);
+    const silentFor = Math.max(0, t - seen);
+    e.extra = {
+      device: dev, lockToken: this.issueToken(user, ctx, { mfa }), codeLength: 6, canMove: phone,
+      unlocksInSec: Math.max(0, Math.ceil((this.staleMs - silentFor) / 1000)),
+      otherPhoneSilent: silentFor > this.touchMs + 30000,
+    };
     return e;
   }
 

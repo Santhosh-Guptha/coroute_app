@@ -207,8 +207,9 @@ class _ClubEditScreenState extends State<ClubEditScreen> {
       if (err != null) {
         setState(() {
           _busy = false;
-          if (err.code == 'BAD_RULE' && err.index != null) _ruleErrors[err.index!] = err.message;
-          if (err.code == 'RING_TEXT' || (err.code == 'BAD_LOOK' && err.key == 'ringText')) _ringError = err.message;
+          // v3.62: TEXT_NOT_ALLOWED (abusive words) also marks its rule / the ring text.
+          if ((err.code == 'BAD_RULE' || err.code == 'TEXT_NOT_ALLOWED') && err.index != null) _ruleErrors[err.index!] = err.message;
+          if (err.code == 'RING_TEXT' || ((err.code == 'BAD_LOOK' || err.code == 'TEXT_NOT_ALLOWED') && err.key == 'ringText')) _ringError = err.message;
         });
         return showAppToast(context, err.message, error: true);
       }
@@ -637,24 +638,22 @@ class _ClubEligibilityScreenState extends State<ClubEligibilityScreen> {
       child: RcPage(
         title: rcT('v362.club.elig.title'),
         subtitle: rcT('v362.club.elig.sub', {'club': widget.clubName}),
-        bottom: Row(children: [
-          Expanded(
-            child: DsButton(
-              key: const Key('elig_clear'),
-              label: 'Clear all',
-              tone: DsButtonTone.outline,
-              onPressed: () => setState(() {
-                _level = 1;
-                _km = 0;
-                _rides = 0;
-                _badges.clear();
-                _lead = false;
-                _approval = true;
-              }),
-            ),
+        // v3.62 QA: side by side only when both labels fit on one line; stacked full width with big text.
+        bottom: FitRow(gap: 8, runGap: 8, children: [
+          DsButton(
+            key: const Key('elig_clear'),
+            label: 'Clear all',
+            tone: DsButtonTone.outline,
+            onPressed: () => setState(() {
+              _level = 1;
+              _km = 0;
+              _rides = 0;
+              _badges.clear();
+              _lead = false;
+              _approval = true;
+            }),
           ),
-          const SizedBox(width: 8),
-          Expanded(child: DsButton(key: const Key('elig_save'), label: _busy ? 'Saving…' : rcT('v362.club.elig.save'), onPressed: _busy ? null : () => _save(catalogue))),
+          DsButton(key: const Key('elig_save'), label: _busy ? 'Saving…' : rcT('v362.club.elig.save'), onPressed: _busy ? null : () => _save(catalogue)),
         ]),
         children: [
           _section('minLevel', 'Minimum rider level', [
