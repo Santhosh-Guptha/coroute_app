@@ -6,7 +6,7 @@
 
 Read this first. Read [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md) for the long history (owner decisions up to v3.55, the documents map). Read the newest `docs/NEXT_AGENT_PROMPT_v*.md` for the work in flight. If this file disagrees with the code, the code wins: fix this file.
 
-Last updated: 3 Dec 2026, v3.61.0+10052 (gateway 3.59.0 live).
+Last updated: 6 Dec 2026. Live: v3.61.0+10052 (gateway 3.59.0). In flight: **v3.62** on `feature/v3.62-redesign`, built and pushed. **Start here: [docs/HANDOFF_v3.62_2026-12-06.md](docs/HANDOFF_v3.62_2026-12-06.md)** (state, open items, owner rules, how to test with `tool/qa/`).
 
 ## 1. Rules (never break these)
 
@@ -117,6 +117,7 @@ Native channels include `CalendarChannel` and `SafetyChannel`.
 
 | Version | Round | What |
 |---|---|---|
+| 3.62 (branch, not released) | r49 | **Redesign + community**: Bold / Calm layouts on every tab, club / community / operator hosted rides, pillion seats, community + rider feed, Upcoming trips and early join, end-to-end trip planner, operators v2 (web console, trip leads), in-app Text size. No payments anywhere. [HANDOFF_v3.62_2026-12-06.md](docs/HANDOFF_v3.62_2026-12-06.md), decisions in `docs/design/v3.62_redesign/DECISIONS_community_operator_6dec.md` |
 | 3.61.0+10052 | r48 | **Cockpit Layout, Photo Framing, Permissions UX, Accessibility & Advisory Switches (`advisoryAlertToggles` default OFF)**: orbit/right-column overlap guards, sentence-case status pills, `Adjust photo` / rounded-square club crop, permissions progress bar, default ride names, single post-ride prompt gate, Home/Settings large-text polish, and 34 TalkBack tap actions |
 | 3.60.0+10051 | r47 | **App UI Polish (`U1`), Declutter (`U3`) & Easy Finding (`U2`)**: 26-screen responsive/font-scale UI polish, consolidated replay/checklist/compat/journey flows (`declutterMerge` default OFF), Find anything search + Home Next steps + grouped Settings (`findAnything`/`homeNextSteps`/`settingsSearch` default OFF), and always-on sticky list headers, section jump filters & nav long-press |
 | 3.59.0+10050 | r46 | **Calm Alerts, Voice, Share Kit, Channels, Ride Together, Seat Approvals & Phone Check**: verified false-SOS peer checks & all-clear texts, hands-free voice & three-way direct/mesh audio, Friends & opt-in Nearby channels, branded Share Kit cards/OG previews/emails, Ride Together follow/meet/pace/fuel cards, ask-then-approve seat & bike swaps, and pre-ride device checks (all new admin switches default OFF until field QA) |

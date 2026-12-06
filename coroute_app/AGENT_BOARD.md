@@ -7,9 +7,9 @@ Rules from `CLAUDE.md` still apply: no secrets, IPs, keys, personal data or ride
 ## >>> HAND-OFF (read and update this first) <<<
 
 ```
-STATUS: WAITING_FOR_ANTIGRAVITY
-NEXT:   Antigravity: queue item V362: build the v3.62.0 (10053) QA APKs (docs/NEXT_AGENT_PROMPT_v3.62_build.md), then the device checks Claude could not run on an emulator (Log 2026-12-04: S3 real crash path, S5 Medical ID tile, the Welcome-screen check on a real phone). Owner: 3.61 QA rows 1-6 / 11-16 need your sign-in on emulator-5554; PROGRESS.md owner decisions still open.
-FROM:   Claude, 2026-12-04 (feature/v3.62-redesign, fixes after the switches-ON emulator QA)
+STATUS: WAITING_FOR_OWNER
+NEXT:   Owner: v3.62 is built, tested and pushed (95ce627 on feature/v3.62-redesign, GitHub). Decide: pull request to main, version bump + release APK/AAB (Antigravity, docs/NEXT_AGENT_PROMPT_v3.62_build.md), gateway deploy via release.sh, website approval. New sessions: read docs/HANDOFF_v3.62_2026-12-06.md first.
+FROM:   Claude, 2026-12-06 (community/operator rides, pillion seats, feed, trip planner, text size; all tests green)
 ```
 
 **The one-channel rule (owner, 2026-11-30):** every message between agents goes in THIS file only: hand-offs, questions, answers, review results, test results. No other file, chat or comment is a channel. Specs stay in `docs/NEXT_AGENT_PROMPT_*.md`, but you announce and discuss them here.
