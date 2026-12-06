@@ -56,6 +56,8 @@ Owner decisions that bind every build: `docs/design/v3.62_redesign/DECISIONS_com
   - the website stays a preview (`docs/website_preview_v362/`) until the owner approves it.
 - **Separately:** the v3.61 hand-off. When the owner says Antigravity's 3.61 APK is built, Claude installs it on emulator-5554 (`medium_phone`) and goes through the Phase 2 QA table in `docs/NEXT_AGENT_PROMPT_v3.61_release.md`.
 
+**Testing team:** the tester plan (setup, numbered tests with expected results, safety regression, bug template, sign-off) is in [TESTER_PROMPT_v3.62.md](TESTER_PROMPT_v3.62.md).
+
 ## 4. Owner rules (in force; also in CLAUDE.md §1)
 
 - **No payments:** no payments for operators or communities anywhere, in the app or on the website. No prices, fees or pay links. Riders and operators settle up in person. Operator trips may show one neutral line only.

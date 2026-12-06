@@ -8,7 +8,7 @@ Rules from `CLAUDE.md` still apply: no secrets, IPs, keys, personal data or ride
 
 ```
 STATUS: WAITING_FOR_OWNER
-NEXT:   Owner: v3.62 is built, tested and pushed (95ce627 on feature/v3.62-redesign, GitHub). Decide: pull request to main, version bump + release APK/AAB (Antigravity, docs/NEXT_AGENT_PROMPT_v3.62_build.md), gateway deploy via release.sh, website approval. New sessions: read docs/HANDOFF_v3.62_2026-12-06.md first.
+NEXT:   Owner: v3.62 is built, tested and pushed (95ce627 on feature/v3.62-redesign, GitHub). Decide: pull request to main, version bump + release APK/AAB (Antigravity, docs/NEXT_AGENT_PROMPT_v3.62_build.md), gateway deploy via release.sh, website approval. New sessions: read docs/HANDOFF_v3.62_2026-12-06.md first. Testing team plan: docs/TESTER_PROMPT_v3.62.md.
 FROM:   Claude, 2026-12-06 (community/operator rides, pillion seats, feed, trip planner, text size; all tests green)
 ```
 
